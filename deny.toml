@@ -10,7 +10,9 @@ ignore = []
 # Permissive licences compatible with Apache-2.0. Add one only with the crate
 # that needs it, and name that crate in the PR.
 # Unicode-3.0: unicode-ident, needed by every proc macro (serde, thiserror, utoipa).
-allow = ["Apache-2.0", "MIT", "Unicode-3.0"]
+# Zlib: foldhash, the default hasher of hashbrown (via rusqlite's statement
+# cache and petgraph). Permissive, compatible with Apache-2.0.
+allow = ["Apache-2.0", "MIT", "Unicode-3.0", "Zlib"]
 confidence-threshold = 0.9
 
 [bans]
@@ -19,7 +21,7 @@ wildcards = "deny"
 # Workspace path dependencies are not published, so they need no version.
 allow-wildcard-paths = true
 deny = [
-    { crate = "rusqlite", wrappers = ["otti-core", "rusqlite_migration"], reason = "SQLite is reachable only through otti-core's Store" },
+    { crate = "rusqlite", wrappers = ["otti-core", "rusqlite_migration", "serde_rusqlite"], reason = "SQLite is reachable only through otti-core's Store" },
     { crate = "libsqlite3-sys", wrappers = ["rusqlite"], reason = "SQLite C bindings are reachable only through rusqlite" },
 ]
 

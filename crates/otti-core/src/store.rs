@@ -4,11 +4,16 @@
 //! Every method takes the caller's `now`; the store never reads the clock.
 //! The schema lives in `migrations/0001_init.sql` and is tracked with SQLite's
 //! `user_version` by `rusqlite_migration`.
+//!
+//! Rows map to the structs below with `serde_rusqlite`; field names equal
+//! column names. The `reports.body` JSON column is decoded with `serde_json`.
+//! The serde derives also let test fixtures use these types directly.
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use otti_api::{Heartbeat, HeartbeatReply, Report, ReporterId, Timestamp};
+use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 /// The store's connection and schema version wrapper.
@@ -32,7 +37,8 @@ pub struct Inputs {
 }
 
 /// A report as persisted in `reports`.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct StoredReport {
     /// The reporter that sent the report.
     pub reporter: ReporterId,
@@ -45,7 +51,7 @@ pub struct StoredReport {
 }
 
 /// A reporter's lease as consumed by `build_graph`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Lease {
     /// The reporter that owns the lease.
     pub reporter: ReporterId,
@@ -57,11 +63,13 @@ pub struct Lease {
     /// heartbeat; used only for the `clock.skew` rule.
     pub last_sent_at: Timestamp,
     /// Lifecycle flag set by `leaving` or by a superseded-instance conflict.
+    #[serde(rename = "state_flag")]
     pub flag: LeaseFlag,
 }
 
 /// Persisted lifecycle flag of a lease (`leases.state_flag`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum LeaseFlag {
     /// Normal operation.
     None,
@@ -73,7 +81,8 @@ pub enum LeaseFlag {
 }
 
 /// A confirmed VM reporter ↔ host child match stored in `identity_links`.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct IdentityLink {
     /// The VM's reporter.
     pub vm_reporter: ReporterId,
@@ -250,6 +259,7 @@ impl Store {
     pub fn load(&self) -> Result<Inputs, StoreError> {
         let _ = &self.conn;
         let _ = serde_json::to_string::<Report>;
+        let _ = serde_rusqlite::from_rows::<Lease>;
         todo!()
     }
 

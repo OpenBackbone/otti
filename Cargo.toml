@@ -30,6 +30,8 @@ macaddr = { version = "1.0.1", default-features = false }
 # off to keep foldhash (Zlib licence) out of the dependency closure.
 rusqlite = { version = "=0.43", default-features = false, features = ["bundled", "serde_json"] }
 rusqlite_migration = "2.9"
+# 0.45 is the line for rusqlite 0.43; 0.46 needs 0.44.
+serde_rusqlite = "0.45"
 serde = { version = "1", features = ["derive"] }
 # 1.0.157 fixes RUSTSEC-2026-0649, -0650 and -0659.
 serde_jcs = "0.4"
