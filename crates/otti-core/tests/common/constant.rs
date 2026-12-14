@@ -9,18 +9,12 @@ pub const DB_FILE_NAME: &str = "otti-store.sqlite";
 /// Sample report fixture shared by the integration tests.
 pub const REPORT_JSON: &str = include_str!("../data/report.json");
 
-/// Top-level directory of the integration test data, relative to the crate root.
-pub const TESTS_DIR: &str = "tests";
-/// Directory holding test fixtures, relative to `TESTS_DIR`.
-pub const FIXTURES_DIR: &str = "fixtures";
-/// Subdirectory holding the graph fixtures.
-pub const GRAPH_FIXTURES_SUBDIR: &str = "graph";
+/// Graph fixtures, relative to the crate root (for reading the directory).
+pub const GRAPH_FIXTURES_DIR: &str = "tests/fixtures/graph";
+/// Graph fixtures, relative to the test file (for `insta::glob!`).
+pub const GRAPH_FIXTURES_GLOB: &str = "fixtures/graph/*.yaml";
 /// File extension of fixture files.
 pub const FIXTURE_EXTENSION: &str = "yaml";
-/// Path separator in fixture paths and globs.
-pub const FIXTURE_PATH_SEPARATOR: &str = "/";
-/// Glob prefix matching every fixture file before its extension.
-pub const FIXTURE_GLOB_PREFIX: &str = "*.";
 /// Literal value of `leases` in a fixture when the lease read failed.
 pub const LEASES_FAILED_KEYWORD: &str = "failed";
 

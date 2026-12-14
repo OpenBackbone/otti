@@ -125,10 +125,7 @@ impl Fixture {
 
 #[test]
 fn graph_fixtures() {
-    let pattern = format!(
-        "{FIXTURES_DIR}{FIXTURE_PATH_SEPARATOR}{GRAPH_FIXTURES_SUBDIR}{FIXTURE_PATH_SEPARATOR}{FIXTURE_GLOB_PREFIX}{FIXTURE_EXTENSION}"
-    );
-    insta::glob!(&pattern, |path| {
+    insta::glob!(GRAPH_FIXTURES_GLOB, |path| {
         let fixture = Fixture::load(path);
         let graph = fixture.graph();
         insta::assert_json_snapshot!(graph);
@@ -137,9 +134,7 @@ fn graph_fixtures() {
 
 #[test]
 fn all_fixtures_parse() {
-    let fixtures_dir = Path::new(TESTS_DIR)
-        .join(FIXTURES_DIR)
-        .join(GRAPH_FIXTURES_SUBDIR);
+    let fixtures_dir = Path::new(GRAPH_FIXTURES_DIR);
     let mut count = 0;
     for entry in fs::read_dir(fixtures_dir).expect("fixtures directory") {
         let path = entry.expect("fixture entry").path();
