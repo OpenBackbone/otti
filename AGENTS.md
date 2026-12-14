@@ -74,6 +74,31 @@ pub fn snapshot_hash(report: &Report) -> String {
 }
 ```
 
+### Flat branches
+
+Keep condition branches flat. Prefer `match` (with guards or a small enum that names
+the cases) over `if`/`else if`/`else` chains; where a `match` doesn't fit, use
+separate `if`s that return early instead of `else`. `let … else` for an early return
+is fine.
+
+```rust
+// Wrong
+if row.instance_id == hb.instance_id {
+    // ..
+} else if row.superseded_instance_id == Some(hb.instance_id) {
+    // ..
+} else {
+    // ..
+}
+
+// Right
+match instance_role(&row, hb.instance_id) {
+    InstanceRole::Current => renew_lease(row, hb, now),
+    InstanceRole::Superseded => flag_superseded_heartbeat(row, hb, now, ttl),
+    InstanceRole::Other => supersede_instance(row, hb, now),
+}
+```
+
 ### Templates and test data live in files
 
 Don't embed JSON, YAML, SQL or other templates in Rust string literals. Put them in
