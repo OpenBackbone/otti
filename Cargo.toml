@@ -26,8 +26,7 @@ unused_dependencies = "deny"
 base16ct = { version = "1", features = ["alloc"] }
 hmac = "0.13"
 macaddr = { version = "1.0.1", default-features = false }
-# Pinned: rusqlite_migration 2.9 requires rusqlite ^0.43. Default features are
-# off to keep foldhash (Zlib licence) out of the dependency closure.
+# Pinned: rusqlite_migration 2.9 and serde_rusqlite 0.45 require rusqlite ^0.43.
 rusqlite = { version = "=0.43", default-features = false, features = ["bundled", "serde_json"] }
 rusqlite_migration = "2.9"
 # 0.45 is the line for rusqlite 0.43; 0.46 needs 0.44.
