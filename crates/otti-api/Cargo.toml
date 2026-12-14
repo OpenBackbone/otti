@@ -1,0 +1,12 @@
+[package]
+name = "otti-api"
+description = "Wire types of the Otti API. Depends on no other workspace crate."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

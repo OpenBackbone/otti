@@ -1,0 +1,24 @@
+# cargo-deny policy: https://embarkstudios.github.io/cargo-deny/
+# Crate-boundary bans (only otti-server may use otti-core, only otti-core may
+# use rusqlite) arrive with the crates they guard.
+
+[advisories]
+# Every RustSec advisory fails the check, including unmaintained and yanked crates.
+ignore = []
+
+[licenses]
+# Permissive licences compatible with Apache-2.0. Add one only with the crate
+# that needs it, and name that crate in the PR.
+allow = ["Apache-2.0", "MIT"]
+confidence-threshold = 0.9
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Workspace path dependencies are not published, so they need no version.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
