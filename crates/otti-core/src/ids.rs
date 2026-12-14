@@ -8,6 +8,11 @@ use std::fmt;
 
 use otti_api::{NodeId, ReporterId};
 
+use crate::constant::{
+    CHILD_KEY_SEPARATOR, CONTAINER_CHILD_PREFIX, ID_SEGMENT_SEPARATOR, SERVICE_CHILD_PREFIX,
+    VM_CHILD_PREFIX,
+};
+
 /// The child part of an internal node ID.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum ChildKey {
@@ -34,9 +39,13 @@ impl fmt::Display for ChildKey {
     /// `vm:<local_id>`, `ctr:<project>/<service>`, `svc:<name>`.
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ChildKey::Vm { local_id } => write!(f, "vm:{local_id}"),
-            ChildKey::Container { project, service } => write!(f, "ctr:{project}/{service}"),
-            ChildKey::Service { name } => write!(f, "svc:{name}"),
+            ChildKey::Vm { local_id } => write!(f, "{}{local_id}", VM_CHILD_PREFIX),
+            ChildKey::Container { project, service } => write!(
+                f,
+                "{}{project}{}{service}",
+                CONTAINER_CHILD_PREFIX, ID_SEGMENT_SEPARATOR
+            ),
+            ChildKey::Service { name } => write!(f, "{}{name}", SERVICE_CHILD_PREFIX),
         }
     }
 }
@@ -48,7 +57,7 @@ impl fmt::Display for ChildKey {
 /// `#` does not appear in any child key, so reporter plus child stays
 /// unambiguous for the reporter IDs Otti issues.
 pub fn node_id(reporter: &ReporterId, child: Option<&ChildKey>) -> NodeId {
-    let _ = (reporter, child);
+    let _ = (reporter, child, CHILD_KEY_SEPARATOR);
     todo!()
 }
 
@@ -66,13 +75,13 @@ pub fn vm_public_id(name: &str) -> String {
 
 /// Public ID of a Compose service: `<host>/<project>/<service>`.
 pub fn container_public_id(host_public_id: &str, project: &str, service: &str) -> String {
-    let _ = (host_public_id, project, service);
+    let _ = (host_public_id, project, service, ID_SEGMENT_SEPARATOR);
     todo!()
 }
 
 /// Public ID of a native service: `<host>/<name>`.
 pub fn service_public_id(host_public_id: &str, name: &str) -> String {
-    let _ = (host_public_id, name);
+    let _ = (host_public_id, name, ID_SEGMENT_SEPARATOR);
     todo!()
 }
 

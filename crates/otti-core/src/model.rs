@@ -1,7 +1,7 @@
 //! The in-memory graph model used by `build_graph` and later query code.
 //!
 //! Nodes and edges live in a petgraph
-//! [`StableDiGraph`](petgraph::stable_graph::StableDiGraph) so adjacency,
+//! [`StableDiGraph`] so adjacency,
 //! state propagation and PR6 traversals (`lookup`, `impact`, `blast_radius`)
 //! all go through one library instead of hand-written adjacency lists.
 //! `NodeIndex` stays stable while nodes are added. The wire [`Graph`] is only

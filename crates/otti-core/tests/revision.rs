@@ -1,15 +1,12 @@
 //! Graph revision fixtures from Otti M1 (#100 step 11). Synthetic names only.
 
-use std::collections::BTreeMap;
-
-use otti_api::{
-    NodeId, NodeState, REPORT_FORMAT, Report, ReporterId, Subject, SubjectKind, Timestamp,
-};
+use otti_api::{NodeId, NodeState, Report, ReporterId, Timestamp};
 use otti_core::config::Config;
 use otti_core::revision::revision;
 use otti_core::state::reporter_state;
 use otti_core::store::{Inputs, Lease, LeaseFlag, StoredReport};
-use uuid::Uuid;
+
+const REPORT: &str = include_str!("data/report.json");
 
 fn ts(secs: i64) -> Timestamp {
     Timestamp(time::OffsetDateTime::UNIX_EPOCH + time::Duration::seconds(secs))
@@ -17,23 +14,9 @@ fn ts(secs: i64) -> Timestamp {
 
 fn inputs(last_seen_at: Timestamp) -> Inputs {
     let reporter = ReporterId("host-a".to_owned());
-    let report = Report {
-        format: REPORT_FORMAT,
-        instance_id: Uuid::nil(),
-        seq: 1,
-        sent_at: last_seen_at,
-        ttl_s: None,
-        subject: Subject {
-            name: "host-a".to_owned(),
-            kind: SubjectKind::Machine,
-            identity_weak: false,
-            system_uuid: None,
-            macs: Vec::new(),
-            labels: BTreeMap::new(),
-            services: Vec::new(),
-        },
-        children: Vec::new(),
-    };
+    let mut report: Report = serde_json::from_str(REPORT).expect("valid report fixture");
+    report.sent_at = last_seen_at;
+    let instance_id = report.instance_id;
     Inputs {
         reports: vec![StoredReport {
             reporter: reporter.clone(),
@@ -43,7 +26,7 @@ fn inputs(last_seen_at: Timestamp) -> Inputs {
         }],
         leases: Some(vec![Lease {
             reporter,
-            instance_id: Uuid::nil(),
+            instance_id,
             last_seen_at,
             last_sent_at: last_seen_at,
             flag: LeaseFlag::None,

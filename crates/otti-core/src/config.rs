@@ -8,6 +8,9 @@ use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
+use crate::constant::{
+    DEFAULT_BOOT_GRACE_S, DEFAULT_CLOCK_SKEW_S, DEFAULT_HEARTBEAT_TTL_S, DEFAULT_PROXY_TTL_S,
+};
 use crate::rules::RuleId;
 
 /// Tuning of liveness derivation and rule reporting.
@@ -32,10 +35,10 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
-            heartbeat_ttl_s: 45,
-            boot_grace_s: 90,
-            proxy_ttl_default_s: 86_400,
-            clock_skew_s: 30,
+            heartbeat_ttl_s: DEFAULT_HEARTBEAT_TTL_S,
+            boot_grace_s: DEFAULT_BOOT_GRACE_S,
+            proxy_ttl_default_s: DEFAULT_PROXY_TTL_S,
+            clock_skew_s: DEFAULT_CLOCK_SKEW_S,
             severities: BTreeMap::new(),
         }
     }

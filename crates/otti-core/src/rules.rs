@@ -1,12 +1,14 @@
 //! Stable rule IDs, default severities and violation construction.
 //!
-//! The bare enum replaces a `strum` dependency: `as_str`, `ALL` and serde
-//! renames are exhaustive matches here, so adding a rule is one edit.
+//! The bare enum replaces a `strum` dependency: `as_str`, `ALL_RULES` and
+//! serde renames are exhaustive matches here, so adding a rule is one edit.
 
 use otti_api::{NodeId, Severity, Violation};
 use serde::{Deserialize, Serialize};
 
 use crate::config::{Config, Level};
+
+pub use crate::constant::ALL_RULES;
 
 /// Every rule Otti can report, with its stable wire ID.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -56,23 +58,6 @@ pub enum RuleId {
 }
 
 impl RuleId {
-    /// Every rule, in stable declaration order.
-    pub const ALL: [RuleId; 13] = [
-        RuleId::NodeDuplicateName,
-        RuleId::ClockSkew,
-        RuleId::IdentityConflict,
-        RuleId::IdentityProposed,
-        RuleId::IdentityWeak,
-        RuleId::LabelUnknownKey,
-        RuleId::LabelMalformed,
-        RuleId::LabelNoteConflict,
-        RuleId::RefMalformed,
-        RuleId::RefDangling,
-        RuleId::RefAmbiguous,
-        RuleId::RefUnknownKind,
-        RuleId::RouteDuplicateHost,
-    ];
-
     /// The stable wire ID, e.g. `ref.dangling`.
     pub fn as_str(self) -> &'static str {
         todo!()

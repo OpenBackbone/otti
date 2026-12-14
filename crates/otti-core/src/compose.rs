@@ -7,19 +7,10 @@
 
 use std::collections::BTreeMap;
 
-/// `com.docker.compose.project`: the Compose project name.
-pub const PROJECT_LABEL: &str = "com.docker.compose.project";
-/// `com.docker.compose.service`: the Compose service name.
-pub const SERVICE_LABEL: &str = "com.docker.compose.service";
-/// `com.docker.compose.config-hash`: present only for real service
-/// containers, not one-off `compose run` containers.
-pub const CONFIG_HASH_LABEL: &str = "com.docker.compose.config-hash";
-/// `com.docker.compose.oneoff`: `"True"` for one-off `compose run`
-/// containers.
-pub const ONEOFF_LABEL: &str = "com.docker.compose.oneoff";
-/// `com.docker.compose.depends_on`: comma-separated
-/// `service:condition:restart` entries; empty for leaf services.
-pub const DEPENDS_ON_LABEL: &str = "com.docker.compose.depends_on";
+use crate::constant::ONEOFF_TRUE;
+pub use crate::constant::{
+    CONFIG_HASH_LABEL, DEPENDS_ON_LABEL, ONEOFF_LABEL, PROJECT_LABEL, SERVICE_LABEL,
+};
 
 /// A container's Compose identity and dependencies, extracted from labels.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -52,7 +43,7 @@ impl ComposeInfo {
     /// `config-hash`, it is a one-off (`oneoff=True`), or it lacks the
     /// `project`/`service` labels needed for a node ID.
     pub fn from_labels(labels: &BTreeMap<String, String>) -> Option<ComposeInfo> {
-        let _ = labels;
+        let _ = (labels, ONEOFF_TRUE);
         todo!()
     }
 }

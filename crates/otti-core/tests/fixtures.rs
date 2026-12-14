@@ -44,50 +44,50 @@ impl Default for Leases {
     }
 }
 
+struct LeasesVisitor;
+
+impl<'de> Visitor<'de> for LeasesVisitor {
+    type Value = Leases;
+
+    fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("`failed` or a list of leases")
+    }
+
+    fn visit_str<E>(self, value: &str) -> Result<Leases, E>
+    where
+        E: de::Error,
+    {
+        if value == "failed" {
+            Ok(Leases::Failed)
+        } else {
+            Err(E::invalid_value(de::Unexpected::Str(value), &self))
+        }
+    }
+
+    fn visit_unit<E>(self) -> Result<Leases, E>
+    where
+        E: de::Error,
+    {
+        Ok(Leases::Loaded(Vec::new()))
+    }
+
+    fn visit_seq<A>(self, mut seq: A) -> Result<Leases, A::Error>
+    where
+        A: SeqAccess<'de>,
+    {
+        let mut leases = Vec::new();
+        while let Some(lease) = seq.next_element::<Lease>()? {
+            leases.push(lease);
+        }
+        Ok(Leases::Loaded(leases))
+    }
+}
+
 impl<'de> Deserialize<'de> for Leases {
     fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
     where
         D: Deserializer<'de>,
     {
-        struct LeasesVisitor;
-
-        impl<'de> Visitor<'de> for LeasesVisitor {
-            type Value = Leases;
-
-            fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-                f.write_str("`failed` or a list of leases")
-            }
-
-            fn visit_str<E>(self, value: &str) -> Result<Leases, E>
-            where
-                E: de::Error,
-            {
-                if value == "failed" {
-                    Ok(Leases::Failed)
-                } else {
-                    Err(E::invalid_value(de::Unexpected::Str(value), &self))
-                }
-            }
-
-            fn visit_unit<E>(self) -> Result<Leases, E>
-            where
-                E: de::Error,
-            {
-                Ok(Leases::Loaded(Vec::new()))
-            }
-
-            fn visit_seq<A>(self, mut seq: A) -> Result<Leases, A::Error>
-            where
-                A: SeqAccess<'de>,
-            {
-                let mut leases = Vec::new();
-                while let Some(lease) = seq.next_element::<Lease>()? {
-                    leases.push(lease);
-                }
-                Ok(Leases::Loaded(leases))
-            }
-        }
-
         deserializer.deserialize_any(LeasesVisitor)
     }
 }
