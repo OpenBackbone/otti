@@ -17,3 +17,49 @@ pub const SQLITE_FILE_SUFFIXES: [&str; 3] = ["", "-wal", "-shm"];
 
 /// Tables created by the schema migrations, in creation order.
 pub const TABLES: [&str; 5] = ["reporters", "reports", "leases", "identity_links", "meta"];
+
+/// Upserts the reporter row with its identity hash and display name.
+pub const UPSERT_REPORTER_SQL: &str = include_str!("../sql/upsert_reporter.sql");
+/// Upserts the latest report row for a reporter.
+pub const UPSERT_REPORT_SQL: &str = include_str!("../sql/upsert_report.sql");
+/// Reads the stored snapshot hash for one reporter.
+pub const SELECT_REPORT_HASH_SQL: &str = include_str!("../sql/select_report_hash.sql");
+/// Reads every stored report ordered by reporter.
+pub const SELECT_REPORTS_SQL: &str = include_str!("../sql/select_reports.sql");
+/// Reads the full lease row for one reporter.
+pub const SELECT_LEASE_SQL: &str = include_str!("../sql/select_lease.sql");
+/// Upserts the full lease row for a reporter.
+pub const UPSERT_LEASE_SQL: &str = include_str!("../sql/upsert_lease.sql");
+/// Reads every lease ordered by reporter.
+pub const SELECT_LEASES_SQL: &str = include_str!("../sql/select_leases.sql");
+/// Upserts one identity link.
+pub const UPSERT_IDENTITY_LINK_SQL: &str = include_str!("../sql/upsert_identity_link.sql");
+/// Reads every identity link ordered by VM reporter.
+pub const SELECT_IDENTITY_LINKS_SQL: &str = include_str!("../sql/select_identity_links.sql");
+/// Deletes the identity link of one VM reporter.
+pub const DELETE_IDENTITY_LINK_SQL: &str = include_str!("../sql/delete_identity_link.sql");
+/// Writes a consistent copy of the database to a path.
+pub const VACUUM_INTO_SQL: &str = include_str!("../sql/vacuum_into.sql");
+
+/// SQLite pragma selecting the journal mode.
+pub const PRAGMA_JOURNAL_MODE: &str = "journal_mode";
+/// Journal mode used by file-backed stores.
+pub const JOURNAL_MODE_WAL: &str = "WAL";
+/// SQLite pragma enforcing foreign key constraints.
+pub const PRAGMA_FOREIGN_KEYS: &str = "foreign_keys";
+/// Value enabling [`PRAGMA_FOREIGN_KEYS`].
+pub const FOREIGN_KEYS_ENABLED: bool = true;
+/// Value stored in `leases.server_epoch` while the field is reserved.
+pub const DEFAULT_SERVER_EPOCH: i64 = 0;
+
+/// Column index of `reports.reporter` in [`SELECT_REPORTS_SQL`].
+pub const REPORT_COLUMN_REPORTER: usize = 0;
+/// Column index of `reports.body` in [`SELECT_REPORTS_SQL`].
+pub const REPORT_COLUMN_BODY: usize = 1;
+/// Column index of `reports.hash` in [`SELECT_REPORTS_SQL`].
+pub const REPORT_COLUMN_HASH: usize = 2;
+/// Column index of `reports.received_at` in [`SELECT_REPORTS_SQL`].
+pub const REPORT_COLUMN_RECEIVED_AT: usize = 3;
+
+/// Column index of `hash` in [`SELECT_REPORT_HASH_SQL`].
+pub const SELECT_REPORT_HASH_COLUMN: usize = 0;
