@@ -5,6 +5,7 @@ server_boot: 2026-12-14T09:00:00Z
 reports:
   - reporter: vm-a1
     received_at: 2026-12-14T10:00:50Z
+    hash: 42cca14c132a5b79409965969e3a394a8051607cc4c7e6edff0908bcc52b51f9
     report:
       format: 1
       instance_id: 00000000-0000-4000-8000-000000000010
@@ -46,4 +47,7 @@ reports:
             running_replicas: 1
 leases:
   - reporter: vm-a1
+    instance_id: 00000000-0000-4000-8000-000000000001
     last_seen_at: 2026-12-14T10:00:50Z
+    last_sent_at: 2026-12-14T10:00:50Z
+    state_flag: none

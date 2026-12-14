@@ -8,13 +8,12 @@ use std::fmt;
 use std::fs;
 use std::path::Path;
 
-use otti_api::{Graph, Report, ReporterId, Timestamp, snapshot_hash};
+use otti_api::{Graph, Timestamp};
 use otti_core::config::Config;
 use otti_core::graph::build_graph;
-use otti_core::store::{IdentityLink, Inputs, Lease, LeaseFlag, StoredReport};
+use otti_core::store::{IdentityLink, Inputs, Lease, StoredReport};
 use serde::Deserialize;
 use serde::de::{self, Deserializer, SeqAccess, Visitor};
-use uuid::Uuid;
 
 /// One fixture file: inputs to [`build_graph`] at a fixed `now`.
 #[derive(Debug, Deserialize)]
@@ -23,28 +22,19 @@ struct Fixture {
     now: Timestamp,
     server_boot: Timestamp,
     #[serde(default)]
-    reports: Vec<FixtureReport>,
+    reports: Vec<StoredReport>,
     #[serde(default)]
     leases: Leases,
     #[serde(default)]
-    links: Vec<FixtureLink>,
+    links: Vec<IdentityLink>,
     #[serde(default)]
     config: Config,
-}
-
-/// A stored snapshot and the server time it was accepted.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct FixtureReport {
-    reporter: ReporterId,
-    received_at: Timestamp,
-    report: Report,
 }
 
 /// Stored leases, or the literal `leases: failed` for a failed lease read.
 #[derive(Debug)]
 enum Leases {
-    Loaded(Vec<FixtureLease>),
+    Loaded(Vec<Lease>),
     Failed,
 }
 
@@ -91,7 +81,7 @@ impl<'de> Deserialize<'de> for Leases {
                 A: SeqAccess<'de>,
             {
                 let mut leases = Vec::new();
-                while let Some(lease) = seq.next_element::<FixtureLease>()? {
+                while let Some(lease) = seq.next_element::<Lease>()? {
                     leases.push(lease);
                 }
                 Ok(Leases::Loaded(leases))
@@ -100,45 +90,6 @@ impl<'de> Deserialize<'de> for Leases {
 
         deserializer.deserialize_any(LeasesVisitor)
     }
-}
-
-/// A lease row as written in a fixture.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct FixtureLease {
-    reporter: ReporterId,
-    /// Defaults to the nil UUID; fixtures that don't test instance conflicts
-    /// omit it.
-    #[serde(default)]
-    instance_id: Uuid,
-    last_seen_at: Timestamp,
-    /// Defaults to `last_seen_at`, keeping the clock-skew rule quiet.
-    #[serde(default)]
-    last_sent_at: Option<Timestamp>,
-    #[serde(default)]
-    flag: FixtureFlag,
-}
-
-/// Lease lifecycle flag in a fixture.
-#[derive(Debug, Default, Deserialize)]
-#[serde(rename_all = "snake_case")]
-enum FixtureFlag {
-    #[default]
-    None,
-    Leaving,
-    Conflict,
-}
-
-/// A stored VM ↔ host identity decision as written in a fixture.
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct FixtureLink {
-    vm_reporter: ReporterId,
-    host_reporter: ReporterId,
-    local_id: String,
-    /// Defaults to the fixture's `now`.
-    #[serde(default)]
-    decided_at: Option<Timestamp>,
 }
 
 impl Fixture {
@@ -153,45 +104,12 @@ impl Fixture {
     /// Converts fixture YAML into the store's input contract.
     fn inputs(&self) -> Inputs {
         Inputs {
-            reports: self
-                .reports
-                .iter()
-                .map(|r| StoredReport {
-                    reporter: r.reporter.clone(),
-                    hash: snapshot_hash(&r.report),
-                    report: r.report.clone(),
-                    received_at: r.received_at,
-                })
-                .collect(),
+            reports: self.reports.clone(),
             leases: match &self.leases {
                 Leases::Failed => None,
-                Leases::Loaded(leases) => Some(
-                    leases
-                        .iter()
-                        .map(|l| Lease {
-                            reporter: l.reporter.clone(),
-                            instance_id: l.instance_id,
-                            last_seen_at: l.last_seen_at,
-                            last_sent_at: l.last_sent_at.unwrap_or(l.last_seen_at),
-                            flag: match l.flag {
-                                FixtureFlag::None => LeaseFlag::None,
-                                FixtureFlag::Leaving => LeaseFlag::Leaving,
-                                FixtureFlag::Conflict => LeaseFlag::Conflict,
-                            },
-                        })
-                        .collect(),
-                ),
+                Leases::Loaded(leases) => Some(leases.clone()),
             },
-            links: self
-                .links
-                .iter()
-                .map(|l| IdentityLink {
-                    vm_reporter: l.vm_reporter.clone(),
-                    host_reporter: l.host_reporter.clone(),
-                    local_id: l.local_id.clone(),
-                    decided_at: l.decided_at.unwrap_or(self.now),
-                })
-                .collect(),
+            links: self.links.clone(),
         }
     }
 

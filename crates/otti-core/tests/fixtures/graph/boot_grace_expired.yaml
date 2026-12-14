@@ -4,6 +4,7 @@ server_boot: 2026-12-14T10:00:00Z
 reports:
   - reporter: host-a
     received_at: 2026-12-14T09:50:00Z
+    hash: d24a7e35733e81c3dee25b903dcc9185cc94c6c610b90b396f427df7327beb1d
     report:
       format: 1
       instance_id: 00000000-0000-4000-8000-00000000000e
@@ -21,4 +22,7 @@ reports:
       children: []
 leases:
   - reporter: host-a
+    instance_id: 00000000-0000-4000-8000-000000000001
     last_seen_at: 2026-12-14T09:50:00Z
+    last_sent_at: 2026-12-14T09:50:00Z
+    state_flag: none

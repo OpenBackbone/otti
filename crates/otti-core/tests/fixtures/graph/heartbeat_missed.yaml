@@ -4,6 +4,7 @@ server_boot: 2026-12-14T09:00:00Z
 reports:
   - reporter: host-a
     received_at: 2026-12-14T10:00:00Z
+    hash: 60be66a43d67916cfe0114da16e533efa368b3bc921584c3cfa9a32de7305ad4
     report:
       format: 1
       instance_id: 00000000-0000-4000-8000-00000000000c
@@ -29,4 +30,7 @@ reports:
             macs: []
 leases:
   - reporter: host-a
+    instance_id: 00000000-0000-4000-8000-000000000001
     last_seen_at: 2026-12-14T10:00:00Z
+    last_sent_at: 2026-12-14T10:00:00Z
+    state_flag: none

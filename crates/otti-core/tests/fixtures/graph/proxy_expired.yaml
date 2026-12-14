@@ -4,6 +4,7 @@ server_boot: 2026-12-14T09:00:00Z
 reports:
   - reporter: edge-1
     received_at: 2026-12-14T10:00:00Z
+    hash: 6a1247205bf943981808963f4fdc3270135a880e3e2c5c53a8a1b8df4da69aa4
     report:
       format: 1
       instance_id: 00000000-0000-4000-8000-00000000000f
