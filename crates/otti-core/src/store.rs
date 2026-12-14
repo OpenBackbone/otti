@@ -210,36 +210,85 @@ fn upsert_lease_row(conn: &Connection, row: &LeaseRow) -> Result<(), StoreError>
     Ok(())
 }
 
-fn apply_heartbeat(
+/// Which instance a heartbeat or a conflict decision names, relative to a lease.
+enum InstanceRole {
+    /// The lease's current instance.
+    Current,
+    /// The instance the current one superseded.
+    Superseded,
+    /// Neither: a new instance.
+    Other,
+}
+
+fn instance_role(row: &LeaseRow, instance_id: Uuid) -> InstanceRole {
+    match instance_id {
+        id if id == row.instance_id => InstanceRole::Current,
+        id if Some(id) == row.superseded_instance_id => InstanceRole::Superseded,
+        _ => InstanceRole::Other,
+    }
+}
+
+fn apply_heartbeat(row: LeaseRow, hb: &Heartbeat, now: Timestamp, ttl: time::Duration) -> LeaseRow {
+    match instance_role(&row, hb.instance_id) {
+        InstanceRole::Current => renew_lease(row, hb, now),
+        InstanceRole::Superseded => flag_superseded_heartbeat(row, hb, now, ttl),
+        InstanceRole::Other => supersede_instance(row, hb, now),
+    }
+}
+
+/// The current instance heartbeats: renew, and resume after `leaving`.
+fn renew_lease(mut row: LeaseRow, hb: &Heartbeat, now: Timestamp) -> LeaseRow {
+    row.last_seen_at = now;
+    row.last_sent_at = hb.sent_at;
+    if row.state_flag == LeaseFlag::Leaving {
+        row.state_flag = LeaseFlag::None;
+    }
+    row
+}
+
+/// A superseded instance heartbeats: a conflict if it was seen within the TTL.
+fn flag_superseded_heartbeat(
     mut row: LeaseRow,
     hb: &Heartbeat,
     now: Timestamp,
     ttl: time::Duration,
 ) -> LeaseRow {
-    if row.instance_id == hb.instance_id {
-        row.last_seen_at = now;
-        row.last_sent_at = hb.sent_at;
-        if row.state_flag == LeaseFlag::Leaving {
-            row.state_flag = LeaseFlag::None;
-        }
-    } else if row.superseded_instance_id == Some(hb.instance_id) {
-        let within_ttl = row
-            .superseded_last_seen_at
-            .is_some_and(|last| now.0 - last.0 <= ttl);
-        if within_ttl {
-            row.state_flag = LeaseFlag::Conflict;
-            row.last_seen_at = now;
-            row.last_sent_at = hb.sent_at;
-        }
-    } else {
-        row.superseded_instance_id = Some(row.instance_id);
-        row.superseded_last_seen_at = Some(row.last_seen_at);
-        row.instance_id = hb.instance_id;
-        row.last_seen_at = now;
-        row.last_sent_at = hb.sent_at;
-        row.state_flag = LeaseFlag::None;
+    let within_ttl = row
+        .superseded_last_seen_at
+        .is_some_and(|last| now.0 - last.0 <= ttl);
+    if !within_ttl {
+        return row;
     }
+    row.state_flag = LeaseFlag::Conflict;
+    row.last_seen_at = now;
+    row.last_sent_at = hb.sent_at;
     row
+}
+
+/// A new instance heartbeats: it becomes current, the old one superseded.
+fn supersede_instance(mut row: LeaseRow, hb: &Heartbeat, now: Timestamp) -> LeaseRow {
+    row.superseded_instance_id = Some(row.instance_id);
+    row.superseded_last_seen_at = Some(row.last_seen_at);
+    row.instance_id = hb.instance_id;
+    row.last_seen_at = now;
+    row.last_sent_at = hb.sent_at;
+    row.state_flag = LeaseFlag::None;
+    row
+}
+
+/// Clears the conflict and keeps the current instance.
+fn keep_current(mut row: LeaseRow) -> LeaseRow {
+    row.state_flag = LeaseFlag::None;
+    row.superseded_instance_id = None;
+    row.superseded_last_seen_at = None;
+    row
+}
+
+/// Clears the conflict and makes the superseded instance current again.
+fn keep_superseded(mut row: LeaseRow, keep: Uuid) -> LeaseRow {
+    row.last_seen_at = row.superseded_last_seen_at.unwrap_or(row.last_seen_at);
+    row.instance_id = keep;
+    keep_current(row)
 }
 
 fn load_reports(conn: &Connection) -> Result<Vec<StoredReport>, StoreError> {
@@ -443,29 +492,22 @@ impl Store {
     pub fn resolve_conflict(&self, reporter: &ReporterId, keep: Uuid) -> Result<(), StoreError> {
         let mut conn = lock_connection(&self.conn)?;
         let transaction = conn.transaction()?;
-        let Some(mut row) = select_lease_row(&transaction, reporter)? else {
+        let Some(row) = select_lease_row(&transaction, reporter)? else {
             return Err(StoreError::UnknownInstance {
                 reporter: reporter.clone(),
                 instance_id: keep,
             });
         };
-        if row.instance_id == keep {
-            row.state_flag = LeaseFlag::None;
-            row.superseded_instance_id = None;
-            row.superseded_last_seen_at = None;
-        } else if row.superseded_instance_id == Some(keep) {
-            let last_seen_at = row.superseded_last_seen_at.unwrap_or(row.last_seen_at);
-            row.instance_id = keep;
-            row.last_seen_at = last_seen_at;
-            row.state_flag = LeaseFlag::None;
-            row.superseded_instance_id = None;
-            row.superseded_last_seen_at = None;
-        } else {
-            return Err(StoreError::UnknownInstance {
-                reporter: reporter.clone(),
-                instance_id: keep,
-            });
-        }
+        let row = match instance_role(&row, keep) {
+            InstanceRole::Current => keep_current(row),
+            InstanceRole::Superseded => keep_superseded(row, keep),
+            InstanceRole::Other => {
+                return Err(StoreError::UnknownInstance {
+                    reporter: reporter.clone(),
+                    instance_id: keep,
+                });
+            }
+        };
         upsert_lease_row(&transaction, &row)?;
         transaction.commit()?;
         Ok(())
