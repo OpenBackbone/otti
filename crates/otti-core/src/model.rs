@@ -9,7 +9,7 @@
 
 use std::collections::BTreeMap;
 
-use otti_api::{EdgeKind, Graph, Node, NodeId, Violation};
+use otti_api::{Edge, EdgeKind, Graph, Node, NodeId, Violation};
 use petgraph::stable_graph::{NodeIndex, StableDiGraph};
 
 /// Weight of an edge in [`Model::graph`].
@@ -43,6 +43,23 @@ pub struct Model {
 }
 
 impl Model {
+    /// Assembles a model from its computed parts; called by
+    /// [`crate::graph::build_model`] once nodes, states, violations and the
+    /// revision are final.
+    pub(crate) fn new(
+        graph: StableDiGraph<Node, EdgeWeight>,
+        by_id: BTreeMap<NodeId, NodeIndex>,
+        violations: Vec<Violation>,
+        revision: String,
+    ) -> Model {
+        Model {
+            graph,
+            by_id,
+            violations,
+            revision,
+        }
+    }
+
     /// Read-only access to the petgraph graph for queries and tests.
     pub fn graph(&self) -> &StableDiGraph<Node, EdgeWeight> {
         &self.graph
@@ -73,7 +90,30 @@ impl Model {
     /// API edge: nodes sorted by `(public_id, id)`, edges sorted by
     /// `(from, to, kind)`.
     pub fn to_wire(&self) -> Graph {
-        let _ = (&self.graph, &self.by_id, &self.violations, &self.revision);
-        todo!()
+        let mut nodes: Vec<Node> = self.graph.node_weights().cloned().collect();
+        nodes.sort_by(|a, b| (&a.public_id, &a.id).cmp(&(&b.public_id, &b.id)));
+
+        let mut edges: Vec<Edge> = self
+            .graph
+            .edge_indices()
+            .filter_map(|index| {
+                let (from, to) = self.graph.edge_endpoints(index)?;
+                let weight = self.graph.edge_weight(index)?;
+                Some(Edge {
+                    from: self.graph[from].id.clone(),
+                    to: self.graph[to].id.clone(),
+                    kind: weight.kind,
+                    note: weight.note.clone(),
+                })
+            })
+            .collect();
+        edges.sort_by(|a, b| (&a.from, &a.to, a.kind).cmp(&(&b.from, &b.to, b.kind)));
+
+        Graph {
+            revision: self.revision.clone(),
+            nodes,
+            edges,
+            violations: self.violations.clone(),
+        }
     }
 }

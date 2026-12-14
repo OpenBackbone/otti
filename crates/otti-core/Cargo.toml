@@ -13,10 +13,12 @@ workspace = true
 
 [dependencies]
 otti-api = { path = "../otti-api" }
+base16ct.workspace = true
 petgraph.workspace = true
 rusqlite.workspace = true
 rusqlite_migration.workspace = true
 serde.workspace = true
+serde_jcs.workspace = true
 serde_json.workspace = true
 serde_rusqlite.workspace = true
 sha2.workspace = true

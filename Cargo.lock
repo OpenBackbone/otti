@@ -475,6 +475,7 @@ dependencies = [
 name = "otti-core"
 version = "0.0.0"
 dependencies = [
+ "base16ct",
  "insta",
  "otti-api",
  "petgraph",
@@ -482,6 +483,7 @@ dependencies = [
  "rusqlite_migration",
  "serde",
  "serde-saphyr",
+ "serde_jcs",
  "serde_json",
  "serde_rusqlite",
  "sha2",

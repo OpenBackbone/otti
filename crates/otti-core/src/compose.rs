@@ -7,9 +7,12 @@
 
 use std::collections::BTreeMap;
 
-use crate::constant::ONEOFF_TRUE;
 pub use crate::constant::{
     CONFIG_HASH_LABEL, DEPENDS_ON_LABEL, ONEOFF_LABEL, PROJECT_LABEL, SERVICE_LABEL,
+};
+use crate::constant::{
+    DEPENDS_ON_ENTRY_SEPARATOR, DEPENDS_ON_FIELD_COUNT, DEPENDS_ON_FIELD_SEPARATOR,
+    DEPENDS_ON_RESTART_TRUE, ONEOFF_TRUE,
 };
 
 /// A container's Compose identity and dependencies, extracted from labels.
@@ -43,7 +46,48 @@ impl ComposeInfo {
     /// `config-hash`, it is a one-off (`oneoff=True`), or it lacks the
     /// `project`/`service` labels needed for a node ID.
     pub fn from_labels(labels: &BTreeMap<String, String>) -> Option<ComposeInfo> {
-        let _ = (labels, ONEOFF_TRUE);
-        todo!()
+        if labels
+            .get(ONEOFF_LABEL)
+            .is_some_and(|value| value.eq_ignore_ascii_case(ONEOFF_TRUE))
+        {
+            return None;
+        }
+        let config_hash = labels.get(CONFIG_HASH_LABEL)?.clone();
+        let project = labels.get(PROJECT_LABEL)?.clone();
+        let service = labels.get(SERVICE_LABEL)?.clone();
+        let depends_on = labels
+            .get(DEPENDS_ON_LABEL)
+            .map(|value| parse_dependencies(value))
+            .unwrap_or_default();
+        Some(ComposeInfo {
+            project,
+            service,
+            config_hash,
+            depends_on,
+        })
     }
+}
+
+/// Parses the comma-separated entries of `com.docker.compose.depends_on`.
+fn parse_dependencies(value: &str) -> Vec<ComposeDependency> {
+    value
+        .split(DEPENDS_ON_ENTRY_SEPARATOR)
+        .filter(|entry| !entry.is_empty())
+        .filter_map(parse_dependency)
+        .collect()
+}
+
+/// Parses one `service:condition:restart` entry, ignoring malformed ones.
+fn parse_dependency(entry: &str) -> Option<ComposeDependency> {
+    let mut fields = entry.splitn(DEPENDS_ON_FIELD_COUNT, DEPENDS_ON_FIELD_SEPARATOR);
+    let service = fields.next().filter(|service| !service.is_empty())?;
+    let condition = fields.next().unwrap_or_default();
+    let restart = fields
+        .next()
+        .is_some_and(|restart| restart.eq_ignore_ascii_case(DEPENDS_ON_RESTART_TRUE));
+    Some(ComposeDependency {
+        service: service.to_owned(),
+        condition: condition.to_owned(),
+        restart,
+    })
 }

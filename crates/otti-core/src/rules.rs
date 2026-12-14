@@ -3,10 +3,16 @@
 //! The bare enum replaces a `strum` dependency: `as_str`, `ALL_RULES` and
 //! serde renames are exhaustive matches here, so adding a rule is one edit.
 
-use otti_api::{NodeId, Severity, Violation};
+use otti_api::{NodeId, Violation};
 use serde::{Deserialize, Serialize};
 
 use crate::config::{Config, Level};
+use crate::constant::{
+    RULE_CLOCK_SKEW, RULE_IDENTITY_CONFLICT, RULE_IDENTITY_PROPOSED, RULE_IDENTITY_WEAK,
+    RULE_LABEL_MALFORMED, RULE_LABEL_NOTE_CONFLICT, RULE_LABEL_UNKNOWN_KEY,
+    RULE_NODE_DUPLICATE_NAME, RULE_REF_AMBIGUOUS, RULE_REF_DANGLING, RULE_REF_MALFORMED,
+    RULE_REF_UNKNOWN_KIND, RULE_ROUTE_DUPLICATE_HOST,
+};
 
 pub use crate::constant::ALL_RULES;
 
@@ -60,7 +66,21 @@ pub enum RuleId {
 impl RuleId {
     /// The stable wire ID, e.g. `ref.dangling`.
     pub fn as_str(self) -> &'static str {
-        todo!()
+        match self {
+            RuleId::NodeDuplicateName => RULE_NODE_DUPLICATE_NAME,
+            RuleId::ClockSkew => RULE_CLOCK_SKEW,
+            RuleId::IdentityConflict => RULE_IDENTITY_CONFLICT,
+            RuleId::IdentityProposed => RULE_IDENTITY_PROPOSED,
+            RuleId::IdentityWeak => RULE_IDENTITY_WEAK,
+            RuleId::LabelUnknownKey => RULE_LABEL_UNKNOWN_KEY,
+            RuleId::LabelMalformed => RULE_LABEL_MALFORMED,
+            RuleId::LabelNoteConflict => RULE_LABEL_NOTE_CONFLICT,
+            RuleId::RefMalformed => RULE_REF_MALFORMED,
+            RuleId::RefDangling => RULE_REF_DANGLING,
+            RuleId::RefAmbiguous => RULE_REF_AMBIGUOUS,
+            RuleId::RefUnknownKind => RULE_REF_UNKNOWN_KIND,
+            RuleId::RouteDuplicateHost => RULE_ROUTE_DUPLICATE_HOST,
+        }
     }
 
     /// Default severity when the config does not override the rule.
@@ -70,8 +90,21 @@ impl RuleId {
     /// malformed references and labels fail a check. `label.unknown_key` and
     /// `label.note_conflict` are warnings because they do not break edges.
     pub fn default_level(self) -> Level {
-        let _ = self;
-        todo!()
+        match self {
+            RuleId::ClockSkew
+            | RuleId::IdentityProposed
+            | RuleId::IdentityWeak
+            | RuleId::LabelUnknownKey
+            | RuleId::LabelNoteConflict => Level::Warning,
+            RuleId::NodeDuplicateName
+            | RuleId::IdentityConflict
+            | RuleId::LabelMalformed
+            | RuleId::RefMalformed
+            | RuleId::RefDangling
+            | RuleId::RefAmbiguous
+            | RuleId::RefUnknownKind
+            | RuleId::RouteDuplicateHost => Level::Error,
+        }
     }
 }
 
@@ -89,8 +122,13 @@ pub fn violation(
     candidates: Vec<String>,
     config: &Config,
 ) -> Option<Violation> {
-    let _ = (rule, node, key, value, candidates, config);
-    let _: Option<Violation> = None;
-    let _: Option<Severity> = None;
-    todo!()
+    let severity = config.level(rule).severity()?;
+    Some(Violation {
+        rule: rule.as_str().to_owned(),
+        severity,
+        node: node.cloned(),
+        key: key.map(str::to_owned),
+        value: value.map(str::to_owned),
+        candidates,
+    })
 }

@@ -1,0 +1,49 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/machine_alive_vms.yaml
+---
+{
+  "revision": "8efdd51f97a4656c957534e306aa6a63008d302042bd6c7cf7b7e3bae5076da4",
+  "nodes": [
+    {
+      "id": "host-a",
+      "public_id": "host-a",
+      "aliases": [],
+      "kind": "machine",
+      "state": "alive",
+      "reporter": "host-a"
+    },
+    {
+      "id": "host-a#vm:vm-a1",
+      "public_id": "vm-a1",
+      "aliases": [],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": null
+    },
+    {
+      "id": "host-a#vm:vm-a2",
+      "public_id": "vm-a2",
+      "aliases": [],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "host-a",
+      "to": "host-a#vm:vm-a1",
+      "kind": "hosts",
+      "note": null
+    },
+    {
+      "from": "host-a",
+      "to": "host-a#vm:vm-a2",
+      "kind": "hosts",
+      "note": null
+    }
+  ],
+  "violations": []
+}

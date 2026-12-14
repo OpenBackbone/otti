@@ -2,9 +2,10 @@
 //! timestamps, never stored.
 
 use otti_api::{NodeState, Timestamp};
+use time::Duration;
 
 use crate::config::Config;
-use crate::store::Lease;
+use crate::store::{Lease, LeaseFlag};
 
 /// State of an agent or proxy reporter's own node.
 ///
@@ -26,15 +27,35 @@ pub fn reporter_state(
     server_boot: Timestamp,
     config: &Config,
 ) -> NodeState {
-    let _ = (lease, leases_loaded, now, server_boot, config);
-    todo!()
+    if !leases_loaded {
+        return NodeState::Unknown;
+    }
+    let Some(lease) = lease else {
+        return NodeState::Unknown;
+    };
+    match lease.flag {
+        LeaseFlag::Conflict => NodeState::Conflict,
+        LeaseFlag::Leaving => NodeState::Stopped,
+        LeaseFlag::None => {
+            let heartbeat_expiry =
+                lease.last_seen_at.0 + Duration::seconds(config.heartbeat_ttl_s.into());
+            let boot_expiry = server_boot.0 + Duration::seconds(config.boot_grace_s.into());
+            match now.0 <= heartbeat_expiry.max(boot_expiry) {
+                true => NodeState::Alive,
+                false => NodeState::Lost,
+            }
+        }
+    }
 }
 
 /// State of a proxy-reported node: `alive` while `now <= received_at + ttl_s`,
 /// then `unknown` (never `lost`).
 pub fn proxy_state(received_at: Timestamp, ttl_s: u32, now: Timestamp) -> NodeState {
-    let _ = (received_at, ttl_s, now);
-    todo!()
+    let expires_at = received_at.0 + Duration::seconds(ttl_s.into());
+    match now.0 <= expires_at {
+        true => NodeState::Alive,
+        false => NodeState::Unknown,
+    }
 }
 
 /// State of a child given whether it reports running and its host's state.
@@ -42,6 +63,11 @@ pub fn proxy_state(received_at: Timestamp, ttl_s: u32, now: Timestamp) -> NodeSt
 /// A child reported not running is `stopped`; otherwise it inherits: `alive`
 /// only if its host is `alive`, else `unknown`.
 pub fn child_state(running: bool, host: NodeState) -> NodeState {
-    let _ = (running, host);
-    todo!()
+    match (running, host) {
+        (false, _) => NodeState::Stopped,
+        (true, NodeState::Alive) => NodeState::Alive,
+        (true, NodeState::Stopped | NodeState::Lost | NodeState::Unknown | NodeState::Conflict) => {
+            NodeState::Unknown
+        }
+    }
 }

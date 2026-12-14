@@ -1,0 +1,35 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/compose_ignored_containers.yaml
+---
+{
+  "revision": "ac0541cdc43916b1bd719822bf1e5404aa62793831ab10ad8d48fa4bbd1b477b",
+  "nodes": [
+    {
+      "id": "vm-a1",
+      "public_id": "vm-a1",
+      "aliases": [],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": "vm-a1"
+    },
+    {
+      "id": "vm-a1#ctr:app/web",
+      "public_id": "vm-a1/app/web",
+      "aliases": [],
+      "kind": "container",
+      "state": "alive",
+      "reporter": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "vm-a1",
+      "to": "vm-a1#ctr:app/web",
+      "kind": "hosts",
+      "note": null
+    }
+  ],
+  "violations": []
+}

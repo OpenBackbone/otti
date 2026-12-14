@@ -48,8 +48,10 @@ impl Config {
     /// Effective severity of `rule`: the configured value, or
     /// [`RuleId::default_level`] when the rule is not listed.
     pub fn level(&self, rule: RuleId) -> Level {
-        let _ = rule;
-        todo!()
+        match self.severities.get(&rule) {
+            Some(level) => *level,
+            None => rule.default_level(),
+        }
     }
 }
 
@@ -68,7 +70,10 @@ pub enum Level {
 impl Level {
     /// The wire severity, or `None` when the rule is switched off.
     pub fn severity(self) -> Option<otti_api::Severity> {
-        let _: Option<otti_api::Severity> = None;
-        todo!()
+        match self {
+            Level::Error => Some(otti_api::Severity::Error),
+            Level::Warning => Some(otti_api::Severity::Warning),
+            Level::Off => None,
+        }
     }
 }

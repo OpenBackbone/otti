@@ -1,0 +1,49 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/leaving.yaml
+---
+{
+  "revision": "d493cfd7eb71fb135985645a933c3ea06af60b94b8b99e1e17c86a7fa2a702b5",
+  "nodes": [
+    {
+      "id": "host-a",
+      "public_id": "host-a",
+      "aliases": [],
+      "kind": "machine",
+      "state": "stopped",
+      "reporter": "host-a"
+    },
+    {
+      "id": "host-a#svc:sshd",
+      "public_id": "host-a/sshd",
+      "aliases": [],
+      "kind": "service",
+      "state": "unknown",
+      "reporter": null
+    },
+    {
+      "id": "host-a#vm:vm-a1",
+      "public_id": "vm-a1",
+      "aliases": [],
+      "kind": "vm",
+      "state": "unknown",
+      "reporter": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "host-a",
+      "to": "host-a#svc:sshd",
+      "kind": "hosts",
+      "note": null
+    },
+    {
+      "from": "host-a",
+      "to": "host-a#vm:vm-a1",
+      "kind": "hosts",
+      "note": null
+    }
+  ],
+  "violations": []
+}

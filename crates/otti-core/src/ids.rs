@@ -57,36 +57,35 @@ impl fmt::Display for ChildKey {
 /// `#` does not appear in any child key, so reporter plus child stays
 /// unambiguous for the reporter IDs Otti issues.
 pub fn node_id(reporter: &ReporterId, child: Option<&ChildKey>) -> NodeId {
-    let _ = (reporter, child, CHILD_KEY_SEPARATOR);
-    todo!()
+    let mut id = reporter.0.clone();
+    if let Some(child) = child {
+        id.push_str(CHILD_KEY_SEPARATOR);
+        id.push_str(&child.to_string());
+    }
+    NodeId(id)
 }
 
 /// Public ID of a reporter's own node: the reporter's configured name.
 pub fn subject_public_id(name: &str) -> String {
-    let _ = name;
-    todo!()
+    name.to_owned()
 }
 
 /// Public ID of an agentless VM: its hypervisor name.
 pub fn vm_public_id(name: &str) -> String {
-    let _ = name;
-    todo!()
+    name.to_owned()
 }
 
 /// Public ID of a Compose service: `<host>/<project>/<service>`.
 pub fn container_public_id(host_public_id: &str, project: &str, service: &str) -> String {
-    let _ = (host_public_id, project, service, ID_SEGMENT_SEPARATOR);
-    todo!()
+    [host_public_id, project, service].join(ID_SEGMENT_SEPARATOR)
 }
 
 /// Public ID of a native service: `<host>/<name>`.
 pub fn service_public_id(host_public_id: &str, name: &str) -> String {
-    let _ = (host_public_id, name, ID_SEGMENT_SEPARATOR);
-    todo!()
+    [host_public_id, name].join(ID_SEGMENT_SEPARATOR)
 }
 
 /// Public ID of a route node: its hostname.
 pub fn route_public_id(hostname: &str) -> String {
-    let _ = hostname;
-    todo!()
+    hostname.to_owned()
 }

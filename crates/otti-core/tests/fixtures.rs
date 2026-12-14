@@ -61,10 +61,9 @@ impl<'de> Visitor<'de> for LeasesVisitor {
         E: de::Error,
     {
         if value == LEASES_FAILED_KEYWORD {
-            Ok(Leases::Failed)
-        } else {
-            Err(E::invalid_value(de::Unexpected::Str(value), &self))
+            return Ok(Leases::Failed);
         }
+        Err(E::invalid_value(de::Unexpected::Str(value), &self))
     }
 
     fn visit_unit<E>(self) -> Result<Leases, E>
