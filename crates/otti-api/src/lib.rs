@@ -9,17 +9,19 @@
 //!   ignores `deny_unknown_fields` on internally tagged enums (serde#2123);
 //! - no `#[serde(flatten)]`, which also defeats `deny_unknown_fields`.
 
+mod constant;
 mod graph;
 mod hash;
 mod mac;
 mod report;
 mod timestamp;
 
+pub use constant::REPORT_FORMAT;
 pub use graph::{Edge, EdgeKind, Graph, Node, NodeId, NodeKind, NodeState, Severity, Violation};
 pub use hash::{IdentityError, node_identity, snapshot_hash};
 pub use mac::normalize_mac;
 pub use report::{
-    Child, ContainerChild, Heartbeat, HeartbeatReply, Leaving, NativeService, REPORT_FORMAT,
-    Report, ReporterId, Subject, SubjectKind, VmChild,
+    Child, ContainerChild, Heartbeat, HeartbeatReply, Leaving, NativeService, Report, ReporterId,
+    Subject, SubjectKind, VmChild,
 };
 pub use timestamp::Timestamp;

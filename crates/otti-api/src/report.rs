@@ -8,9 +8,6 @@ use uuid::Uuid;
 
 use crate::Timestamp;
 
-/// The only report format this version accepts.
-pub const REPORT_FORMAT: u32 = 1;
-
 /// Who sent a report: the node identity bound to the caller's token.
 ///
 /// Never read from a payload. The server stamps it from the token (M2); in
@@ -24,7 +21,7 @@ pub struct ReporterId(pub String);
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Report {
-    /// Must be [`REPORT_FORMAT`].
+    /// Must be [`REPORT_FORMAT`](crate::REPORT_FORMAT).
     pub format: u32,
     /// Random per agent process; a new value supersedes the previous one.
     pub instance_id: Uuid,

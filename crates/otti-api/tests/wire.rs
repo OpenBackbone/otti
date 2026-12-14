@@ -2,63 +2,48 @@
 
 use otti_api::{Child, Report, snapshot_hash};
 
-const REPORT: &str = r#"{
-  "format": 1,
-  "instance_id": "6f1c2c1e-0000-4000-8000-000000000001",
-  "seq": 7,
-  "sent_at": "2026-12-14T10:00:00Z",
-  "ttl_s": null,
-  "subject": {
-    "name": "host-a", "kind": "machine", "identity_weak": false,
-    "system_uuid": null, "macs": ["02:00:00:00:00:01"],
-    "labels": {}, "services": [{"name": "sshd", "labels": {}}]
-  },
-  "children": [
-    {"vm": {"local_id": "vm-a1.vmx", "name": "vm-a1", "running": true,
-            "system_uuid": "564d0000-0000-0000-0000-000000000001", "macs": []}},
-    {"container": {"labels": {"com.docker.compose.project": "app"},
-                   "running": true, "replicas": 2, "running_replicas": 1}}
-  ]
-}"#;
+const REPORT: &str = include_str!("data/report.json");
+const REPORT_GRANDCHILD: &str = include_str!("data/report_grandchild.json");
+const REPORT_UNKNOWN_FIELD: &str = include_str!("data/report_unknown_field.json");
+/// `report.json` from a restarted agent: new `instance_id`, `seq` and `sent_at`.
+const REPORT_RESTARTED: &str = include_str!("data/report_restarted.json");
 
-fn report() -> Report {
-    serde_json::from_str(REPORT).expect("valid report")
+fn parse(json: &str) -> Report {
+    serde_json::from_str(json).expect("valid report")
 }
 
 #[test]
 fn children_are_externally_tagged() {
-    let r = report();
+    let r = parse(REPORT);
     assert!(matches!(r.children[0], Child::Vm(_)));
     assert!(matches!(r.children[1], Child::Container(_)));
 }
 
 #[test]
 fn grandchildren_are_rejected() {
-    let bad = REPORT.replace(r#""macs": []}}"#, r#""macs": [], "children": []}}"#);
-    assert_ne!(bad, REPORT);
-    assert!(serde_json::from_str::<Report>(&bad).is_err());
+    assert!(serde_json::from_str::<Report>(REPORT_GRANDCHILD).is_err());
 }
 
 #[test]
 fn unknown_fields_are_rejected() {
-    let bad = REPORT.replace(r#""seq": 7,"#, r#""seq": 7, "reporter": "host-b","#);
-    assert!(serde_json::from_str::<Report>(&bad).is_err());
+    assert!(serde_json::from_str::<Report>(REPORT_UNKNOWN_FIELD).is_err());
 }
 
 #[test]
 fn snapshot_hash_ignores_instance_seq_and_clock() {
-    let a = report();
-    let mut b = a.clone();
-    b.seq = 8;
-    b.instance_id = uuid::Uuid::nil();
-    b.sent_at = serde_json::from_str("\"2026-12-15T00:00:00Z\"").unwrap();
+    let a = parse(REPORT);
+    let b = parse(REPORT_RESTARTED);
+    assert_ne!(
+        (a.instance_id, a.seq, a.sent_at),
+        (b.instance_id, b.seq, b.sent_at)
+    );
     assert_eq!(snapshot_hash(&a), snapshot_hash(&b));
     assert_eq!(snapshot_hash(&a).len(), 64);
 }
 
 #[test]
 fn snapshot_hash_changes_with_content() {
-    let a = report();
+    let a = parse(REPORT);
     let mut b = a.clone();
     b.children.pop();
     assert_ne!(snapshot_hash(&a), snapshot_hash(&b));

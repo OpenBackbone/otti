@@ -23,6 +23,3 @@ thiserror.workspace = true
 time.workspace = true
 utoipa.workspace = true
 uuid.workspace = true
-
-[dev-dependencies]
-uuid.workspace = true
