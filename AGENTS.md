@@ -44,6 +44,9 @@ let ttl = Duration::seconds(DEFAULT_HEARTBEAT_TTL_S.into());
 for suffix in SQLITE_FILE_SUFFIXES { /* .. */ }
 ```
 
+Name the whole value (`GRAPH_FIXTURES_GLOB = "fixtures/graph/*.yaml"`). Split it
+into parts only when a part is reused elsewhere.
+
 Not constants: values that only name what one test checks inside its assertion, and
 `0`, `1` or an empty collection used as such.
 
