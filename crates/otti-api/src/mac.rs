@@ -1,16 +1,19 @@
-//! MAC address normalization.
-//!
-//! Hand-rolled: `mac_address` needs `nix` and can't deserialize, `macaddr`
-//! is unmaintained since 2020 and prints uppercase. This is ~20 lines.
+//! MAC address normalization, parsed by the `macaddr` crate.
+
+use macaddr::MacAddr6;
 
 /// Canonical form `aa:bb:cc:dd:ee:ff`.
 ///
-/// Accepts `:`, `-` or `.` separators or none, any case. Returns `None`
-/// unless there are exactly 12 hex digits, and for all-zero, broadcast and
-/// multicast addresses, which can't identify a NIC.
+/// Accepts what `MacAddr6::from_str` accepts (`:`, `-` or `.` separators, or
+/// 12 bare hex digits, any case). Returns `None` for anything else and for
+/// nil, broadcast and multicast addresses, which can't identify a NIC.
 pub fn normalize_mac(raw: &str) -> Option<String> {
-    let _ = raw;
-    todo!()
+    let mac: MacAddr6 = raw.parse().ok()?;
+    if mac.is_nil() || mac.is_broadcast() || mac.is_multicast() {
+        return None;
+    }
+    // `macaddr` prints uppercase; Otti stores lowercase, like UUIDs.
+    Some(mac.to_string().to_ascii_lowercase())
 }
 
 #[cfg(test)]

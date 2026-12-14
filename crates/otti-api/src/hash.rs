@@ -1,6 +1,10 @@
 //! Hashes shared by the server and the agent.
 
-use crate::Report;
+use hmac::{Hmac, KeyInit, Mac};
+use serde::Serialize;
+use sha2::{Digest, Sha256};
+
+use crate::{Child, Report, Subject};
 
 /// The key of [`node_identity`]. Fixed and public: it only makes the hash
 /// specific to Otti, as systemd's machine-id guidance asks.
@@ -18,9 +22,23 @@ pub enum IdentityError {
 /// `instance_id`, `seq` and `sent_at`, so an unchanged snapshot hashes the
 /// same across agent restarts.
 pub fn snapshot_hash(report: &Report) -> String {
-    // Stub: names the crates the body will use.
-    let _ = (serde_jcs::to_vec(report), sha2::Sha256::default());
-    todo!()
+    /// The hashed part of a report. Borrowing, so nothing is cloned.
+    #[derive(Serialize)]
+    struct Hashed<'a> {
+        format: u32,
+        ttl_s: Option<u32>,
+        subject: &'a Subject,
+        children: &'a [Child],
+    }
+    let hashed = Hashed {
+        format: report.format,
+        ttl_s: report.ttl_s,
+        subject: &report.subject,
+        children: &report.children,
+    };
+    // Only strings, bools and u32 remain, so RFC 8785 serialization can't fail.
+    let json = serde_jcs::to_vec(&hashed).expect("report serializes to canonical JSON");
+    base16ct::lower::encode_string(&Sha256::digest(json))
 }
 
 /// `HMAC-SHA256(NODE_IDENTITY_KEY, machine_id)` as hex, first 32 characters.
@@ -28,10 +46,15 @@ pub fn snapshot_hash(report: &Report) -> String {
 /// `machine_id` is `/etc/machine-id` or macOS `IOPlatformUUID`, trimmed. The
 /// raw ID never leaves the machine.
 pub fn node_identity(machine_id: &[u8]) -> Result<String, IdentityError> {
-    // Stub: names the crates the body will use.
-    let _: Option<hmac::Hmac<sha2::Sha256>> = None;
-    let _ = (machine_id, NODE_IDENTITY_KEY);
-    todo!()
+    if machine_id.is_empty() || machine_id == b"uninitialized" {
+        return Err(IdentityError::Uninitialized);
+    }
+    let mut mac =
+        Hmac::<Sha256>::new_from_slice(NODE_IDENTITY_KEY).expect("HMAC takes any key length");
+    mac.update(machine_id);
+    let mut hex = base16ct::lower::encode_string(&mac.finalize().into_bytes());
+    hex.truncate(32);
+    Ok(hex)
 }
 
 #[cfg(test)]
