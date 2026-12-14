@@ -4,20 +4,51 @@
 
 These rules come from owner review. Follow them in every crate, including tests.
 
-### Constants live in `constant.rs`
+### No hard-coded values
 
-Every crate keeps its constants (`const` and `static`) in `src/constant.rs`. Modules
-import them from there. A literal that carries meaning (a key, a placeholder string, a
-label name, a default) is a constant too.
+A value written once in code is invisible to the next agent, who will then repeat it
+or contradict it. So every value that carries meaning is a named constant, defined
+once and reused everywhere, tests included:
+
+- strings and numbers: keys, names, placeholders, label names, defaults, timeouts;
+- fixed lists (`["", "-wal", "-shm"]`, table names, rule IDs);
+- the parts a string is built from (prefixes, separators, suffixes, file names). Rust's
+  `format!` needs a literal pattern, so keep the pattern to placeholders and take every
+  fixed piece from a constant, or use a library that builds the value (`tempfile`
+  instead of a hand-built temp path).
+
+Where constants live:
+
+- Each crate keeps its constants (`const` and `static`) in `src/constant.rs`, a
+  public module (`pub mod constant`), so other crates and integration tests import a
+  value instead of redefining it.
+- Values only tests use go in `tests/common/constant.rs` (`mod common;` in each test
+  file). Before adding one there, check whether the crate already defines it.
+- Before adding a constant, search the `constant.rs` files. Reuse an existing one;
+  never define the same value twice under two names.
 
 ```rust
 // src/constant.rs
 /// Key of `node_identity`; fixed so the hash is specific to Otti.
-pub(crate) const NODE_IDENTITY_KEY: &[u8] = b"otti-node-identity-v1";
+pub const NODE_IDENTITY_KEY: &[u8] = b"otti-node-identity-v1";
 
 // src/hash.rs
 use crate::constant::NODE_IDENTITY_KEY;
+
+// Wrong (test): a TTL the crate already defines, and a hidden list
+let ttl = Duration::seconds(45);
+for suffix in ["", "-wal", "-shm"] { /* .. */ }
+
+// Right (test)
+let ttl = Duration::seconds(DEFAULT_HEARTBEAT_TTL_S.into());
+for suffix in SQLITE_FILE_SUFFIXES { /* .. */ }
 ```
+
+Name the whole value (`GRAPH_FIXTURES_GLOB = "fixtures/graph/*.yaml"`). Split it
+into parts only when a part is reused elsewhere.
+
+Not constants: values that only name what one test checks inside its assertion, and
+`0`, `1` or an empty collection used as such.
 
 ### Functions hold only logic
 
@@ -43,6 +74,31 @@ pub fn snapshot_hash(report: &Report) -> String {
 }
 ```
 
+### Flat branches
+
+Keep condition branches flat. Prefer `match` (with guards or a small enum that names
+the cases) over `if`/`else if`/`else` chains; where a `match` doesn't fit, use
+separate `if`s that return early instead of `else`. `let … else` for an early return
+is fine.
+
+```rust
+// Wrong
+if row.instance_id == hb.instance_id {
+    // ..
+} else if row.superseded_instance_id == Some(hb.instance_id) {
+    // ..
+} else {
+    // ..
+}
+
+// Right
+match instance_role(&row, hb.instance_id) {
+    InstanceRole::Current => renew_lease(row, hb, now),
+    InstanceRole::Superseded => flag_superseded_heartbeat(row, hb, now, ttl),
+    InstanceRole::Other => supersede_instance(row, hb, now),
+}
+```
+
 ### Templates and test data live in files
 
 Don't embed JSON, YAML, SQL or other templates in Rust string literals. Put them in
@@ -52,6 +108,7 @@ Variants of a template (a broken report, an extra field) are files of their own,
 
 - Test data: `crates/<crate>/tests/data/` (fixtures with snapshots:
   `tests/fixtures/`).
-- SQL: `crates/<crate>/migrations/`.
+- SQL schema: `crates/<crate>/migrations/`. SQL queries: one file per query in
+  `crates/<crate>/sql/`, loaded with `include_str!` into a constant in `constant.rs`.
 
 Short values inside an assertion (`"02:00:00:aa:bb:01"`) are not templates.

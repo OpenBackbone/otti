@@ -14,6 +14,7 @@ use crate::Timestamp;
 /// the core it is a separate argument.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, ToSchema)]
 #[schema(value_type = String)]
+#[serde(transparent)]
 pub struct ReporterId(pub String);
 
 /// A full snapshot from one reporter: itself plus the nodes it hosts

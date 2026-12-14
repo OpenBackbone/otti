@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "instance_id": "6f1c2c1e-0000-4000-8000-000000000001",
+  "seq": 1,
+  "sent_at": "1970-01-01T00:15:00Z",
+  "ttl_s": null,
+  "subject": {
+    "name": "host-a",
+    "kind": "machine",
+    "identity_weak": false,
+    "system_uuid": null,
+    "macs": ["02:00:00:aa:bb:01"],
+    "labels": {},
+    "services": [{"name": "sshd", "labels": {}}]
+  },
+  "children": [
+    {
+      "vm": {
+        "local_id": "vm-a1",
+        "name": "vm-a1",
+        "running": true,
+        "system_uuid": null,
+        "macs": ["02:00:00:aa:bb:02"]
+      }
+    }
+  ]
+}
