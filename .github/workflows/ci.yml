@@ -40,6 +40,14 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo test --workspace --locked
       - run: cargo doc --workspace --no-deps --locked
+      - name: otti-core has no tokio, hyper or axum
+        run: |
+          tree="$(cargo tree -p otti-core -e normal --locked)"
+          if printf '%s\n' "$tree" | grep -Eq '(^|[^[:alnum:]_-])(tokio|hyper|axum)([^[:alnum:]_-]|$)'; then
+            echo "::error::otti-core must not depend on tokio, hyper or axum (M1 boundary check)"
+            printf '%s\n' "$tree"
+            exit 1
+          fi
 
   deny:
     runs-on: ubuntu-latest
