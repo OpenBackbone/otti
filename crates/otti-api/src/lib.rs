@@ -9,7 +9,7 @@
 //!   ignores `deny_unknown_fields` on internally tagged enums (serde#2123);
 //! - no `#[serde(flatten)]`, which also defeats `deny_unknown_fields`.
 
-mod constant;
+pub mod constant;
 mod graph;
 mod hash;
 mod mac;

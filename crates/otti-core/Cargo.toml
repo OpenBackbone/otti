@@ -21,3 +21,6 @@ serde_rusqlite.workspace = true
 thiserror.workspace = true
 time.workspace = true
 uuid.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
