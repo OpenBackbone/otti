@@ -12,8 +12,6 @@ use tempfile::TempDir;
 use time::Duration;
 use uuid::Uuid;
 
-const REPORT: &str = include_str!("data/report.json");
-
 fn temp_db() -> (TempDir, PathBuf) {
     let dir = tempfile::tempdir().expect("create temp dir");
     let path = dir.path().join(DB_FILE_NAME);
@@ -29,7 +27,7 @@ fn reporter(name: &str) -> ReporterId {
 }
 
 fn report(instance_id: Uuid, name: &str) -> Report {
-    let mut report: Report = serde_json::from_str(REPORT).expect("valid report fixture");
+    let mut report: Report = serde_json::from_str(REPORT_JSON).expect("valid report fixture");
     report.instance_id = instance_id;
     report.subject.name = name.to_owned();
     report

@@ -85,6 +85,10 @@ pub const ONEOFF_LABEL: &str = "com.docker.compose.oneoff";
 /// `com.docker.compose.depends_on`: comma-separated
 /// `service:condition:restart` entries; empty for leaf services.
 pub const DEPENDS_ON_LABEL: &str = "com.docker.compose.depends_on";
+/// Separator between entries of `com.docker.compose.depends_on`.
+pub const DEPENDS_ON_ENTRY_SEPARATOR: &str = ",";
+/// Separator between the fields of one `com.docker.compose.depends_on` entry.
+pub const DEPENDS_ON_FIELD_SEPARATOR: &str = ":";
 /// `com.docker.compose.oneoff` value for one-off `compose run` containers.
 pub const ONEOFF_TRUE: &str = "True";
 

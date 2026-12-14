@@ -4,10 +4,13 @@
 //! The YAML format is documented in `tests/fixtures/README.md`. Synthetic
 //! names only.
 
+mod common;
+
 use std::fmt;
 use std::fs;
 use std::path::Path;
 
+use common::constant::*;
 use otti_api::{Graph, Timestamp};
 use otti_core::config::Config;
 use otti_core::graph::build_graph;
@@ -50,14 +53,14 @@ impl<'de> Visitor<'de> for LeasesVisitor {
     type Value = Leases;
 
     fn expecting(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("`failed` or a list of leases")
+        write!(f, "`{LEASES_FAILED_KEYWORD}` or a list of leases")
     }
 
     fn visit_str<E>(self, value: &str) -> Result<Leases, E>
     where
         E: de::Error,
     {
-        if value == "failed" {
+        if value == LEASES_FAILED_KEYWORD {
             Ok(Leases::Failed)
         } else {
             Err(E::invalid_value(de::Unexpected::Str(value), &self))
@@ -122,7 +125,10 @@ impl Fixture {
 
 #[test]
 fn graph_fixtures() {
-    insta::glob!("fixtures/graph/*.yaml", |path| {
+    let pattern = format!(
+        "{FIXTURES_DIR}{FIXTURE_PATH_SEPARATOR}{GRAPH_FIXTURES_SUBDIR}{FIXTURE_PATH_SEPARATOR}{FIXTURE_GLOB_PREFIX}{FIXTURE_EXTENSION}"
+    );
+    insta::glob!(&pattern, |path| {
         let fixture = Fixture::load(path);
         let graph = fixture.graph();
         insta::assert_json_snapshot!(graph);
@@ -131,10 +137,13 @@ fn graph_fixtures() {
 
 #[test]
 fn all_fixtures_parse() {
+    let fixtures_dir = Path::new(TESTS_DIR)
+        .join(FIXTURES_DIR)
+        .join(GRAPH_FIXTURES_SUBDIR);
     let mut count = 0;
-    for entry in fs::read_dir("tests/fixtures/graph").expect("fixtures directory") {
+    for entry in fs::read_dir(fixtures_dir).expect("fixtures directory") {
         let path = entry.expect("fixture entry").path();
-        if path.extension().and_then(|e| e.to_str()) != Some("yaml") {
+        if path.extension().and_then(|e| e.to_str()) != Some(FIXTURE_EXTENSION) {
             continue;
         }
         let fixture = Fixture::load(&path);
