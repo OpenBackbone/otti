@@ -16,6 +16,8 @@ use otti_api::{Heartbeat, HeartbeatReply, Report, ReporterId, Timestamp};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
+use crate::constant::MIGRATIONS_SQL;
+
 /// The store's connection and schema version wrapper.
 pub struct Store {
     conn: Mutex<rusqlite::Connection>,
@@ -275,7 +277,6 @@ impl Store {
 
 /// The ordered schema migrations embedded in the binary.
 fn migrations() -> rusqlite_migration::Migrations<'static> {
-    let _sql = include_str!("../migrations/0001_init.sql");
-    let _ = rusqlite_migration::M::up(_sql);
+    let _ = rusqlite_migration::M::up(MIGRATIONS_SQL);
     todo!()
 }

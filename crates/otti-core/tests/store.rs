@@ -1,16 +1,14 @@
 //! Store fixtures from Otti M1 (#100 step 11). Synthetic names only.
 
-use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use otti_api::{
-    Child, Heartbeat, NativeService, REPORT_FORMAT, Report, ReporterId, Subject, SubjectKind,
-    Timestamp, VmChild, snapshot_hash,
-};
+use otti_api::{Heartbeat, REPORT_FORMAT, Report, ReporterId, Timestamp, snapshot_hash};
 use otti_core::store::{IdentityLink, Lease, LeaseFlag, Store, StoreError, StoredReport};
 use time::Duration;
 use uuid::Uuid;
+
+const REPORT: &str = include_str!("data/report.json");
 
 static NEXT: AtomicU64 = AtomicU64::new(0);
 
@@ -52,32 +50,10 @@ fn reporter(name: &str) -> ReporterId {
 }
 
 fn report(instance_id: Uuid, name: &str) -> Report {
-    Report {
-        format: REPORT_FORMAT,
-        instance_id,
-        seq: 1,
-        sent_at: ts(900),
-        ttl_s: None,
-        subject: Subject {
-            name: name.to_owned(),
-            kind: SubjectKind::Machine,
-            identity_weak: false,
-            system_uuid: None,
-            macs: vec!["02:00:00:aa:bb:01".to_owned()],
-            labels: BTreeMap::new(),
-            services: vec![NativeService {
-                name: "sshd".to_owned(),
-                labels: BTreeMap::new(),
-            }],
-        },
-        children: vec![Child::Vm(VmChild {
-            local_id: "vm-a1".to_owned(),
-            name: "vm-a1".to_owned(),
-            running: true,
-            system_uuid: None,
-            macs: vec!["02:00:00:aa:bb:02".to_owned()],
-        })],
-    }
+    let mut report: Report = serde_json::from_str(REPORT).expect("valid report fixture");
+    report.instance_id = instance_id;
+    report.subject.name = name.to_owned();
+    report
 }
 
 fn heartbeat(instance_id: Uuid, hash: &str, sent_at: Timestamp) -> Heartbeat {
