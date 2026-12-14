@@ -1,0 +1,24 @@
+# Same stale lease after the 90 s boot grace: lost.
+now: 2026-12-14T10:01:31Z
+server_boot: 2026-12-14T10:00:00Z
+reports:
+  - reporter: host-a
+    received_at: 2026-12-14T09:50:00Z
+    report:
+      format: 1
+      instance_id: 00000000-0000-4000-8000-00000000000e
+      seq: 1
+      sent_at: 2026-12-14T09:50:00Z
+      ttl_s: null
+      subject:
+        name: host-a
+        kind: machine
+        identity_weak: false
+        system_uuid: null
+        macs: []
+        labels: {}
+        services: []
+      children: []
+leases:
+  - reporter: host-a
+    last_seen_at: 2026-12-14T09:50:00Z

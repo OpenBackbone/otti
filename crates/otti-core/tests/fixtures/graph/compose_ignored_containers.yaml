@@ -1,0 +1,49 @@
+# A container without config-hash and a one-off container are ignored; the
+# replica set stays one node.
+now: 2026-12-14T10:01:00Z
+server_boot: 2026-12-14T09:00:00Z
+reports:
+  - reporter: vm-a1
+    received_at: 2026-12-14T10:00:50Z
+    report:
+      format: 1
+      instance_id: 00000000-0000-4000-8000-000000000010
+      seq: 1
+      sent_at: 2026-12-14T10:00:50Z
+      ttl_s: null
+      subject:
+        name: vm-a1
+        kind: vm
+        identity_weak: false
+        system_uuid: null
+        macs: []
+        labels: {}
+        services: []
+      children:
+        - container:
+            labels:
+              com.docker.compose.project: app
+              com.docker.compose.service: web
+              com.docker.compose.config-hash: cfg-web
+            running: true
+            replicas: 2
+            running_replicas: 1
+        - container:
+            labels:
+              com.docker.compose.project: app
+              com.docker.compose.service: build
+            running: true
+            replicas: 1
+            running_replicas: 1
+        - container:
+            labels:
+              com.docker.compose.project: app
+              com.docker.compose.service: seed
+              com.docker.compose.config-hash: cfg-seed
+              com.docker.compose.oneoff: "True"
+            running: true
+            replicas: 1
+            running_replicas: 1
+leases:
+  - reporter: vm-a1
+    last_seen_at: 2026-12-14T10:00:50Z

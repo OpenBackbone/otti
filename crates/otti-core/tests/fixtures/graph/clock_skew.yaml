@@ -1,0 +1,25 @@
+# Heartbeat sent_at is 180 s off server time: clock.skew warning.
+now: 2026-12-14T10:01:00Z
+server_boot: 2026-12-14T09:00:00Z
+reports:
+  - reporter: host-a
+    received_at: 2026-12-14T10:00:50Z
+    report:
+      format: 1
+      instance_id: 00000000-0000-4000-8000-000000000014
+      seq: 1
+      sent_at: 2026-12-14T09:58:00Z
+      ttl_s: null
+      subject:
+        name: host-a
+        kind: machine
+        identity_weak: false
+        system_uuid: null
+        macs: []
+        labels: {}
+        services: []
+      children: []
+leases:
+  - reporter: host-a
+    last_seen_at: 2026-12-14T10:00:50Z
+    last_sent_at: 2026-12-14T09:58:00Z
