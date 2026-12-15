@@ -1,0 +1,86 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Otti API",
+    "version": "v1"
+  },
+  "paths": {
+    "/v1/meta": {
+      "get": {
+        "summary": "Returns the API version and the server version.",
+        "operationId": "get_meta",
+        "responses": {
+          "200": {
+            "description": "API and server versions",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Meta"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Meta": {
+        "type": "object",
+        "description": "API and server versions reported by `GET /v1/meta`.",
+        "required": [
+          "api_version",
+          "server_version"
+        ],
+        "properties": {
+          "api_version": {
+            "type": "string",
+            "description": "Version of the API."
+          },
+          "server_version": {
+            "type": "string",
+            "description": "Version of the server binary."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Problem": {
+        "type": "object",
+        "description": "An error response in the RFC 9457 `application/problem+json` format.",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "code"
+        ],
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Stable machine-readable Otti error code."
+          },
+          "detail": {
+            "type": "string",
+            "description": "Explanation specific to this occurrence."
+          },
+          "status": {
+            "type": "integer",
+            "format": "int32",
+            "description": "HTTP status code of the response.",
+            "minimum": 0
+          },
+          "title": {
+            "type": "string",
+            "description": "Short human-readable summary of the problem type."
+          },
+          "type": {
+            "type": "string",
+            "description": "URI reference identifying the problem type."
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  }
+}

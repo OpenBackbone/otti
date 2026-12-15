@@ -23,9 +23,21 @@ unused_dependencies = "deny"
 
 # Versions shared by the crates. Features are set where a crate uses them.
 [workspace.dependencies]
+# axum 0.8 is pinned because 0.9 is breaking (#98). Default features off: `http1`
+# serves HTTP/1.1, `json` provides response bodies and `tokio` provides
+# `axum::serve`; forms, query parsing, tracing and tower-log stay off.
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio"] }
 base16ct = { version = "1", features = ["alloc"] }
+# Default features off: `derive` generates the parser and `std`, `help`, `usage`
+# and `error-context` give the CLI its standard errors; colour and suggestions
+# are not needed.
+clap = { version = "4", default-features = false, features = ["derive", "std", "help", "usage", "error-context"] }
+# OS-standard config and state directories on every target; no features.
+etcetera = "0.11"
 hmac = "0.13"
 hostname-validator = "1.1"
+# Test-only body collector for in-process router responses; no features.
+http-body-util = "0.1"
 macaddr = { version = "1.0.1", default-features = false }
 # Pinned: rusqlite_migration 2.9 and serde_rusqlite 0.45 require rusqlite ^0.43.
 rusqlite = { version = "=0.43", default-features = false, features = ["bundled", "serde_json"] }
@@ -40,10 +52,18 @@ sha2 = "0.11"
 tempfile = "3.27"
 thiserror = "2"
 time = { version = "0.3.55", default-features = false, features = ["std", "serde", "formatting", "parsing"] }
+# Server runtime: multi-threaded scheduler, `#[tokio::main]`, the TCP listener
+# and SIGTERM/ctrl-c handling; no time, fs or sync features yet.
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal"] }
+# Default features off: only `util` is needed for `ServiceExt::oneshot` in tests.
+tower = { version = "0.5", default-features = false, features = ["util"] }
 utoipa = { version = "6", features = ["time", "uuid"] }
+# Collects axum handlers into an OpenAPI document; no optional features.
+utoipa-axum = "0.3"
 uuid = { version = "1.29", features = ["serde", "v4"] }
-# Fixture YAML and snapshots, dev-dependencies only. Pinned per #100 decision
-# log: serde_yaml_ng depends on unmaintained unsafe-libyaml.
+# YAML for the server config and for fixture/snapshot tests. Pinned per #100
+# decision log: serde_yaml_ng depends on unmaintained unsafe-libyaml. Default
+# features off: config parsing only deserializes.
 serde-saphyr = { version = "=3.1.0", default-features = false, features = ["deserialize"] }
 insta = { version = "1.49", default-features = false, features = ["json", "glob"] }
 # Property test for impact traversal (#100 step 11); default features include

@@ -132,3 +132,15 @@ pub const TEST_SMBIOS_UUID_REJECTED_INPUTS: [&str; 9] = [
 #[cfg(test)]
 pub const TEST_SMBIOS_UUID_VARIANTS: [&str; 2] =
     [TEST_SMBIOS_UUID_CANONICAL, TEST_SMBIOS_UUID_SWAPPED];
+
+/// Version of the /v1 API reported by `GET /v1/meta`.
+pub const API_VERSION: &str = "v1";
+
+/// Media type of RFC 9457 problem responses.
+pub const PROBLEM_CONTENT_TYPE: &str = "application/problem+json";
+/// Default `type` URI of an RFC 9457 problem.
+pub const PROBLEM_TYPE_DEFAULT: &str = "about:blank";
+/// Stable `code` of the `404 not_found` problem.
+pub const PROBLEM_CODE_NOT_FOUND: &str = "not_found";
+/// Stable `code` of the `500 internal_error` problem.
+pub const PROBLEM_CODE_INTERNAL: &str = "internal_error";
