@@ -1,0 +1,54 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/identity_merged_vm_survives_lost_host.yaml
+---
+{
+  "revision": "1eb81a8c5b63d3de8bcc07f5acd08cf5489ebed763131b584d6a442751fd689b",
+  "nodes": [
+    {
+      "id": "host-a",
+      "public_id": "host-a",
+      "aliases": [],
+      "kind": "machine",
+      "state": "lost",
+      "reporter": "host-a",
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1",
+      "public_id": "vm-a1",
+      "aliases": [
+        "host-a/default/vm-a1"
+      ],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": "vm-a1",
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1#container:app/web",
+      "public_id": "vm-a1/app/web",
+      "aliases": [],
+      "kind": "container",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "host-a",
+      "to": "vm-a1",
+      "kind": "hosts",
+      "note": null
+    },
+    {
+      "from": "vm-a1",
+      "to": "vm-a1#container:app/web",
+      "kind": "hosts",
+      "note": null
+    }
+  ],
+  "violations": []
+}

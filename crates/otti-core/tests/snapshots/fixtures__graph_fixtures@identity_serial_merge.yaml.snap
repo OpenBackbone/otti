@@ -1,0 +1,39 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/identity_serial_merge.yaml
+---
+{
+  "revision": "900e5eecf7dfa0c0027b03510a82cdb97f0f8976adda252d6f979e7dd4aa0c00",
+  "nodes": [
+    {
+      "id": "edge-1",
+      "public_id": "edge-1",
+      "aliases": [
+        "host-a/default/edge-1"
+      ],
+      "kind": "device",
+      "state": "alive",
+      "reporter": "edge-1",
+      "metadata": {}
+    },
+    {
+      "id": "host-a",
+      "public_id": "host-a",
+      "aliases": [],
+      "kind": "machine",
+      "state": "alive",
+      "reporter": "host-a",
+      "metadata": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "host-a",
+      "to": "edge-1",
+      "kind": "hosts",
+      "note": null
+    }
+  ],
+  "violations": []
+}

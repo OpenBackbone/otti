@@ -1,0 +1,73 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/identity_conflict_two_host_children.yaml
+---
+{
+  "revision": "da23fe9f3c310e8f5fb6c88347ca7c83a62bcd7d561a521ea3985009a7622cf9",
+  "nodes": [
+    {
+      "id": "host-a",
+      "public_id": "host-a",
+      "aliases": [],
+      "kind": "machine",
+      "state": "alive",
+      "reporter": "host-a",
+      "metadata": {}
+    },
+    {
+      "id": "host-a#vm:vm-a1",
+      "public_id": "host-a/default/vm-a1",
+      "aliases": [],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    },
+    {
+      "id": "host-a#vm:vm-a2",
+      "public_id": "host-a/default/vm-a2",
+      "aliases": [],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1",
+      "public_id": "vm-a1",
+      "aliases": [],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": "vm-a1",
+      "metadata": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "host-a",
+      "to": "host-a#vm:vm-a1",
+      "kind": "hosts",
+      "note": null
+    },
+    {
+      "from": "host-a",
+      "to": "host-a#vm:vm-a2",
+      "kind": "hosts",
+      "note": null
+    }
+  ],
+  "violations": [
+    {
+      "rule": "identity.conflict",
+      "severity": "error",
+      "node": null,
+      "key": null,
+      "value": null,
+      "candidates": [
+        "host-a#vm:vm-a1",
+        "host-a#vm:vm-a2"
+      ]
+    }
+  ]
+}

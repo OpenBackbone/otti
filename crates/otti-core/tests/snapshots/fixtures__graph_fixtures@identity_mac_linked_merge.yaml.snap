@@ -1,0 +1,39 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/identity_mac_linked_merge.yaml
+---
+{
+  "revision": "5bffe51cd40d011dc5cf3bf7c82bffc646acf53454afff446a19d1090a920df4",
+  "nodes": [
+    {
+      "id": "host-a",
+      "public_id": "host-a",
+      "aliases": [],
+      "kind": "machine",
+      "state": "alive",
+      "reporter": "host-a",
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1",
+      "public_id": "vm-a1",
+      "aliases": [
+        "host-a/default/vm-a1"
+      ],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": "vm-a1",
+      "metadata": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "host-a",
+      "to": "vm-a1",
+      "kind": "hosts",
+      "note": null
+    }
+  ],
+  "violations": []
+}

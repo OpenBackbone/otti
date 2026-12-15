@@ -1,0 +1,39 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/identity_qemu_same_order_merge.yaml
+---
+{
+  "revision": "837ed33bf1bf80daea4d271f95bd999e7830d3ddb52cbf0250851290d2e377b4",
+  "nodes": [
+    {
+      "id": "host-a",
+      "public_id": "host-a",
+      "aliases": [],
+      "kind": "machine",
+      "state": "alive",
+      "reporter": "host-a",
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1",
+      "public_id": "vm-a1",
+      "aliases": [
+        "host-a/default/vm-a1"
+      ],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": "vm-a1",
+      "metadata": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "host-a",
+      "to": "vm-a1",
+      "kind": "hosts",
+      "note": null
+    }
+  ],
+  "violations": []
+}
