@@ -1,0 +1,11 @@
+{
+  "key": "router-1",
+  "kind": "router",
+  "name": "router-1",
+  "group": null,
+  "liveness": {"running": true, "replicas": 1, "running_replicas": 1},
+  "identity_keys": [{"serial": "SYNTHETIC-0001"}],
+  "starts_after": [],
+  "labels": {},
+  "metadata": {"snmp.uptime_seconds": 86400}
+}

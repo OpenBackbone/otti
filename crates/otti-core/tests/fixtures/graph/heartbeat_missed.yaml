@@ -11,23 +11,45 @@ reports:
       sequence: 1
       sent_at: 2026-12-14T10:00:00Z
       ttl_seconds: null
+      identity_weak: false
       subject:
-        name: host-a
+        key: host-a
         kind: machine
-        identity_weak: false
-        system_uuid: null
-        mac_addresses: []
+        name: host-a
+        group: null
+        liveness:
+          running: true
+          replicas: 1
+          running_replicas: 1
+        identity_keys: []
+        starts_after: []
         labels: {}
-        services:
-          - name: sshd
-            labels: {}
+        metadata: {}
       children:
-        - vm:
-            local_id: vm-a1
-            name: vm-a1
+        - key: vm:vm-a1
+          kind: vm
+          name: vm-a1
+          group: null
+          liveness:
             running: true
-            system_uuid: null
-            mac_addresses: []
+            replicas: 1
+            running_replicas: 1
+          identity_keys: []
+          starts_after: []
+          labels: {}
+          metadata: {}
+        - key: service:sshd
+          kind: service
+          name: sshd
+          group: null
+          liveness:
+            running: true
+            replicas: 1
+            running_replicas: 1
+          identity_keys: []
+          starts_after: []
+          labels: {}
+          metadata: {}
 leases:
   - reporter: host-a
     instance_id: 00000000-0000-4000-8000-000000000001

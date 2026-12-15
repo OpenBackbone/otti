@@ -1,12 +1,11 @@
 //! What reporters send: snapshots, heartbeats and goodbyes.
 
-use std::collections::BTreeMap;
-
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 use uuid::Uuid;
 
 use crate::Timestamp;
+use crate::node::ReportedNode;
 
 /// Who sent a report: the node identity bound to the caller's token, never
 /// read from the payload.
@@ -27,94 +26,15 @@ pub struct Report {
     pub sequence: u64,
     /// The reporter's clock, used only for the clock-skew warning.
     pub sent_at: Timestamp,
-    /// Set by proxy reporters only; agents use heartbeats.
+    /// Set by proxy reporters only; its presence marks the report as a proxy.
     pub ttl_seconds: Option<u32>,
-    /// The reporter's own node.
-    pub subject: Subject,
-    /// Nodes the reporter hosts directly. They have no children of their own.
-    pub children: Vec<Child>,
-}
-
-/// The reporter's own node.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Subject {
-    /// From the agent config; becomes the public ID.
-    pub name: String,
-    /// What the reporter runs on.
-    pub kind: SubjectKind,
-    /// The identity is a random persisted ID, not derived from a machine ID.
+    /// The reporter's identity is a random persisted ID, not derived from a
+    /// machine ID.
     pub identity_weak: bool,
-    /// Raw SMBIOS `product_uuid` as read in the guest; VMs only.
-    pub system_uuid: Option<String>,
-    /// NIC MAC addresses, used only to propose a VM ↔ host match.
-    pub mac_addresses: Vec<String>,
-    /// `io.otti.*` labels on the node itself.
-    pub labels: BTreeMap<String, String>,
-    /// Native services declared in the agent config.
-    pub services: Vec<NativeService>,
-}
-
-/// Kind of a reporter's own node.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum SubjectKind {
-    /// A physical machine.
-    Machine,
-    /// A virtual machine running its own agent.
-    Vm,
-    /// An agentless device reported by a proxy.
-    Device,
-}
-
-/// A service that runs outside containers, declared in the agent config.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
-#[serde(deny_unknown_fields)]
-pub struct NativeService {
-    /// Unique on its host. Public ID: `<host>/<name>`.
-    pub name: String,
-    /// `io.otti.*` labels of the service.
-    pub labels: BTreeMap<String, String>,
-}
-
-/// A node the reporter hosts directly.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum Child {
-    /// A VM as the hypervisor sees it.
-    Vm(VmChild),
-    /// One Compose service (all its replicas).
-    Container(ContainerChild),
-}
-
-/// A VM as its host's hypervisor reports it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
-#[serde(deny_unknown_fields)]
-pub struct VmChild {
-    /// The hypervisor's ID for the VM, unique on this host.
-    pub local_id: String,
-    /// Display name in the hypervisor.
-    pub name: String,
-    /// Whether the hypervisor reports it running.
-    pub running: bool,
-    /// SMBIOS UUID from the hypervisor config (`uuid.bios`, `smbios1`, `<uuid>`).
-    pub system_uuid: Option<String>,
-    /// MAC addresses of the VM's NICs.
-    pub mac_addresses: Vec<String>,
-}
-
-/// One Compose service as the Docker engine reports it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
-#[serde(deny_unknown_fields)]
-pub struct ContainerChild {
-    /// All container labels, including `com.docker.compose.*` and `io.otti.*`.
-    pub labels: BTreeMap<String, String>,
-    /// Whether any replica runs.
-    pub running: bool,
-    /// Number of replicas.
-    pub replicas: u32,
-    /// Number of running replicas.
-    pub running_replicas: u32,
+    /// The reporter's own node.
+    pub subject: ReportedNode,
+    /// Nodes the reporter hosts directly. They have no children of their own.
+    pub children: Vec<ReportedNode>,
 }
 
 /// Renews the reporter's lease.

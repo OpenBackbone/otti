@@ -12,15 +12,14 @@ pub mod constant;
 mod graph;
 mod hash;
 mod mac;
+mod node;
 mod report;
 mod timestamp;
 
 pub use constant::REPORT_FORMAT;
-pub use graph::{Edge, EdgeKind, Graph, Node, NodeId, NodeKind, NodeState, Severity, Violation};
+pub use graph::{Edge, EdgeKind, Graph, Node, NodeId, NodeState, Severity, Violation};
 pub use hash::{IdentityError, compute_snapshot_hash, derive_node_identity};
 pub use mac::normalize_mac_address;
-pub use report::{
-    Child, ContainerChild, Heartbeat, HeartbeatReply, Leaving, NativeService, Report, ReporterId,
-    Subject, SubjectKind, VmChild,
-};
+pub use node::{CollectError, Collector, IdentityKey, Liveness, ObservedNode, ReportedNode};
+pub use report::{Heartbeat, HeartbeatReply, Leaving, Report, ReporterId};
 pub use timestamp::Timestamp;

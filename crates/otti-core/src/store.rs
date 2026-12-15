@@ -88,9 +88,9 @@ pub enum LeaseFlag {
 pub struct IdentityLink {
     /// The VM's reporter.
     pub vm_reporter: ReporterId,
-    /// The host reporter whose `Child::Vm` is matched.
+    /// The reporter that hosts the VM.
     pub host_reporter: ReporterId,
-    /// `VmChild::local_id` on that host.
+    /// Key of the matched VM in that host's report.
     pub local_id: String,
     /// Server time of the identity decision.
     pub decided_at: Timestamp,
@@ -132,6 +132,15 @@ pub enum StoreError {
         reporter: ReporterId,
         /// The instance that did not match.
         instance_id: Uuid,
+    },
+    /// `put_report` received a node whose metadata is larger than the
+    /// configured limit.
+    #[error("metadata of node {key:?} exceeds {max_bytes} bytes")]
+    MetadataTooLarge {
+        /// Key of the node whose metadata is too large, as its reporter sent it.
+        key: String,
+        /// Largest metadata the config allows, in bytes.
+        max_bytes: u32,
     },
 }
 
@@ -346,7 +355,8 @@ impl Store {
     }
 
     /// Stores a full snapshot for `reporter`, replacing its previous report;
-    /// does not touch the lease.
+    /// does not touch the lease. Rejects metadata above
+    /// `Config::max_metadata_bytes` with [`StoreError::MetadataTooLarge`].
     pub fn put_report(
         &self,
         reporter: &ReporterId,

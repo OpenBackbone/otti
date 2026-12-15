@@ -65,9 +65,6 @@ pub const T_LATER_SECONDS: i64 = 1_100;
 /// Heartbeat from a superseded instance just after the TTL expires.
 pub const T_AFTER_TTL_SECONDS: i64 = T0_SECONDS + DEFAULT_HEARTBEAT_TTL_SECONDS as i64 + 1;
 
-/// Number of lowercase hex characters in a SHA-256 revision hash.
-pub const SHA256_HEX_LENGTH: usize = 64;
-
 /// Key inserted into the `meta` table.
 pub const META_KEY: &str = "schema";
 /// Value inserted for `META_KEY`.
