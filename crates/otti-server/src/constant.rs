@@ -92,8 +92,9 @@ pub const PROBLEM_TITLE_UNSUPPORTED_REPORT_FORMAT: &str = "Unsupported report fo
 /// Detail of the `400 unsupported_report_format` problem.
 pub const PROBLEM_DETAIL_UNSUPPORTED_REPORT_FORMAT: &str =
     "the report format is not supported by this server";
-/// Detail of the `413 payload_too_large` problem when node metadata exceeds
-/// `Config::max_metadata_bytes`.
+/// Title of the `413 metadata_too_large` problem.
+pub const PROBLEM_TITLE_METADATA_TOO_LARGE: &str = "Metadata too large";
+/// Detail of the `413 metadata_too_large` problem.
 pub const PROBLEM_DETAIL_METADATA_TOO_LARGE: &str =
     "node metadata exceeds the configured max_metadata_bytes limit";
 

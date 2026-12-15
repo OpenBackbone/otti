@@ -11,8 +11,9 @@ use common::{
     read_response, send_api_request, serialize_request,
 };
 use otti_api::constant::{
-    PROBLEM_CODE_FORBIDDEN, PROBLEM_CODE_INVALID_REQUEST, PROBLEM_CODE_PAYLOAD_TOO_LARGE,
-    PROBLEM_CODE_UNAUTHORIZED, PROBLEM_CODE_UNSUPPORTED_REPORT_FORMAT,
+    PROBLEM_CODE_FORBIDDEN, PROBLEM_CODE_INVALID_REQUEST, PROBLEM_CODE_METADATA_TOO_LARGE,
+    PROBLEM_CODE_PAYLOAD_TOO_LARGE, PROBLEM_CODE_UNAUTHORIZED,
+    PROBLEM_CODE_UNSUPPORTED_REPORT_FORMAT,
 };
 use otti_api::{
     Graph, Heartbeat, HeartbeatReply, Leaving, NodeState, Report, ReporterId, TokenScope,
@@ -241,7 +242,7 @@ async fn report_with_metadata_over_configured_limit_is_rejected() {
     .await;
     let (status, problem) = read_problem_response(response).await;
     assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
-    assert_eq!(problem.code, PROBLEM_CODE_PAYLOAD_TOO_LARGE);
+    assert_eq!(problem.code, PROBLEM_CODE_METADATA_TOO_LARGE);
 }
 
 #[tokio::test]

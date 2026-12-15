@@ -167,6 +167,8 @@ pub const PROBLEM_CODE_FORBIDDEN: &str = "forbidden";
 pub const PROBLEM_CODE_INVALID_REQUEST: &str = "invalid_request";
 /// Stable `code` of the `400 unsupported_report_format` problem.
 pub const PROBLEM_CODE_UNSUPPORTED_REPORT_FORMAT: &str = "unsupported_report_format";
+/// Stable `code` of the `413 metadata_too_large` problem.
+pub const PROBLEM_CODE_METADATA_TOO_LARGE: &str = "metadata_too_large";
 /// Stable `code` of the `401 join_token_invalid` problem.
 pub const PROBLEM_CODE_JOIN_TOKEN_INVALID: &str = "join_token_invalid";
 /// Stable `code` of the `500 internal_error` problem.
