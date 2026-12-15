@@ -1,0 +1,30 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/identity_weak.yaml
+---
+{
+  "revision": "92cca42103c504f1393e1fbb93888776d88ea25208197afa29a94e15aa5cb348",
+  "nodes": [
+    {
+      "id": "host-a",
+      "public_id": "host-a",
+      "aliases": [],
+      "kind": "machine",
+      "state": "alive",
+      "reporter": "host-a",
+      "metadata": {}
+    }
+  ],
+  "edges": [],
+  "violations": [
+    {
+      "rule": "identity.weak",
+      "severity": "warning",
+      "node": "host-a",
+      "key": null,
+      "value": null,
+      "candidates": []
+    }
+  ]
+}

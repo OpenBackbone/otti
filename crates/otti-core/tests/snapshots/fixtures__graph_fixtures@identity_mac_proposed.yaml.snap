@@ -1,0 +1,57 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/identity_mac_proposed.yaml
+---
+{
+  "revision": "54c1e91ca5f40b4858c0a63bcc7a075a7ef52ac5c771eeb102a07084f84ac62f",
+  "nodes": [
+    {
+      "id": "host-a",
+      "public_id": "host-a",
+      "aliases": [],
+      "kind": "machine",
+      "state": "alive",
+      "reporter": "host-a",
+      "metadata": {}
+    },
+    {
+      "id": "host-a#vm:vm-a1",
+      "public_id": "host-a/default/vm-a1",
+      "aliases": [],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1",
+      "public_id": "vm-a1",
+      "aliases": [],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": "vm-a1",
+      "metadata": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "host-a",
+      "to": "host-a#vm:vm-a1",
+      "kind": "hosts",
+      "note": null
+    }
+  ],
+  "violations": [
+    {
+      "rule": "identity.proposed",
+      "severity": "warning",
+      "node": "vm-a1",
+      "key": null,
+      "value": null,
+      "candidates": [
+        "host-a#vm:vm-a1"
+      ]
+    }
+  ]
+}

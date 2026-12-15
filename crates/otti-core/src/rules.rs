@@ -23,10 +23,10 @@ pub enum RuleId {
     /// configured skew.
     #[serde(rename = "clock.skew")]
     ClockSkew,
-    /// A VM UUID matches more than one host child or VM reporter.
+    /// A strong identity key matches more than one node on either side.
     #[serde(rename = "identity.conflict")]
     IdentityConflict,
-    /// No UUID on either side, but a unique MAC-set match proposes a merge.
+    /// No strong key on either side, but a unique MAC match proposes a merge.
     #[serde(rename = "identity.proposed")]
     IdentityProposed,
     /// The reporter's identity is a random persisted ID, not derived from a

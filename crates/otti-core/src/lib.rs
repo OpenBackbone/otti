@@ -6,6 +6,7 @@ pub mod config;
 pub mod constant;
 pub mod graph;
 pub mod identifiers;
+pub mod identity;
 pub mod model;
 pub mod revision;
 pub mod rules;

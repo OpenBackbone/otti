@@ -12,7 +12,7 @@ optional):
 | `server_boot` | Server start time for the boot grace period (RFC 3339). |
 | `reports` | Latest stored snapshots, each a full `otti_core::store::StoredReport`: `{ reporter, received_at, hash, report }`. `report` is the wire `otti_api::Report`; `hash` is the stored `compute_snapshot_hash`. |
 | `leases` | A list of full `otti_core::store::Lease` values: `{ reporter, instance_id, last_seen_at, last_sent_at, state_flag }` (`state_flag`: `none`, `leaving`, `conflict`), or the literal `failed` for a failed lease read. Omitted means an empty list. |
-| `links` | Full `otti_core::store::IdentityLink` values: `{ vm_reporter, host_reporter, local_id, decided_at }`. |
+| `links` | Full `otti_core::store::IdentityLink` values: `{ vm_reporter, host_reporter, local_id, decided_at }`; `local_id` is the matched child key in that host's report. |
 | `config` | Partial `otti_core::config::Config`; omitted fields use their defaults. |
 
 Every field of a report, lease and link is spelled out; there are no
