@@ -1,15 +1,12 @@
 //! Server-side configuration: liveness timers and rule severities.
-//!
-//! Durations are whole seconds on the wire and in the config file (#98
-//! decision: integer-second durations, no duration crate). All defaults live
-//! in [`Config::default`] and can be overridden field by field.
 
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
 
 use crate::constant::{
-    DEFAULT_BOOT_GRACE_S, DEFAULT_CLOCK_SKEW_S, DEFAULT_HEARTBEAT_TTL_S, DEFAULT_PROXY_TTL_S,
+    DEFAULT_BOOT_GRACE_SECONDS, DEFAULT_CLOCK_SKEW_SECONDS, DEFAULT_HEARTBEAT_TTL_SECONDS,
+    DEFAULT_PROXY_TTL_SECONDS,
 };
 use crate::rules::RuleId;
 
@@ -18,39 +15,37 @@ use crate::rules::RuleId;
 #[serde(default, deny_unknown_fields)]
 pub struct Config {
     /// Lease time-to-live for agent heartbeats, in seconds. Default 45.
-    pub heartbeat_ttl_s: u32,
-    /// After server startup, no agent lease can expire for this many seconds.
-    /// Default 90.
-    pub boot_grace_s: u32,
-    /// TTL used for a proxy report that does not set `ttl_s`. Default 24 h.
-    pub proxy_ttl_default_s: u32,
-    /// Maximum allowed `|sent_at - now|` of a heartbeat before `clock.skew`
-    /// is emitted, in seconds. Default 30.
-    pub clock_skew_s: u32,
-    /// Per-rule severity overrides. A rule absent from the map uses
-    /// [`RuleId::default_level`].
+    pub heartbeat_ttl_seconds: u32,
+    /// Seconds after server startup before an agent lease can expire. Default 90.
+    pub boot_grace_seconds: u32,
+    /// TTL for a proxy report that does not set `ttl_seconds`, in seconds.
+    /// Default 24 hours.
+    pub proxy_ttl_default_seconds: u32,
+    /// Maximum allowed clock difference of a heartbeat before `clock.skew` is
+    /// emitted, in seconds. Default 30.
+    pub clock_skew_seconds: u32,
+    /// Per-rule severity overrides; absent rules use the default level.
     pub severities: BTreeMap<RuleId, Level>,
 }
 
 impl Default for Config {
     fn default() -> Self {
         Self {
-            heartbeat_ttl_s: DEFAULT_HEARTBEAT_TTL_S,
-            boot_grace_s: DEFAULT_BOOT_GRACE_S,
-            proxy_ttl_default_s: DEFAULT_PROXY_TTL_S,
-            clock_skew_s: DEFAULT_CLOCK_SKEW_S,
+            heartbeat_ttl_seconds: DEFAULT_HEARTBEAT_TTL_SECONDS,
+            boot_grace_seconds: DEFAULT_BOOT_GRACE_SECONDS,
+            proxy_ttl_default_seconds: DEFAULT_PROXY_TTL_SECONDS,
+            clock_skew_seconds: DEFAULT_CLOCK_SKEW_SECONDS,
             severities: BTreeMap::new(),
         }
     }
 }
 
 impl Config {
-    /// Effective severity of `rule`: the configured value, or
-    /// [`RuleId::default_level`] when the rule is not listed.
-    pub fn level(&self, rule: RuleId) -> Level {
+    /// Effective severity of `rule`: the configured value or its default.
+    pub fn get_level(&self, rule: RuleId) -> Level {
         match self.severities.get(&rule) {
             Some(level) => *level,
-            None => rule.default_level(),
+            None => rule.get_default_level(),
         }
     }
 }
@@ -69,7 +64,7 @@ pub enum Level {
 
 impl Level {
     /// The wire severity, or `None` when the rule is switched off.
-    pub fn severity(self) -> Option<otti_api::Severity> {
+    pub fn convert_to_severity(self) -> Option<otti_api::Severity> {
         match self {
             Level::Error => Some(otti_api::Severity::Error),
             Level::Warning => Some(otti_api::Severity::Warning),

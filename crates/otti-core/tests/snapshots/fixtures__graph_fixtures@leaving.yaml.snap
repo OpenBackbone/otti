@@ -4,7 +4,7 @@ expression: graph
 input_file: crates/otti-core/tests/fixtures/graph/leaving.yaml
 ---
 {
-  "revision": "d493cfd7eb71fb135985645a933c3ea06af60b94b8b99e1e17c86a7fa2a702b5",
+  "revision": "687f5b4856a8a14db3881b16cbd7140304cb89a00fb893c3e4d247300d9cfa09",
   "nodes": [
     {
       "id": "host-a",
@@ -15,7 +15,7 @@ input_file: crates/otti-core/tests/fixtures/graph/leaving.yaml
       "reporter": "host-a"
     },
     {
-      "id": "host-a#svc:sshd",
+      "id": "host-a#service:sshd",
       "public_id": "host-a/sshd",
       "aliases": [],
       "kind": "service",
@@ -34,7 +34,7 @@ input_file: crates/otti-core/tests/fixtures/graph/leaving.yaml
   "edges": [
     {
       "from": "host-a",
-      "to": "host-a#svc:sshd",
+      "to": "host-a#service:sshd",
       "kind": "hosts",
       "note": null
     },

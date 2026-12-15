@@ -6,7 +6,7 @@
 -- in Rust against the caller-supplied `now`, never with SQLite's clock.
 
 -- One row per reporter that has ever sent a report. `reporter` is the stable
--- node identity; `identity_hash` is the node_identity() hash behind it. In M1
+-- node identity; `identity_hash` is the derive_node_identity() hash behind it. In M1
 -- the caller stamps the reporter and there is no separate hash input, so
 -- identity_hash mirrors reporter; M2 tokens bind a reporter to its identity.
 CREATE TABLE reporters (
@@ -16,7 +16,7 @@ CREATE TABLE reporters (
 );
 
 -- Latest full report per reporter. `body` is the serialized otti_api::Report
--- (JSON TEXT); `hash` is otti_api::snapshot_hash of that report.
+-- (JSON TEXT); `hash` is otti_api::compute_snapshot_hash of that report.
 CREATE TABLE reports (
     reporter TEXT PRIMARY KEY NOT NULL REFERENCES reporters (reporter) ON DELETE CASCADE,
     body TEXT NOT NULL,

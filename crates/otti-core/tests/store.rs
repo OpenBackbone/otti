@@ -5,79 +5,80 @@ mod common;
 use std::path::PathBuf;
 
 use common::constant::*;
-use otti_api::{Heartbeat, REPORT_FORMAT, Report, ReporterId, Timestamp, snapshot_hash};
-use otti_core::constant::{DEFAULT_HEARTBEAT_TTL_S, SCHEMA_VERSION, SQLITE_FILE_SUFFIXES, TABLES};
+use otti_api::{Heartbeat, REPORT_FORMAT, Report, ReporterId, Timestamp, compute_snapshot_hash};
+use otti_core::constant::{
+    DEFAULT_HEARTBEAT_TTL_SECONDS, SCHEMA_VERSION, SQLITE_FILE_SUFFIXES, TABLES,
+};
 use otti_core::store::{IdentityLink, Lease, LeaseFlag, Store, StoreError, StoredReport};
 use tempfile::TempDir;
 use time::Duration;
 use uuid::Uuid;
 
-fn temp_db() -> (TempDir, PathBuf) {
-    let dir = tempfile::tempdir().expect("create temp dir");
-    let path = dir.path().join(DB_FILE_NAME);
-    (dir, path)
+fn create_temp_database() -> (TempDir, PathBuf) {
+    let directory = tempfile::tempdir().expect("create temp dir");
+    let path = directory.path().join(DB_FILE_NAME);
+    (directory, path)
 }
 
-fn ts(secs: i64) -> Timestamp {
-    Timestamp(time::OffsetDateTime::UNIX_EPOCH + Duration::seconds(secs))
+fn build_timestamp(seconds: i64) -> Timestamp {
+    Timestamp(time::OffsetDateTime::UNIX_EPOCH + Duration::seconds(seconds))
 }
 
-fn reporter(name: &str) -> ReporterId {
+fn build_reporter_id(name: &str) -> ReporterId {
     ReporterId(name.to_owned())
 }
 
-fn report(instance_id: Uuid, name: &str) -> Report {
+fn build_report(instance_id: Uuid, name: &str) -> Report {
     let mut report: Report = serde_json::from_str(REPORT_JSON).expect("valid report fixture");
     report.instance_id = instance_id;
     report.subject.name = name.to_owned();
     report
 }
 
-fn heartbeat(instance_id: Uuid, hash: &str, sent_at: Timestamp) -> Heartbeat {
+fn build_heartbeat(instance_id: Uuid, hash: &str, sent_at: Timestamp) -> Heartbeat {
     Heartbeat {
         instance_id,
-        seq: HEARTBEAT_SEQ,
+        sequence: HEARTBEAT_SEQUENCE,
         snapshot_hash: hash.to_owned(),
         sent_at,
     }
 }
 
-fn ttl() -> Duration {
-    Duration::seconds(DEFAULT_HEARTBEAT_TTL_S.into())
+fn heartbeat_ttl() -> Duration {
+    Duration::seconds(DEFAULT_HEARTBEAT_TTL_SECONDS.into())
 }
 
 #[test]
 fn migrates_from_empty_to_user_version_1() {
-    let (_dir, db) = temp_db();
-    let store = Store::open(&db).unwrap();
+    let (_directory, database) = create_temp_database();
+    let store = Store::open(&database).unwrap();
     drop(store);
 
-    let conn = rusqlite::Connection::open(&db).unwrap();
-    let version: i32 = conn
+    let connection = rusqlite::Connection::open(&database).unwrap();
+    let version: i32 = connection
         .query_row(PRAGMA_USER_VERSION_SQL, [], |row| row.get(0))
         .unwrap();
     assert_eq!(version, SCHEMA_VERSION);
     for table in TABLES {
-        let count: i32 = conn
+        let count: i32 = connection
             .query_row(TABLE_EXISTS_SQL, [table], |row| row.get(0))
             .unwrap();
         assert_eq!(count, 1, "missing table {table}");
     }
-    drop(conn);
+    drop(connection);
 
-    // Reopening an up-to-date database is a no-op.
-    Store::open(&db).unwrap();
+    Store::open(&database).unwrap();
     Store::open_in_memory().unwrap();
 }
 
 #[test]
 fn reports_and_reporters_round_trip() {
-    let (_dir, db) = temp_db();
-    let store = Store::open(&db).unwrap();
-    let host = reporter(HOST_A);
+    let (_directory, database) = create_temp_database();
+    let store = Store::open(&database).unwrap();
+    let host = build_reporter_id(HOST_A);
     let instance = Uuid::new_v4();
-    let first = report(instance, HOST_A);
-    let now = ts(T0_S);
+    let first = build_report(instance, HOST_A);
+    let now = build_timestamp(T0_SECONDS);
 
     store.put_report(&host, &first, now).unwrap();
 
@@ -87,23 +88,22 @@ fn reports_and_reporters_round_trip() {
         vec![StoredReport {
             reporter: host.clone(),
             report: first.clone(),
-            hash: snapshot_hash(&first),
+            hash: compute_snapshot_hash(&first),
             received_at: now,
         }]
     );
 
-    // Replacing the report keeps one row per reporter and updates the name.
-    let mut second = report(instance, HOST_RENAMED);
+    let mut second = build_report(instance, HOST_RENAMED);
     second.children.clear();
-    let later = ts(T_LATER_S);
+    let later = build_timestamp(T_LATER_SECONDS);
     store.put_report(&host, &second, later).unwrap();
     let inputs = store.load().unwrap();
     assert_eq!(inputs.reports.len(), 1);
     assert_eq!(inputs.reports[0].report, second);
     assert_eq!(inputs.reports[0].received_at, later);
 
-    let conn = rusqlite::Connection::open(&db).unwrap();
-    let (identity_hash, name): (String, String) = conn
+    let connection = rusqlite::Connection::open(&database).unwrap();
+    let (identity_hash, name): (String, String) = connection
         .query_row(SELECT_REPORTER_SQL, [HOST_A], |row| {
             Ok((row.get(0)?, row.get(1)?))
         })
@@ -115,13 +115,17 @@ fn reports_and_reporters_round_trip() {
 #[test]
 fn put_report_rejects_unknown_format() {
     let store = Store::open_in_memory().unwrap();
-    let mut bad = report(Uuid::new_v4(), HOST_A);
-    bad.format = UNSUPPORTED_FORMAT;
-    let err = store
-        .put_report(&reporter(HOST_A), &bad, ts(T0_S))
+    let mut invalid_report = build_report(Uuid::new_v4(), HOST_A);
+    invalid_report.format = UNSUPPORTED_FORMAT;
+    let error = store
+        .put_report(
+            &build_reporter_id(HOST_A),
+            &invalid_report,
+            build_timestamp(T0_SECONDS),
+        )
         .unwrap_err();
     assert!(matches!(
-        err,
+        error,
         StoreError::UnsupportedFormat {
             got: UNSUPPORTED_FORMAT,
             expected: REPORT_FORMAT
@@ -132,41 +136,49 @@ fn put_report_rejects_unknown_format() {
 #[test]
 fn heartbeat_wants_snapshot_when_missing_or_hash_differs() {
     let store = Store::open_in_memory().unwrap();
-    let host = reporter(HOST_A);
+    let host = build_reporter_id(HOST_A);
     let instance = Uuid::new_v4();
 
     let reply = store
-        .heartbeat(
+        .record_heartbeat(
             &host,
-            &heartbeat(instance, HASH_A, ts(T_SKEW_S)),
-            ts(T0_S),
-            ttl(),
+            &build_heartbeat(instance, HASH_A, build_timestamp(T_SKEW_SECONDS)),
+            build_timestamp(T0_SECONDS),
+            heartbeat_ttl(),
         )
         .unwrap();
     assert!(reply.want_snapshot, "no report stored");
 
-    let snapshot = report(instance, HOST_A);
-    let hash = snapshot_hash(&snapshot);
+    let snapshot = build_report(instance, HOST_A);
+    let hash = compute_snapshot_hash(&snapshot);
     store
-        .put_report(&host, &snapshot, ts(T_ONE_S_LATER_S))
+        .put_report(
+            &host,
+            &snapshot,
+            build_timestamp(T_ONE_SECOND_LATER_SECONDS),
+        )
         .unwrap();
 
     let reply = store
-        .heartbeat(
+        .record_heartbeat(
             &host,
-            &heartbeat(instance, &hash, ts(T_HEARTBEAT_LATER_S)),
-            ts(T_HEARTBEAT_LATER_S),
-            ttl(),
+            &build_heartbeat(instance, &hash, build_timestamp(T_HEARTBEAT_LATER_SECONDS)),
+            build_timestamp(T_HEARTBEAT_LATER_SECONDS),
+            heartbeat_ttl(),
         )
         .unwrap();
     assert!(!reply.want_snapshot, "matching hash");
 
     let reply = store
-        .heartbeat(
+        .record_heartbeat(
             &host,
-            &heartbeat(instance, HASH_OTHER, ts(T_HASH_OTHER_SENT_S)),
-            ts(T_HASH_OTHER_NOW_S),
-            ttl(),
+            &build_heartbeat(
+                instance,
+                HASH_OTHER,
+                build_timestamp(T_HASH_OTHER_SENT_SECONDS),
+            ),
+            build_timestamp(T_HASH_OTHER_NOW_SECONDS),
+            heartbeat_ttl(),
         )
         .unwrap();
     assert!(reply.want_snapshot, "different hash");
@@ -175,126 +187,180 @@ fn heartbeat_wants_snapshot_when_missing_or_hash_differs() {
 #[test]
 fn heartbeat_round_trip_and_instance_supersede_conflict_resolve() {
     let store = Store::open_in_memory().unwrap();
-    let host = reporter(HOST_A);
-    let a = Uuid::new_v4();
-    let b = Uuid::new_v4();
-    let t0 = ts(T0_S);
+    let host = build_reporter_id(HOST_A);
+    let first_instance = Uuid::new_v4();
+    let second_instance = Uuid::new_v4();
+    let initial_time = build_timestamp(T0_SECONDS);
 
-    // First heartbeat creates the lease.
     store
-        .heartbeat(&host, &heartbeat(a, HASH_STORED, t0), t0, ttl())
+        .record_heartbeat(
+            &host,
+            &build_heartbeat(first_instance, HASH_STORED, initial_time),
+            initial_time,
+            heartbeat_ttl(),
+        )
         .unwrap();
     let leases = store.load().unwrap().leases.unwrap();
     assert_eq!(
         leases,
         vec![Lease {
             reporter: host.clone(),
-            instance_id: a,
-            last_seen_at: t0,
-            last_sent_at: t0,
+            instance_id: first_instance,
+            last_seen_at: initial_time,
+            last_sent_at: initial_time,
             flag: LeaseFlag::None,
         }]
     );
 
-    // A new instance supersedes a: no conflict.
-    let t1 = ts(T_HEARTBEAT_LATER_S);
+    let later_time = build_timestamp(T_HEARTBEAT_LATER_SECONDS);
     store
-        .heartbeat(&host, &heartbeat(b, HASH_STORED, t1), t1, ttl())
+        .record_heartbeat(
+            &host,
+            &build_heartbeat(second_instance, HASH_STORED, later_time),
+            later_time,
+            heartbeat_ttl(),
+        )
         .unwrap();
     let leases = store.load().unwrap().leases.unwrap();
-    assert_eq!(leases[0].instance_id, b);
-    assert_eq!(leases[0].last_seen_at, t1);
+    assert_eq!(leases[0].instance_id, second_instance);
+    assert_eq!(leases[0].last_seen_at, later_time);
     assert_eq!(leases[0].flag, LeaseFlag::None);
 
-    // The superseded instance heartbeats within the TTL -> conflict.
-    let t2 = ts(T_CONFLICT_S);
+    let conflict_time = build_timestamp(T_CONFLICT_SECONDS);
     store
-        .heartbeat(&host, &heartbeat(a, HASH_STORED, t2), t2, ttl())
+        .record_heartbeat(
+            &host,
+            &build_heartbeat(first_instance, HASH_STORED, conflict_time),
+            conflict_time,
+            heartbeat_ttl(),
+        )
         .unwrap();
     let leases = store.load().unwrap().leases.unwrap();
-    assert_eq!(leases[0].instance_id, b, "current owner unchanged");
+    assert_eq!(
+        leases[0].instance_id, second_instance,
+        "current owner unchanged"
+    );
     assert_eq!(leases[0].flag, LeaseFlag::Conflict);
 
-    // Resolving in favour of the current instance clears the conflict.
-    store.resolve_conflict(&host, b).unwrap();
+    store.resolve_conflict(&host, second_instance).unwrap();
     let leases = store.load().unwrap().leases.unwrap();
-    assert_eq!(leases[0].instance_id, b);
+    assert_eq!(leases[0].instance_id, second_instance);
     assert_eq!(leases[0].flag, LeaseFlag::None);
 
-    // An instance that is neither current nor superseded is rejected.
     let unknown = Uuid::new_v4();
-    let err = store.resolve_conflict(&host, unknown).unwrap_err();
-    assert!(matches!(err, StoreError::UnknownInstance { .. }));
+    let error = store.resolve_conflict(&host, unknown).unwrap_err();
+    assert!(matches!(error, StoreError::UnknownInstance { .. }));
 }
 
 #[test]
 fn superseded_heartbeat_after_ttl_is_ignored() {
     let store = Store::open_in_memory().unwrap();
-    let host = reporter(HOST_A);
-    let a = Uuid::new_v4();
-    let b = Uuid::new_v4();
-    let t0 = ts(T0_S);
+    let host = build_reporter_id(HOST_A);
+    let first_instance = Uuid::new_v4();
+    let second_instance = Uuid::new_v4();
+    let initial_time = build_timestamp(T0_SECONDS);
 
     store
-        .heartbeat(&host, &heartbeat(a, HASH_STORED, t0), t0, ttl())
+        .record_heartbeat(
+            &host,
+            &build_heartbeat(first_instance, HASH_STORED, initial_time),
+            initial_time,
+            heartbeat_ttl(),
+        )
         .unwrap();
     store
-        .heartbeat(&host, &heartbeat(b, HASH_STORED, t0), t0, ttl())
+        .record_heartbeat(
+            &host,
+            &build_heartbeat(second_instance, HASH_STORED, initial_time),
+            initial_time,
+            heartbeat_ttl(),
+        )
         .unwrap();
-    let late = ts(T_AFTER_TTL_S);
+    let late = build_timestamp(T_AFTER_TTL_SECONDS);
     store
-        .heartbeat(&host, &heartbeat(a, HASH_STORED, late), late, ttl())
+        .record_heartbeat(
+            &host,
+            &build_heartbeat(first_instance, HASH_STORED, late),
+            late,
+            heartbeat_ttl(),
+        )
         .unwrap();
 
     let leases = store.load().unwrap().leases.unwrap();
-    assert_eq!(leases[0].instance_id, b);
+    assert_eq!(leases[0].instance_id, second_instance);
     assert_eq!(leases[0].flag, LeaseFlag::None);
 }
 
 #[test]
 fn leaving_only_applies_to_the_current_instance() {
     let store = Store::open_in_memory().unwrap();
-    let host = reporter(HOST_A);
-    let a = Uuid::new_v4();
-    let b = Uuid::new_v4();
-    let t0 = ts(T0_S);
+    let host = build_reporter_id(HOST_A);
+    let first_instance = Uuid::new_v4();
+    let second_instance = Uuid::new_v4();
+    let initial_time = build_timestamp(T0_SECONDS);
 
     store
-        .heartbeat(&host, &heartbeat(a, HASH_STORED, t0), t0, ttl())
+        .record_heartbeat(
+            &host,
+            &build_heartbeat(first_instance, HASH_STORED, initial_time),
+            initial_time,
+            heartbeat_ttl(),
+        )
         .unwrap();
     store
-        .heartbeat(&host, &heartbeat(b, HASH_STORED, t0), t0, ttl())
+        .record_heartbeat(
+            &host,
+            &build_heartbeat(second_instance, HASH_STORED, initial_time),
+            initial_time,
+            heartbeat_ttl(),
+        )
         .unwrap();
 
-    store.leaving(&host, a, ts(T_STALE_LEAVING_S)).unwrap();
+    store
+        .record_leaving(
+            &host,
+            first_instance,
+            build_timestamp(T_STALE_LEAVING_SECONDS),
+        )
+        .unwrap();
     assert_eq!(
         store.load().unwrap().leases.unwrap()[0].flag,
         LeaseFlag::None,
         "stale instance must not stop the lease"
     );
 
-    store.leaving(&host, b, ts(T_CURRENT_LEAVING_S)).unwrap();
+    store
+        .record_leaving(
+            &host,
+            second_instance,
+            build_timestamp(T_CURRENT_LEAVING_SECONDS),
+        )
+        .unwrap();
     assert_eq!(
         store.load().unwrap().leases.unwrap()[0].flag,
         LeaseFlag::Leaving
     );
 
-    // A heartbeat from the current instance resumes an alive lease.
-    let t1 = ts(T_HEARTBEAT_LATER_S);
+    let later_time = build_timestamp(T_HEARTBEAT_LATER_SECONDS);
     store
-        .heartbeat(&host, &heartbeat(b, HASH_STORED, t1), t1, ttl())
+        .record_heartbeat(
+            &host,
+            &build_heartbeat(second_instance, HASH_STORED, later_time),
+            later_time,
+            heartbeat_ttl(),
+        )
         .unwrap();
     let leases = store.load().unwrap().leases.unwrap();
     assert_eq!(leases[0].flag, LeaseFlag::None);
-    assert_eq!(leases[0].last_seen_at, t1);
+    assert_eq!(leases[0].last_seen_at, later_time);
 }
 
 #[test]
 fn identity_links_round_trip_and_unlink() {
     let store = Store::open_in_memory().unwrap();
-    let vm = reporter(VM_A1);
-    let host = reporter(HOST_A);
-    let now = ts(T0_S);
+    let vm = build_reporter_id(VM_A1);
+    let host = build_reporter_id(HOST_A);
+    let now = build_timestamp(T0_SECONDS);
 
     store.link(&vm, &host, VM_A1, now).unwrap();
     assert_eq!(
@@ -307,7 +373,7 @@ fn identity_links_round_trip_and_unlink() {
         }]
     );
 
-    let later = ts(T_LATER_S);
+    let later = build_timestamp(T_LATER_SECONDS);
     store.link(&vm, &host, VM_A2, later).unwrap();
     let links = store.load().unwrap().links;
     assert_eq!(links.len(), 1);
@@ -321,32 +387,35 @@ fn identity_links_round_trip_and_unlink() {
 
 #[test]
 fn meta_table_round_trips() {
-    let (_dir, db) = temp_db();
-    let store = Store::open(&db).unwrap();
-    let conn = rusqlite::Connection::open(&db).unwrap();
-    conn.execute(INSERT_META_SQL, [META_KEY, META_VALUE])
+    let (_directory, database) = create_temp_database();
+    let store = Store::open(&database).unwrap();
+    let connection = rusqlite::Connection::open(&database).unwrap();
+    connection
+        .execute(INSERT_META_SQL, [META_KEY, META_VALUE])
         .unwrap();
-    let value: String = conn
+    let value: String = connection
         .query_row(SELECT_META_VALUE_SQL, [META_KEY], |row| row.get(0))
         .unwrap();
     assert_eq!(value, META_VALUE);
-    drop(conn);
+    drop(connection);
     drop(store);
 }
 
 #[test]
 fn load_reports_unreadable_leases_as_none() {
-    let (_dir, db) = temp_db();
-    let store = Store::open(&db).unwrap();
-    let host = reporter(HOST_A);
-    let now = ts(T0_S);
+    let (_directory, database) = create_temp_database();
+    let store = Store::open(&database).unwrap();
+    let host = build_reporter_id(HOST_A);
+    let now = build_timestamp(T0_SECONDS);
     store
-        .put_report(&host, &report(Uuid::new_v4(), HOST_A), now)
+        .put_report(&host, &build_report(Uuid::new_v4(), HOST_A), now)
         .unwrap();
 
-    let conn = rusqlite::Connection::open(&db).unwrap();
-    conn.execute(INSERT_UNREADABLE_LEASE_SQL, [HOST_A]).unwrap();
-    drop(conn);
+    let connection = rusqlite::Connection::open(&database).unwrap();
+    connection
+        .execute(INSERT_UNREADABLE_LEASE_SQL, [HOST_A])
+        .unwrap();
+    drop(connection);
 
     let inputs = store.load().unwrap();
     assert!(inputs.leases.is_none());
@@ -355,17 +424,22 @@ fn load_reports_unreadable_leases_as_none() {
 
 #[test]
 fn backup_opens_as_a_valid_database() {
-    let (_source_dir, db) = temp_db();
-    let (_target_dir, target) = temp_db();
-    let store = Store::open(&db).unwrap();
-    let host = reporter(HOST_A);
+    let (_source_directory, database) = create_temp_database();
+    let (_target_directory, target) = create_temp_database();
+    let store = Store::open(&database).unwrap();
+    let host = build_reporter_id(HOST_A);
     let instance = Uuid::new_v4();
-    let now = ts(T0_S);
+    let now = build_timestamp(T0_SECONDS);
     store
-        .put_report(&host, &report(instance, HOST_A), now)
+        .put_report(&host, &build_report(instance, HOST_A), now)
         .unwrap();
     store
-        .heartbeat(&host, &heartbeat(instance, HASH_STORED, now), now, ttl())
+        .record_heartbeat(
+            &host,
+            &build_heartbeat(instance, HASH_STORED, now),
+            now,
+            heartbeat_ttl(),
+        )
         .unwrap();
 
     store.backup(&target).unwrap();
@@ -380,17 +454,17 @@ fn backup_opens_as_a_valid_database() {
             "backup must not leave {suffix} next to the target"
         );
     }
-    let conn = rusqlite::Connection::open(&target).unwrap();
-    let integrity: String = conn
+    let connection = rusqlite::Connection::open(&target).unwrap();
+    let integrity: String = connection
         .query_row(PRAGMA_INTEGRITY_CHECK_SQL, [], |row| row.get(0))
         .unwrap();
     assert_eq!(integrity, INTEGRITY_OK);
-    let reports: i64 = conn
+    let reports: i64 = connection
         .query_row(COUNT_REPORTS_SQL, [], |row| row.get(0))
         .unwrap();
     assert_eq!(reports, 1);
-    drop(conn);
+    drop(connection);
 
-    let err = store.backup(&target).unwrap_err();
-    assert!(matches!(err, StoreError::BackupExists(_)));
+    let error = store.backup(&target).unwrap_err();
+    assert!(matches!(error, StoreError::BackupExists(_)));
 }

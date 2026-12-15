@@ -8,15 +8,15 @@ reports:
     report:
       format: 1
       instance_id: 00000000-0000-4000-8000-00000000000f
-      seq: 1
+      sequence: 1
       sent_at: 2026-12-14T10:00:00Z
-      ttl_s: 60
+      ttl_seconds: 60
       subject:
         name: edge-1
         kind: device
         identity_weak: false
         system_uuid: null
-        macs: []
+        mac_addresses: []
         labels: {}
         services: []
       children: []

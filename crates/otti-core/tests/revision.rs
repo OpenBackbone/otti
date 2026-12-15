@@ -5,15 +5,15 @@ mod common;
 use common::constant::*;
 use otti_api::{NodeId, NodeState, Report, ReporterId, Timestamp};
 use otti_core::config::Config;
-use otti_core::revision::revision;
-use otti_core::state::reporter_state;
+use otti_core::revision::compute_revision;
+use otti_core::state::derive_reporter_state;
 use otti_core::store::{Inputs, Lease, LeaseFlag, StoredReport};
 
-fn ts(secs: i64) -> Timestamp {
-    Timestamp(time::OffsetDateTime::UNIX_EPOCH + time::Duration::seconds(secs))
+fn build_timestamp(seconds: i64) -> Timestamp {
+    Timestamp(time::OffsetDateTime::UNIX_EPOCH + time::Duration::seconds(seconds))
 }
 
-fn inputs(last_seen_at: Timestamp) -> Inputs {
+fn build_inputs(last_seen_at: Timestamp) -> Inputs {
     let reporter = ReporterId(HOST_A.to_owned());
     let mut report: Report = serde_json::from_str(REPORT_JSON).expect("valid report fixture");
     report.sent_at = last_seen_at;
@@ -36,18 +36,25 @@ fn inputs(last_seen_at: Timestamp) -> Inputs {
     }
 }
 
-fn states(inputs: &Inputs, now: Timestamp, config: &Config) -> Vec<(NodeId, NodeState)> {
+fn build_states(inputs: &Inputs, now: Timestamp, config: &Config) -> Vec<(NodeId, NodeState)> {
     let leases_loaded = inputs.leases.is_some();
     inputs
         .reports
         .iter()
-        .map(|r| {
-            let lease = inputs
-                .leases
-                .as_ref()
-                .and_then(|ls| ls.iter().find(|l| l.reporter == r.reporter));
-            let state = reporter_state(lease, leases_loaded, now, ts(T_SERVER_BOOT_S), config);
-            (NodeId(r.reporter.0.clone()), state)
+        .map(|report| {
+            let lease = inputs.leases.as_ref().and_then(|leases| {
+                leases
+                    .iter()
+                    .find(|lease| lease.reporter == report.reporter)
+            });
+            let state = derive_reporter_state(
+                lease,
+                leases_loaded,
+                now,
+                build_timestamp(T_SERVER_BOOT_SECONDS),
+                config,
+            );
+            (NodeId(report.reporter.0.clone()), state)
         })
         .collect()
 }
@@ -55,28 +62,38 @@ fn states(inputs: &Inputs, now: Timestamp, config: &Config) -> Vec<(NodeId, Node
 #[test]
 fn revision_is_stable_for_equal_inputs() {
     let config = Config::default();
-    let a = inputs(ts(T0_S));
-    let b = inputs(ts(T0_S));
-    let ra = revision(&a, &states(&a, ts(T_HEARTBEAT_LATER_S), &config));
-    let rb = revision(&b, &states(&b, ts(T_HEARTBEAT_LATER_S), &config));
-    assert_eq!(ra, rb);
-    assert_eq!(ra.len(), SHA256_HEX_LEN);
+    let first = build_inputs(build_timestamp(T0_SECONDS));
+    let second = build_inputs(build_timestamp(T0_SECONDS));
+    let first_revision = compute_revision(
+        &first,
+        &build_states(&first, build_timestamp(T_HEARTBEAT_LATER_SECONDS), &config),
+    );
+    let second_revision = compute_revision(
+        &second,
+        &build_states(&second, build_timestamp(T_HEARTBEAT_LATER_SECONDS), &config),
+    );
+    assert_eq!(first_revision, second_revision);
+    assert_eq!(first_revision.len(), SHA256_HEX_LENGTH);
     assert!(
-        ra.bytes()
-            .all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+        first_revision
+            .bytes()
+            .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
     );
 }
 
 #[test]
 fn revision_changes_when_a_lease_expires() {
     let config = Config::default();
-    let inputs = inputs(ts(T0_S));
-    let alive = states(&inputs, ts(T_HEARTBEAT_LATER_S), &config);
-    let expired = states(&inputs, ts(T_AFTER_TTL_S), &config);
-    assert_ne!(states(&inputs, ts(T_HEARTBEAT_LATER_S), &config), expired);
+    let inputs = build_inputs(build_timestamp(T0_SECONDS));
+    let alive = build_states(&inputs, build_timestamp(T_HEARTBEAT_LATER_SECONDS), &config);
+    let expired = build_states(&inputs, build_timestamp(T_AFTER_TTL_SECONDS), &config);
     assert_ne!(
-        revision(&inputs, &alive),
-        revision(&inputs, &expired),
+        build_states(&inputs, build_timestamp(T_HEARTBEAT_LATER_SECONDS), &config),
+        expired
+    );
+    assert_ne!(
+        compute_revision(&inputs, &alive),
+        compute_revision(&inputs, &expired),
         "a state flip must change the revision"
     );
 }

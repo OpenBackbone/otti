@@ -1,7 +1,4 @@
 //! Stable rule IDs, default severities and violation construction.
-//!
-//! The bare enum replaces a `strum` dependency: `as_str`, `ALL_RULES` and
-//! serde renames are exhaustive matches here, so adding a rule is one edit.
 
 use otti_api::{NodeId, Violation};
 use serde::{Deserialize, Serialize};
@@ -26,8 +23,7 @@ pub enum RuleId {
     /// configured skew.
     #[serde(rename = "clock.skew")]
     ClockSkew,
-    /// A VM UUID matches more than one host child (or a host child matches
-    /// more than one VM reporter).
+    /// A VM UUID matches more than one host child or VM reporter.
     #[serde(rename = "identity.conflict")]
     IdentityConflict,
     /// No UUID on either side, but a unique MAC-set match proposes a merge.
@@ -65,7 +61,7 @@ pub enum RuleId {
 
 impl RuleId {
     /// The stable wire ID, e.g. `ref.dangling`.
-    pub fn as_str(self) -> &'static str {
+    pub fn get_wire_id(self) -> &'static str {
         match self {
             RuleId::NodeDuplicateName => RULE_NODE_DUPLICATE_NAME,
             RuleId::ClockSkew => RULE_CLOCK_SKEW,
@@ -84,12 +80,7 @@ impl RuleId {
     }
 
     /// Default severity when the config does not override the rule.
-    ///
-    /// `clock.skew`, `identity.proposed` and `identity.weak` are warnings by
-    /// specification; identity conflicts, duplicate names and unresolved or
-    /// malformed references and labels fail a check. `label.unknown_key` and
-    /// `label.note_conflict` are warnings because they do not break edges.
-    pub fn default_level(self) -> Level {
+    pub fn get_default_level(self) -> Level {
         match self {
             RuleId::ClockSkew
             | RuleId::IdentityProposed
@@ -110,11 +101,7 @@ impl RuleId {
 
 /// Builds a [`Violation`] for `rule` unless the config sets it to
 /// [`Level::Off`].
-///
-/// `node` is the node the violation is about; `key` and `value` carry the
-/// offending label when a label caused it; `candidates` lists every candidate
-/// for ambiguous references and identities, sorted by the caller.
-pub fn violation(
+pub fn build_violation(
     rule: RuleId,
     node: Option<&NodeId>,
     key: Option<&str>,
@@ -122,9 +109,9 @@ pub fn violation(
     candidates: Vec<String>,
     config: &Config,
 ) -> Option<Violation> {
-    let severity = config.level(rule).severity()?;
+    let severity = config.get_level(rule).convert_to_severity()?;
     Some(Violation {
-        rule: rule.as_str().to_owned(),
+        rule: rule.get_wire_id().to_owned(),
         severity,
         node: node.cloned(),
         key: key.map(str::to_owned),

@@ -1,7 +1,7 @@
-//! Constants used only by the store integration tests.
+//! Constants used only by the integration tests.
 
 use otti_api::REPORT_FORMAT;
-use otti_core::constant::DEFAULT_HEARTBEAT_TTL_S;
+use otti_core::constant::DEFAULT_HEARTBEAT_TTL_SECONDS;
 
 /// File name of the SQLite database inside each test's temporary directory.
 pub const DB_FILE_NAME: &str = "otti-store.sqlite";
@@ -9,9 +9,9 @@ pub const DB_FILE_NAME: &str = "otti-store.sqlite";
 /// Sample report fixture shared by the integration tests.
 pub const REPORT_JSON: &str = include_str!("../data/report.json");
 
-/// Graph fixtures, relative to the crate root (for reading the directory).
+/// Graph fixtures directory, relative to the crate root.
 pub const GRAPH_FIXTURES_DIR: &str = "tests/fixtures/graph";
-/// Graph fixtures, relative to the test file (for `insta::glob!`).
+/// Graph fixtures glob, relative to the test file.
 pub const GRAPH_FIXTURES_GLOB: &str = "fixtures/graph/*.yaml";
 /// File extension of fixture files.
 pub const FIXTURE_EXTENSION: &str = "yaml";
@@ -35,38 +35,38 @@ pub const HASH_OTHER: &str = "other-hash";
 pub const HASH_STORED: &str = "h";
 
 /// Sequence number of every heartbeat sent by the tests.
-pub const HEARTBEAT_SEQ: u64 = 1;
+pub const HEARTBEAT_SEQUENCE: u64 = 1;
 
 /// Report format the store must reject.
 pub const UNSUPPORTED_FORMAT: u32 = REPORT_FORMAT + 1;
 
 /// Base server time used across the tests (Unix seconds).
-pub const T0_S: i64 = 1_000;
+pub const T0_SECONDS: i64 = 1_000;
 /// Server boot time used across the tests (Unix seconds).
-pub const T_SERVER_BOOT_S: i64 = 900;
-/// Reporter clock before `T0_S`, within the heartbeat TTL.
-pub const T_SKEW_S: i64 = 990;
-/// One second after `T0_S`.
-pub const T_ONE_S_LATER_S: i64 = 1_001;
+pub const T_SERVER_BOOT_SECONDS: i64 = 900;
+/// Reporter clock before `T0_SECONDS`, within the heartbeat TTL.
+pub const T_SKEW_SECONDS: i64 = 990;
+/// One second after `T0_SECONDS`.
+pub const T_ONE_SECOND_LATER_SECONDS: i64 = 1_001;
 /// `leaving` from a stale instance.
-pub const T_STALE_LEAVING_S: i64 = 1_005;
+pub const T_STALE_LEAVING_SECONDS: i64 = 1_005;
 /// `leaving` from the current instance.
-pub const T_CURRENT_LEAVING_S: i64 = 1_006;
+pub const T_CURRENT_LEAVING_SECONDS: i64 = 1_006;
 /// A later heartbeat in the same test sequence.
-pub const T_HEARTBEAT_LATER_S: i64 = 1_010;
+pub const T_HEARTBEAT_LATER_SECONDS: i64 = 1_010;
 /// Heartbeat that conflicts with the superseded instance's window.
-pub const T_CONFLICT_S: i64 = 1_020;
+pub const T_CONFLICT_SECONDS: i64 = 1_020;
 /// Heartbeat with a hash that differs from the stored snapshot.
-pub const T_HASH_OTHER_SENT_S: i64 = 1_030;
+pub const T_HASH_OTHER_SENT_SECONDS: i64 = 1_030;
 /// Server time of the heartbeat with a different hash.
-pub const T_HASH_OTHER_NOW_S: i64 = 1_040;
+pub const T_HASH_OTHER_NOW_SECONDS: i64 = 1_040;
 /// Time of a replacement report or link.
-pub const T_LATER_S: i64 = 1_100;
+pub const T_LATER_SECONDS: i64 = 1_100;
 /// Heartbeat from a superseded instance just after the TTL expires.
-pub const T_AFTER_TTL_S: i64 = T0_S + DEFAULT_HEARTBEAT_TTL_S as i64 + 1;
+pub const T_AFTER_TTL_SECONDS: i64 = T0_SECONDS + DEFAULT_HEARTBEAT_TTL_SECONDS as i64 + 1;
 
 /// Number of lowercase hex characters in a SHA-256 revision hash.
-pub const SHA256_HEX_LEN: usize = 64;
+pub const SHA256_HEX_LENGTH: usize = 64;
 
 /// Key inserted into the `meta` table.
 pub const META_KEY: &str = "schema";

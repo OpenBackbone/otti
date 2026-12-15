@@ -10,7 +10,7 @@ optional):
 |---|---|
 | `now` | Server time passed to `build_graph` (RFC 3339). |
 | `server_boot` | Server start time for the boot grace period (RFC 3339). |
-| `reports` | Latest stored snapshots, each a full `otti_core::store::StoredReport`: `{ reporter, received_at, hash, report }`. `report` is the wire `otti_api::Report`; `hash` is the stored `snapshot_hash`. |
+| `reports` | Latest stored snapshots, each a full `otti_core::store::StoredReport`: `{ reporter, received_at, hash, report }`. `report` is the wire `otti_api::Report`; `hash` is the stored `compute_snapshot_hash`. |
 | `leases` | A list of full `otti_core::store::Lease` values: `{ reporter, instance_id, last_seen_at, last_sent_at, state_flag }` (`state_flag`: `none`, `leaving`, `conflict`), or the literal `failed` for a failed lease read. Omitted means an empty list. |
 | `links` | Full `otti_core::store::IdentityLink` values: `{ vm_reporter, host_reporter, local_id, decided_at }`. |
 | `config` | Partial `otti_core::config::Config`; omitted fields use their defaults. |
@@ -30,15 +30,15 @@ reports:
     report:
       format: 1
       instance_id: 6f1c2c1e-0000-4000-8000-000000000001
-      seq: 1
+      sequence: 1
       sent_at: 2026-12-14T10:00:50Z
-      ttl_s: null
+      ttl_seconds: null
       subject:
         name: host-a
         kind: machine
         identity_weak: false
         system_uuid: null
-        macs: []
+        mac_addresses: []
         labels: {}
         services: []
       children:
@@ -47,7 +47,7 @@ reports:
             name: vm-a1
             running: true
             system_uuid: null
-            macs: []
+            mac_addresses: []
 leases:
   - reporter: host-a
     instance_id: 00000000-0000-4000-8000-000000000001

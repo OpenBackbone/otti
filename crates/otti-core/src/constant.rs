@@ -8,13 +8,12 @@ pub const MIGRATIONS_SQL: &str = include_str!("../migrations/0001_init.sql");
 /// Schema version stored in SQLite's `user_version` after all migrations.
 pub const SCHEMA_VERSION: i32 = 1;
 
-/// Default heartbeat TTL in seconds. A superseded instance's heartbeat within
-/// this window of its last seen time raises a conflict.
-pub const DEFAULT_HEARTBEAT_TTL_S: u32 = 45;
+/// Default heartbeat TTL; a superseded heartbeat within this window of its last
+/// seen time raises a conflict.
+pub const DEFAULT_HEARTBEAT_TTL_SECONDS: u32 = 45;
 
-/// Suffixes SQLite appends to a database file: the database itself (empty
-/// suffix), the WAL journal and the shared-memory index. A backup must not
-/// leave `-wal` or `-shm` sidecars next to its target.
+/// Suffixes SQLite appends to a database file: the database itself, the WAL
+/// journal and the shared-memory index.
 pub const SQLITE_FILE_SUFFIXES: [&str; 3] = ["", "-wal", "-shm"];
 
 /// Tables created by the schema migrations, in creation order.
@@ -66,24 +65,23 @@ pub const REPORT_COLUMN_RECEIVED_AT: usize = 3;
 /// Column index of `hash` in [`SELECT_REPORT_HASH_SQL`].
 pub const SELECT_REPORT_HASH_COLUMN: usize = 0;
 /// Default boot grace period, in seconds.
-pub const DEFAULT_BOOT_GRACE_S: u32 = 90;
-/// Default TTL for a proxy report that does not set `ttl_s`, in seconds (24 h).
-pub const DEFAULT_PROXY_TTL_S: u32 = 86_400;
+pub const DEFAULT_BOOT_GRACE_SECONDS: u32 = 90;
+/// Default TTL for a proxy report that does not set `ttl_seconds`, in seconds
+/// (24 hours).
+pub const DEFAULT_PROXY_TTL_SECONDS: u32 = 86_400;
 /// Default maximum allowed `|sent_at - now|` of a heartbeat, in seconds.
-pub const DEFAULT_CLOCK_SKEW_S: u32 = 30;
+pub const DEFAULT_CLOCK_SKEW_SECONDS: u32 = 30;
 
 /// `com.docker.compose.project`: the Compose project name.
 pub const PROJECT_LABEL: &str = "com.docker.compose.project";
 /// `com.docker.compose.service`: the Compose service name.
 pub const SERVICE_LABEL: &str = "com.docker.compose.service";
-/// `com.docker.compose.config-hash`: present only for real service
-/// containers, not one-off `compose run` containers.
+/// `com.docker.compose.config-hash`: present only for real service containers.
 pub const CONFIG_HASH_LABEL: &str = "com.docker.compose.config-hash";
-/// `com.docker.compose.oneoff`: `"True"` for one-off `compose run`
-/// containers.
+/// `com.docker.compose.oneoff`: `"True"` for one-off `compose run` containers.
 pub const ONEOFF_LABEL: &str = "com.docker.compose.oneoff";
 /// `com.docker.compose.depends_on`: comma-separated
-/// `service:condition:restart` entries; empty for leaf services.
+/// `service:condition:restart` entries.
 pub const DEPENDS_ON_LABEL: &str = "com.docker.compose.depends_on";
 /// Separator between entries of `com.docker.compose.depends_on`.
 pub const DEPENDS_ON_ENTRY_SEPARATOR: &str = ",";
@@ -91,8 +89,7 @@ pub const DEPENDS_ON_ENTRY_SEPARATOR: &str = ",";
 pub const DEPENDS_ON_FIELD_SEPARATOR: &str = ":";
 /// `com.docker.compose.oneoff` value for one-off `compose run` containers.
 pub const ONEOFF_TRUE: &str = "True";
-/// Number of fields in one `com.docker.compose.depends_on` entry:
-/// `service`, `condition` and `restart`.
+/// Number of fields in one `com.docker.compose.depends_on` entry.
 pub const DEPENDS_ON_FIELD_COUNT: usize = 3;
 /// `com.docker.compose.depends_on` restart field value that means `true`.
 pub const DEPENDS_ON_RESTART_TRUE: &str = "true";
@@ -102,9 +99,9 @@ pub const CHILD_KEY_SEPARATOR: &str = "#";
 /// Prefix of a VM child key.
 pub const VM_CHILD_PREFIX: &str = "vm:";
 /// Prefix of a Compose container child key.
-pub const CONTAINER_CHILD_PREFIX: &str = "ctr:";
+pub const CONTAINER_CHILD_PREFIX: &str = "container:";
 /// Prefix of a native service child key.
-pub const SERVICE_CHILD_PREFIX: &str = "svc:";
+pub const SERVICE_CHILD_PREFIX: &str = "service:";
 /// Separator between path segments in child keys and public IDs.
 pub const ID_SEGMENT_SEPARATOR: &str = "/";
 

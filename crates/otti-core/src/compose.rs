@@ -1,9 +1,7 @@
 //! Docker Compose label names and extraction of a container's compose
 //! identity.
 //!
-//! Label names are copied from `docker/compose` `pkg/api/labels.go`. Compose
-//! itself writes `oneoff=True` in mixed case, so the oneoff check compares
-//! case-insensitively.
+//! Label names are copied from `docker/compose` `pkg/api/labels.go`.
 
 use std::collections::BTreeMap;
 
@@ -40,12 +38,9 @@ pub struct ComposeDependency {
 }
 
 impl ComposeInfo {
-    /// Reads Compose labels from a container's full label map.
-    ///
-    /// Returns `None` when the container is ignored: it has no
-    /// `config-hash`, it is a one-off (`oneoff=True`), or it lacks the
-    /// `project`/`service` labels needed for a node ID.
-    pub fn from_labels(labels: &BTreeMap<String, String>) -> Option<ComposeInfo> {
+    /// Reads Compose labels from a container's full label map, returning `None`
+    /// for containers Compose ignores or that lack node identity labels.
+    pub fn parse_labels(labels: &BTreeMap<String, String>) -> Option<ComposeInfo> {
         if labels
             .get(ONEOFF_LABEL)
             .is_some_and(|value| value.eq_ignore_ascii_case(ONEOFF_TRUE))

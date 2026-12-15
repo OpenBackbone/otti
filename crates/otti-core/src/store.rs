@@ -1,19 +1,10 @@
 //! SQLite storage of the latest reports, leases and identity decisions.
-//!
-//! One [`Store`] owns one writer connection behind a [`std::sync::Mutex`].
-//! Every method takes the caller's `now`; the store never reads the clock.
-//! The schema lives in `migrations/0001_init.sql` and is tracked with SQLite's
-//! `user_version` by `rusqlite_migration`.
-//!
-//! Rows map to the structs below with `serde_rusqlite`; field names equal
-//! column names. The `reports.body` JSON column is decoded with `serde_json`.
-//! The serde derives also let test fixtures use these types directly.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use otti_api::{
-    Heartbeat, HeartbeatReply, REPORT_FORMAT, Report, ReporterId, Timestamp, snapshot_hash,
+    Heartbeat, HeartbeatReply, REPORT_FORMAT, Report, ReporterId, Timestamp, compute_snapshot_hash,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use rusqlite_migration::{M, Migrations};
@@ -32,21 +23,17 @@ use crate::constant::{
     UPSERT_REPORT_SQL, UPSERT_REPORTER_SQL, VACUUM_INTO_SQL,
 };
 
-/// The store's connection and schema version wrapper.
+/// The store's SQLite connection behind a mutex.
 pub struct Store {
-    conn: Mutex<rusqlite::Connection>,
+    connection: Mutex<rusqlite::Connection>,
 }
 
 /// Everything `build_graph` needs, read atomically from the store.
-///
-/// All vectors are ordered by reporter for determinism.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Inputs {
     /// Latest stored report per reporter.
     pub reports: Vec<StoredReport>,
-    /// Stored leases, or `None` when reading leases failed. `None` makes
-    /// `build_graph` treat every agent reporter as `unknown`, never `lost`;
-    /// `Some(vec![])` means there are genuinely no leases.
+    /// Stored leases, or `None` when reading leases failed.
     pub leases: Option<Vec<Lease>>,
     /// Confirmed VM ↔ host identity decisions.
     pub links: Vec<IdentityLink>,
@@ -60,7 +47,7 @@ pub struct StoredReport {
     pub reporter: ReporterId,
     /// The full snapshot.
     pub report: Report,
-    /// `snapshot_hash` of `report`.
+    /// Snapshot hash of `report`.
     pub hash: String,
     /// Server time when the report was accepted.
     pub received_at: Timestamp,
@@ -75,10 +62,10 @@ pub struct Lease {
     pub instance_id: Uuid,
     /// Server time of the latest accepted heartbeat.
     pub last_seen_at: Timestamp,
-    /// Reporter clock (`Heartbeat::sent_at`) of the latest accepted
-    /// heartbeat; used only for the `clock.skew` rule.
+    /// Reporter clock of the latest accepted heartbeat, for the `clock.skew`
+    /// rule.
     pub last_sent_at: Timestamp,
-    /// Lifecycle flag set by `leaving` or by a superseded-instance conflict.
+    /// Lifecycle flag set by a goodbye or a superseded-instance conflict.
     #[serde(rename = "state_flag")]
     pub flag: LeaseFlag,
 }
@@ -89,10 +76,9 @@ pub struct Lease {
 pub enum LeaseFlag {
     /// Normal operation.
     None,
-    /// The current instance sent `leaving`; the reporter is `stopped`.
+    /// The current instance sent a goodbye; the reporter is `stopped`.
     Leaving,
-    /// A superseded instance heartbeated within the TTL; needs
-    /// `resolve_conflict`.
+    /// A superseded instance heartbeated within the TTL.
     Conflict,
 }
 
@@ -125,8 +111,7 @@ pub enum StoreError {
     /// Formatting or parsing a stored timestamp failed.
     #[error("timestamp error: {0}")]
     Time(#[from] time::Error),
-    /// `put_report` received a report whose `format` is not
-    /// [`otti_api::REPORT_FORMAT`].
+    /// `put_report` received an unsupported report format.
     #[error("unsupported report format {got} (expected {expected})")]
     UnsupportedFormat {
         /// The `format` value that was sent.
@@ -140,8 +125,7 @@ pub enum StoreError {
     /// `backup` refused to overwrite an existing file.
     #[error("backup target already exists: {0}")]
     BackupExists(PathBuf),
-    /// `resolve_conflict` was given an instance that is neither the current
-    /// nor the superseded one for that reporter.
+    /// `resolve_conflict` was given an instance that is not part of the lease.
     #[error("reporter {reporter:?} has no instance {instance_id}")]
     UnknownInstance {
         /// The reporter whose lease was inspected.
@@ -187,15 +171,17 @@ fn serde_deserialization_error(error: serde_rusqlite::Error) -> StoreError {
     StoreError::Json(<serde_json::Error as serde::de::Error>::custom(error))
 }
 
-fn lock_connection(conn: &Mutex<Connection>) -> Result<MutexGuard<'_, Connection>, StoreError> {
-    conn.lock().map_err(|_| StoreError::Poisoned)
+fn lock_connection(
+    connection: &Mutex<Connection>,
+) -> Result<MutexGuard<'_, Connection>, StoreError> {
+    connection.lock().map_err(|_| StoreError::Poisoned)
 }
 
 fn select_lease_row(
-    conn: &Connection,
+    connection: &Connection,
     reporter: &ReporterId,
 ) -> Result<Option<LeaseRow>, StoreError> {
-    let mut statement = conn.prepare(SELECT_LEASE_SQL)?;
+    let mut statement = connection.prepare(SELECT_LEASE_SQL)?;
     let mut rows = statement.query(params![reporter.0.as_str()])?;
     let Some(row) = rows.next()? else {
         return Ok(None);
@@ -204,9 +190,9 @@ fn select_lease_row(
     Ok(Some(lease))
 }
 
-fn upsert_lease_row(conn: &Connection, row: &LeaseRow) -> Result<(), StoreError> {
+fn upsert_lease_row(connection: &Connection, row: &LeaseRow) -> Result<(), StoreError> {
     let named = to_params_named(row).map_err(serde_serialization_error)?;
-    conn.execute(UPSERT_LEASE_SQL, named.to_slice().as_slice())?;
+    connection.execute(UPSERT_LEASE_SQL, named.to_slice().as_slice())?;
     Ok(())
 }
 
@@ -220,7 +206,7 @@ enum InstanceRole {
     Other,
 }
 
-fn instance_role(row: &LeaseRow, instance_id: Uuid) -> InstanceRole {
+fn classify_instance_role(row: &LeaseRow, instance_id: Uuid) -> InstanceRole {
     match instance_id {
         id if id == row.instance_id => InstanceRole::Current,
         id if Some(id) == row.superseded_instance_id => InstanceRole::Superseded,
@@ -228,18 +214,23 @@ fn instance_role(row: &LeaseRow, instance_id: Uuid) -> InstanceRole {
     }
 }
 
-fn apply_heartbeat(row: LeaseRow, hb: &Heartbeat, now: Timestamp, ttl: time::Duration) -> LeaseRow {
-    match instance_role(&row, hb.instance_id) {
-        InstanceRole::Current => renew_lease(row, hb, now),
-        InstanceRole::Superseded => flag_superseded_heartbeat(row, hb, now, ttl),
-        InstanceRole::Other => supersede_instance(row, hb, now),
+fn apply_heartbeat(
+    row: LeaseRow,
+    heartbeat: &Heartbeat,
+    now: Timestamp,
+    ttl: time::Duration,
+) -> LeaseRow {
+    match classify_instance_role(&row, heartbeat.instance_id) {
+        InstanceRole::Current => renew_lease(row, heartbeat, now),
+        InstanceRole::Superseded => flag_superseded_heartbeat(row, heartbeat, now, ttl),
+        InstanceRole::Other => supersede_instance(row, heartbeat, now),
     }
 }
 
-/// The current instance heartbeats: renew, and resume after `leaving`.
-fn renew_lease(mut row: LeaseRow, hb: &Heartbeat, now: Timestamp) -> LeaseRow {
+/// The current instance heartbeats: renew, and resume after a goodbye.
+fn renew_lease(mut row: LeaseRow, heartbeat: &Heartbeat, now: Timestamp) -> LeaseRow {
     row.last_seen_at = now;
-    row.last_sent_at = hb.sent_at;
+    row.last_sent_at = heartbeat.sent_at;
     if row.state_flag == LeaseFlag::Leaving {
         row.state_flag = LeaseFlag::None;
     }
@@ -249,7 +240,7 @@ fn renew_lease(mut row: LeaseRow, hb: &Heartbeat, now: Timestamp) -> LeaseRow {
 /// A superseded instance heartbeats: a conflict if it was seen within the TTL.
 fn flag_superseded_heartbeat(
     mut row: LeaseRow,
-    hb: &Heartbeat,
+    heartbeat: &Heartbeat,
     now: Timestamp,
     ttl: time::Duration,
 ) -> LeaseRow {
@@ -261,17 +252,17 @@ fn flag_superseded_heartbeat(
     }
     row.state_flag = LeaseFlag::Conflict;
     row.last_seen_at = now;
-    row.last_sent_at = hb.sent_at;
+    row.last_sent_at = heartbeat.sent_at;
     row
 }
 
 /// A new instance heartbeats: it becomes current, the old one superseded.
-fn supersede_instance(mut row: LeaseRow, hb: &Heartbeat, now: Timestamp) -> LeaseRow {
+fn supersede_instance(mut row: LeaseRow, heartbeat: &Heartbeat, now: Timestamp) -> LeaseRow {
     row.superseded_instance_id = Some(row.instance_id);
     row.superseded_last_seen_at = Some(row.last_seen_at);
-    row.instance_id = hb.instance_id;
+    row.instance_id = heartbeat.instance_id;
     row.last_seen_at = now;
-    row.last_sent_at = hb.sent_at;
+    row.last_sent_at = heartbeat.sent_at;
     row.state_flag = LeaseFlag::None;
     row
 }
@@ -291,8 +282,8 @@ fn keep_superseded(mut row: LeaseRow, keep: Uuid) -> LeaseRow {
     keep_current(row)
 }
 
-fn load_reports(conn: &Connection) -> Result<Vec<StoredReport>, StoreError> {
-    let mut statement = conn.prepare(SELECT_REPORTS_SQL)?;
+fn load_reports(connection: &Connection) -> Result<Vec<StoredReport>, StoreError> {
+    let mut statement = connection.prepare(SELECT_REPORTS_SQL)?;
     let mut rows = statement.query([])?;
     let mut reports = Vec::new();
     while let Some(row) = rows.next()? {
@@ -311,8 +302,8 @@ fn load_reports(conn: &Connection) -> Result<Vec<StoredReport>, StoreError> {
     Ok(reports)
 }
 
-fn load_leases(conn: &Connection) -> Option<Vec<Lease>> {
-    let mut statement = conn.prepare(SELECT_LEASES_SQL).ok()?;
+fn load_leases(connection: &Connection) -> Option<Vec<Lease>> {
+    let mut statement = connection.prepare(SELECT_LEASES_SQL).ok()?;
     let rows = statement.query([]).ok()?;
     let mut leases = Vec::new();
     for row in from_rows::<Lease>(rows) {
@@ -321,8 +312,8 @@ fn load_leases(conn: &Connection) -> Option<Vec<Lease>> {
     Some(leases)
 }
 
-fn load_links(conn: &Connection) -> Result<Vec<IdentityLink>, StoreError> {
-    let mut statement = conn.prepare(SELECT_IDENTITY_LINKS_SQL)?;
+fn load_links(connection: &Connection) -> Result<Vec<IdentityLink>, StoreError> {
+    let mut statement = connection.prepare(SELECT_IDENTITY_LINKS_SQL)?;
     let rows = statement.query([])?;
     let mut links = Vec::new();
     for row in from_rows::<IdentityLink>(rows) {
@@ -332,39 +323,30 @@ fn load_links(conn: &Connection) -> Result<Vec<IdentityLink>, StoreError> {
 }
 
 impl Store {
-    /// Opens (or creates) the database at `path`, enables WAL and foreign
-    /// keys, and migrates the schema to the latest version.
+    /// Opens or creates the database at `path` with WAL, foreign keys and the
+    /// latest schema.
     pub fn open(path: &Path) -> Result<Store, StoreError> {
-        let mut conn = Connection::open(path)?;
-        conn.pragma_update(None, PRAGMA_JOURNAL_MODE, JOURNAL_MODE_WAL)?;
-        conn.pragma_update(None, PRAGMA_FOREIGN_KEYS, FOREIGN_KEYS_ENABLED)?;
-        migrations().to_latest(&mut conn)?;
+        let mut connection = Connection::open(path)?;
+        connection.pragma_update(None, PRAGMA_JOURNAL_MODE, JOURNAL_MODE_WAL)?;
+        connection.pragma_update(None, PRAGMA_FOREIGN_KEYS, FOREIGN_KEYS_ENABLED)?;
+        migrations().to_latest(&mut connection)?;
         Ok(Store {
-            conn: Mutex::new(conn),
+            connection: Mutex::new(connection),
         })
     }
 
     /// Opens a fresh in-memory database with the latest schema, for tests.
-    ///
-    /// SQLite ignores WAL for in-memory databases; everything else matches
-    /// [`Store::open`].
     pub fn open_in_memory() -> Result<Store, StoreError> {
-        let mut conn = Connection::open_in_memory()?;
-        conn.pragma_update(None, PRAGMA_FOREIGN_KEYS, FOREIGN_KEYS_ENABLED)?;
-        migrations().to_latest(&mut conn)?;
+        let mut connection = Connection::open_in_memory()?;
+        connection.pragma_update(None, PRAGMA_FOREIGN_KEYS, FOREIGN_KEYS_ENABLED)?;
+        migrations().to_latest(&mut connection)?;
         Ok(Store {
-            conn: Mutex::new(conn),
+            connection: Mutex::new(connection),
         })
     }
 
-    /// Stores a full snapshot for `reporter`, replacing its previous report.
-    ///
-    /// Validates `report.format == otti_api::REPORT_FORMAT` (deeper than one
-    /// level of children is already impossible by the `otti_api` types),
-    /// computes `snapshot_hash` and records `now` as `received_at`. The
-    /// reporter row is upserted with `name = report.subject.name` and
-    /// `identity_hash = reporter.0` (M1 has no separate identity hash input).
-    /// Does not touch the lease.
+    /// Stores a full snapshot for `reporter`, replacing its previous report;
+    /// does not touch the lease.
     pub fn put_report(
         &self,
         reporter: &ReporterId,
@@ -377,11 +359,11 @@ impl Store {
                 expected: REPORT_FORMAT,
             });
         }
-        let hash = snapshot_hash(report);
+        let hash = compute_snapshot_hash(report);
         let body = serde_json::to_string(report)?;
         let received_at = encode_timestamp(now)?;
-        let mut conn = lock_connection(&self.conn)?;
-        let transaction = conn.transaction()?;
+        let mut connection = lock_connection(&self.connection)?;
+        let transaction = connection.transaction()?;
         transaction.execute(
             UPSERT_REPORTER_SQL,
             params![
@@ -403,33 +385,17 @@ impl Store {
         Ok(())
     }
 
-    /// Renews or creates the lease for `reporter` and returns whether the
-    /// agent must send a fresh snapshot.
-    ///
-    /// - `want_snapshot` is `true` when no report is stored for `reporter` or
-    ///   the stored `hash` differs from `hb.snapshot_hash`.
-    /// - An accepted heartbeat records `last_seen_at = now` and
-    ///   `last_sent_at = hb.sent_at`.
-    /// - A heartbeat from the current instance clears a `leaving` flag
-    ///   (stopped → alive) but does not clear `conflict`; only
-    ///   [`Store::resolve_conflict`] does.
-    /// - A heartbeat from a new instance supersedes the current one and
-    ///   clears any flag: the previous instance becomes
-    ///   `superseded_instance_id` with `superseded_last_seen_at` set to its
-    ///   last `last_seen_at`.
-    /// - A heartbeat from the superseded instance whose
-    ///   `superseded_last_seen_at` is within `ttl` of `now` sets the lease
-    ///   flag to `LeaseFlag::Conflict` without changing the current instance.
-    ///   A heartbeat from a superseded instance after that window is ignored.
-    pub fn heartbeat(
+    /// Renews or creates the lease for `reporter` and returns whether the agent
+    /// must send a fresh snapshot.
+    pub fn record_heartbeat(
         &self,
         reporter: &ReporterId,
-        hb: &Heartbeat,
+        heartbeat: &Heartbeat,
         now: Timestamp,
         ttl: time::Duration,
     ) -> Result<HeartbeatReply, StoreError> {
-        let mut conn = lock_connection(&self.conn)?;
-        let transaction = conn.transaction()?;
+        let mut connection = lock_connection(&self.connection)?;
+        let transaction = connection.transaction()?;
         let stored_hash: Option<String> = transaction
             .query_row(
                 SELECT_REPORT_HASH_SQL,
@@ -437,16 +403,16 @@ impl Store {
                 |row| row.get(SELECT_REPORT_HASH_COLUMN),
             )
             .optional()?;
-        let want_snapshot = stored_hash.as_deref() != Some(hb.snapshot_hash.as_str());
+        let want_snapshot = stored_hash.as_deref() != Some(heartbeat.snapshot_hash.as_str());
         let row = match select_lease_row(&transaction, reporter)? {
-            Some(row) => apply_heartbeat(row, hb, now, ttl),
+            Some(row) => apply_heartbeat(row, heartbeat, now, ttl),
             None => LeaseRow {
                 reporter: reporter.clone(),
-                instance_id: hb.instance_id,
+                instance_id: heartbeat.instance_id,
                 superseded_instance_id: None,
                 superseded_last_seen_at: None,
                 last_seen_at: now,
-                last_sent_at: hb.sent_at,
+                last_sent_at: heartbeat.sent_at,
                 state_flag: LeaseFlag::None,
                 server_epoch: DEFAULT_SERVER_EPOCH,
             },
@@ -456,21 +422,18 @@ impl Store {
         Ok(HeartbeatReply { want_snapshot })
     }
 
-    /// Marks the lease as `Leaving` (planned shutdown → `stopped`).
-    ///
-    /// Applies only when `instance_id` equals the lease's current instance
-    /// and no conflict is unresolved; otherwise it is a no-op. `now` is
-    /// reserved for recording when the goodbye was received; it does not
-    /// renew `last_seen_at`.
-    pub fn leaving(
+    /// Marks the lease as leaving when `instance_id` is the current instance
+    /// and no conflict is unresolved.
+    pub fn record_leaving(
         &self,
         reporter: &ReporterId,
         instance_id: Uuid,
         now: Timestamp,
     ) -> Result<(), StoreError> {
+        // `now` is reserved for recording when the goodbye was received.
         let _ = now;
-        let mut conn = lock_connection(&self.conn)?;
-        let transaction = conn.transaction()?;
+        let mut connection = lock_connection(&self.connection)?;
+        let transaction = connection.transaction()?;
         if let Some(mut row) = select_lease_row(&transaction, reporter)?
             && row.instance_id == instance_id
             && row.state_flag != LeaseFlag::Conflict
@@ -482,23 +445,17 @@ impl Store {
         Ok(())
     }
 
-    /// Resolves a `Conflict` lease by accepting `keep` as the owner.
-    ///
-    /// `keep` must be the current or the superseded instance; otherwise
-    /// [`StoreError::UnknownInstance`] is returned. Clears the conflict flag
-    /// and the superseded fields. When `keep` is the superseded instance its
-    /// `superseded_last_seen_at` becomes `last_seen_at` (this method takes no
-    /// `now`, so it never reads the clock).
+    /// Resolves a conflicted lease by accepting `keep` as the current instance.
     pub fn resolve_conflict(&self, reporter: &ReporterId, keep: Uuid) -> Result<(), StoreError> {
-        let mut conn = lock_connection(&self.conn)?;
-        let transaction = conn.transaction()?;
+        let mut connection = lock_connection(&self.connection)?;
+        let transaction = connection.transaction()?;
         let Some(row) = select_lease_row(&transaction, reporter)? else {
             return Err(StoreError::UnknownInstance {
                 reporter: reporter.clone(),
                 instance_id: keep,
             });
         };
-        let row = match instance_role(&row, keep) {
+        let row = match classify_instance_role(&row, keep) {
             InstanceRole::Current => keep_current(row),
             InstanceRole::Superseded => keep_superseded(row, keep),
             InstanceRole::Other => {
@@ -514,9 +471,7 @@ impl Store {
     }
 
     /// Stores a confirmed identity decision linking `vm_reporter` to
-    /// `host_reporter`'s VM child `local_id`, recorded at `now`.
-    ///
-    /// A VM reporter has at most one link; linking again replaces it.
+    /// `host_reporter`'s VM child `local_id`.
     pub fn link(
         &self,
         vm_reporter: &ReporterId,
@@ -531,29 +486,22 @@ impl Store {
             decided_at: now,
         };
         let named = to_params_named(&link).map_err(serde_serialization_error)?;
-        let conn = lock_connection(&self.conn)?;
-        conn.execute(UPSERT_IDENTITY_LINK_SQL, named.to_slice().as_slice())?;
+        let connection = lock_connection(&self.connection)?;
+        connection.execute(UPSERT_IDENTITY_LINK_SQL, named.to_slice().as_slice())?;
         Ok(())
     }
 
-    /// Reverses a stored identity decision for `vm_reporter` (no-op if none).
+    /// Removes the identity decision for `vm_reporter`.
     pub fn unlink(&self, vm_reporter: &ReporterId) -> Result<(), StoreError> {
-        let conn = lock_connection(&self.conn)?;
-        conn.execute(DELETE_IDENTITY_LINK_SQL, params![vm_reporter.0.as_str()])?;
+        let connection = lock_connection(&self.connection)?;
+        connection.execute(DELETE_IDENTITY_LINK_SQL, params![vm_reporter.0.as_str()])?;
         Ok(())
     }
 
     /// Reads every stored report, lease and identity link in one transaction.
-    ///
-    /// Returns `Err` when the transaction, the reports or the links cannot be
-    /// read: those are real storage failures the server must not disguise as
-    /// an empty map. A failure that affects only leases (for example a
-    /// corrupt lease row) is reported as `Inputs { leases: None, .. }`, so
-    /// `build_graph` marks agents `unknown` rather than `lost`, while the
-    /// reports and links still load. `Some(vec![])` means no leases exist.
     pub fn load(&self) -> Result<Inputs, StoreError> {
-        let mut conn = lock_connection(&self.conn)?;
-        let transaction = conn.transaction()?;
+        let mut connection = lock_connection(&self.connection)?;
+        let transaction = connection.transaction()?;
         let reports = load_reports(&transaction)?;
         let leases = load_leases(&transaction);
         let links = load_links(&transaction)?;
@@ -565,16 +513,15 @@ impl Store {
         })
     }
 
-    /// Writes a consistent copy of the database to `path` with `VACUUM INTO`.
-    ///
-    /// Refuses an existing target with [`StoreError::BackupExists`].
+    /// Writes a consistent copy of the database to `path` without overwriting
+    /// an existing file.
     pub fn backup(&self, path: &Path) -> Result<(), StoreError> {
         if path.exists() {
             return Err(StoreError::BackupExists(path.to_path_buf()));
         }
-        let conn = lock_connection(&self.conn)?;
+        let connection = lock_connection(&self.connection)?;
         let target = path.to_string_lossy();
-        conn.execute(VACUUM_INTO_SQL, params![target.as_ref()])?;
+        connection.execute(VACUUM_INTO_SQL, params![target.as_ref()])?;
         Ok(())
     }
 }

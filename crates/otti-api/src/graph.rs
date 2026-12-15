@@ -6,9 +6,7 @@ use utoipa::ToSchema;
 use crate::ReporterId;
 
 /// Stable internal node ID: the reporter's identity plus a child key
-/// (`vm:<local_id>`, `ctr:<project>/<service>`, `svc:<name>`).
-///
-/// Opaque to clients; use the public ID for display and lookup.
+/// (`vm:<local_id>`, `container:<project>/<service>`, `service:<name>`).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, ToSchema)]
 #[schema(value_type = String)]
 pub struct NodeId(pub String);
@@ -18,7 +16,7 @@ pub struct NodeId(pub String);
 pub struct Graph {
     /// Content hash of the inputs and states; the HTTP `ETag`.
     pub revision: String,
-    /// Sorted by public ID, then by ID.
+    /// Sorted by public ID, then by internal ID.
     pub nodes: Vec<Node>,
     /// Sorted by `(from, to, kind)`.
     pub edges: Vec<Edge>,
@@ -35,7 +33,7 @@ pub struct Node {
     pub public_id: String,
     /// Other names that look the node up, e.g. a merged VM's host-side name.
     pub aliases: Vec<String>,
-    /// What the node is.
+    /// The node's kind.
     pub kind: NodeKind,
     /// Derived at read time from leases and the host's state.
     pub state: NodeState,
@@ -112,7 +110,7 @@ pub enum EdgeKind {
     RouteVia,
 }
 
-/// A broken rule. Never fixed by guessing.
+/// A broken rule; Otti never fixes it by guessing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Violation {
     /// Stable rule ID, e.g. `ref.dangling`.
@@ -129,7 +127,7 @@ pub struct Violation {
     pub candidates: Vec<String>,
 }
 
-/// How much a violation matters. Rules configured `off` emit nothing.
+/// How much a violation matters; rules configured `off` emit nothing.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, ToSchema,
 )]

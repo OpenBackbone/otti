@@ -1,8 +1,5 @@
-//! Graph fixtures from Otti M1 (#100 step 11): YAML inputs in
-//! `tests/fixtures/graph/`, one JSON snapshot per fixture.
-//!
-//! The YAML format is documented in `tests/fixtures/README.md`. Synthetic
-//! names only.
+//! Graph fixtures: YAML inputs in `tests/fixtures/graph/`, one JSON snapshot per
+//! fixture; the format is documented in `tests/fixtures/README.md`.
 
 mod common;
 
@@ -73,12 +70,12 @@ impl<'de> Visitor<'de> for LeasesVisitor {
         Ok(Leases::Loaded(Vec::new()))
     }
 
-    fn visit_seq<A>(self, mut seq: A) -> Result<Leases, A::Error>
+    fn visit_seq<A>(self, mut sequence: A) -> Result<Leases, A::Error>
     where
         A: SeqAccess<'de>,
     {
         let mut leases = Vec::new();
-        while let Some(lease) = seq.next_element::<Lease>()? {
+        while let Some(lease) = sequence.next_element::<Lease>()? {
             leases.push(lease);
         }
         Ok(Leases::Loaded(leases))
@@ -98,13 +95,13 @@ impl Fixture {
     /// Parses a fixture file, panicking with the path on malformed YAML.
     fn load(path: &Path) -> Fixture {
         let text = fs::read_to_string(path)
-            .unwrap_or_else(|e| panic!("cannot read {}: {e}", path.display()));
+            .unwrap_or_else(|error| panic!("cannot read {}: {error}", path.display()));
         serde_saphyr::from_str(&text)
-            .unwrap_or_else(|e| panic!("invalid fixture {}: {e}", path.display()))
+            .unwrap_or_else(|error| panic!("invalid fixture {}: {error}", path.display()))
     }
 
     /// Converts fixture YAML into the store's input contract.
-    fn inputs(&self) -> Inputs {
+    fn build_inputs(&self) -> Inputs {
         Inputs {
             reports: self.reports.clone(),
             leases: match &self.leases {
@@ -116,8 +113,8 @@ impl Fixture {
     }
 
     /// Runs [`build_graph`] on the fixture inputs.
-    fn graph(&self) -> Graph {
-        let inputs = self.inputs();
+    fn build_graph(&self) -> Graph {
+        let inputs = self.build_inputs();
         build_graph(&inputs, self.now, self.server_boot, &self.config)
     }
 }
@@ -126,7 +123,7 @@ impl Fixture {
 fn graph_fixtures() {
     insta::glob!(GRAPH_FIXTURES_GLOB, |path| {
         let fixture = Fixture::load(path);
-        let graph = fixture.graph();
+        let graph = fixture.build_graph();
         insta::assert_json_snapshot!(graph);
     });
 }
@@ -137,7 +134,7 @@ fn all_fixtures_parse() {
     let mut count = 0;
     for entry in fs::read_dir(fixtures_dir).expect("fixtures directory") {
         let path = entry.expect("fixture entry").path();
-        if path.extension().and_then(|e| e.to_str()) != Some(FIXTURE_EXTENSION) {
+        if path.extension().and_then(|extension| extension.to_str()) != Some(FIXTURE_EXTENSION) {
             continue;
         }
         let fixture = Fixture::load(&path);
