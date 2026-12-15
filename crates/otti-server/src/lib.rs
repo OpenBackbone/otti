@@ -11,6 +11,7 @@ pub mod config;
 pub mod constant;
 pub mod error;
 pub mod extract;
+pub mod report_routes;
 pub mod router;
 pub mod routes;
 pub mod server;

@@ -45,6 +45,15 @@ impl Caller {
         Err(ServerError::Forbidden)
     }
 
+    /// Returns the reporter a `collect` token is bound to, or
+    /// [`ServerError::Forbidden`] for any other scope.
+    pub fn require_collect_reporter(&self) -> Result<ReporterId, ServerError> {
+        match &self.scope {
+            Scope::Collect(reporter_id) => Ok(reporter_id.clone()),
+            _ => Err(ServerError::Forbidden),
+        }
+    }
+
     /// Returns [`ServerError::InvalidJoinToken`] unless the caller holds a
     /// join token.
     pub fn require_join(&self) -> Result<(), ServerError> {

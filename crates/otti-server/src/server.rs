@@ -19,7 +19,10 @@ use crate::state::{AppState, Clock, SystemClock};
 pub async fn serve_server(config: ServerConfig) -> Result<(), CommandLineError> {
     std::fs::create_dir_all(&config.state_dir)?;
     let database_path = get_database_path(&config);
-    let store = Arc::new(Store::open(&database_path)?);
+    let store = Arc::new(Store::open_with_config(
+        &database_path,
+        config.core.clone(),
+    )?);
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let server_boot = clock.get_now();
     ensure_admin_token(store.as_ref(), &config, server_boot)?;
@@ -42,7 +45,7 @@ pub fn backup_database(config: &ServerConfig, target_path: &Path) -> Result<(), 
     if !database_path.exists() {
         return Err(CommandLineError::DatabaseMissing(database_path));
     }
-    let store = Store::open(&database_path)?;
+    let store = Store::open_with_config(&database_path, config.core.clone())?;
     store.backup(target_path)?;
     Ok(())
 }

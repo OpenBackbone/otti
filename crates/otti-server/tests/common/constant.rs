@@ -1,5 +1,7 @@
 //! Constants used only by the integration tests.
 
+use otti_api::REPORT_FORMAT;
+
 /// Valid config fixture overriding every field.
 pub const CONFIG_VALID_YAML: &str = include_str!("../data/config_valid.yaml");
 /// Config fixture with only the format field, so defaults apply.
@@ -117,3 +119,19 @@ pub const CLI_BACKUP_COMMAND: &str = "backup";
 pub const CLI_CONFIG_FLAG: &str = "--config";
 /// Config path passed in CLI parsing tests.
 pub const CLI_CONFIG_FILE_NAME: &str = "server-config.yaml";
+
+/// Valid report fixture sent to `POST /v1/reports`.
+pub const REPORT_JSON: &str = include_str!("../data/report.json");
+/// Report fixture with a field outside the wire schema.
+pub const REPORT_UNKNOWN_FIELD_JSON: &str = include_str!("../data/report_unknown_field.json");
+/// Host name of the report fixture's subject.
+pub const TEST_REPORT_HOST_NAME: &str = "host-a";
+/// Report format the server must reject.
+pub const TEST_UNSUPPORTED_REPORT_FORMAT: u32 = REPORT_FORMAT + 1;
+/// Metadata limit for the metadata-too-large test, in bytes.
+pub const TEST_SMALL_METADATA_LIMIT_BYTES: u32 = 16;
+/// Snapshot hash that matches no stored report.
+pub const TEST_NO_REPORT_SNAPSHOT_HASH: &str =
+    "0000000000000000000000000000000000000000000000000000000000000000";
+/// Sequence number of test heartbeats.
+pub const TEST_HEARTBEAT_SEQUENCE: u64 = 1;

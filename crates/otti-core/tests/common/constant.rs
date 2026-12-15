@@ -11,6 +11,8 @@ pub const REPORT_JSON: &str = include_str!("../data/report.json");
 /// Report whose subject carries metadata above the default limit.
 pub const OVERSIZED_METADATA_REPORT_JSON: &str =
     include_str!("../data/report_oversized_metadata.json");
+/// Metadata limit below the size of the empty metadata JSON `{}` in bytes.
+pub const TINY_METADATA_LIMIT_BYTES: u32 = 1;
 
 /// Graph fixtures directory, relative to the crate root.
 pub const GRAPH_FIXTURES_DIR: &str = "tests/fixtures/graph";
