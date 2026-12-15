@@ -23,7 +23,9 @@ use otti_core::graph::build_graph;
 use otti_core::store::{LeaseFlag, NewToken};
 use otti_server::build_router;
 use otti_server::constant::{
-    HEARTBEAT_PATH, LEAVING_PATH, PROBLEM_TITLE_METADATA_TOO_LARGE, REPORTS_PATH,
+    HEARTBEAT_PATH, LEAVING_PATH, PROBLEM_DETAIL_METADATA_TOO_LARGE_PREFIX,
+    PROBLEM_DETAIL_METADATA_TOO_LARGE_SEPARATOR, PROBLEM_DETAIL_METADATA_TOO_LARGE_SUFFIX,
+    PROBLEM_TITLE_METADATA_TOO_LARGE, REPORTS_PATH,
 };
 use otti_server::state::AppState;
 
@@ -173,12 +175,7 @@ async fn non_collect_tokens_are_forbidden_on_ingestion_endpoints() {
         build_test_state_with_config(build_test_config(PathBuf::from(TEST_STATE_DIRECTORY)));
     let report = parse_report();
     let bodies = build_ingestion_bodies(&report);
-    for scope in [
-        TokenScope::Read,
-        TokenScope::Write,
-        TokenScope::Admin,
-        TokenScope::Join,
-    ] {
+    for scope in NON_COLLECT_SCOPES {
         let token = state
             .store
             .create_token(
@@ -297,12 +294,15 @@ async fn report_with_metadata_over_configured_limit_is_rejected() {
     assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
     assert_eq!(problem.code, PROBLEM_CODE_METADATA_TOO_LARGE);
     assert_eq!(problem.title, PROBLEM_TITLE_METADATA_TOO_LARGE);
-    assert!(problem.detail.contains(TEST_REPORT_HOST_NAME));
-    assert!(
-        problem
-            .detail
-            .contains(&TEST_SMALL_METADATA_LIMIT_BYTES.to_string())
+    let expected_detail = format!(
+        "{prefix}{key:?}{separator}{max_bytes}{suffix}",
+        prefix = PROBLEM_DETAIL_METADATA_TOO_LARGE_PREFIX,
+        key = TEST_REPORT_HOST_NAME,
+        separator = PROBLEM_DETAIL_METADATA_TOO_LARGE_SEPARATOR,
+        max_bytes = TEST_SMALL_METADATA_LIMIT_BYTES,
+        suffix = PROBLEM_DETAIL_METADATA_TOO_LARGE_SUFFIX,
     );
+    assert_eq!(problem.detail, expected_detail);
 }
 
 #[tokio::test]
@@ -568,7 +568,7 @@ async fn leaving_on_conflicted_lease_keeps_conflict() {
 }
 
 #[tokio::test]
-async fn heartbeat_ttl_from_config_marks_node_lost_after_ttl() {
+async fn superseded_heartbeat_conflict_uses_configured_ttl() {
     let mut config = build_test_config(PathBuf::from(TEST_STATE_DIRECTORY));
     config.core.heartbeat_ttl_seconds = TEST_HEARTBEAT_TTL_SECONDS;
     let state = build_test_state_with_config(config.clone());
@@ -576,6 +576,10 @@ async fn heartbeat_ttl_from_config_marks_node_lost_after_ttl() {
     let reporter_id = build_identity_hash(TEST_MACHINE_ID);
     let token = create_collect_token(&state, &reporter_id);
     let report = parse_report();
+    let snapshot_hash = compute_snapshot_hash(&report);
+    let other_instance = parse_leaving_other_instance();
+    let mut other_heartbeat = build_heartbeat(&report, &snapshot_hash);
+    other_heartbeat.instance_id = other_instance.instance_id;
 
     let response = send_api_request(
         router.clone(),
@@ -588,32 +592,35 @@ async fn heartbeat_ttl_from_config_marks_node_lost_after_ttl() {
     let (status, _, _) = read_response(response).await;
     assert_eq!(status, StatusCode::NO_CONTENT);
 
+    for heartbeat in [build_heartbeat(&report, &snapshot_hash), other_heartbeat] {
+        let response = send_api_request(
+            router.clone(),
+            Method::POST,
+            HEARTBEAT_PATH,
+            Some(&token),
+            Some(serialize_request(&heartbeat)),
+        )
+        .await;
+        let (status, _, _) = read_response(response).await;
+        assert_eq!(status, StatusCode::OK);
+    }
+
+    let at_ttl_seconds = FIXED_NOW_SECONDS + i64::from(TEST_HEARTBEAT_TTL_SECONDS);
+    let later_state = build_test_state_with_store(state.store.clone(), config, at_ttl_seconds);
+    let later_router = build_router(later_state);
     let response = send_api_request(
-        router,
+        later_router,
         Method::POST,
         HEARTBEAT_PATH,
         Some(&token),
-        Some(serialize_request(&build_heartbeat(
-            &report,
-            &compute_snapshot_hash(&report),
-        ))),
+        Some(serialize_request(&build_heartbeat(&report, &snapshot_hash))),
     )
     .await;
     let (status, _, _) = read_response(response).await;
     assert_eq!(status, StatusCode::OK);
 
-    let expiry_seconds = FIXED_NOW_SECONDS + i64::from(TEST_HEARTBEAT_TTL_SECONDS);
-    let at_expiry_state =
-        build_test_state_with_store(state.store.clone(), config.clone(), expiry_seconds);
-    assert_eq!(
-        get_node_state(&at_expiry_state, TEST_REPORT_HOST_NAME),
-        NodeState::Alive
-    );
-
-    let after_expiry_state =
-        build_test_state_with_store(state.store.clone(), config, expiry_seconds + 1);
-    assert_eq!(
-        get_node_state(&after_expiry_state, TEST_REPORT_HOST_NAME),
-        NodeState::Lost
-    );
+    let leases = state.store.load().expect("load store inputs").leases;
+    let leases = leases.expect("leases loaded");
+    assert_eq!(leases[0].instance_id, other_instance.instance_id);
+    assert_eq!(leases[0].flag, LeaseFlag::Conflict);
 }

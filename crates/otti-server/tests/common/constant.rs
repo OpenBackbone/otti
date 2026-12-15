@@ -1,6 +1,6 @@
 //! Constants used only by the integration tests.
 
-use otti_api::REPORT_FORMAT;
+use otti_api::{REPORT_FORMAT, TokenScope};
 
 /// Valid config fixture overriding every field.
 pub const CONFIG_VALID_YAML: &str = include_str!("../data/config_valid.yaml");
@@ -130,6 +130,13 @@ pub const HEARTBEAT_UNKNOWN_FIELD_JSON: &str = include_str!("../data/heartbeat_u
 pub const LEAVING_UNKNOWN_FIELD_JSON: &str = include_str!("../data/leaving_unknown_field.json");
 /// Leaving fixture whose instance is not the report fixture's instance.
 pub const LEAVING_OTHER_INSTANCE_JSON: &str = include_str!("../data/leaving_other_instance.json");
+/// Token scopes that must be forbidden on collect-only ingestion endpoints.
+pub const NON_COLLECT_SCOPES: [TokenScope; 4] = [
+    TokenScope::Read,
+    TokenScope::Write,
+    TokenScope::Admin,
+    TokenScope::Join,
+];
 /// Host name of the report fixture's subject.
 pub const TEST_REPORT_HOST_NAME: &str = "host-a";
 /// Report format the server must reject.

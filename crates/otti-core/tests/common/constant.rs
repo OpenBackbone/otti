@@ -48,6 +48,8 @@ pub const HEARTBEAT_SEQUENCE: u64 = 1;
 
 /// Report format the store must reject.
 pub const UNSUPPORTED_FORMAT: u32 = REPORT_FORMAT + 1;
+/// Heartbeat TTL configured in the store TTL test, in seconds.
+pub const CONFIGURED_HEARTBEAT_TTL_SECONDS: u32 = 120;
 
 /// Base server time used across the tests (Unix seconds).
 pub const T0_SECONDS: i64 = 1_000;
@@ -63,9 +65,6 @@ pub const T_STALE_LEAVING_SECONDS: i64 = 1_005;
 pub const T_CURRENT_LEAVING_SECONDS: i64 = 1_006;
 /// A later heartbeat in the same test sequence.
 pub const T_HEARTBEAT_LATER_SECONDS: i64 = 1_010;
-/// Heartbeat TTL configured in the store TTL test, in seconds.
-pub const CONFIGURED_HEARTBEAT_TTL_SECONDS: u32 = 120;
-
 /// Heartbeat that conflicts with the superseded instance's window.
 pub const T_CONFLICT_SECONDS: i64 = 1_020;
 /// Heartbeat with a hash that differs from the stored snapshot.
