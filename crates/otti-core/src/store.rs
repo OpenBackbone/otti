@@ -37,7 +37,7 @@ pub struct Inputs {
     pub reports: Vec<StoredReport>,
     /// Stored leases, or `None` when reading leases failed.
     pub leases: Option<Vec<Lease>>,
-    /// Confirmed VM ↔ host identity decisions.
+    /// Confirmed subject ↔ host-child identity decisions.
     pub links: Vec<IdentityLink>,
 }
 
@@ -84,15 +84,15 @@ pub enum LeaseFlag {
     Conflict,
 }
 
-/// A confirmed VM reporter ↔ host child match stored in `identity_links`.
+/// A confirmed reporter ↔ host child match stored in `identity_links`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct IdentityLink {
-    /// The VM's reporter.
+    /// The self-reporting subject's reporter.
     pub vm_reporter: ReporterId,
     /// The reporter that hosts the VM.
     pub host_reporter: ReporterId,
-    /// Key of the matched VM in that host's report.
+    /// Key of the matched child in that host's report.
     pub local_id: String,
     /// Server time of the identity decision.
     pub decided_at: Timestamp,

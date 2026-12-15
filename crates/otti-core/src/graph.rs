@@ -13,6 +13,7 @@ use time::Duration;
 
 use crate::config::Config;
 use crate::identifiers;
+use crate::identity::{IdentityOutcome, MatchCandidate, Matches, apply_merge, match_identities};
 use crate::model::{EdgeWeight, Model};
 use crate::revision::compute_revision;
 use crate::rules::{RuleId, build_violation};
@@ -20,13 +21,13 @@ use crate::state::{derive_child_state, derive_proxy_state, derive_reporter_state
 use crate::store::{Inputs, Lease, StoredReport};
 
 /// Mutable graph state while reports are added.
-struct Build {
-    graph: StableDiGraph<Node, EdgeWeight>,
-    by_id: BTreeMap<NodeId, NodeIndex>,
-    violations: Vec<Violation>,
-    own_state: BTreeSet<NodeId>,
-    subject_ids: BTreeSet<NodeId>,
-    leases_loaded: bool,
+pub(crate) struct Build {
+    pub(crate) graph: StableDiGraph<Node, EdgeWeight>,
+    pub(crate) by_id: BTreeMap<NodeId, NodeIndex>,
+    pub(crate) violations: Vec<Violation>,
+    pub(crate) own_state: BTreeSet<NodeId>,
+    pub(crate) subject_ids: BTreeSet<NodeId>,
+    pub(crate) leases_loaded: bool,
 }
 
 impl Build {
@@ -114,7 +115,7 @@ fn find_lease<'a>(inputs: &'a Inputs, reporter: &ReporterId) -> Option<&'a Lease
         .find(|lease| &lease.reporter == reporter)
 }
 
-/// Adds one reporter's subject node and its two subject-level violations.
+/// Adds one reporter's subject node and emits its `clock.skew` violation.
 fn add_subject(
     build: &mut Build,
     stored: &StoredReport,
@@ -138,7 +139,7 @@ fn add_subject(
     let index = insert_node(&mut build.graph, &mut build.by_id, node);
     build.own_state.insert(subject_id.clone());
     build.subject_ids.insert(subject_id.clone());
-    emit_report_violations(stored, lease, &subject_id, config, &mut build.violations);
+    emit_clock_skew(lease, &subject_id, config, &mut build.violations);
     index
 }
 
@@ -161,7 +162,7 @@ fn add_children(
     }
 }
 
-/// A child node: no own reporter; only subjects and merged VMs have one.
+/// A child node: no own reporter; only subjects and merged nodes have one.
 fn build_child_node(id: NodeId, public_id: String, child: &ReportedNode) -> Node {
     Node {
         id,
@@ -239,24 +240,14 @@ fn derive_child_placeholder_state(running: bool) -> NodeState {
     }
 }
 
-/// Emits the violations carried by one report: clock skew and weak identity.
-fn emit_report_violations(
-    stored: &StoredReport,
+/// Emits `clock.skew` for one reporter's lease when it exceeds the configured
+/// threshold.
+fn emit_clock_skew(
     lease: Option<&Lease>,
     node: &NodeId,
     config: &Config,
     violations: &mut Vec<Violation>,
 ) {
-    if stored.report.identity_weak {
-        violations.extend(build_violation(
-            RuleId::IdentityWeak,
-            Some(node),
-            None,
-            None,
-            Vec::new(),
-            config,
-        ));
-    }
     if let Some(lease) = lease {
         let skew = lease.last_sent_at.0 - lease.last_seen_at.0;
         if skew.abs() > Duration::seconds(config.clock_skew_seconds.into()) {
@@ -336,8 +327,61 @@ fn propagate_states(build: &mut Build) {
     }
 }
 
-/// Placeholder for VM identity matching and merging, added in PR4.
-fn merge_identities(_inputs: &Inputs, _build: &mut Build, _config: &Config) {}
+/// Applies identity matches to `build`: merges confirmed matches and emits
+/// `identity.conflict`, `identity.proposed` and `identity.weak`.
+fn merge_identities(inputs: &Inputs, build: &mut Build, config: &Config) {
+    let Matches { outcomes, weak } = match_identities(inputs);
+    for outcome in outcomes {
+        match outcome {
+            IdentityOutcome::Merge {
+                reporter,
+                host_reporter,
+                child_key,
+            } => {
+                apply_merge(build, &reporter, &host_reporter, &child_key);
+            }
+            IdentityOutcome::Conflict { candidates } => {
+                let candidates = candidates.iter().map(build_candidate_node_id).collect();
+                build.violations.extend(build_violation(
+                    RuleId::IdentityConflict,
+                    None,
+                    None,
+                    None,
+                    candidates,
+                    config,
+                ));
+            }
+            IdentityOutcome::Proposed { candidate } => {
+                let node = identifiers::build_node_id(&candidate.reporter, None);
+                let candidates = vec![build_candidate_node_id(&candidate)];
+                build.violations.extend(build_violation(
+                    RuleId::IdentityProposed,
+                    Some(&node),
+                    None,
+                    None,
+                    candidates,
+                    config,
+                ));
+            }
+        }
+    }
+    for reporter in &weak {
+        let node = identifiers::build_node_id(reporter, None);
+        build.violations.extend(build_violation(
+            RuleId::IdentityWeak,
+            Some(&node),
+            None,
+            None,
+            Vec::new(),
+            config,
+        ));
+    }
+}
+
+/// Internal node ID of the host-side child a candidate link points at.
+fn build_candidate_node_id(candidate: &MatchCandidate) -> String {
+    identifiers::build_node_id(&candidate.host_reporter, Some(&candidate.child_key)).0
+}
 
 /// Placeholder for `io.otti.*` label parsing and route nodes, added in PR5.
 fn add_label_edges(_inputs: &Inputs, _build: &mut Build, _config: &Config) {}

@@ -1,5 +1,7 @@
 //! Constants of the crate.
 
+use uuid::Uuid;
+
 /// The only report format this version accepts.
 pub const REPORT_FORMAT: u32 = 1;
 
@@ -30,3 +32,103 @@ pub const NODE_KIND_ROUTE: &str = "route";
 
 /// Group of a hosted node that has no group of its own.
 pub const DEFAULT_GROUP: &str = "default";
+
+/// Prefix some hypervisors prepend to a VM's SMBIOS system UUID.
+pub const SMBIOS_UUID_VMWARE_PREFIX: &str = "VMware-";
+/// Prefix some hypervisors prepend to a VM's SMBIOS system UUID.
+pub const SMBIOS_UUID_VIRTUALIZATION_PREFIX: &str = "Virtualization-";
+/// Prefixes stripped before parsing a raw SMBIOS system UUID.
+pub const SMBIOS_UUID_PREFIXES: [&str; 2] =
+    [SMBIOS_UUID_VMWARE_PREFIX, SMBIOS_UUID_VIRTUALIZATION_PREFIX];
+/// Placeholder string some hypervisors report for an unset system UUID.
+pub const SMBIOS_UUID_NOT_SETTABLE: &str = "Not Settable";
+/// Placeholder string some hypervisors report for an absent system UUID.
+pub const SMBIOS_UUID_NOT_PRESENT: &str = "Not Present";
+/// Placeholder strings rejected as an unusable system UUID.
+pub const SMBIOS_UUID_PLACEHOLDERS: [&str; 2] = [SMBIOS_UUID_NOT_SETTABLE, SMBIOS_UUID_NOT_PRESENT];
+/// All-zero UUID, which cannot identify a node.
+pub const NIL_UUID: Uuid = Uuid::nil();
+/// All-ones UUID some firmware reports when the system UUID is unset.
+pub const ALL_F_UUID: Uuid = Uuid::from_u128(u128::MAX);
+
+/// Canonical lowercase text of the SMBIOS UUID used by unit tests.
+#[cfg(test)]
+pub const TEST_SMBIOS_UUID_CANONICAL: &str = "6b1f7c2a-3d4e-5f60-8a9b-0c1d2e3f4a5b";
+/// The test SMBIOS UUID with its first three fields byte-swapped.
+#[cfg(test)]
+pub const TEST_SMBIOS_UUID_SWAPPED: &str = "2a7c1f6b-4e3d-605f-8a9b-0c1d2e3f4a5b";
+/// The test SMBIOS UUID in uppercase.
+#[cfg(test)]
+pub const TEST_SMBIOS_UUID_UPPER: &str = "6B1F7C2A-3D4E-5F60-8A9B-0C1D2E3F4A5B";
+/// The test SMBIOS UUID with the VMware prefix.
+#[cfg(test)]
+pub const TEST_SMBIOS_UUID_VMWARE_RAW: &str = "VMware-6b1f7c2a-3d4e-5f60-8a9b-0c1d2e3f4a5b";
+/// The test SMBIOS UUID with the Virtualization prefix.
+#[cfg(test)]
+pub const TEST_SMBIOS_UUID_VIRTUALIZATION_RAW: &str =
+    "Virtualization-6b1f7c2a-3d4e-5f60-8a9b-0c1d2e3f4a5b";
+/// The test SMBIOS UUID in braces.
+#[cfg(test)]
+pub const TEST_SMBIOS_UUID_BRACED: &str = "{6b1f7c2a-3d4e-5f60-8a9b-0c1d2e3f4a5b}";
+/// The test SMBIOS UUID with no hyphens.
+#[cfg(test)]
+pub const TEST_SMBIOS_UUID_SIMPLE: &str = "6b1f7c2a3d4e5f608a9b0c1d2e3f4a5b";
+/// The test SMBIOS UUID in URN form.
+#[cfg(test)]
+pub const TEST_SMBIOS_UUID_URN: &str = "urn:uuid:6b1f7c2a-3d4e-5f60-8a9b-0c1d2e3f4a5b";
+/// The test SMBIOS UUID with spaces around a field separator and outer
+/// whitespace.
+#[cfg(test)]
+pub const TEST_SMBIOS_UUID_SPACED: &str = " 6b1f7c2a - 3d4e-5f60-8a9b-0c1d2e3f4a5b ";
+/// All-zero UUID text, rejected as an identity.
+#[cfg(test)]
+pub const TEST_SMBIOS_UUID_NIL: &str = "00000000-0000-0000-0000-000000000000";
+/// All-ones UUID text, rejected as an identity.
+#[cfg(test)]
+pub const TEST_SMBIOS_UUID_ALL_F: &str = "ffffffff-ffff-ffff-ffff-ffffffffffff";
+/// A UUID text with one hex digit missing.
+#[cfg(test)]
+pub const TEST_SMBIOS_UUID_SHORT: &str = "6b1f7c2a-3d4e-5f60-8a9b-0c1d2e3f4a5";
+/// A UUID text with a non-hex character.
+#[cfg(test)]
+pub const TEST_SMBIOS_UUID_NON_HEX: &str = "zz1f7c2a-3d4e-5f60-8a9b-0c1d2e3f4a5b";
+/// Empty text, rejected as an identity.
+#[cfg(test)]
+pub const TEST_SMBIOS_UUID_EMPTY: &str = "";
+/// Lowercase spelling of the `Not Settable` placeholder.
+#[cfg(test)]
+pub const TEST_SMBIOS_UUID_NOT_SETTABLE_LOWER: &str = "not settable";
+/// Lowercase spelling of the `Not Present` placeholder.
+#[cfg(test)]
+pub const TEST_SMBIOS_UUID_NOT_PRESENT_LOWER: &str = "not present";
+/// Inputs `normalize_smbios_uuid` must accept, all yielding
+/// [`TEST_SMBIOS_UUID_CANONICAL`].
+#[cfg(test)]
+pub const TEST_SMBIOS_UUID_ACCEPTED_INPUTS: [&str; 8] = [
+    TEST_SMBIOS_UUID_CANONICAL,
+    TEST_SMBIOS_UUID_UPPER,
+    TEST_SMBIOS_UUID_VMWARE_RAW,
+    TEST_SMBIOS_UUID_VIRTUALIZATION_RAW,
+    TEST_SMBIOS_UUID_BRACED,
+    TEST_SMBIOS_UUID_SIMPLE,
+    TEST_SMBIOS_UUID_URN,
+    TEST_SMBIOS_UUID_SPACED,
+];
+/// Inputs `normalize_smbios_uuid` must reject.
+#[cfg(test)]
+pub const TEST_SMBIOS_UUID_REJECTED_INPUTS: [&str; 9] = [
+    SMBIOS_UUID_NOT_SETTABLE,
+    SMBIOS_UUID_NOT_PRESENT,
+    TEST_SMBIOS_UUID_NOT_SETTABLE_LOWER,
+    TEST_SMBIOS_UUID_NOT_PRESENT_LOWER,
+    TEST_SMBIOS_UUID_NIL,
+    TEST_SMBIOS_UUID_ALL_F,
+    TEST_SMBIOS_UUID_SHORT,
+    TEST_SMBIOS_UUID_NON_HEX,
+    TEST_SMBIOS_UUID_EMPTY,
+];
+/// The two variants `build_smbios_uuid_variants` returns for
+/// [`TEST_SMBIOS_UUID_CANONICAL`].
+#[cfg(test)]
+pub const TEST_SMBIOS_UUID_VARIANTS: [&str; 2] =
+    [TEST_SMBIOS_UUID_CANONICAL, TEST_SMBIOS_UUID_SWAPPED];

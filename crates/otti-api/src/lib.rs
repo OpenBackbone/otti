@@ -14,6 +14,7 @@ mod hash;
 mod mac;
 mod node;
 mod report;
+pub mod smbios;
 mod timestamp;
 
 pub use constant::REPORT_FORMAT;
@@ -22,4 +23,5 @@ pub use hash::{IdentityError, compute_snapshot_hash, derive_node_identity};
 pub use mac::normalize_mac_address;
 pub use node::{CollectError, Collector, IdentityKey, Liveness, ObservedNode, ReportedNode};
 pub use report::{Heartbeat, HeartbeatReply, Leaving, Report, ReporterId};
+pub use smbios::{build_smbios_uuid_variants, normalize_smbios_uuid};
 pub use timestamp::Timestamp;
