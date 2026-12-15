@@ -71,6 +71,9 @@ pub const ENTITY_TAG_WEAK_PREFIX: &str = "W/";
 pub const IF_NONE_MATCH_ANY: &str = "*";
 /// Separator between entity tags in an `If-None-Match` list.
 pub const IF_NONE_MATCH_LIST_SEPARATOR: char = ',';
+/// Value of the `Vary` header on ETag responses: responses depend on the
+/// bearer token.
+pub const VARY_AUTHORIZATION: &str = "Authorization";
 
 /// Separator between query parameters in a raw query string.
 pub const QUERY_PARAMETER_SEPARATOR: char = '&';
@@ -82,8 +85,6 @@ pub const QUERY_SPACE_ENCODING: u8 = b'+';
 pub const QUERY_SPACE_BYTE: u8 = b' ';
 /// Prefix of a percent-encoded byte in a query component.
 pub const QUERY_PERCENT_ENCODING_PREFIX: u8 = b'%';
-/// Number of hex digits in a percent-encoded byte.
-pub const QUERY_PERCENT_ENCODING_DIGITS: usize = 2;
 /// Length of a percent-encoded escape sequence (`%XX`).
 pub const QUERY_PERCENT_ENCODING_LENGTH: usize = 3;
 /// Radix of percent-encoding hex digits.
@@ -222,6 +223,8 @@ pub const PROBLEM_DETAIL_UNKNOWN_INSTANCE: &str =
 /// Detail of `400 invalid_request` for a missing or malformed query string.
 pub const PROBLEM_DETAIL_INVALID_QUERY: &str =
     "the query string is missing a required parameter or malformed";
+/// Detail of `400 invalid_request` for an empty query parameter value.
+pub const PROBLEM_DETAIL_QUERY_VALUE_EMPTY: &str = "the query parameter value must not be empty";
 /// Detail of `400 invalid_request` for an empty label check host.
 pub const PROBLEM_DETAIL_HOST_EMPTY: &str = "host must not be empty";
 /// Detail of `400 invalid_request` for a malformed `vm_reporter`.

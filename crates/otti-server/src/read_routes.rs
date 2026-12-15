@@ -18,7 +18,7 @@ use crate::auth::{Caller, Scope};
 use crate::blocking::run_store_operation;
 use crate::constant::{
     IMPACT_ROOT_PARAMETER, NODES_QUERY_PARAMETER, PROBLEM_DETAIL_HOST_EMPTY,
-    PROBLEM_TITLE_FORBIDDEN, PROBLEM_TITLE_IMPACT_ROOT_AMBIGUOUS,
+    PROBLEM_DETAIL_QUERY_VALUE_EMPTY, PROBLEM_TITLE_FORBIDDEN, PROBLEM_TITLE_IMPACT_ROOT_AMBIGUOUS,
     PROBLEM_TITLE_IMPACT_ROOT_NOT_FOUND, PROBLEM_TITLE_INTERNAL, PROBLEM_TITLE_INVALID_REQUEST,
     PROBLEM_TITLE_METHOD_NOT_ALLOWED, PROBLEM_TITLE_PAYLOAD_TOO_LARGE, PROBLEM_TITLE_UNAUTHORIZED,
 };
@@ -115,6 +115,11 @@ pub async fn lookup_nodes(
 ) -> Result<Response, ServerError> {
     caller.require_scope(&Scope::Read)?;
     let query_value = get_required_query_parameter(raw_query.as_deref(), NODES_QUERY_PARAMETER)?;
+    if query_value.is_empty() {
+        return Err(ServerError::InvalidRequest(
+            PROBLEM_DETAIL_QUERY_VALUE_EMPTY,
+        ));
+    }
     let model = load_model(&state).await?;
     let matched = query::lookup_nodes(&model, &query_value);
     let nodes = matched
@@ -157,6 +162,11 @@ pub async fn get_impact(
 ) -> Result<Response, ServerError> {
     caller.require_scope(&Scope::Read)?;
     let root = get_required_query_parameter(raw_query.as_deref(), IMPACT_ROOT_PARAMETER)?;
+    if root.is_empty() {
+        return Err(ServerError::InvalidRequest(
+            PROBLEM_DETAIL_QUERY_VALUE_EMPTY,
+        ));
+    }
     let model = load_model(&state).await?;
     let impact = match query::compute_impact(&model, &root) {
         Ok(impact) => impact,

@@ -8,13 +8,14 @@ use std::sync::Arc;
 use axum::Router;
 use axum::http::Method;
 use axum::http::StatusCode;
-use axum::http::header::{CONTENT_TYPE, ETAG, IF_NONE_MATCH};
+use axum::http::header::{CONTENT_TYPE, ETAG, IF_NONE_MATCH, VARY};
 use common::constant::*;
 use common::{
     assert_response_header, build_matching_if_none_match_values, build_query_uri,
     build_store_with_reports, build_test_config, build_test_reporter_id,
     build_test_state_with_store, build_test_timestamp, create_test_token, parse_json_fixture,
     read_problem_response, read_response, send_api_request, send_api_request_with_header,
+    send_api_request_with_headers,
 };
 use otti_api::constant::{
     NODE_KIND_MACHINE, PROBLEM_CODE_FORBIDDEN, PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS,
@@ -28,9 +29,12 @@ use otti_core::identifiers::build_node_id;
 use otti_core::store::Store;
 use otti_server::build_router;
 use otti_server::constant::{
-    CHECK_PATH, ENTITY_TAG_QUOTE, GRAPH_PATH, IMPACT_PATH, IMPACT_ROOT_PARAMETER, NODES_PATH,
-    NODES_QUERY_PARAMETER,
+    CHECK_PATH, ENTITY_TAG_QUOTE, GRAPH_PATH, IF_NONE_MATCH_ANY, IMPACT_PATH,
+    IMPACT_ROOT_PARAMETER, NODES_PATH, NODES_QUERY_PARAMETER, PROBLEM_DETAIL_INVALID_QUERY,
+    VARY_AUTHORIZATION,
 };
+use otti_server::error::ServerError;
+use otti_server::query::get_required_query_parameter;
 
 fn build_read_router(reports: &[(&[u8], &str)]) -> (Arc<Store>, Router, String) {
     let store = build_store_with_reports(reports);
@@ -78,6 +82,7 @@ async fn graph_returns_revision_as_strong_etag() {
         headers.get(ETAG).and_then(|value| value.to_str().ok()),
         Some(expected_etag.as_str())
     );
+    assert_response_header(&headers, VARY, VARY_AUTHORIZATION);
     assert!(!graph.nodes.is_empty());
 }
 
@@ -104,6 +109,7 @@ async fn graph_if_none_match_matches_weakly_and_lists() {
             Some(etag.as_str()),
             "{if_none_match}"
         );
+        assert_response_header(&headers, VARY, VARY_AUTHORIZATION);
     }
 
     let response = send_api_request_with_header(
@@ -122,6 +128,82 @@ async fn graph_if_none_match_matches_weakly_and_lists() {
         headers.get(ETAG).and_then(|value| value.to_str().ok()),
         Some(etag.as_str())
     );
+    assert_response_header(&headers, VARY, VARY_AUTHORIZATION);
+}
+
+#[tokio::test]
+async fn if_none_match_edge_cases() {
+    let (_store, router, read_token) = build_read_router(&READ_REPORT_FIXTURES);
+    let etag = fetch_graph_etag(router.clone(), &read_token).await;
+
+    let response = send_api_request_with_header(
+        router.clone(),
+        Method::GET,
+        GRAPH_PATH,
+        Some(&read_token),
+        IF_NONE_MATCH,
+        IF_NONE_MATCH_ANY,
+    )
+    .await;
+    let (status, headers, body) = read_response(response).await;
+    assert_eq!(status, StatusCode::NOT_MODIFIED);
+    assert!(body.is_empty());
+    assert_eq!(
+        headers.get(ETAG).and_then(|value| value.to_str().ok()),
+        Some(etag.as_str())
+    );
+
+    let response = send_api_request_with_header(
+        router.clone(),
+        Method::GET,
+        GRAPH_PATH,
+        Some(&read_token),
+        IF_NONE_MATCH,
+        IF_NONE_MATCH_NON_MATCHING_LIST,
+    )
+    .await;
+    let (status, headers, body) = read_response(response).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(!body.is_empty());
+    assert_eq!(
+        headers.get(ETAG).and_then(|value| value.to_str().ok()),
+        Some(etag.as_str())
+    );
+
+    let bare_revision = etag.trim_matches(ENTITY_TAG_QUOTE);
+    let response = send_api_request_with_header(
+        router.clone(),
+        Method::GET,
+        GRAPH_PATH,
+        Some(&read_token),
+        IF_NONE_MATCH,
+        bare_revision,
+    )
+    .await;
+    let (status, _, body) = read_response(response).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(!body.is_empty());
+
+    let header_lines = [
+        (IF_NONE_MATCH, UNRELATED_ENTITY_TAG),
+        (IF_NONE_MATCH, etag.as_str()),
+    ];
+    let response = send_api_request_with_headers(
+        router.clone(),
+        Method::GET,
+        GRAPH_PATH,
+        Some(&read_token),
+        &header_lines,
+    )
+    .await;
+    let (status, headers, body) = read_response(response).await;
+    assert_eq!(status, StatusCode::NOT_MODIFIED);
+    assert!(body.is_empty());
+    assert_eq!(
+        headers.get(ETAG).and_then(|value| value.to_str().ok()),
+        Some(etag.as_str())
+    );
+    assert_response_header(&headers, VARY, VARY_AUTHORIZATION);
 }
 
 #[tokio::test]
@@ -145,6 +227,7 @@ async fn nodes_and_impact_emit_graph_etag_and_not_modified() {
             Some(etag.as_str()),
             "{uri}"
         );
+        assert_response_header(&headers, VARY, VARY_AUTHORIZATION);
         assert!(!body.is_empty(), "{uri}");
 
         let response = send_api_request_with_header(
@@ -164,6 +247,7 @@ async fn nodes_and_impact_emit_graph_etag_and_not_modified() {
             Some(etag.as_str()),
             "{uri}"
         );
+        assert_response_header(&headers, VARY, VARY_AUTHORIZATION);
     }
 }
 
@@ -385,4 +469,76 @@ async fn read_endpoints_require_read_scope() {
     let (status, problem) = read_problem_response(response).await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(problem.code, PROBLEM_CODE_FORBIDDEN);
+}
+
+#[test]
+fn query_parameter_decoding_table() {
+    for (raw_query, expected) in QUERY_DECODING_TABLE {
+        let decoded = get_required_query_parameter(Some(raw_query), NODES_QUERY_PARAMETER)
+            .expect("valid query");
+        assert_eq!(decoded, expected, "{raw_query}");
+    }
+}
+
+#[test]
+fn query_parameter_rejects_malformed_escapes_and_duplicates() {
+    for raw_query in QUERY_INVALID_INPUTS {
+        let error = get_required_query_parameter(Some(raw_query), NODES_QUERY_PARAMETER)
+            .expect_err("invalid query");
+        assert!(
+            matches!(
+                error,
+                ServerError::InvalidRequest(detail) if detail == PROBLEM_DETAIL_INVALID_QUERY
+            ),
+            "{raw_query}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn empty_query_parameters_are_invalid_request() {
+    let (_store, router, read_token) = build_read_router(&READ_REPORT_FIXTURES);
+    let uris = [
+        build_query_uri(NODES_PATH, NODES_QUERY_PARAMETER, EMPTY_VALUE),
+        build_query_uri(IMPACT_PATH, IMPACT_ROOT_PARAMETER, EMPTY_VALUE),
+    ];
+    for uri in uris {
+        let response =
+            send_api_request(router.clone(), Method::GET, &uri, Some(&read_token), None).await;
+        let (status, problem) = read_problem_response(response).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{uri}");
+        assert_eq!(problem.code, PROBLEM_CODE_INVALID_REQUEST, "{uri}");
+    }
+}
+
+#[tokio::test]
+async fn duplicate_query_parameters_are_invalid_request() {
+    let (_store, router, read_token) = build_read_router(&READ_REPORT_FIXTURES);
+    for (path, raw_query) in [
+        (NODES_PATH, QUERY_DUPLICATE_QUERY_RAW),
+        (IMPACT_PATH, QUERY_DUPLICATE_ROOT_RAW),
+    ] {
+        let uri = format!("{path}{QUERY_STRING_SEPARATOR}{raw_query}");
+        let response =
+            send_api_request(router.clone(), Method::GET, &uri, Some(&read_token), None).await;
+        let (status, problem) = read_problem_response(response).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{uri}");
+        assert_eq!(problem.code, PROBLEM_CODE_INVALID_REQUEST, "{uri}");
+    }
+}
+
+#[tokio::test]
+async fn label_check_unknown_field_is_invalid_request() {
+    let (_store, router, read_token) = build_read_router(&READ_REPORT_FIXTURES);
+    let response = send_api_request(
+        router,
+        Method::POST,
+        CHECK_PATH,
+        Some(&read_token),
+        Some(parse_json_fixture(LABEL_CHECK_UNKNOWN_FIELD_JSON)),
+    )
+    .await;
+    let (status, problem) = read_problem_response(response).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(problem.code, PROBLEM_CODE_INVALID_REQUEST);
 }

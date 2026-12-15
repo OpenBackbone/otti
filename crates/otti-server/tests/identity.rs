@@ -10,8 +10,8 @@ use axum::http::{Method, StatusCode};
 use common::constant::*;
 use common::{
     build_store_with_reports, build_test_config, build_test_reporter_id,
-    build_test_state_with_store, build_test_timestamp, create_test_token, read_problem_response,
-    read_response, seed_test_report, send_api_request, serialize_request,
+    build_test_state_with_store, build_test_timestamp, create_test_token, parse_json_fixture,
+    read_problem_response, read_response, seed_test_report, send_api_request, serialize_request,
 };
 use otti_api::constant::{
     PROBLEM_CODE_FORBIDDEN, PROBLEM_CODE_INVALID_REQUEST, PROBLEM_CODE_UNAUTHORIZED,
@@ -185,13 +185,13 @@ async fn identity_link_validates_reporter_hashes_and_local_id() {
         },
         IdentityLinkRequest {
             vm_reporter: vm_reporter.clone(),
-            host_reporter: ReporterId(EMPTY_IDENTIFIER.to_owned()),
+            host_reporter: ReporterId(EMPTY_VALUE.to_owned()),
             local_id: HOST_A_CHILD_VM_KEY.to_owned(),
         },
         IdentityLinkRequest {
             vm_reporter: vm_reporter.clone(),
             host_reporter: host_reporter.clone(),
-            local_id: EMPTY_IDENTIFIER.to_owned(),
+            local_id: EMPTY_VALUE.to_owned(),
         },
     ];
     for request in invalid_requests {
@@ -315,6 +315,30 @@ async fn resolve_conflict_clears_conflict_and_unknown_instance_conflicts() {
     let (status, problem) = read_problem_response(response).await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(problem.code, PROBLEM_CODE_UNKNOWN_INSTANCE);
+}
+
+#[tokio::test]
+async fn identity_requests_with_unknown_fields_are_invalid_request() {
+    let store = build_store_with_reports(&READ_REPORT_FIXTURES);
+    let now = build_test_timestamp(FIXED_NOW_SECONDS);
+    let admin_token = create_test_token(&store, TokenScope::Admin, None, now);
+    let router = build_router_from_store(store);
+    for (path, fixture) in [
+        (IDENTITY_LINKS_PATH, IDENTITY_LINK_UNKNOWN_FIELD_JSON),
+        (CONFLICT_RESOLVE_PATH, CONFLICT_RESOLVE_UNKNOWN_FIELD_JSON),
+    ] {
+        let response = send_api_request(
+            router.clone(),
+            Method::POST,
+            path,
+            Some(&admin_token),
+            Some(parse_json_fixture(fixture)),
+        )
+        .await;
+        let (status, problem) = read_problem_response(response).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{path}");
+        assert_eq!(problem.code, PROBLEM_CODE_INVALID_REQUEST, "{path}");
+    }
 }
 
 #[tokio::test]

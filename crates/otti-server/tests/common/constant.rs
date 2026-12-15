@@ -160,6 +160,15 @@ pub const REPORT_HOST_DUP_JSON: &str = include_str!("../data/report_host_dup.jso
 pub const LABEL_CHECK_DANGLING_JSON: &str = include_str!("../data/label_check_dangling.json");
 /// Label check request whose dependency resolves to the stored graph.
 pub const LABEL_CHECK_CLEAN_JSON: &str = include_str!("../data/label_check_clean.json");
+/// Identity link request with a field outside the wire schema.
+pub const IDENTITY_LINK_UNKNOWN_FIELD_JSON: &str =
+    include_str!("../data/identity_link_unknown_field.json");
+/// Conflict resolution request with a field outside the wire schema.
+pub const CONFLICT_RESOLVE_UNKNOWN_FIELD_JSON: &str =
+    include_str!("../data/conflict_resolve_unknown_field.json");
+/// Label check request with a field outside the wire schema.
+pub const LABEL_CHECK_UNKNOWN_FIELD_JSON: &str =
+    include_str!("../data/label_check_unknown_field.json");
 
 /// Machine ID of the synthetic VM reporter.
 pub const TEST_VM_MACHINE_ID: &[u8] = b"vm-a1";
@@ -185,8 +194,32 @@ pub const MISSING_NODE_QUERY: &str = "host-missing";
 pub const DANGLING_REFERENCE: &str = "missing";
 /// Label key checked in the label check fixtures.
 pub const DEPENDS_ON_LABEL_KEY: &str = "io.otti.depends_on";
-/// Empty identifier rejected by identity decision validation.
-pub const EMPTY_IDENTIFIER: &str = "";
+/// Empty identifier or query parameter value rejected by validation.
+pub const EMPTY_VALUE: &str = "";
+
+/// Duplicate `query` query parameters rejected by the lookup endpoint.
+pub const QUERY_DUPLICATE_QUERY_RAW: &str = "query=a&query=b";
+/// Duplicate `root` query parameters rejected by the impact endpoint.
+pub const QUERY_DUPLICATE_ROOT_RAW: &str = "root=a&root=b";
+/// Valid raw query strings and their decoded `query` values.
+pub const QUERY_DECODING_TABLE: [(&str, &str); 5] = [
+    ("query=a%2Fb", "a/b"),
+    ("query=a%2fb", "a/b"),
+    ("query=a+b", "a b"),
+    ("query=%2B", "+"),
+    ("query", EMPTY_VALUE),
+];
+/// Raw query strings rejected by `get_required_query_parameter` for the
+/// `query` parameter.
+pub const QUERY_INVALID_INPUTS: [&str; 7] = [
+    "query=%4",
+    "query=%zz",
+    "query=%",
+    "query=%FF",
+    "other=1",
+    QUERY_DUPLICATE_QUERY_RAW,
+    "other%zz=1&query=ok",
+];
 
 /// Read report fixtures: host-a and vm-a1.
 pub const READ_REPORT_FIXTURES: [(&[u8], &str); 2] = [
@@ -202,6 +235,8 @@ pub const DUPLICATE_REPORT_FIXTURES: [(&[u8], &str); 2] = [
 /// Unrelated strong entity tag that matches no graph revision.
 pub const UNRELATED_ENTITY_TAG: &str =
     "\"0000000000000000000000000000000000000000000000000000000000000000\"";
+/// Non-matching `If-None-Match` list with a strong and a weak tag.
+pub const IF_NONE_MATCH_NON_MATCHING_LIST: &str = "\"x\", W/\"y\"";
 /// Optional whitespace padded around an `If-None-Match` entity tag.
 pub const IF_NONE_MATCH_WHITESPACE: &str = " ";
 

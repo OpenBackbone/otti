@@ -194,6 +194,18 @@ pub async fn send_api_request_with_header(
     header: HeaderName,
     header_value: &str,
 ) -> Response {
+    send_api_request_with_headers(router, method, uri, token, &[(header, header_value)]).await
+}
+
+/// Sends one API request with several extra header lines through a router
+/// clone.
+pub async fn send_api_request_with_headers(
+    router: Router,
+    method: Method,
+    uri: &str,
+    token: Option<&str>,
+    headers: &[(HeaderName, &str)],
+) -> Response {
     let mut builder = Request::builder().method(method).uri(uri);
     if let Some(token) = token {
         builder = builder.header(
@@ -201,7 +213,9 @@ pub async fn send_api_request_with_header(
             format!("{AUTHORIZATION_BEARER_SCHEME}{AUTHORIZATION_HEADER_SEPARATOR}{token}"),
         );
     }
-    builder = builder.header(header, header_value);
+    for (header, header_value) in headers {
+        builder = builder.header(header.clone(), *header_value);
+    }
     let request = builder.body(Body::empty()).expect("valid request");
     router.oneshot(request).await.expect("router response")
 }

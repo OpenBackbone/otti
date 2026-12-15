@@ -2,13 +2,14 @@
 //! responses.
 
 use axum::Json;
-use axum::http::header::{ETAG, IF_NONE_MATCH};
+use axum::http::header::{ETAG, IF_NONE_MATCH, VARY};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use serde::Serialize;
 
 use crate::constant::{
     ENTITY_TAG_QUOTE, ENTITY_TAG_WEAK_PREFIX, IF_NONE_MATCH_ANY, IF_NONE_MATCH_LIST_SEPARATOR,
+    VARY_AUTHORIZATION,
 };
 
 /// Strips the weak prefix from an entity tag, leaving its opaque quoted value.
@@ -76,9 +77,15 @@ pub fn build_json_response_with_etag<Value: Serialize>(
     if matches_if_none_match(request_headers, entity_tag) {
         let mut response = StatusCode::NOT_MODIFIED.into_response();
         response.headers_mut().insert(ETAG, header_value);
+        response
+            .headers_mut()
+            .insert(VARY, HeaderValue::from_static(VARY_AUTHORIZATION));
         return response;
     }
     let mut response = Json(value).into_response();
     response.headers_mut().insert(ETAG, header_value);
+    response
+        .headers_mut()
+        .insert(VARY, HeaderValue::from_static(VARY_AUTHORIZATION));
     response
 }

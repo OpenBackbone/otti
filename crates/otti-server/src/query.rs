@@ -2,9 +2,8 @@
 
 use crate::constant::{
     EMPTY_QUERY_COMPONENT, PROBLEM_DETAIL_INVALID_QUERY, QUERY_KEY_VALUE_SEPARATOR,
-    QUERY_PARAMETER_SEPARATOR, QUERY_PERCENT_ENCODING_DIGITS, QUERY_PERCENT_ENCODING_LENGTH,
-    QUERY_PERCENT_ENCODING_PREFIX, QUERY_PERCENT_ENCODING_RADIX, QUERY_SPACE_BYTE,
-    QUERY_SPACE_ENCODING,
+    QUERY_PARAMETER_SEPARATOR, QUERY_PERCENT_ENCODING_LENGTH, QUERY_PERCENT_ENCODING_PREFIX,
+    QUERY_PERCENT_ENCODING_RADIX, QUERY_SPACE_BYTE, QUERY_SPACE_ENCODING,
 };
 use crate::error::ServerError;
 
@@ -35,14 +34,11 @@ fn decode_query_component(raw_component: &str) -> Option<String> {
                 index += 1;
             }
             QUERY_PERCENT_ENCODING_PREFIX => {
-                let digits_start =
-                    index + QUERY_PERCENT_ENCODING_LENGTH - QUERY_PERCENT_ENCODING_DIGITS;
-                let digits_end = digits_start + QUERY_PERCENT_ENCODING_DIGITS;
-                let digits = bytes.get(digits_start..digits_end)?;
-                let mut digits = digits.iter().copied();
-                let high = digits.next()?;
-                let low = digits.next()?;
-                decoded.push(decode_hex_pair(high, low)?);
+                let digits = bytes.get(index + 1..index + QUERY_PERCENT_ENCODING_LENGTH)?;
+                let [high, low] = digits else {
+                    return None;
+                };
+                decoded.push(decode_hex_pair(*high, *low)?);
                 index += QUERY_PERCENT_ENCODING_LENGTH;
             }
             other => {
@@ -69,6 +65,9 @@ pub fn get_required_query_parameter(
         let key = decode_query_component(raw_key).ok_or_else(build_invalid_query_error)?;
         if key != name {
             continue;
+        }
+        if found.is_some() {
+            return Err(build_invalid_query_error());
         }
         let value = decode_query_component(raw_value).ok_or_else(build_invalid_query_error)?;
         found = Some(value);
