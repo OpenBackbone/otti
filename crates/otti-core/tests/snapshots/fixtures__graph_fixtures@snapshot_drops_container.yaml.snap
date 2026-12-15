@@ -1,0 +1,21 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/snapshot_drops_container.yaml
+---
+{
+  "revision": "a187fe596e0a79c3ceb23ba828f89bf361de5a2bcb630a44174d7b288a2657be",
+  "nodes": [
+    {
+      "id": "vm-a1",
+      "public_id": "vm-a1",
+      "aliases": [],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": "vm-a1",
+      "metadata": {}
+    }
+  ],
+  "edges": [],
+  "violations": []
+}

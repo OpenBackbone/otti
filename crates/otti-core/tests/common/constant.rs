@@ -8,6 +8,9 @@ pub const DB_FILE_NAME: &str = "otti-store.sqlite";
 
 /// Sample report fixture shared by the integration tests.
 pub const REPORT_JSON: &str = include_str!("../data/report.json");
+/// Report whose subject carries metadata above the default limit.
+pub const OVERSIZED_METADATA_REPORT_JSON: &str =
+    include_str!("../data/report_oversized_metadata.json");
 
 /// Graph fixtures directory, relative to the crate root.
 pub const GRAPH_FIXTURES_DIR: &str = "tests/fixtures/graph";

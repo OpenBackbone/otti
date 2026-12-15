@@ -1,0 +1,30 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/clock_skew.yaml
+---
+{
+  "revision": "d845495597df360fc539c8a20a9399aa59652c662e94c40385523ea1a557f413",
+  "nodes": [
+    {
+      "id": "host-a",
+      "public_id": "host-a",
+      "aliases": [],
+      "kind": "machine",
+      "state": "alive",
+      "reporter": "host-a",
+      "metadata": {}
+    }
+  ],
+  "edges": [],
+  "violations": [
+    {
+      "rule": "clock.skew",
+      "severity": "warning",
+      "node": "host-a",
+      "key": null,
+      "value": null,
+      "candidates": []
+    }
+  ]
+}

@@ -66,9 +66,6 @@ pub const REPORT_COLUMN_RECEIVED_AT: usize = 3;
 pub const SELECT_REPORT_HASH_COLUMN: usize = 0;
 /// Default boot grace period, in seconds.
 pub const DEFAULT_BOOT_GRACE_SECONDS: u32 = 90;
-/// Default TTL for a proxy report that does not set `ttl_seconds`, in seconds
-/// (24 hours).
-pub const DEFAULT_PROXY_TTL_SECONDS: u32 = 86_400;
 /// Default maximum allowed `|sent_at - now|` of a heartbeat, in seconds.
 pub const DEFAULT_CLOCK_SKEW_SECONDS: u32 = 30;
 /// Default maximum size of one node's metadata JSON, in bytes.

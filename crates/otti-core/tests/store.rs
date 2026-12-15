@@ -7,7 +7,8 @@ use std::path::PathBuf;
 use common::constant::*;
 use otti_api::{Heartbeat, REPORT_FORMAT, Report, ReporterId, Timestamp, compute_snapshot_hash};
 use otti_core::constant::{
-    DEFAULT_HEARTBEAT_TTL_SECONDS, SCHEMA_VERSION, SQLITE_FILE_SUFFIXES, TABLES,
+    DEFAULT_HEARTBEAT_TTL_SECONDS, DEFAULT_MAX_METADATA_BYTES, SCHEMA_VERSION,
+    SQLITE_FILE_SUFFIXES, TABLES,
 };
 use otti_core::store::{IdentityLink, Lease, LeaseFlag, Store, StoreError, StoredReport};
 use tempfile::TempDir;
@@ -130,6 +131,25 @@ fn put_report_rejects_unknown_format() {
             got: UNSUPPORTED_FORMAT,
             expected: REPORT_FORMAT
         }
+    ));
+}
+
+#[test]
+fn put_report_rejects_oversized_metadata() {
+    let store = Store::open_in_memory().unwrap();
+    let report: Report =
+        serde_json::from_str(OVERSIZED_METADATA_REPORT_JSON).expect("valid oversized report");
+    let error = store
+        .put_report(
+            &build_reporter_id(HOST_A),
+            &report,
+            build_timestamp(T0_SECONDS),
+        )
+        .unwrap_err();
+    assert!(matches!(
+        error,
+        StoreError::MetadataTooLarge { key, max_bytes }
+            if key == HOST_A && max_bytes == DEFAULT_MAX_METADATA_BYTES
     ));
 }
 

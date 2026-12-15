@@ -1,0 +1,21 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/proxy_expired.yaml
+---
+{
+  "revision": "146ea1798086a6d7e2270d7f44da65d835585d1913f9a7f5b7518de03179a0d7",
+  "nodes": [
+    {
+      "id": "edge-1",
+      "public_id": "edge-1",
+      "aliases": [],
+      "kind": "device",
+      "state": "unknown",
+      "reporter": "edge-1",
+      "metadata": {}
+    }
+  ],
+  "edges": [],
+  "violations": []
+}

@@ -186,22 +186,34 @@ fn add_child(build: &mut Build, host_index: NodeIndex, node: Node) -> NodeIndex 
 fn add_startup_edges(
     build: &mut Build,
     reporter: &ReporterId,
-    host_public_id: &str,
+    _host_public_id: &str,
     children: &[ReportedNode],
 ) {
-    // A `starts_after` entry names a sibling of the same group, so the edge
-    // resolves through the public-ID index that this stub does not build yet.
-    todo!(
-        "startup edges of {reporter:?} under {host_public_id}: {} children, {} nodes",
-        children.len(),
-        build.by_id.len()
-    )
-}
-
-/// Whether `stored` is a proxy report, which carries its own TTL instead of a
-/// lease.
-fn is_proxy(stored: &StoredReport) -> bool {
-    stored.report.ttl_seconds.is_some()
+    for child in children {
+        let dependent_id = identifiers::build_node_id(reporter, Some(&child.key));
+        let Some(dependent_index) = build.by_id.get(&dependent_id).copied() else {
+            continue;
+        };
+        for prerequisite_name in &child.starts_after {
+            for sibling in children {
+                let same_group = sibling.group == child.group;
+                let same_name = sibling.name == *prerequisite_name;
+                if !same_group || !same_name {
+                    continue;
+                }
+                let prerequisite_id = identifiers::build_node_id(reporter, Some(&sibling.key));
+                let Some(prerequisite_index) = build.by_id.get(&prerequisite_id).copied() else {
+                    continue;
+                };
+                add_edge_once(
+                    &mut build.graph,
+                    dependent_index,
+                    prerequisite_index,
+                    EdgeKind::Startup,
+                );
+            }
+        }
+    }
 }
 
 /// State of a reporter's own node, choosing agent or proxy derivation.
@@ -213,14 +225,10 @@ fn derive_report_state(
     server_boot: Timestamp,
     config: &Config,
 ) -> NodeState {
-    if is_proxy(stored) {
-        let ttl_seconds = stored
-            .report
-            .ttl_seconds
-            .unwrap_or(config.proxy_ttl_default_seconds);
-        return derive_proxy_state(stored.received_at, ttl_seconds, now);
+    match stored.report.ttl_seconds {
+        Some(ttl_seconds) => derive_proxy_state(stored.received_at, ttl_seconds, now),
+        None => derive_reporter_state(lease, leases_loaded, now, server_boot, config),
     }
-    derive_reporter_state(lease, leases_loaded, now, server_boot, config)
 }
 
 /// Placeholder state of a child before inheritance from its host.
