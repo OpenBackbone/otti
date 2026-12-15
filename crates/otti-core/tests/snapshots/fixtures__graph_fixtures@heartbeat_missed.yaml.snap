@@ -1,0 +1,49 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/heartbeat_missed.yaml
+---
+{
+  "revision": "cc9fb42057c68e4d6396093669f48ed41dd8cd3221aedd9d3f7921f6df0925f0",
+  "nodes": [
+    {
+      "id": "host-a",
+      "public_id": "host-a",
+      "aliases": [],
+      "kind": "machine",
+      "state": "lost",
+      "reporter": "host-a"
+    },
+    {
+      "id": "host-a#svc:sshd",
+      "public_id": "host-a/sshd",
+      "aliases": [],
+      "kind": "service",
+      "state": "unknown",
+      "reporter": null
+    },
+    {
+      "id": "host-a#vm:vm-a1",
+      "public_id": "vm-a1",
+      "aliases": [],
+      "kind": "vm",
+      "state": "unknown",
+      "reporter": null
+    }
+  ],
+  "edges": [
+    {
+      "from": "host-a",
+      "to": "host-a#svc:sshd",
+      "kind": "hosts",
+      "note": null
+    },
+    {
+      "from": "host-a",
+      "to": "host-a#vm:vm-a1",
+      "kind": "hosts",
+      "note": null
+    }
+  ],
+  "violations": []
+}

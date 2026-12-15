@@ -1,0 +1,57 @@
+# Graph fixtures
+
+One YAML file per case in `graph/`, parsed by `tests/fixtures.rs` with
+`serde-saphyr` and snapshotted as JSON with `insta`. Names are synthetic only.
+
+Top-level fields (`deny_unknown_fields`, all except `now` and `server_boot`
+optional):
+
+| Field | Meaning |
+|---|---|
+| `now` | Server time passed to `build_graph` (RFC 3339). |
+| `server_boot` | Server start time for the boot grace period (RFC 3339). |
+| `reports` | Latest stored snapshots, each a full `otti_core::store::StoredReport`: `{ reporter, received_at, hash, report }`. `report` is the wire `otti_api::Report`; `hash` is the stored `snapshot_hash`. |
+| `leases` | A list of full `otti_core::store::Lease` values: `{ reporter, instance_id, last_seen_at, last_sent_at, state_flag }` (`state_flag`: `none`, `leaving`, `conflict`), or the literal `failed` for a failed lease read. Omitted means an empty list. |
+| `links` | Full `otti_core::store::IdentityLink` values: `{ vm_reporter, host_reporter, local_id, decided_at }`. |
+| `config` | Partial `otti_core::config::Config`; omitted fields use their defaults. |
+
+Every field of a report, lease and link is spelled out; there are no
+fixture-side defaults.
+
+Example:
+
+```yaml
+now: 2026-12-14T10:01:00Z
+server_boot: 2026-12-14T09:00:00Z
+reports:
+  - reporter: host-a
+    received_at: 2026-12-14T10:00:50Z
+    hash: 9c2d20f412b3709b4fb9e2fde2024986bdb18ea4a2e28117846151dd09e084f4
+    report:
+      format: 1
+      instance_id: 6f1c2c1e-0000-4000-8000-000000000001
+      seq: 1
+      sent_at: 2026-12-14T10:00:50Z
+      ttl_s: null
+      subject:
+        name: host-a
+        kind: machine
+        identity_weak: false
+        system_uuid: null
+        macs: []
+        labels: {}
+        services: []
+      children:
+        - vm:
+            local_id: vm-a1
+            name: vm-a1
+            running: true
+            system_uuid: null
+            macs: []
+leases:
+  - reporter: host-a
+    instance_id: 00000000-0000-4000-8000-000000000001
+    last_seen_at: 2026-12-14T10:00:50Z
+    last_sent_at: 2026-12-14T10:00:50Z
+    state_flag: none
+```

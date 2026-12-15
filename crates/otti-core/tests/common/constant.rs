@@ -6,6 +6,18 @@ use otti_core::constant::DEFAULT_HEARTBEAT_TTL_S;
 /// File name of the SQLite database inside each test's temporary directory.
 pub const DB_FILE_NAME: &str = "otti-store.sqlite";
 
+/// Sample report fixture shared by the integration tests.
+pub const REPORT_JSON: &str = include_str!("../data/report.json");
+
+/// Graph fixtures, relative to the crate root (for reading the directory).
+pub const GRAPH_FIXTURES_DIR: &str = "tests/fixtures/graph";
+/// Graph fixtures, relative to the test file (for `insta::glob!`).
+pub const GRAPH_FIXTURES_GLOB: &str = "fixtures/graph/*.yaml";
+/// File extension of fixture files.
+pub const FIXTURE_EXTENSION: &str = "yaml";
+/// Literal value of `leases` in a fixture when the lease read failed.
+pub const LEASES_FAILED_KEYWORD: &str = "failed";
+
 /// Reporter name of the primary host fixture.
 pub const HOST_A: &str = "host-a";
 /// New name sent by the same reporter when its report is replaced.
@@ -28,8 +40,10 @@ pub const HEARTBEAT_SEQ: u64 = 1;
 /// Report format the store must reject.
 pub const UNSUPPORTED_FORMAT: u32 = REPORT_FORMAT + 1;
 
-/// Base server time used across the store tests (Unix seconds).
+/// Base server time used across the tests (Unix seconds).
 pub const T0_S: i64 = 1_000;
+/// Server boot time used across the tests (Unix seconds).
+pub const T_SERVER_BOOT_S: i64 = 900;
 /// Reporter clock before `T0_S`, within the heartbeat TTL.
 pub const T_SKEW_S: i64 = 990;
 /// One second after `T0_S`.
@@ -50,6 +64,9 @@ pub const T_HASH_OTHER_NOW_S: i64 = 1_040;
 pub const T_LATER_S: i64 = 1_100;
 /// Heartbeat from a superseded instance just after the TTL expires.
 pub const T_AFTER_TTL_S: i64 = T0_S + DEFAULT_HEARTBEAT_TTL_S as i64 + 1;
+
+/// Number of lowercase hex characters in a SHA-256 revision hash.
+pub const SHA256_HEX_LEN: usize = 64;
 
 /// Key inserted into the `meta` table.
 pub const META_KEY: &str = "schema";

@@ -1,5 +1,7 @@
 //! Constants of the crate.
 
+use crate::rules::RuleId;
+
 /// The initial schema migration, embedded in the binary.
 pub const MIGRATIONS_SQL: &str = include_str!("../migrations/0001_init.sql");
 
@@ -63,3 +65,89 @@ pub const REPORT_COLUMN_RECEIVED_AT: usize = 3;
 
 /// Column index of `hash` in [`SELECT_REPORT_HASH_SQL`].
 pub const SELECT_REPORT_HASH_COLUMN: usize = 0;
+/// Default boot grace period, in seconds.
+pub const DEFAULT_BOOT_GRACE_S: u32 = 90;
+/// Default TTL for a proxy report that does not set `ttl_s`, in seconds (24 h).
+pub const DEFAULT_PROXY_TTL_S: u32 = 86_400;
+/// Default maximum allowed `|sent_at - now|` of a heartbeat, in seconds.
+pub const DEFAULT_CLOCK_SKEW_S: u32 = 30;
+
+/// `com.docker.compose.project`: the Compose project name.
+pub const PROJECT_LABEL: &str = "com.docker.compose.project";
+/// `com.docker.compose.service`: the Compose service name.
+pub const SERVICE_LABEL: &str = "com.docker.compose.service";
+/// `com.docker.compose.config-hash`: present only for real service
+/// containers, not one-off `compose run` containers.
+pub const CONFIG_HASH_LABEL: &str = "com.docker.compose.config-hash";
+/// `com.docker.compose.oneoff`: `"True"` for one-off `compose run`
+/// containers.
+pub const ONEOFF_LABEL: &str = "com.docker.compose.oneoff";
+/// `com.docker.compose.depends_on`: comma-separated
+/// `service:condition:restart` entries; empty for leaf services.
+pub const DEPENDS_ON_LABEL: &str = "com.docker.compose.depends_on";
+/// Separator between entries of `com.docker.compose.depends_on`.
+pub const DEPENDS_ON_ENTRY_SEPARATOR: &str = ",";
+/// Separator between the fields of one `com.docker.compose.depends_on` entry.
+pub const DEPENDS_ON_FIELD_SEPARATOR: &str = ":";
+/// `com.docker.compose.oneoff` value for one-off `compose run` containers.
+pub const ONEOFF_TRUE: &str = "True";
+/// Number of fields in one `com.docker.compose.depends_on` entry:
+/// `service`, `condition` and `restart`.
+pub const DEPENDS_ON_FIELD_COUNT: usize = 3;
+/// `com.docker.compose.depends_on` restart field value that means `true`.
+pub const DEPENDS_ON_RESTART_TRUE: &str = "true";
+
+/// Separator between a reporter ID and its child key in internal node IDs.
+pub const CHILD_KEY_SEPARATOR: &str = "#";
+/// Prefix of a VM child key.
+pub const VM_CHILD_PREFIX: &str = "vm:";
+/// Prefix of a Compose container child key.
+pub const CONTAINER_CHILD_PREFIX: &str = "ctr:";
+/// Prefix of a native service child key.
+pub const SERVICE_CHILD_PREFIX: &str = "svc:";
+/// Separator between path segments in child keys and public IDs.
+pub const ID_SEGMENT_SEPARATOR: &str = "/";
+
+/// Wire ID of [`RuleId::NodeDuplicateName`].
+pub const RULE_NODE_DUPLICATE_NAME: &str = "node.duplicate_name";
+/// Wire ID of [`RuleId::ClockSkew`].
+pub const RULE_CLOCK_SKEW: &str = "clock.skew";
+/// Wire ID of [`RuleId::IdentityConflict`].
+pub const RULE_IDENTITY_CONFLICT: &str = "identity.conflict";
+/// Wire ID of [`RuleId::IdentityProposed`].
+pub const RULE_IDENTITY_PROPOSED: &str = "identity.proposed";
+/// Wire ID of [`RuleId::IdentityWeak`].
+pub const RULE_IDENTITY_WEAK: &str = "identity.weak";
+/// Wire ID of [`RuleId::LabelUnknownKey`].
+pub const RULE_LABEL_UNKNOWN_KEY: &str = "label.unknown_key";
+/// Wire ID of [`RuleId::LabelMalformed`].
+pub const RULE_LABEL_MALFORMED: &str = "label.malformed";
+/// Wire ID of [`RuleId::LabelNoteConflict`].
+pub const RULE_LABEL_NOTE_CONFLICT: &str = "label.note_conflict";
+/// Wire ID of [`RuleId::RefMalformed`].
+pub const RULE_REF_MALFORMED: &str = "ref.malformed";
+/// Wire ID of [`RuleId::RefDangling`].
+pub const RULE_REF_DANGLING: &str = "ref.dangling";
+/// Wire ID of [`RuleId::RefAmbiguous`].
+pub const RULE_REF_AMBIGUOUS: &str = "ref.ambiguous";
+/// Wire ID of [`RuleId::RefUnknownKind`].
+pub const RULE_REF_UNKNOWN_KIND: &str = "ref.unknown_kind";
+/// Wire ID of [`RuleId::RouteDuplicateHost`].
+pub const RULE_ROUTE_DUPLICATE_HOST: &str = "route.duplicate_host";
+
+/// Every rule, in stable declaration order.
+pub const ALL_RULES: [RuleId; 13] = [
+    RuleId::NodeDuplicateName,
+    RuleId::ClockSkew,
+    RuleId::IdentityConflict,
+    RuleId::IdentityProposed,
+    RuleId::IdentityWeak,
+    RuleId::LabelUnknownKey,
+    RuleId::LabelMalformed,
+    RuleId::LabelNoteConflict,
+    RuleId::RefMalformed,
+    RuleId::RefDangling,
+    RuleId::RefAmbiguous,
+    RuleId::RefUnknownKind,
+    RuleId::RouteDuplicateHost,
+];
