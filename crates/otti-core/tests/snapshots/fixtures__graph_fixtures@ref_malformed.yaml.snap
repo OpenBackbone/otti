@@ -1,0 +1,46 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/ref_malformed.yaml
+---
+{
+  "revision": "003bd35cd3f8faedd2298ab54de499be986e587f1a5128262aed783db8041409",
+  "nodes": [
+    {
+      "id": "vm-a1",
+      "public_id": "vm-a1",
+      "aliases": [],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": "vm-a1",
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1#container:app/web",
+      "public_id": "vm-a1/app/web",
+      "aliases": [],
+      "kind": "container",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "vm-a1",
+      "to": "vm-a1#container:app/web",
+      "kind": "hosts",
+      "note": null
+    }
+  ],
+  "violations": [
+    {
+      "rule": "ref.malformed",
+      "severity": "error",
+      "node": "vm-a1#container:app/web",
+      "key": "io.otti.depends_on",
+      "value": "a/b/c",
+      "candidates": []
+    }
+  ]
+}

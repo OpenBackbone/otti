@@ -1,0 +1,112 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/labels_route_two_via.yaml
+---
+{
+  "revision": "42be360df8b5d50b1d962534c40cadd1c95d2e7bcaa32ea1eba8256a15624121",
+  "nodes": [
+    {
+      "id": "route:app.example.test",
+      "public_id": "app.example.test",
+      "aliases": [],
+      "kind": "route",
+      "state": "unknown",
+      "reporter": null,
+      "metadata": {}
+    },
+    {
+      "id": "edge-1",
+      "public_id": "edge-1",
+      "aliases": [],
+      "kind": "machine",
+      "state": "alive",
+      "reporter": "edge-1",
+      "metadata": {}
+    },
+    {
+      "id": "edge-1#container:proxy/caddy",
+      "public_id": "edge-1/proxy/caddy",
+      "aliases": [],
+      "kind": "container",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    },
+    {
+      "id": "vm-a",
+      "public_id": "vm-a",
+      "aliases": [],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": "vm-a",
+      "metadata": {}
+    },
+    {
+      "id": "vm-a#container:proxy/traefik",
+      "public_id": "vm-a/proxy/traefik",
+      "aliases": [],
+      "kind": "container",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1",
+      "public_id": "vm-a1",
+      "aliases": [],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": "vm-a1",
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1#container:app/web",
+      "public_id": "vm-a1/app/web",
+      "aliases": [],
+      "kind": "container",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "edge-1",
+      "to": "edge-1#container:proxy/caddy",
+      "kind": "hosts",
+      "note": null
+    },
+    {
+      "from": "route:app.example.test",
+      "to": "edge-1#container:proxy/caddy",
+      "kind": "route_via",
+      "note": null
+    },
+    {
+      "from": "route:app.example.test",
+      "to": "vm-a#container:proxy/traefik",
+      "kind": "route_via",
+      "note": null
+    },
+    {
+      "from": "route:app.example.test",
+      "to": "vm-a1#container:app/web",
+      "kind": "route_destination",
+      "note": "public ingress"
+    },
+    {
+      "from": "vm-a",
+      "to": "vm-a#container:proxy/traefik",
+      "kind": "hosts",
+      "note": null
+    },
+    {
+      "from": "vm-a1",
+      "to": "vm-a1#container:app/web",
+      "kind": "hosts",
+      "note": null
+    }
+  ],
+  "violations": []
+}

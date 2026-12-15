@@ -1,0 +1,73 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/labels_ext_host.yaml
+---
+{
+  "revision": "ead0b0511e642fedbee2ce12d054a014b1299e3adc004951a9eaccdef8912cc6",
+  "nodes": [
+    {
+      "id": "host-a",
+      "public_id": "host-a",
+      "aliases": [],
+      "kind": "machine",
+      "state": "alive",
+      "reporter": "host-a",
+      "metadata": {}
+    },
+    {
+      "id": "host-a#service:metrics",
+      "public_id": "host-a/default/metrics",
+      "aliases": [],
+      "kind": "service",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    },
+    {
+      "id": "host-a#service:sshd",
+      "public_id": "host-a/default/sshd",
+      "aliases": [],
+      "kind": "service",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    },
+    {
+      "id": "host-b",
+      "public_id": "host-b",
+      "aliases": [],
+      "kind": "machine",
+      "state": "alive",
+      "reporter": "host-b",
+      "metadata": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "host-a",
+      "to": "host-a#service:metrics",
+      "kind": "hosts",
+      "note": null
+    },
+    {
+      "from": "host-a",
+      "to": "host-a#service:sshd",
+      "kind": "hosts",
+      "note": null
+    },
+    {
+      "from": "host-a#service:metrics",
+      "to": "host-a#service:sshd",
+      "kind": "depends_on",
+      "note": null
+    },
+    {
+      "from": "host-a#service:metrics",
+      "to": "host-b",
+      "kind": "depends_on",
+      "note": null
+    }
+  ],
+  "violations": []
+}

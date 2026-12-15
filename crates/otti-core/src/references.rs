@@ -5,6 +5,11 @@
 
 use otti_api::NodeId;
 
+use crate::constant::{
+    ID_SEGMENT_SEPARATOR, REFERENCE_KIND_EXTERNAL_PREFIX, REFERENCE_KIND_HOST_PREFIX,
+    REFERENCE_KIND_SEPARATOR, REFERENCE_KIND_SERVICE_PREFIX,
+};
+use crate::identifiers::build_child_public_id;
 use crate::model::NodeLookup;
 
 /// A reference written in a label value, before resolution.
@@ -65,8 +70,92 @@ impl Reference {
     /// [`ReferenceError::Malformed`]. Resolution is separate: [`resolve_reference`]
     /// matches public IDs and aliases only.
     pub fn parse_reference(raw_reference: &str) -> Result<Reference, ReferenceError> {
-        let _ = raw_reference;
-        todo!()
+        if let Some(body) = raw_reference.strip_prefix(REFERENCE_KIND_SERVICE_PREFIX) {
+            return parse_service_reference(body);
+        }
+        if let Some(body) = raw_reference.strip_prefix(REFERENCE_KIND_EXTERNAL_PREFIX) {
+            return parse_external_reference(body);
+        }
+        if let Some(body) = raw_reference.strip_prefix(REFERENCE_KIND_HOST_PREFIX) {
+            return parse_host_reference(body);
+        }
+        if raw_reference.contains(REFERENCE_KIND_SEPARATOR) {
+            return Err(ReferenceError::UnknownKind);
+        }
+        parse_local_reference(raw_reference)
+    }
+}
+
+/// Parses the body of a `svc:` reference: `<host>/<group>/<name>`.
+fn parse_service_reference(body: &str) -> Result<Reference, ReferenceError> {
+    let Some((host, remainder)) = body.split_once(ID_SEGMENT_SEPARATOR) else {
+        return Err(ReferenceError::Malformed);
+    };
+    let Some((group, name)) = remainder.split_once(ID_SEGMENT_SEPARATOR) else {
+        return Err(ReferenceError::Malformed);
+    };
+    let valid_segments = !host.is_empty()
+        && !group.is_empty()
+        && !name.is_empty()
+        && !name.contains(ID_SEGMENT_SEPARATOR);
+    if !valid_segments {
+        return Err(ReferenceError::Malformed);
+    }
+    Ok(Reference::Svc {
+        host: host.to_owned(),
+        group: group.to_owned(),
+        name: name.to_owned(),
+    })
+}
+
+/// Parses the body of an `ext:` reference: `<host>/<name>`.
+fn parse_external_reference(body: &str) -> Result<Reference, ReferenceError> {
+    let Some((host, name)) = body.split_once(ID_SEGMENT_SEPARATOR) else {
+        return Err(ReferenceError::Malformed);
+    };
+    let valid_segments =
+        !host.is_empty() && !name.is_empty() && !name.contains(ID_SEGMENT_SEPARATOR);
+    if !valid_segments {
+        return Err(ReferenceError::Malformed);
+    }
+    Ok(Reference::Ext {
+        host: host.to_owned(),
+        name: name.to_owned(),
+    })
+}
+
+/// Parses the body of a `host:` reference: `<host>`.
+fn parse_host_reference(body: &str) -> Result<Reference, ReferenceError> {
+    let valid = !body.is_empty() && !body.contains(ID_SEGMENT_SEPARATOR);
+    if !valid {
+        return Err(ReferenceError::Malformed);
+    }
+    Ok(Reference::Host {
+        host: body.to_owned(),
+    })
+}
+
+/// Parses a local reference: `<name>` or `<group>/<name>`.
+fn parse_local_reference(body: &str) -> Result<Reference, ReferenceError> {
+    if body.is_empty() {
+        return Err(ReferenceError::Malformed);
+    }
+    match body.split_once(ID_SEGMENT_SEPARATOR) {
+        None => Ok(Reference::Local {
+            group: None,
+            name: body.to_owned(),
+        }),
+        Some((group, name)) => {
+            let valid_segments =
+                !group.is_empty() && !name.is_empty() && !name.contains(ID_SEGMENT_SEPARATOR);
+            if !valid_segments {
+                return Err(ReferenceError::Malformed);
+            }
+            Ok(Reference::Local {
+                group: Some(group.to_owned()),
+                name: name.to_owned(),
+            })
+        }
     }
 }
 
@@ -105,6 +194,31 @@ pub fn resolve_reference(
     context: &HostContext,
     nodes: NodeLookup<'_>,
 ) -> Resolution {
-    let _ = (target, context, nodes);
-    todo!()
+    let public_id = build_reference_public_id(target, context);
+    let mut matches: Vec<NodeId> = nodes
+        .get_nodes()
+        .filter(|node| {
+            node.public_id == public_id || node.aliases.iter().any(|alias| alias == &public_id)
+        })
+        .map(|node| node.id.clone())
+        .collect();
+    matches.sort();
+    match matches.len() {
+        0 => Resolution::Dangling,
+        1 => Resolution::Resolved(matches.remove(0)),
+        _ => Resolution::Ambiguous(matches),
+    }
+}
+
+/// Expands a reference to the public ID it looks up.
+fn build_reference_public_id(target: &Reference, context: &HostContext) -> String {
+    match target {
+        Reference::Svc { host, group, name } => build_child_public_id(host, Some(group), name),
+        Reference::Ext { host, name } => build_child_public_id(host, None, name),
+        Reference::Host { host } => host.clone(),
+        Reference::Local { group, name } => {
+            let effective_group = group.as_deref().or(context.group.as_deref());
+            build_child_public_id(&context.host, effective_group, name)
+        }
+    }
 }

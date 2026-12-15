@@ -105,6 +105,8 @@ pub const RULE_ROUTE_DUPLICATE_HOST: &str = "route.duplicate_host";
 
 /// Prefix of every Otti label key.
 pub const LABEL_PREFIX: &str = "io.otti.";
+/// Separator between references in a label list.
+pub const LABEL_LIST_SEPARATOR: &str = ",";
 /// Suffix after [`LABEL_PREFIX`] of the shorthand `depends_on` label.
 pub const DEPENDS_ON_SHORTHAND_LABEL_SUFFIX: &str = "depends_on";
 /// Prefix after [`LABEL_PREFIX`] of long-form `depends_on` labels.
@@ -125,6 +127,8 @@ pub const ALIAS_MAXIMUM_LENGTH: usize = 31;
 pub const ALIAS_HYPHEN: char = '-';
 /// A trailing root dot accepted once on a route hostname before validation.
 pub const HOSTNAME_TRAILING_DOT: &str = ".";
+/// Separator between a reference kind prefix and its body.
+pub const REFERENCE_KIND_SEPARATOR: &str = ":";
 /// Reference kind prefix for a `svc:` container reference.
 pub const REFERENCE_KIND_SERVICE_PREFIX: &str = "svc:";
 /// Reference kind prefix for an `ext:` bare node reference.
