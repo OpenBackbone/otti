@@ -1,6 +1,6 @@
 //! Constants used only by the integration tests.
 
-use otti_api::REPORT_FORMAT;
+use otti_api::{REPORT_FORMAT, TokenScope};
 
 /// Valid config fixture overriding every field.
 pub const CONFIG_VALID_YAML: &str = include_str!("../data/config_valid.yaml");
@@ -124,11 +124,25 @@ pub const CLI_CONFIG_FILE_NAME: &str = "server-config.yaml";
 pub const REPORT_JSON: &str = include_str!("../data/report.json");
 /// Report fixture with a field outside the wire schema.
 pub const REPORT_UNKNOWN_FIELD_JSON: &str = include_str!("../data/report_unknown_field.json");
+/// Heartbeat fixture with a field outside the wire schema.
+pub const HEARTBEAT_UNKNOWN_FIELD_JSON: &str = include_str!("../data/heartbeat_unknown_field.json");
+/// Leaving fixture with a field outside the wire schema.
+pub const LEAVING_UNKNOWN_FIELD_JSON: &str = include_str!("../data/leaving_unknown_field.json");
+/// Leaving fixture whose instance is not the report fixture's instance.
+pub const LEAVING_OTHER_INSTANCE_JSON: &str = include_str!("../data/leaving_other_instance.json");
+/// Token scopes that must be forbidden on collect-only ingestion endpoints.
+pub const NON_COLLECT_SCOPES: [TokenScope; 4] = [
+    TokenScope::Read,
+    TokenScope::Write,
+    TokenScope::Admin,
+    TokenScope::Join,
+];
 /// Host name of the report fixture's subject.
 pub const TEST_REPORT_HOST_NAME: &str = "host-a";
 /// Report format the server must reject.
 pub const TEST_UNSUPPORTED_REPORT_FORMAT: u32 = REPORT_FORMAT + 1;
-/// Metadata limit for the metadata-too-large test, in bytes.
+/// Metadata limit for the metadata-too-large test, in bytes; below the size of
+/// the report fixture's metadata JSON.
 pub const TEST_SMALL_METADATA_LIMIT_BYTES: u32 = 16;
 /// Snapshot hash that matches no stored report.
 pub const TEST_NO_REPORT_SNAPSHOT_HASH: &str =

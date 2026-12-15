@@ -94,9 +94,22 @@ pub const PROBLEM_DETAIL_UNSUPPORTED_REPORT_FORMAT: &str =
     "the report format is not supported by this server";
 /// Title of the `413 metadata_too_large` problem.
 pub const PROBLEM_TITLE_METADATA_TOO_LARGE: &str = "Metadata too large";
-/// Detail of the `413 metadata_too_large` problem.
-pub const PROBLEM_DETAIL_METADATA_TOO_LARGE: &str =
-    "node metadata exceeds the configured max_metadata_bytes limit";
+/// Prefix of the `413 metadata_too_large` detail before the node key.
+pub const PROBLEM_DETAIL_METADATA_TOO_LARGE_PREFIX: &str = "metadata of node ";
+/// Separator between the node key and its metadata limit in the
+/// `413 metadata_too_large` detail.
+pub const PROBLEM_DETAIL_METADATA_TOO_LARGE_SEPARATOR: &str = " exceeds the configured limit of ";
+/// Suffix after the metadata limit in the `413 metadata_too_large` detail.
+pub const PROBLEM_DETAIL_METADATA_TOO_LARGE_SUFFIX: &str = " bytes";
+
+/// OpenAPI description of the `400` response of `POST /v1/reports`, which can
+/// carry the `invalid_request` or `unsupported_report_format` code.
+pub const REPORT_BAD_REQUEST_DESCRIPTION: &str =
+    "Invalid request (invalid_request) or unsupported report format (unsupported_report_format)";
+/// OpenAPI description of the `413` response of `POST /v1/reports`, which can
+/// carry the `payload_too_large` or `metadata_too_large` code.
+pub const REPORT_PAYLOAD_TOO_LARGE_DESCRIPTION: &str =
+    "Payload too large (payload_too_large) or metadata too large (metadata_too_large)";
 
 /// Prefix of the startup line written to stderr once the server is listening.
 pub const SERVER_LISTENING_LOG_PREFIX: &str = "otti-server listening on ";

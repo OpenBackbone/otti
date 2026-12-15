@@ -48,6 +48,8 @@ pub const HEARTBEAT_SEQUENCE: u64 = 1;
 
 /// Report format the store must reject.
 pub const UNSUPPORTED_FORMAT: u32 = REPORT_FORMAT + 1;
+/// Heartbeat TTL configured in the store TTL test, in seconds.
+pub const CONFIGURED_HEARTBEAT_TTL_SECONDS: u32 = 120;
 
 /// Base server time used across the tests (Unix seconds).
 pub const T0_SECONDS: i64 = 1_000;

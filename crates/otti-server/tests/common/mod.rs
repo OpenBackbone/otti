@@ -80,7 +80,8 @@ pub fn build_test_state() -> AppState {
 }
 
 /// Builds handler state from an existing store and a fixed clock at
-/// `now_seconds`.
+/// `now_seconds`; `config` is stored on the state only, so state and store
+/// configuration can differ.
 pub fn build_test_state_with_store(
     store: Arc<Store>,
     config: ServerConfig,
