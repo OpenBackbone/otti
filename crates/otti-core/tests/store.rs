@@ -8,8 +8,8 @@ use common::constant::*;
 use otti_api::{Heartbeat, REPORT_FORMAT, Report, ReporterId, Timestamp, compute_snapshot_hash};
 use otti_core::config::Config;
 use otti_core::constant::{
-    DEFAULT_HEARTBEAT_TTL_SECONDS, DEFAULT_MAX_METADATA_BYTES, INSERT_META_VALUE_SQL,
-    SCHEMA_VERSION, SELECT_META_VALUE_SQL, SQLITE_FILE_SUFFIXES, TABLES,
+    DEFAULT_MAX_METADATA_BYTES, INSERT_META_VALUE_SQL, SCHEMA_VERSION, SELECT_META_VALUE_SQL,
+    SQLITE_FILE_SUFFIXES, TABLES,
 };
 use otti_core::store::{IdentityLink, Lease, LeaseFlag, Store, StoreError, StoredReport};
 use tempfile::TempDir;
@@ -44,10 +44,6 @@ fn build_heartbeat(instance_id: Uuid, hash: &str, sent_at: Timestamp) -> Heartbe
         snapshot_hash: hash.to_owned(),
         sent_at,
     }
-}
-
-fn heartbeat_ttl() -> Duration {
-    Duration::seconds(DEFAULT_HEARTBEAT_TTL_SECONDS.into())
 }
 
 #[test]
@@ -186,7 +182,6 @@ fn heartbeat_wants_snapshot_when_missing_or_hash_differs() {
             &host,
             &build_heartbeat(instance, HASH_A, build_timestamp(T_SKEW_SECONDS)),
             build_timestamp(T0_SECONDS),
-            heartbeat_ttl(),
         )
         .unwrap();
     assert!(reply.want_snapshot, "no report stored");
@@ -206,7 +201,6 @@ fn heartbeat_wants_snapshot_when_missing_or_hash_differs() {
             &host,
             &build_heartbeat(instance, &hash, build_timestamp(T_HEARTBEAT_LATER_SECONDS)),
             build_timestamp(T_HEARTBEAT_LATER_SECONDS),
-            heartbeat_ttl(),
         )
         .unwrap();
     assert!(!reply.want_snapshot, "matching hash");
@@ -220,7 +214,6 @@ fn heartbeat_wants_snapshot_when_missing_or_hash_differs() {
                 build_timestamp(T_HASH_OTHER_SENT_SECONDS),
             ),
             build_timestamp(T_HASH_OTHER_NOW_SECONDS),
-            heartbeat_ttl(),
         )
         .unwrap();
     assert!(reply.want_snapshot, "different hash");
@@ -239,7 +232,6 @@ fn heartbeat_round_trip_and_instance_supersede_conflict_resolve() {
             &host,
             &build_heartbeat(first_instance, HASH_STORED, initial_time),
             initial_time,
-            heartbeat_ttl(),
         )
         .unwrap();
     let leases = store.load().unwrap().leases.unwrap();
@@ -260,7 +252,6 @@ fn heartbeat_round_trip_and_instance_supersede_conflict_resolve() {
             &host,
             &build_heartbeat(second_instance, HASH_STORED, later_time),
             later_time,
-            heartbeat_ttl(),
         )
         .unwrap();
     let leases = store.load().unwrap().leases.unwrap();
@@ -274,7 +265,6 @@ fn heartbeat_round_trip_and_instance_supersede_conflict_resolve() {
             &host,
             &build_heartbeat(first_instance, HASH_STORED, conflict_time),
             conflict_time,
-            heartbeat_ttl(),
         )
         .unwrap();
     let leases = store.load().unwrap().leases.unwrap();
@@ -307,7 +297,6 @@ fn superseded_heartbeat_after_ttl_is_ignored() {
             &host,
             &build_heartbeat(first_instance, HASH_STORED, initial_time),
             initial_time,
-            heartbeat_ttl(),
         )
         .unwrap();
     store
@@ -315,7 +304,6 @@ fn superseded_heartbeat_after_ttl_is_ignored() {
             &host,
             &build_heartbeat(second_instance, HASH_STORED, initial_time),
             initial_time,
-            heartbeat_ttl(),
         )
         .unwrap();
     let late = build_timestamp(T_AFTER_TTL_SECONDS);
@@ -324,13 +312,52 @@ fn superseded_heartbeat_after_ttl_is_ignored() {
             &host,
             &build_heartbeat(first_instance, HASH_STORED, late),
             late,
-            heartbeat_ttl(),
         )
         .unwrap();
 
     let leases = store.load().unwrap().leases.unwrap();
     assert_eq!(leases[0].instance_id, second_instance);
     assert_eq!(leases[0].flag, LeaseFlag::None);
+}
+
+#[test]
+fn superseded_heartbeat_conflict_uses_configured_ttl() {
+    let config = Config {
+        heartbeat_ttl_seconds: CONFIGURED_HEARTBEAT_TTL_SECONDS,
+        ..Config::default()
+    };
+    let store = Store::open_in_memory_with_config(config).unwrap();
+    let host = build_reporter_id(HOST_A);
+    let first_instance = Uuid::new_v4();
+    let second_instance = Uuid::new_v4();
+    let initial_time = build_timestamp(T0_SECONDS);
+
+    store
+        .record_heartbeat(
+            &host,
+            &build_heartbeat(first_instance, HASH_STORED, initial_time),
+            initial_time,
+        )
+        .unwrap();
+    store
+        .record_heartbeat(
+            &host,
+            &build_heartbeat(second_instance, HASH_STORED, initial_time),
+            initial_time,
+        )
+        .unwrap();
+    let at_ttl = build_timestamp(T0_SECONDS + i64::from(CONFIGURED_HEARTBEAT_TTL_SECONDS));
+    store
+        .record_heartbeat(
+            &host,
+            &build_heartbeat(first_instance, HASH_STORED, at_ttl),
+            at_ttl,
+        )
+        .unwrap();
+
+    let leases = store.load().unwrap().leases.unwrap();
+    assert_eq!(leases[0].instance_id, second_instance);
+    assert_eq!(leases[0].flag, LeaseFlag::Conflict);
 }
 
 #[test]
@@ -346,7 +373,6 @@ fn leaving_only_applies_to_the_current_instance() {
             &host,
             &build_heartbeat(first_instance, HASH_STORED, initial_time),
             initial_time,
-            heartbeat_ttl(),
         )
         .unwrap();
     store
@@ -354,7 +380,6 @@ fn leaving_only_applies_to_the_current_instance() {
             &host,
             &build_heartbeat(second_instance, HASH_STORED, initial_time),
             initial_time,
-            heartbeat_ttl(),
         )
         .unwrap();
 
@@ -389,7 +414,6 @@ fn leaving_only_applies_to_the_current_instance() {
             &host,
             &build_heartbeat(second_instance, HASH_STORED, later_time),
             later_time,
-            heartbeat_ttl(),
         )
         .unwrap();
     let leases = store.load().unwrap().leases.unwrap();
@@ -476,12 +500,7 @@ fn backup_opens_as_a_valid_database() {
         .put_report(&host, &build_report(instance, HOST_A), now)
         .unwrap();
     store
-        .record_heartbeat(
-            &host,
-            &build_heartbeat(instance, HASH_STORED, now),
-            now,
-            heartbeat_ttl(),
-        )
+        .record_heartbeat(&host, &build_heartbeat(instance, HASH_STORED, now), now)
         .unwrap();
 
     store.backup(&target).unwrap();

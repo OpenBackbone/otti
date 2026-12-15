@@ -429,11 +429,11 @@ fn apply_heartbeat(
     row: LeaseRow,
     heartbeat: &Heartbeat,
     now: Timestamp,
-    ttl: time::Duration,
+    heartbeat_ttl: time::Duration,
 ) -> LeaseRow {
     match classify_instance_role(&row, heartbeat.instance_id) {
         InstanceRole::Current => renew_lease(row, heartbeat, now),
-        InstanceRole::Superseded => flag_superseded_heartbeat(row, heartbeat, now, ttl),
+        InstanceRole::Superseded => flag_superseded_heartbeat(row, heartbeat, now, heartbeat_ttl),
         InstanceRole::Other => supersede_instance(row, heartbeat, now),
     }
 }
@@ -453,11 +453,11 @@ fn flag_superseded_heartbeat(
     mut row: LeaseRow,
     heartbeat: &Heartbeat,
     now: Timestamp,
-    ttl: time::Duration,
+    heartbeat_ttl: time::Duration,
 ) -> LeaseRow {
     let within_ttl = row
         .superseded_last_seen_at
-        .is_some_and(|last| now.0 - last.0 <= ttl);
+        .is_some_and(|last| now.0 - last.0 <= heartbeat_ttl);
     if !within_ttl {
         return row;
     }
@@ -623,8 +623,8 @@ impl Store {
         reporter: &ReporterId,
         heartbeat: &Heartbeat,
         now: Timestamp,
-        ttl: time::Duration,
     ) -> Result<HeartbeatReply, StoreError> {
+        let heartbeat_ttl = time::Duration::seconds(i64::from(self.config.heartbeat_ttl_seconds));
         let mut connection = lock_connection(&self.connection)?;
         let transaction = connection.transaction()?;
         let stored_hash: Option<String> = transaction
@@ -636,7 +636,7 @@ impl Store {
             .optional()?;
         let want_snapshot = stored_hash.as_deref() != Some(heartbeat.snapshot_hash.as_str());
         let row = match select_lease_row(&transaction, reporter)? {
-            Some(row) => apply_heartbeat(row, heartbeat, now, ttl),
+            Some(row) => apply_heartbeat(row, heartbeat, now, heartbeat_ttl),
             None => LeaseRow {
                 reporter: reporter.clone(),
                 instance_id: heartbeat.instance_id,

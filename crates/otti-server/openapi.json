@@ -422,7 +422,7 @@
             "description": "Report stored"
           },
           "400": {
-            "description": "Invalid request",
+            "description": "Invalid request (invalid_request) or unsupported report format (unsupported_report_format)",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -462,7 +462,7 @@
             }
           },
           "413": {
-            "description": "Payload too large",
+            "description": "Payload too large (payload_too_large) or metadata too large (metadata_too_large)",
             "content": {
               "application/problem+json": {
                 "schema": {

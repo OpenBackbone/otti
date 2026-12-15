@@ -15,14 +15,26 @@ use otti_core::store::StoreError;
 
 use crate::constant::{
     PROBLEM_DETAIL_FORBIDDEN, PROBLEM_DETAIL_INTERNAL, PROBLEM_DETAIL_INVALID_JOIN_TOKEN,
-    PROBLEM_DETAIL_METADATA_TOO_LARGE, PROBLEM_DETAIL_METHOD_NOT_ALLOWED, PROBLEM_DETAIL_NOT_FOUND,
-    PROBLEM_DETAIL_PAYLOAD_TOO_LARGE, PROBLEM_DETAIL_TOKEN_NOT_FOUND, PROBLEM_DETAIL_UNAUTHORIZED,
-    PROBLEM_DETAIL_UNSUPPORTED_REPORT_FORMAT, PROBLEM_TITLE_FORBIDDEN, PROBLEM_TITLE_INTERNAL,
-    PROBLEM_TITLE_INVALID_JOIN_TOKEN, PROBLEM_TITLE_INVALID_REQUEST,
+    PROBLEM_DETAIL_METADATA_TOO_LARGE_PREFIX, PROBLEM_DETAIL_METADATA_TOO_LARGE_SEPARATOR,
+    PROBLEM_DETAIL_METADATA_TOO_LARGE_SUFFIX, PROBLEM_DETAIL_METHOD_NOT_ALLOWED,
+    PROBLEM_DETAIL_NOT_FOUND, PROBLEM_DETAIL_PAYLOAD_TOO_LARGE, PROBLEM_DETAIL_TOKEN_NOT_FOUND,
+    PROBLEM_DETAIL_UNAUTHORIZED, PROBLEM_DETAIL_UNSUPPORTED_REPORT_FORMAT, PROBLEM_TITLE_FORBIDDEN,
+    PROBLEM_TITLE_INTERNAL, PROBLEM_TITLE_INVALID_JOIN_TOKEN, PROBLEM_TITLE_INVALID_REQUEST,
     PROBLEM_TITLE_METADATA_TOO_LARGE, PROBLEM_TITLE_METHOD_NOT_ALLOWED, PROBLEM_TITLE_NOT_FOUND,
     PROBLEM_TITLE_PAYLOAD_TOO_LARGE, PROBLEM_TITLE_UNAUTHORIZED,
     PROBLEM_TITLE_UNSUPPORTED_REPORT_FORMAT, SERVER_ERROR_LOG_PREFIX, WWW_AUTHENTICATE_BEARER,
 };
+
+/// Builds the detail of a `413 metadata_too_large` problem from the node key
+/// and the configured limit.
+fn build_metadata_too_large_detail(key: &str, max_bytes: u32) -> String {
+    format!(
+        "{prefix}{key:?}{separator}{max_bytes}{suffix}",
+        prefix = PROBLEM_DETAIL_METADATA_TOO_LARGE_PREFIX,
+        separator = PROBLEM_DETAIL_METADATA_TOO_LARGE_SEPARATOR,
+        suffix = PROBLEM_DETAIL_METADATA_TOO_LARGE_SUFFIX,
+    )
+}
 
 /// Builds a problem body from its wire fields.
 fn build_problem(status: StatusCode, title: &str, detail: &str, code: &str) -> Problem {
@@ -67,7 +79,12 @@ pub enum ServerError {
     UnsupportedReportFormat,
     /// Node metadata exceeds `Config::max_metadata_bytes`.
     #[error("node metadata exceeds the configured limit")]
-    MetadataTooLarge,
+    MetadataTooLarge {
+        /// Key of the node whose metadata is too large.
+        key: String,
+        /// Largest metadata the config allows, in bytes.
+        max_bytes: u32,
+    },
     /// A store operation failed.
     #[error(transparent)]
     Store(#[from] StoreError),
@@ -134,10 +151,10 @@ impl ServerError {
                 PROBLEM_DETAIL_UNSUPPORTED_REPORT_FORMAT,
                 PROBLEM_CODE_UNSUPPORTED_REPORT_FORMAT,
             ),
-            ServerError::MetadataTooLarge => build_problem(
+            ServerError::MetadataTooLarge { key, max_bytes } => build_problem(
                 StatusCode::PAYLOAD_TOO_LARGE,
                 PROBLEM_TITLE_METADATA_TOO_LARGE,
-                PROBLEM_DETAIL_METADATA_TOO_LARGE,
+                &build_metadata_too_large_detail(key, *max_bytes),
                 PROBLEM_CODE_METADATA_TOO_LARGE,
             ),
             ServerError::Store(_) | ServerError::BlockingTask(_) => build_problem(
@@ -154,13 +171,14 @@ impl ServerError {
         match self {
             ServerError::RouteNotFound | ServerError::TokenNotFound => StatusCode::NOT_FOUND,
             ServerError::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
-            ServerError::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+            ServerError::PayloadTooLarge | ServerError::MetadataTooLarge { .. } => {
+                StatusCode::PAYLOAD_TOO_LARGE
+            }
             ServerError::Unauthorized | ServerError::InvalidJoinToken => StatusCode::UNAUTHORIZED,
             ServerError::Forbidden => StatusCode::FORBIDDEN,
             ServerError::InvalidRequest(_) | ServerError::UnsupportedReportFormat => {
                 StatusCode::BAD_REQUEST
             }
-            ServerError::MetadataTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             ServerError::Store(_) | ServerError::BlockingTask(_) => {
                 StatusCode::INTERNAL_SERVER_ERROR
             }
@@ -175,13 +193,13 @@ impl ServerError {
             ServerError::RouteNotFound
             | ServerError::MethodNotAllowed
             | ServerError::PayloadTooLarge
+            | ServerError::MetadataTooLarge { .. }
             | ServerError::Unauthorized
             | ServerError::Forbidden
             | ServerError::InvalidJoinToken
             | ServerError::InvalidRequest(_)
             | ServerError::TokenNotFound
-            | ServerError::UnsupportedReportFormat
-            | ServerError::MetadataTooLarge => {}
+            | ServerError::UnsupportedReportFormat => {}
         }
     }
 }
