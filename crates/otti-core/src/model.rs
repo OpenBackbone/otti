@@ -14,26 +14,6 @@ pub struct EdgeWeight {
     pub note: Option<String>,
 }
 
-/// Borrowed node index shared by label reference resolution against both a
-/// finished [`Model`] and the in-progress graph build, which have the same
-/// node weights but different surrounding state.
-#[derive(Debug, Clone, Copy)]
-pub struct NodeLookup<'a> {
-    graph: &'a StableDiGraph<Node, EdgeWeight>,
-}
-
-impl<'a> NodeLookup<'a> {
-    /// Looks up references in the nodes of `graph`.
-    pub fn new(graph: &'a StableDiGraph<Node, EdgeWeight>) -> NodeLookup<'a> {
-        NodeLookup { graph }
-    }
-
-    /// Nodes of the graph, in arbitrary index order.
-    pub fn get_nodes(&self) -> impl Iterator<Item = &'a Node> {
-        self.graph.node_weights()
-    }
-}
-
 /// The computed graph before conversion to sorted wire types.
 #[derive(Debug, Clone)]
 pub struct Model {

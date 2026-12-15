@@ -21,7 +21,7 @@ use crate::constant::{
 };
 use crate::graph::{Build, add_edge_once, insert_node};
 use crate::identifiers;
-use crate::model::{EdgeWeight, Model, NodeLookup};
+use crate::model::{EdgeWeight, Model};
 use crate::references::{HostContext, Reference, ReferenceError, Resolution, resolve_reference};
 use crate::rules::{RuleId, build_violation};
 use crate::store::{Inputs, StoredReport};
@@ -170,8 +170,8 @@ pub fn check_labels(
     let entries = build_label_entries(declarations, context);
     emit_route_duplicate_violations(&entries, config, &mut violations);
     emit_model_route_duplicate_violations(&entries, model, config, &mut violations);
-    let nodes = NodeLookup::new(model.get_graph());
-    let resolved_entries = resolve_label_entries(&entries, nodes, config, &mut violations);
+    let resolved_entries =
+        resolve_label_entries(&entries, model.get_graph(), config, &mut violations);
     for entry in &resolved_entries {
         let _ = collect_depends_on_notes(entry, config, &mut violations);
     }
@@ -189,10 +189,8 @@ pub fn check_labels(
 pub(crate) fn add_label_edges(inputs: &Inputs, build: &mut Build, config: &Config) {
     let entries = collect_label_entries(inputs, config, &mut build.violations);
     emit_route_duplicate_violations(&entries, config, &mut build.violations);
-    let resolved_entries = {
-        let nodes = NodeLookup::new(&build.graph);
-        resolve_label_entries(&entries, nodes, config, &mut build.violations)
-    };
+    let resolved_entries =
+        { resolve_label_entries(&entries, &build.graph, config, &mut build.violations) };
     for entry in &resolved_entries {
         let notes = collect_depends_on_notes(entry, config, &mut build.violations);
         add_depends_on_edges(entry, &notes, build);
@@ -612,7 +610,7 @@ fn append_raw_violations(
 /// Resolves every declaration in `entries` and records unresolved references.
 fn resolve_label_entries(
     entries: &[LabelEntry],
-    nodes: NodeLookup<'_>,
+    graph: &StableDiGraph<Node, EdgeWeight>,
     config: &Config,
     violations: &mut Vec<Violation>,
 ) -> Vec<ResolvedLabelEntry> {
@@ -623,7 +621,7 @@ fn resolve_label_entries(
             declarations.push(resolve_declaration(
                 declaration,
                 &entry.context,
-                nodes,
+                graph,
                 config,
                 violations,
             ));
@@ -640,7 +638,7 @@ fn resolve_label_entries(
 fn resolve_declaration(
     declaration: &Declaration,
     context: &HostContext,
-    nodes: NodeLookup<'_>,
+    graph: &StableDiGraph<Node, EdgeWeight>,
     config: &Config,
     violations: &mut Vec<Violation>,
 ) -> ResolvedDeclaration {
@@ -652,7 +650,7 @@ fn resolve_declaration(
         } => {
             let key = build_depends_on_target_key(alias);
             let resolved_target =
-                resolve_and_record(target, context, &key, nodes, config, violations);
+                resolve_and_record(target, context, &key, graph, config, violations);
             ResolvedDeclaration::DependsOn {
                 alias: alias.clone(),
                 target: resolved_target,
@@ -669,7 +667,7 @@ fn resolve_declaration(
             let mut resolved_via = Vec::new();
             for reference in via {
                 if let Some(target_id) =
-                    resolve_and_record(reference, context, &key, nodes, config, violations)
+                    resolve_and_record(reference, context, &key, graph, config, violations)
                 {
                     resolved_via.push(target_id);
                 }
@@ -688,11 +686,11 @@ fn resolve_and_record(
     reference: &Reference,
     context: &HostContext,
     key: &str,
-    nodes: NodeLookup<'_>,
+    graph: &StableDiGraph<Node, EdgeWeight>,
     config: &Config,
     violations: &mut Vec<Violation>,
 ) -> Option<NodeId> {
-    let resolution = resolve_reference(reference, context, nodes);
+    let resolution = resolve_reference(reference, context, graph);
     let reference_text = build_reference_text(reference);
     match resolution {
         Resolution::Resolved(node_id) => Some(node_id),

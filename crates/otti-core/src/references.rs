@@ -3,14 +3,15 @@
 //! The grammar is small enough for std string methods; a parser combinator
 //! would add a dependency without removing any complexity.
 
-use otti_api::NodeId;
+use otti_api::{Node, NodeId};
+use petgraph::stable_graph::StableDiGraph;
 
 use crate::constant::{
     ID_SEGMENT_SEPARATOR, REFERENCE_KIND_EXTERNAL_PREFIX, REFERENCE_KIND_HOST_PREFIX,
     REFERENCE_KIND_SEPARATOR, REFERENCE_KIND_SERVICE_PREFIX,
 };
 use crate::identifiers::build_child_public_id;
-use crate::model::NodeLookup;
+use crate::model::EdgeWeight;
 
 /// A reference written in a label value, before resolution.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -184,19 +185,15 @@ pub enum Resolution {
     Ambiguous(Vec<NodeId>),
 }
 
-/// Resolves `target` against public IDs and aliases in `nodes`, expanding
-/// local references with `context`: `<name>` uses the owner's group or the
-/// default group, and `<group>/<name>` uses `context.host`. Never picks among
-/// several matches: two or more return [`Resolution::Ambiguous`] with every
-/// candidate, sorted by ID.
+/// Resolves a label reference against node public IDs and aliases.
 pub fn resolve_reference(
     target: &Reference,
     context: &HostContext,
-    nodes: NodeLookup<'_>,
+    graph: &StableDiGraph<Node, EdgeWeight>,
 ) -> Resolution {
     let public_id = build_reference_public_id(target, context);
-    let mut matches: Vec<NodeId> = nodes
-        .get_nodes()
+    let mut matches: Vec<NodeId> = graph
+        .node_weights()
         .filter(|node| {
             node.public_id == public_id || node.aliases.iter().any(|alias| alias == &public_id)
         })
