@@ -36,6 +36,9 @@ pub async fn serve_server(config: ServerConfig) -> Result<(), CommandLineError> 
 /// directory to `target_path`.
 pub fn backup_database(config: &ServerConfig, target_path: &Path) -> Result<(), CommandLineError> {
     let database_path = get_database_path(config);
+    if !database_path.exists() {
+        return Err(CommandLineError::DatabaseMissing(database_path));
+    }
     let store = Store::open(&database_path)?;
     store.backup(target_path)?;
     Ok(())

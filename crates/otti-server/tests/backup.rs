@@ -44,3 +44,18 @@ fn backup_refuses_existing_target() {
         CommandLineError::Store(StoreError::BackupExists(_))
     ));
 }
+
+#[test]
+fn backup_reports_missing_database() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let state_directory = directory.path().join(TEST_STATE_DIRECTORY_NAME);
+    std::fs::create_dir_all(&state_directory).expect("create state directory");
+    let config = build_test_config(state_directory.clone());
+    let backup_path = directory.path().join(BACKUP_FILE_NAME);
+    let error = backup_database(&config, &backup_path).expect_err("missing database");
+    assert!(matches!(
+        error,
+        CommandLineError::DatabaseMissing(path)
+            if path == state_directory.join(DATABASE_FILE_NAME)
+    ));
+}

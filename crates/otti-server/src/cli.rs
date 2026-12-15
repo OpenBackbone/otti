@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use clap::{Args, Parser, Subcommand};
 
 use crate::config::{ConfigError, load_server_config};
+use crate::constant::DATABASE_MISSING_MESSAGE;
 use crate::server::{backup_database, serve_server};
 use otti_core::store::StoreError;
 
@@ -56,6 +57,9 @@ pub enum CommandLineError {
     /// An I/O operation failed.
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
+    /// The database file to back up does not exist.
+    #[error("{}: {}", DATABASE_MISSING_MESSAGE, .0.display())]
+    DatabaseMissing(PathBuf),
 }
 
 /// Runs the selected subcommand.

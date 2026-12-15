@@ -5,7 +5,7 @@ mod common;
 use axum::http::StatusCode;
 use axum::http::header::CONTENT_TYPE;
 use axum::response::IntoResponse;
-use common::read_response;
+use common::{assert_response_header, read_response};
 use otti_api::Problem;
 use otti_api::constant::{PROBLEM_CODE_INTERNAL, PROBLEM_CONTENT_TYPE, PROBLEM_TYPE_DEFAULT};
 use otti_core::store::StoreError;
@@ -19,14 +19,7 @@ async fn store_error_renders_internal_problem() {
     let response = error.into_response();
     let (status, headers, body) = read_response(response).await;
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
-    assert_eq!(
-        headers
-            .get(CONTENT_TYPE)
-            .expect("content type")
-            .to_str()
-            .expect("text header"),
-        PROBLEM_CONTENT_TYPE
-    );
+    assert_response_header(&headers, CONTENT_TYPE, PROBLEM_CONTENT_TYPE);
     let problem: Problem = serde_json::from_slice(&body).expect("problem JSON");
     assert_eq!(problem.status, StatusCode::INTERNAL_SERVER_ERROR.as_u16());
     assert_eq!(problem.code, PROBLEM_CODE_INTERNAL);

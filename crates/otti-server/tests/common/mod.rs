@@ -8,8 +8,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use crate::common::constant::{FIXED_NOW_SECONDS, FIXED_SERVER_BOOT_SECONDS, TEST_STATE_DIRECTORY};
+use axum::Router;
 use axum::body::Body;
-use axum::http::{HeaderMap, Method, Request, StatusCode};
+use axum::http::{HeaderMap, HeaderName, Method, Request, StatusCode};
 use axum::response::Response;
 use http_body_util::BodyExt;
 use otti_api::Timestamp;
@@ -44,17 +45,17 @@ pub fn build_test_timestamp(seconds: i64) -> Timestamp {
 pub fn build_test_config(state_dir: PathBuf) -> ServerConfig {
     ServerConfig {
         format: SERVER_CONFIG_FORMAT,
-        bind_address: DEFAULT_BIND_ADDRESS.parse().expect("bind address"),
+        bind_address: DEFAULT_BIND_ADDRESS,
         state_dir,
         core: Config::default(),
         max_request_body_bytes: DEFAULT_MAX_REQUEST_BODY_BYTES,
     }
 }
 
-/// Builds handler state backed by an in-memory store and a fixed clock.
-pub fn build_test_state() -> AppState {
+/// Builds handler state with the given config, an in-memory store and a fixed
+/// clock.
+pub fn build_test_state_with_config(config: ServerConfig) -> AppState {
     let store = Store::open_in_memory().expect("open in-memory store");
-    let config = build_test_config(PathBuf::from(TEST_STATE_DIRECTORY));
     let clock = FixedClock {
         now: build_test_timestamp(FIXED_NOW_SECONDS),
     };
@@ -66,21 +67,48 @@ pub fn build_test_state() -> AppState {
     )
 }
 
-/// Sends one request through the router in process and returns the response.
-pub async fn send_request(method: Method, uri: &str) -> Response {
-    let router = build_router(build_test_state());
+/// Builds handler state backed by an in-memory store and a fixed clock.
+pub fn build_test_state() -> AppState {
+    let config = build_test_config(PathBuf::from(TEST_STATE_DIRECTORY));
+    build_test_state_with_config(config)
+}
+
+/// Sends one request through `router` in process and returns the response.
+pub async fn send_router_request(
+    router: Router,
+    method: Method,
+    uri: &str,
+    body: Body,
+) -> Response {
     let request = Request::builder()
         .method(method)
         .uri(uri)
-        .body(Body::empty())
+        .body(body)
         .expect("valid request");
     router.oneshot(request).await.expect("router response")
 }
 
-/// Sends one GET request through the router in process and returns the full
-/// response.
+/// Sends one request through the test router in process.
+pub async fn send_request(method: Method, uri: &str) -> Response {
+    let router = build_router(build_test_state());
+    send_router_request(router, method, uri, Body::empty()).await
+}
+
+/// Sends one GET request through the router in process.
 pub async fn send_get_request(uri: &str) -> Response {
     send_request(Method::GET, uri).await
+}
+
+/// Asserts a response header has the expected text value.
+pub fn assert_response_header(headers: &HeaderMap, name: HeaderName, expected: &str) {
+    assert_eq!(
+        headers
+            .get(name)
+            .expect("response header")
+            .to_str()
+            .expect("text header"),
+        expected
+    );
 }
 
 /// Reads the status, headers and bytes of a response body.

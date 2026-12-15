@@ -144,5 +144,7 @@ pub const PROBLEM_TYPE_DEFAULT: &str = "about:blank";
 pub const PROBLEM_CODE_NOT_FOUND: &str = "not_found";
 /// Stable `code` of the `405 method_not_allowed` problem.
 pub const PROBLEM_CODE_METHOD_NOT_ALLOWED: &str = "method_not_allowed";
+/// Stable `code` of the `413 payload_too_large` problem.
+pub const PROBLEM_CODE_PAYLOAD_TOO_LARGE: &str = "payload_too_large";
 /// Stable `code` of the `500 internal_error` problem.
 pub const PROBLEM_CODE_INTERNAL: &str = "internal_error";

@@ -1,10 +1,13 @@
 //! Handlers of the `/v1` API.
 
 use axum::Json;
-use otti_api::Meta;
-use otti_api::constant::API_VERSION;
+use otti_api::constant::{API_VERSION, PROBLEM_CONTENT_TYPE};
+use otti_api::{Meta, Problem};
 
-use crate::constant::SERVER_VERSION;
+use crate::constant::{
+    PROBLEM_TITLE_INTERNAL, PROBLEM_TITLE_METHOD_NOT_ALLOWED, PROBLEM_TITLE_NOT_FOUND,
+    PROBLEM_TITLE_PAYLOAD_TOO_LARGE, SERVER_VERSION,
+};
 use crate::error::ServerError;
 
 /// Returns the API version and the server version.
@@ -14,7 +17,11 @@ use crate::error::ServerError;
     get,
     path = "/v1/meta",
     responses(
-        (status = 200, description = "API and server versions", body = Meta)
+        (status = 200, description = "API and server versions", body = Meta),
+        (status = 404, description = PROBLEM_TITLE_NOT_FOUND, body = Problem, content_type = PROBLEM_CONTENT_TYPE),
+        (status = 405, description = PROBLEM_TITLE_METHOD_NOT_ALLOWED, body = Problem, content_type = PROBLEM_CONTENT_TYPE),
+        (status = 413, description = PROBLEM_TITLE_PAYLOAD_TOO_LARGE, body = Problem, content_type = PROBLEM_CONTENT_TYPE),
+        (status = 500, description = PROBLEM_TITLE_INTERNAL, body = Problem, content_type = PROBLEM_CONTENT_TYPE)
     )
 )]
 pub async fn get_meta() -> Json<Meta> {

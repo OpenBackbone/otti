@@ -42,6 +42,12 @@ pub const BACKUP_FILE_NAME: &str = "otti-backup.sqlite";
 pub const UNKNOWN_ROUTE_PATH: &str = "/v1/not-a-route";
 /// Media type of JSON responses.
 pub const JSON_CONTENT_TYPE: &str = "application/json";
+/// Methods allowed on the metadata route, as sent in the `Allow` header.
+pub const META_ALLOWED_METHODS: &str = "GET,HEAD";
+/// Tiny request body limit for the body-limit test, in bytes.
+pub const TINY_MAX_REQUEST_BODY_BYTES: usize = 4;
+/// Request body larger than the tiny body limit.
+pub const OVERSIZED_REQUEST_BODY: &str = "0123456789";
 
 /// Path of the committed OpenAPI document, relative to the crate root.
 pub const OPENAPI_FILE_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/openapi.json");

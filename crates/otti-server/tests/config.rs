@@ -18,10 +18,7 @@ use otti_server::constant::{
 fn defaults_use_loopback_and_core_defaults() {
     let config = build_default_server_config().expect("default config");
     assert_eq!(config.format, SERVER_CONFIG_FORMAT);
-    assert_eq!(
-        config.bind_address,
-        DEFAULT_BIND_ADDRESS.parse().expect("bind address")
-    );
+    assert_eq!(config.bind_address, DEFAULT_BIND_ADDRESS);
     assert_eq!(config.core, Config::default());
     assert_eq!(
         config.max_request_body_bytes,
@@ -73,12 +70,15 @@ fn unknown_field_is_rejected() {
 }
 
 #[test]
-fn missing_file_yields_defaults() {
+fn missing_file_is_reported() {
     let directory = tempfile::tempdir().expect("temp dir");
     let missing = directory.path().join(MISSING_CONFIG_FILE_NAME);
-    let loaded = load_server_config(Some(&missing)).expect("default config for missing file");
-    let defaults = build_default_server_config().expect("default config");
-    assert_eq!(loaded, defaults);
+    let error = load_server_config(Some(&missing)).expect_err("missing config file");
+    assert!(matches!(
+        error,
+        ConfigError::Read { path, source }
+            if path == missing && source.kind() == std::io::ErrorKind::NotFound
+    ));
 }
 
 #[test]
