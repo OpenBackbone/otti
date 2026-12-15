@@ -7,7 +7,7 @@ use otti_api::{ReporterId, TokenScope};
 use otti_core::store::StoreError;
 
 use crate::blocking::run_store_operation;
-use crate::constant::{AUTHORIZATION_BEARER_PREFIX, JOIN_PATH};
+use crate::constant::{AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, JOIN_PATH};
 use crate::error::ServerError;
 use crate::state::AppState;
 
@@ -89,9 +89,12 @@ impl FromRequestParts<AppState> for Caller {
             .get(AUTHORIZATION)
             .and_then(|value| value.to_str().ok())
             .ok_or_else(|| build_auth_error(is_join_request))?;
-        let presented = header
-            .strip_prefix(AUTHORIZATION_BEARER_PREFIX)
+        let (scheme, presented) = header
+            .split_once(AUTHORIZATION_HEADER_SEPARATOR)
             .ok_or_else(|| build_auth_error(is_join_request))?;
+        if !scheme.eq_ignore_ascii_case(AUTHORIZATION_BEARER_SCHEME) {
+            return Err(build_auth_error(is_join_request));
+        }
         if presented.is_empty() {
             return Err(build_auth_error(is_join_request));
         }

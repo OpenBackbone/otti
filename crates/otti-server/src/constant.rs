@@ -39,10 +39,16 @@ pub const TOKENS_PATH: &str = "/v1/tokens";
 /// Path template of one token endpoint in the `/v1` API.
 pub const TOKEN_DELETE_PATH: &str = "/v1/tokens/{id}";
 
-/// Prefix of an `Authorization` header value carrying a bearer token.
-pub const AUTHORIZATION_BEARER_PREFIX: &str = "Bearer ";
+/// Scheme name of an `Authorization` header carrying a bearer token.
+pub const AUTHORIZATION_BEARER_SCHEME: &str = "Bearer";
+/// Separator between the bearer scheme and its token.
+pub const AUTHORIZATION_HEADER_SEPARATOR: &str = " ";
+/// `WWW-Authenticate` value sent with `401` responses.
+pub const WWW_AUTHENTICATE_BEARER: &str = "Bearer";
 /// File name of the bootstrap admin token inside the state directory.
 pub const ADMIN_TOKEN_FILE_NAME: &str = "admin.token";
+/// Temporary file name used while atomically replacing the admin token file.
+pub const ADMIN_TOKEN_TEMP_FILE_NAME: &str = "admin.token.tmp";
 /// Permissions required of the bootstrap admin token file.
 pub const ADMIN_TOKEN_FILE_MODE: u32 = 0o600;
 /// Permission bits reported when checking the bootstrap admin token file.
@@ -117,3 +123,9 @@ pub const PROBLEM_DETAIL_IDENTITY_HASH_INVALID: &str =
     "identity_hash must be a lowercase hex node identity hash";
 /// Detail of `400 invalid_request` when a JSON body cannot be parsed.
 pub const PROBLEM_DETAIL_INVALID_BODY: &str = "request body is not valid JSON for this endpoint";
+/// Detail of `400 invalid_request` when revoking would leave no admin token.
+pub const PROBLEM_DETAIL_LAST_ADMIN_TOKEN: &str = "cannot revoke the last unrevoked admin token";
+/// Detail of `400 invalid_request` for a collect token reporter outside the
+/// node identity hash format.
+pub const PROBLEM_DETAIL_REPORTER_ID_INVALID: &str =
+    "reporter_id must be a lowercase hex node identity hash";

@@ -9,12 +9,14 @@ use otti_api::{
     TokenCreateRequest, TokenCreateResponse, TokenScope, TokenSummary,
 };
 use otti_core::store::{NewToken, StoreError};
+use otti_core::token::is_lowercase_hex;
 
 use crate::auth::{Caller, Scope};
 use crate::blocking::run_store_operation;
 use crate::constant::{
     DEFAULT_JOIN_TOKEN_TTL_SECONDS, PROBLEM_DETAIL_COLLECT_REQUIRES_REPORTER,
     PROBLEM_DETAIL_IDENTITY_HASH_INVALID, PROBLEM_DETAIL_JOIN_SCOPE_NOT_CREATABLE,
+    PROBLEM_DETAIL_LAST_ADMIN_TOKEN, PROBLEM_DETAIL_REPORTER_ID_INVALID,
     PROBLEM_DETAIL_REPORTER_NOT_ALLOWED, PROBLEM_DETAIL_TTL_NOT_POSITIVE, PROBLEM_TITLE_FORBIDDEN,
     PROBLEM_TITLE_INTERNAL, PROBLEM_TITLE_INVALID_JOIN_TOKEN, PROBLEM_TITLE_INVALID_REQUEST,
     PROBLEM_TITLE_METHOD_NOT_ALLOWED, PROBLEM_TITLE_NOT_FOUND, PROBLEM_TITLE_PAYLOAD_TOO_LARGE,
@@ -23,13 +25,6 @@ use crate::constant::{
 use crate::error::ServerError;
 use crate::extract::{ApiJson, OptionalApiJson};
 use crate::state::AppState;
-
-fn is_valid_identity_hash(identity_hash: &str) -> bool {
-    identity_hash.len() == NODE_IDENTITY_HEX_LENGTH
-        && identity_hash
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-}
 
 fn add_seconds(now: Timestamp, seconds: u32) -> Timestamp {
     Timestamp(now.0 + time::Duration::seconds(i64::from(seconds)))
@@ -45,6 +40,9 @@ fn convert_to_join_error(error: ServerError) -> ServerError {
 fn convert_to_revoke_error(error: ServerError) -> ServerError {
     match error {
         ServerError::Store(StoreError::UnknownToken { .. }) => ServerError::TokenNotFound,
+        ServerError::Store(StoreError::LastAdminToken) => {
+            ServerError::InvalidRequest(PROBLEM_DETAIL_LAST_ADMIN_TOKEN)
+        }
         other => other,
     }
 }
@@ -53,18 +51,25 @@ fn validate_token_create_request(request: &TokenCreateRequest) -> Result<(), Ser
     if request.ttl_seconds == Some(0) {
         return Err(ServerError::InvalidRequest(PROBLEM_DETAIL_TTL_NOT_POSITIVE));
     }
-    match (request.scope, request.reporter_id.is_some()) {
+    match (request.scope, request.reporter_id.as_ref()) {
         (TokenScope::Join, _) => Err(ServerError::InvalidRequest(
             PROBLEM_DETAIL_JOIN_SCOPE_NOT_CREATABLE,
         )),
-        (TokenScope::Collect, false) => Err(ServerError::InvalidRequest(
+        (TokenScope::Collect, None) => Err(ServerError::InvalidRequest(
             PROBLEM_DETAIL_COLLECT_REQUIRES_REPORTER,
         )),
-        (TokenScope::Collect, true) => Ok(()),
-        (_, true) => Err(ServerError::InvalidRequest(
+        (TokenScope::Collect, Some(reporter_id)) => {
+            if is_lowercase_hex(&reporter_id.0, NODE_IDENTITY_HEX_LENGTH) {
+                return Ok(());
+            }
+            Err(ServerError::InvalidRequest(
+                PROBLEM_DETAIL_REPORTER_ID_INVALID,
+            ))
+        }
+        (_, Some(_)) => Err(ServerError::InvalidRequest(
             PROBLEM_DETAIL_REPORTER_NOT_ALLOWED,
         )),
-        (_, false) => Ok(()),
+        (_, None) => Ok(()),
     }
 }
 
@@ -91,7 +96,7 @@ pub async fn join(
     ApiJson(request): ApiJson<JoinRequest>,
 ) -> Result<Json<JoinResponse>, ServerError> {
     caller.require_join()?;
-    if !is_valid_identity_hash(&request.identity_hash) {
+    if !is_lowercase_hex(&request.identity_hash, NODE_IDENTITY_HEX_LENGTH) {
         return Err(ServerError::InvalidRequest(
             PROBLEM_DETAIL_IDENTITY_HASH_INVALID,
         ));
@@ -230,6 +235,7 @@ pub async fn create_token(
     params(("id" = String, Path, description = "Token ID")),
     responses(
         (status = 204, description = "Token revoked"),
+        (status = 400, description = PROBLEM_TITLE_INVALID_REQUEST, body = Problem, content_type = PROBLEM_CONTENT_TYPE),
         (status = 401, description = PROBLEM_TITLE_UNAUTHORIZED, body = Problem, content_type = PROBLEM_CONTENT_TYPE),
         (status = 403, description = PROBLEM_TITLE_FORBIDDEN, body = Problem, content_type = PROBLEM_CONTENT_TYPE),
         (status = 404, description = PROBLEM_TITLE_NOT_FOUND, body = Problem, content_type = PROBLEM_CONTENT_TYPE),

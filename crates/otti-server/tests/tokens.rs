@@ -21,9 +21,12 @@ use otti_api::{
     TokenCreateResponse, TokenScope, TokenSummary, derive_node_identity,
 };
 use otti_core::store::{NewToken, Store, StoreError, TokenRejection};
+use otti_core::token::parse_presented_token;
 use otti_server::build_router;
 use otti_server::config::ServerConfig;
-use otti_server::constant::AUTHORIZATION_BEARER_PREFIX;
+use otti_server::constant::{
+    AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, WWW_AUTHENTICATE_BEARER,
+};
 use otti_server::constant::{
     DEFAULT_JOIN_TOKEN_TTL_SECONDS, JOIN_PATH, JOIN_TOKENS_PATH, TOKENS_PATH,
 };
@@ -510,7 +513,9 @@ async fn malformed_and_unknown_json_bodies_return_invalid_request() {
             .uri(path)
             .header(
                 axum::http::header::AUTHORIZATION,
-                format!("{AUTHORIZATION_BEARER_PREFIX}{admin_token}"),
+                format!(
+                    "{AUTHORIZATION_BEARER_SCHEME}{AUTHORIZATION_HEADER_SEPARATOR}{admin_token}"
+                ),
             )
             .header(axum::http::header::CONTENT_TYPE, JSON_CONTENT_TYPE)
             .body(Body::from(raw_body))
@@ -558,4 +563,275 @@ async fn oversized_json_body_keeps_payload_too_large() {
         problem.code,
         otti_api::constant::PROBLEM_CODE_PAYLOAD_TOO_LARGE
     );
+}
+
+async fn send_with_authorization_header(
+    router: axum::Router,
+    authorization: &str,
+) -> axum::response::Response {
+    let request = axum::http::Request::builder()
+        .method(Method::GET)
+        .uri(TOKENS_PATH)
+        .header(axum::http::header::AUTHORIZATION, authorization)
+        .body(Body::empty())
+        .expect("valid request");
+    router.oneshot(request).await.expect("router response")
+}
+
+#[tokio::test]
+async fn join_token_is_forbidden_on_admin_routes() {
+    let (state, admin_token) = build_state_with_admin(FIXED_NOW_SECONDS);
+    let router = build_router(state);
+    let response = send_api_request(
+        router.clone(),
+        Method::POST,
+        JOIN_TOKENS_PATH,
+        Some(&admin_token),
+        Some(serialize_request(&build_join_token_request())),
+    )
+    .await;
+    let (status, _, body) = read_response(response).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let join_token: TokenCreateResponse = serde_json::from_slice(&body).unwrap();
+
+    let response = send_api_request(
+        router,
+        Method::GET,
+        TOKENS_PATH,
+        Some(&join_token.token),
+        None,
+    )
+    .await;
+    let (status, problem) = read_problem_response(response).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(problem.code, PROBLEM_CODE_FORBIDDEN);
+}
+
+#[tokio::test]
+async fn collect_token_is_rejected_on_join() {
+    let (state, admin_token) = build_state_with_admin(FIXED_NOW_SECONDS);
+    let router = build_router(state);
+    let identity_hash = build_identity_hash(TEST_MACHINE_ID);
+    let response = send_api_request(
+        router.clone(),
+        Method::POST,
+        TOKENS_PATH,
+        Some(&admin_token),
+        Some(serialize_request(&build_collect_token_request(
+            &identity_hash,
+        ))),
+    )
+    .await;
+    let (status, _, body) = read_response(response).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let collect_token: TokenCreateResponse = serde_json::from_slice(&body).unwrap();
+
+    let response = send_api_request(
+        router,
+        Method::POST,
+        JOIN_PATH,
+        Some(&collect_token.token),
+        Some(serialize_request(&build_join_request(&identity_hash))),
+    )
+    .await;
+    let (status, problem) = read_problem_response(response).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(problem.code, PROBLEM_CODE_JOIN_TOKEN_INVALID);
+}
+
+#[tokio::test]
+async fn revoked_join_token_is_rejected() {
+    let (state, admin_token) = build_state_with_admin(FIXED_NOW_SECONDS);
+    let router = build_router(state);
+    let identity_hash = build_identity_hash(TEST_MACHINE_ID);
+    let response = send_api_request(
+        router.clone(),
+        Method::POST,
+        JOIN_TOKENS_PATH,
+        Some(&admin_token),
+        Some(serialize_request(&build_join_token_request())),
+    )
+    .await;
+    let (status, _, body) = read_response(response).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let join_token: TokenCreateResponse = serde_json::from_slice(&body).unwrap();
+
+    let revoke_uri = format!("{TOKENS_PATH}/{}", join_token.summary.id);
+    let response = send_api_request(
+        router.clone(),
+        Method::DELETE,
+        &revoke_uri,
+        Some(&admin_token),
+        None,
+    )
+    .await;
+    let (status, _, _) = read_response(response).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    let response = send_api_request(
+        router,
+        Method::POST,
+        JOIN_PATH,
+        Some(&join_token.token),
+        Some(serialize_request(&build_join_request(&identity_hash))),
+    )
+    .await;
+    let (status, problem) = read_problem_response(response).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(problem.code, PROBLEM_CODE_JOIN_TOKEN_INVALID);
+}
+
+#[tokio::test]
+async fn invalid_identity_hash_leaves_join_token_unconsumed() {
+    let (state, admin_token) = build_state_with_admin(FIXED_NOW_SECONDS);
+    let router = build_router(state);
+    let identity_hash = build_identity_hash(TEST_MACHINE_ID);
+    let response = send_api_request(
+        router.clone(),
+        Method::POST,
+        JOIN_TOKENS_PATH,
+        Some(&admin_token),
+        Some(serialize_request(&build_join_token_request())),
+    )
+    .await;
+    let (status, _, body) = read_response(response).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let join_token: TokenCreateResponse = serde_json::from_slice(&body).unwrap();
+
+    for invalid_hash in [SHORT_IDENTITY_HASH.to_owned(), identity_hash.to_uppercase()] {
+        let response = send_api_request(
+            router.clone(),
+            Method::POST,
+            JOIN_PATH,
+            Some(&join_token.token),
+            Some(serialize_request(&build_join_request(&invalid_hash))),
+        )
+        .await;
+        let (status, problem) = read_problem_response(response).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(problem.code, PROBLEM_CODE_INVALID_REQUEST);
+    }
+
+    let response = send_api_request(
+        router,
+        Method::POST,
+        JOIN_PATH,
+        Some(&join_token.token),
+        Some(serialize_request(&build_join_request(&identity_hash))),
+    )
+    .await;
+    let (status, _, body) = read_response(response).await;
+    assert_eq!(status, StatusCode::OK);
+    let joined: JoinResponse = serde_json::from_slice(&body).unwrap();
+    assert_eq!(joined.reporter_id.0, identity_hash);
+}
+
+#[tokio::test]
+async fn invalid_collect_reporter_id_is_rejected() {
+    let (state, admin_token) = build_state_with_admin(FIXED_NOW_SECONDS);
+    let router = build_router(state);
+    let identity_hash = build_identity_hash(TEST_MACHINE_ID);
+    for invalid_reporter_id in [SHORT_IDENTITY_HASH.to_owned(), identity_hash.to_uppercase()] {
+        let response = send_api_request(
+            router.clone(),
+            Method::POST,
+            TOKENS_PATH,
+            Some(&admin_token),
+            Some(serialize_request(&build_collect_token_request(
+                &invalid_reporter_id,
+            ))),
+        )
+        .await;
+        let (status, problem) = read_problem_response(response).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(problem.code, PROBLEM_CODE_INVALID_REQUEST);
+    }
+}
+
+#[tokio::test]
+async fn authorization_scheme_is_case_insensitive() {
+    let (state, admin_token) = build_state_with_admin(FIXED_NOW_SECONDS);
+    let router = build_router(state);
+    let lower_scheme = format!(
+        "{}{}{}",
+        AUTHORIZATION_BEARER_SCHEME.to_lowercase(),
+        AUTHORIZATION_HEADER_SEPARATOR,
+        admin_token
+    );
+    let response = send_with_authorization_header(router, &lower_scheme).await;
+    let (status, _, _) = read_response(response).await;
+    assert_eq!(status, StatusCode::OK);
+}
+
+#[tokio::test]
+async fn invalid_authorization_headers_are_unauthorized() {
+    let (state, _) = build_state_with_admin(FIXED_NOW_SECONDS);
+    let router = build_router(state);
+    for authorization in [AUTHORIZATION_WITHOUT_BEARER, AUTHORIZATION_EMPTY_BEARER] {
+        let response = send_with_authorization_header(router.clone(), authorization).await;
+        let (status, headers, body) = read_response(response).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            headers
+                .get(axum::http::header::WWW_AUTHENTICATE)
+                .and_then(|value| value.to_str().ok()),
+            Some(WWW_AUTHENTICATE_BEARER)
+        );
+        let problem: otti_api::Problem = serde_json::from_slice(&body).expect("problem JSON");
+        assert_eq!(problem.code, PROBLEM_CODE_UNAUTHORIZED);
+    }
+}
+
+#[tokio::test]
+async fn admin_cannot_revoke_last_admin_token() {
+    let (state, admin_token) = build_state_with_admin(FIXED_NOW_SECONDS);
+    let router = build_router(state);
+    let admin_id = parse_presented_token(&admin_token).unwrap().id;
+    let revoke_uri = format!("{TOKENS_PATH}/{admin_id}");
+    let response = send_api_request(
+        router.clone(),
+        Method::DELETE,
+        &revoke_uri,
+        Some(&admin_token),
+        None,
+    )
+    .await;
+    let (status, problem) = read_problem_response(response).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(problem.code, PROBLEM_CODE_INVALID_REQUEST);
+
+    let response = send_api_request(
+        router.clone(),
+        Method::POST,
+        TOKENS_PATH,
+        Some(&admin_token),
+        Some(parse_json_fixture(TOKEN_CREATE_ADMIN_JSON)),
+    )
+    .await;
+    let (status, _, body) = read_response(response).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let second_admin: TokenCreateResponse = serde_json::from_slice(&body).unwrap();
+    let response = send_api_request(
+        router.clone(),
+        Method::DELETE,
+        &revoke_uri,
+        Some(&admin_token),
+        None,
+    )
+    .await;
+    let (status, _, _) = read_response(response).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+
+    let second_uri = format!("{TOKENS_PATH}/{}", second_admin.summary.id);
+    let response = send_api_request(
+        router,
+        Method::DELETE,
+        &second_uri,
+        Some(&second_admin.token),
+        None,
+    )
+    .await;
+    let (status, problem) = read_problem_response(response).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(problem.code, PROBLEM_CODE_INVALID_REQUEST);
 }

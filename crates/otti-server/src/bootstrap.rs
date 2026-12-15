@@ -1,12 +1,24 @@
 //! Bootstrap admin token written to the state directory on first start.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-use otti_api::Timestamp;
-use otti_core::store::{Store, StoreError};
+use otti_api::{Timestamp, TokenScope};
+use otti_core::store::{BootstrapAdminTokenError, CreatedToken, Store, StoreError};
 
 use crate::config::ServerConfig;
 use crate::constant::ADMIN_TOKEN_FILE_NAME;
+
+#[cfg(unix)]
+use std::io::Write;
+#[cfg(unix)]
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+
+#[cfg(unix)]
+use crate::constant::{
+    ADMIN_TOKEN_FILE_FORBIDDEN_MODE_MASK, ADMIN_TOKEN_FILE_MODE,
+    ADMIN_TOKEN_FILE_PERMISSION_BITS_MASK, ADMIN_TOKEN_FILE_TRAILING_NEWLINE,
+    ADMIN_TOKEN_TEMP_FILE_NAME,
+};
 
 /// A failure preparing the bootstrap admin token file.
 #[derive(Debug, thiserror::Error)]
@@ -20,6 +32,22 @@ pub enum BootstrapError {
         #[source]
         source: std::io::Error,
     },
+    /// The admin token path is not a regular file, for example a symlink.
+    #[error("admin token path {path} is not a regular file")]
+    NotRegularFile {
+        /// Path whose metadata was inspected.
+        path: PathBuf,
+    },
+    /// The admin token file belongs to a different user.
+    #[error("admin token file {path} is owned by user {owner}, expected {expected}")]
+    OwnerMismatch {
+        /// Path of the admin token file.
+        path: PathBuf,
+        /// Owner uid found on the file.
+        owner: u32,
+        /// Effective uid of the server process.
+        expected: u32,
+    },
     /// The admin token file has permissions wider than `0600`.
     #[error("admin token file {path} has mode {mode:o}, wider than 0600")]
     PermissionsTooWide {
@@ -27,6 +55,13 @@ pub enum BootstrapError {
         path: PathBuf,
         /// Permission bits found on the file.
         mode: u32,
+    },
+    /// The admin token file does not authenticate against the recorded
+    /// bootstrap admin token.
+    #[error("admin token file {path} does not match the recorded bootstrap admin token")]
+    StaleAdminToken {
+        /// Path of the admin token file.
+        path: PathBuf,
     },
     /// The database records a bootstrap admin token, but its file is missing.
     #[error(
@@ -51,8 +86,9 @@ pub fn get_admin_token_path(config: &ServerConfig) -> PathBuf {
 }
 
 /// Ensures the bootstrap admin token file exists with mode `0600`, creating the
-/// token once and never regenerating it; an existing file with wider
-/// permissions is refused. On non-Unix platforms this returns
+/// token once and never regenerating it; an existing file must be private,
+/// owned by the current user and authenticate against the recorded bootstrap
+/// admin token. On non-Unix platforms this returns
 /// [`BootstrapError::UnsupportedPlatform`].
 pub fn ensure_admin_token(
     store: &Store,
@@ -71,18 +107,9 @@ pub fn ensure_admin_token(
 }
 
 #[cfg(unix)]
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-
-#[cfg(unix)]
-use crate::constant::{
-    ADMIN_TOKEN_FILE_FORBIDDEN_MODE_MASK, ADMIN_TOKEN_FILE_MODE,
-    ADMIN_TOKEN_FILE_PERMISSION_BITS_MASK, ADMIN_TOKEN_FILE_TRAILING_NEWLINE,
-};
-
-#[cfg(unix)]
 fn check_admin_token_permissions(
     metadata: &std::fs::Metadata,
-    path: &std::path::Path,
+    path: &Path,
 ) -> Result<(), BootstrapError> {
     let mode = metadata.permissions().mode() & ADMIN_TOKEN_FILE_PERMISSION_BITS_MASK;
     if mode & ADMIN_TOKEN_FILE_FORBIDDEN_MODE_MASK != 0 {
@@ -95,38 +122,141 @@ fn check_admin_token_permissions(
 }
 
 #[cfg(unix)]
-fn write_new_admin_token(
+fn verify_admin_token_contents(
     store: &Store,
-    path: &std::path::Path,
+    path: &Path,
     now: Timestamp,
 ) -> Result<(), BootstrapError> {
-    let Some(created) = store.ensure_bootstrap_admin_token(now)? else {
-        return Err(BootstrapError::TokenMissing {
+    let contents = std::fs::read_to_string(path).map_err(|source| BootstrapError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    let token = contents
+        .strip_suffix(ADMIN_TOKEN_FILE_TRAILING_NEWLINE)
+        .unwrap_or(&contents);
+    let authentication = match store.authenticate_token(token, now) {
+        Ok(authentication) => authentication,
+        Err(StoreError::TokenRejected(_)) => {
+            return Err(BootstrapError::StaleAdminToken {
+                path: path.to_path_buf(),
+            });
+        }
+        Err(error) => return Err(BootstrapError::Store(error)),
+    };
+    let valid_admin =
+        authentication.scope == TokenScope::Admin && authentication.reporter_id.is_none();
+    if !valid_admin {
+        return Err(BootstrapError::StaleAdminToken {
             path: path.to_path_buf(),
         });
-    };
+    }
+    let recorded = store.get_bootstrap_admin_token_id()?;
+    if recorded.as_deref() != Some(authentication.id.as_str()) {
+        return Err(BootstrapError::StaleAdminToken {
+            path: path.to_path_buf(),
+        });
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn check_existing_admin_token(
+    store: &Store,
+    path: &Path,
+    now: Timestamp,
+) -> Result<(), BootstrapError> {
+    let metadata = std::fs::symlink_metadata(path).map_err(|source| BootstrapError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    if !metadata.file_type().is_file() {
+        return Err(BootstrapError::NotRegularFile {
+            path: path.to_path_buf(),
+        });
+    }
+    let owner = metadata.uid();
+    let expected_owner = rustix::process::geteuid().as_raw();
+    if owner != expected_owner {
+        return Err(BootstrapError::OwnerMismatch {
+            path: path.to_path_buf(),
+            owner,
+            expected: expected_owner,
+        });
+    }
+    check_admin_token_permissions(&metadata, path)?;
+    verify_admin_token_contents(store, path, now)
+}
+
+#[cfg(unix)]
+fn write_temp_contents(
+    file: &mut std::fs::File,
+    temp_path: &Path,
+    token: &str,
+) -> Result<(), BootstrapError> {
+    let contents = format!("{token}{ADMIN_TOKEN_FILE_TRAILING_NEWLINE}");
+    file.write_all(contents.as_bytes())
+        .map_err(|source| BootstrapError::Io {
+            path: temp_path.to_path_buf(),
+            source,
+        })?;
+    std::fs::set_permissions(
+        temp_path,
+        std::fs::Permissions::from_mode(ADMIN_TOKEN_FILE_MODE),
+    )
+    .map_err(|source| BootstrapError::Io {
+        path: temp_path.to_path_buf(),
+        source,
+    })?;
+    file.sync_all().map_err(|source| BootstrapError::Io {
+        path: temp_path.to_path_buf(),
+        source,
+    })
+}
+
+#[cfg(unix)]
+fn write_temp_and_rename(temp_path: &Path, path: &Path, token: &str) -> Result<(), BootstrapError> {
     let mut file = std::fs::OpenOptions::new()
         .write(true)
         .create_new(true)
         .mode(ADMIN_TOKEN_FILE_MODE)
-        .open(path)
+        .open(temp_path)
         .map_err(|source| BootstrapError::Io {
-            path: path.to_path_buf(),
+            path: temp_path.to_path_buf(),
             source,
         })?;
-    let contents = format!("{}{}", created.token, ADMIN_TOKEN_FILE_TRAILING_NEWLINE);
-    std::io::Write::write_all(&mut file, contents.as_bytes()).map_err(|source| {
-        BootstrapError::Io {
+    let write_result = write_temp_contents(&mut file, temp_path, token);
+    drop(file);
+    if write_result.is_err() {
+        let _ = std::fs::remove_file(temp_path);
+        return write_result;
+    }
+    let rename_result = std::fs::rename(temp_path, path).map_err(|source| BootstrapError::Io {
+        path: path.to_path_buf(),
+        source,
+    });
+    if rename_result.is_err() {
+        let _ = std::fs::remove_file(temp_path);
+    }
+    rename_result
+}
+
+#[cfg(unix)]
+fn write_admin_token_file(path: &Path, token: &str) -> Result<(), BootstrapError> {
+    let temp_path = path.with_file_name(ADMIN_TOKEN_TEMP_FILE_NAME);
+    write_temp_and_rename(&temp_path, path, token)
+}
+
+#[cfg(unix)]
+fn write_new_admin_token(store: &Store, path: &Path, now: Timestamp) -> Result<(), BootstrapError> {
+    let persist = |created: &CreatedToken| write_admin_token_file(path, &created.token);
+    match store.ensure_bootstrap_admin_token_with(now, persist) {
+        Ok(Some(_)) => Ok(()),
+        Ok(None) => Err(BootstrapError::TokenMissing {
             path: path.to_path_buf(),
-            source,
-        }
-    })?;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(ADMIN_TOKEN_FILE_MODE))
-        .map_err(|source| BootstrapError::Io {
-            path: path.to_path_buf(),
-            source,
-        })?;
-    Ok(())
+        }),
+        Err(BootstrapAdminTokenError::Store(error)) => Err(BootstrapError::Store(error)),
+        Err(BootstrapAdminTokenError::Persist(error)) => Err(error),
+    }
 }
 
 #[cfg(unix)]
@@ -136,8 +266,8 @@ fn ensure_admin_token_unix(
     now: Timestamp,
 ) -> Result<(), BootstrapError> {
     let path = get_admin_token_path(config);
-    match std::fs::metadata(&path) {
-        Ok(metadata) => check_admin_token_permissions(&metadata, &path),
+    match std::fs::symlink_metadata(&path) {
+        Ok(_) => check_existing_admin_token(store, &path, now),
         Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
             write_new_admin_token(store, &path, now)
         }

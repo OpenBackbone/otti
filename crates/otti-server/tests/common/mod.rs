@@ -22,8 +22,8 @@ use otti_core::config::Config;
 use otti_core::store::Store;
 use otti_server::config::ServerConfig;
 use otti_server::constant::{
-    AUTHORIZATION_BEARER_PREFIX, DEFAULT_BIND_ADDRESS, DEFAULT_MAX_REQUEST_BODY_BYTES,
-    SERVER_CONFIG_FORMAT,
+    AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, DEFAULT_BIND_ADDRESS,
+    DEFAULT_MAX_REQUEST_BODY_BYTES, SERVER_CONFIG_FORMAT,
 };
 use otti_server::router::build_router;
 use otti_server::state::{AppState, Clock};
@@ -123,7 +123,7 @@ pub async fn send_api_request(
     if let Some(token) = token {
         builder = builder.header(
             AUTHORIZATION,
-            format!("{AUTHORIZATION_BEARER_PREFIX}{token}"),
+            format!("{AUTHORIZATION_BEARER_SCHEME}{AUTHORIZATION_HEADER_SEPARATOR}{token}"),
         );
     }
     let body = match json_body {

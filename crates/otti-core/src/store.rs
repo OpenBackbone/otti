@@ -18,15 +18,15 @@ use uuid::Uuid;
 
 use crate::config::Config;
 use crate::constant::{
-    DEFAULT_SERVER_EPOCH, DELETE_IDENTITY_LINK_SQL, FOREIGN_KEYS_ENABLED, INSERT_META_VALUE_SQL,
-    INSERT_TOKEN_SQL, JOURNAL_MODE_WAL, MARK_JOIN_TOKEN_CONSUMED_SQL,
-    META_KEY_BOOTSTRAP_ADMIN_TOKEN_ID, MIGRATIONS_SQL, PRAGMA_FOREIGN_KEYS, PRAGMA_JOURNAL_MODE,
-    REPORT_COLUMN_BODY, REPORT_COLUMN_HASH, REPORT_COLUMN_RECEIVED_AT, REPORT_COLUMN_REPORTER,
-    REVOKE_COLLECT_TOKENS_FOR_REPORTER_SQL, REVOKE_TOKEN_SQL, SELECT_IDENTITY_LINKS_SQL,
-    SELECT_LEASE_SQL, SELECT_LEASES_SQL, SELECT_META_VALUE_SQL, SELECT_REPORT_HASH_COLUMN,
-    SELECT_REPORT_HASH_SQL, SELECT_REPORTS_SQL, SELECT_TOKEN_SQL, SELECT_TOKENS_SQL,
-    TOKENS_MIGRATION_SQL, UPSERT_IDENTITY_LINK_SQL, UPSERT_LEASE_SQL, UPSERT_REPORT_SQL,
-    UPSERT_REPORTER_SQL, VACUUM_INTO_SQL,
+    COUNT_UNREVOKED_ADMIN_TOKENS_SQL, DEFAULT_SERVER_EPOCH, DELETE_IDENTITY_LINK_SQL,
+    FOREIGN_KEYS_ENABLED, INSERT_META_VALUE_SQL, INSERT_TOKEN_SQL, JOURNAL_MODE_WAL,
+    MARK_JOIN_TOKEN_CONSUMED_SQL, META_KEY_BOOTSTRAP_ADMIN_TOKEN_ID, MIGRATIONS_SQL,
+    PRAGMA_FOREIGN_KEYS, PRAGMA_JOURNAL_MODE, REPORT_COLUMN_BODY, REPORT_COLUMN_HASH,
+    REPORT_COLUMN_RECEIVED_AT, REPORT_COLUMN_REPORTER, REVOKE_COLLECT_TOKENS_FOR_REPORTER_SQL,
+    REVOKE_TOKEN_SQL, SELECT_IDENTITY_LINKS_SQL, SELECT_LEASE_SQL, SELECT_LEASES_SQL,
+    SELECT_META_VALUE_SQL, SELECT_REPORT_HASH_COLUMN, SELECT_REPORT_HASH_SQL, SELECT_REPORTS_SQL,
+    SELECT_TOKEN_SQL, SELECT_TOKENS_SQL, TOKENS_MIGRATION_SQL, UPSERT_IDENTITY_LINK_SQL,
+    UPSERT_LEASE_SQL, UPSERT_REPORT_SQL, UPSERT_REPORTER_SQL, VACUUM_INTO_SQL,
 };
 use crate::token::{
     compare_secret_hashes, generate_token_id, generate_token_secret, hash_token_secret,
@@ -187,6 +187,28 @@ struct TokenRow {
     revoked_at: Option<Timestamp>,
 }
 
+/// Failure installing the bootstrap admin token; no metadata row is committed
+/// on error.
+#[derive(Debug)]
+pub enum BootstrapAdminTokenError<PersistError> {
+    /// A store operation failed.
+    Store(StoreError),
+    /// Persisting the created token failed; the transaction was rolled back.
+    Persist(PersistError),
+}
+
+impl<PersistError> From<StoreError> for BootstrapAdminTokenError<PersistError> {
+    fn from(error: StoreError) -> Self {
+        BootstrapAdminTokenError::Store(error)
+    }
+}
+
+impl<PersistError> From<rusqlite::Error> for BootstrapAdminTokenError<PersistError> {
+    fn from(error: rusqlite::Error) -> Self {
+        BootstrapAdminTokenError::Store(StoreError::from(error))
+    }
+}
+
 /// Errors returned by [`Store`] operations.
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -239,6 +261,9 @@ pub enum StoreError {
     /// A presented or stored token was rejected.
     #[error(transparent)]
     TokenRejected(#[from] TokenRejection),
+    /// Revoking the only unrevoked admin token was refused.
+    #[error("cannot revoke the last unrevoked admin token")]
+    LastAdminToken,
     /// No token has the requested ID.
     #[error("token {id} not found")]
     UnknownToken {
@@ -750,14 +775,24 @@ impl Store {
         Ok(tokens)
     }
 
-    /// Revokes the token with `id`, keeping its first revocation time.
+    /// Revokes the token with `id`, keeping its first revocation time; refuses
+    /// to revoke the last unrevoked admin token.
     pub fn revoke_token(&self, id: &str, now: Timestamp) -> Result<(), StoreError> {
-        let connection = lock_connection(&self.connection)?;
-        let revoked_at = encode_timestamp(now)?;
-        let changed = connection.execute(REVOKE_TOKEN_SQL, params![id, revoked_at])?;
-        if changed == 0 {
+        let mut connection = lock_connection(&self.connection)?;
+        let transaction = connection.transaction()?;
+        let Some(row) = select_token_row(&transaction, id)? else {
             return Err(StoreError::UnknownToken { id: id.to_owned() });
+        };
+        if row.scope == TokenScope::Admin && row.revoked_at.is_none() {
+            let count: i64 =
+                transaction.query_row(COUNT_UNREVOKED_ADMIN_TOKENS_SQL, [], |row| row.get(0))?;
+            if count <= 1 {
+                return Err(StoreError::LastAdminToken);
+            }
         }
+        let revoked_at = encode_timestamp(now)?;
+        transaction.execute(REVOKE_TOKEN_SQL, params![id, revoked_at])?;
+        transaction.commit()?;
         Ok(())
     }
 
@@ -770,6 +805,7 @@ impl Store {
     ) -> Result<AuthenticatedToken, StoreError> {
         let parsed = parse_presented_token(presented_token)?;
         let connection = lock_connection(&self.connection)?;
+        // Token IDs are not secret, so an unknown ID can return before hashing.
         let Some(row) = select_token_row(&connection, &parsed.id)? else {
             return Err(TokenRejection::Unknown.into());
         };
@@ -848,6 +884,23 @@ impl Store {
         &self,
         now: Timestamp,
     ) -> Result<Option<CreatedToken>, StoreError> {
+        let persisted =
+            self.ensure_bootstrap_admin_token_with(now, |_| Ok::<(), std::convert::Infallible>(()));
+        match persisted {
+            Ok(created) => Ok(created),
+            Err(BootstrapAdminTokenError::Store(error)) => Err(error),
+            Err(BootstrapAdminTokenError::Persist(never)) => match never {},
+        }
+    }
+
+    /// Creates the bootstrap admin token once and runs `persist` while the
+    /// transaction is still open, committing the meta row only after `persist`
+    /// succeeds.
+    pub fn ensure_bootstrap_admin_token_with<PersistError>(
+        &self,
+        now: Timestamp,
+        persist: impl FnOnce(&CreatedToken) -> Result<(), PersistError>,
+    ) -> Result<Option<CreatedToken>, BootstrapAdminTokenError<PersistError>> {
         let mut connection = lock_connection(&self.connection)?;
         let transaction = connection.transaction()?;
         let existing: Option<String> = transaction
@@ -862,15 +915,30 @@ impl Store {
         }
         let (row, token) = create_token_row(TokenScope::Admin, None, None, now)?;
         insert_token_row(&transaction, &row)?;
+        let created = CreatedToken {
+            token,
+            summary: build_token_summary(&row),
+        };
+        persist(&created).map_err(BootstrapAdminTokenError::Persist)?;
         transaction.execute(
             INSERT_META_VALUE_SQL,
             params![META_KEY_BOOTSTRAP_ADMIN_TOKEN_ID, row.id.as_str()],
         )?;
         transaction.commit()?;
-        Ok(Some(CreatedToken {
-            token,
-            summary: build_token_summary(&row),
-        }))
+        Ok(Some(created))
+    }
+
+    /// Reads the ID of the recorded bootstrap admin token, if any.
+    pub fn get_bootstrap_admin_token_id(&self) -> Result<Option<String>, StoreError> {
+        let connection = lock_connection(&self.connection)?;
+        let id: Option<String> = connection
+            .query_row(
+                SELECT_META_VALUE_SQL,
+                params![META_KEY_BOOTSTRAP_ADMIN_TOKEN_ID],
+                |row| row.get(0),
+            )
+            .optional()?;
+        Ok(id)
     }
 }
 

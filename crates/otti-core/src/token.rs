@@ -22,7 +22,7 @@ pub struct ParsedToken {
 }
 
 /// Returns true when `value` is exactly `length` lowercase hex digits.
-fn is_lowercase_hex(value: &str, length: usize) -> bool {
+pub fn is_lowercase_hex(value: &str, length: usize) -> bool {
     value.len() == length
         && value
             .bytes()

@@ -62,6 +62,8 @@ pub const TOKEN_CREATE_READ_JSON: &str = include_str!("../data/token_create_read
 /// Join-token creation request with no body fields, so the default TTL applies.
 pub const JOIN_TOKEN_CREATE_DEFAULT_JSON: &str =
     include_str!("../data/join_token_create_default.json");
+/// Token creation request for an admin token.
+pub const TOKEN_CREATE_ADMIN_JSON: &str = include_str!("../data/token_create_admin.json");
 /// Token creation request with a field outside the wire schema.
 pub const TOKEN_CREATE_UNKNOWN_FIELD_JSON: &str =
     include_str!("../data/token_create_unknown_field.json");
@@ -79,6 +81,12 @@ pub const TEST_OTHER_MACHINE_ID: &[u8] = b"host-b";
 pub const UNKNOWN_TOKEN: &str = "otti_00000000000000000000000000000000_0000000000000000000000000000000000000000000000000000000000000000";
 /// Token ID that matches no stored token.
 pub const UNKNOWN_TOKEN_ID: &str = "ffffffffffffffffffffffffffffffff";
+/// Node identity hash with the wrong length.
+pub const SHORT_IDENTITY_HASH: &str = "abcd";
+/// Authorization header without the Bearer scheme.
+pub const AUTHORIZATION_WITHOUT_BEARER: &str = "Basic dGVzdA==";
+/// Authorization header with the Bearer scheme and an empty token.
+pub const AUTHORIZATION_EMPTY_BEARER: &str = "Bearer ";
 /// Join token lifetime used in tests, in seconds.
 pub const TEST_JOIN_TOKEN_TTL_SECONDS: u32 = 60;
 /// Server time after the test join token expiry, in Unix seconds.
@@ -88,6 +96,12 @@ pub const AFTER_JOIN_TOKEN_EXPIRY_SECONDS: i64 =
 pub const TEST_WIDE_ADMIN_TOKEN_MODE: u32 = 0o644;
 /// Owner-only file mode without group or other bits.
 pub const TEST_OWNER_ONLY_ADMIN_TOKEN_MODE: u32 = 0o700;
+/// Content of a pre-existing file that blocks the admin token temp path.
+pub const ADMIN_TOKEN_BLOCKING_TEMP_CONTENT: &str = "existing temp";
+/// File name of a symlink target outside the admin token path.
+pub const ADMIN_TOKEN_SYMLINK_TARGET_NAME: &str = "symlink-target";
+/// Content written to the symlink target file.
+pub const ADMIN_TOKEN_SYMLINK_TARGET_CONTENT: &str = "not a token";
 /// Mask selecting the permission bits of a file mode.
 pub const PERMISSION_BITS_MASK: u32 = 0o777;
 /// Fixed server boot time in test states, in Unix seconds.

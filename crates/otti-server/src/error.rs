@@ -18,7 +18,7 @@ use crate::constant::{
     PROBLEM_DETAIL_TOKEN_NOT_FOUND, PROBLEM_DETAIL_UNAUTHORIZED, PROBLEM_TITLE_FORBIDDEN,
     PROBLEM_TITLE_INTERNAL, PROBLEM_TITLE_INVALID_JOIN_TOKEN, PROBLEM_TITLE_INVALID_REQUEST,
     PROBLEM_TITLE_METHOD_NOT_ALLOWED, PROBLEM_TITLE_NOT_FOUND, PROBLEM_TITLE_PAYLOAD_TOO_LARGE,
-    PROBLEM_TITLE_UNAUTHORIZED, SERVER_ERROR_LOG_PREFIX,
+    PROBLEM_TITLE_UNAUTHORIZED, SERVER_ERROR_LOG_PREFIX, WWW_AUTHENTICATE_BEARER,
 };
 
 /// Builds a problem body from its wire fields.
@@ -170,6 +170,12 @@ impl IntoResponse for ServerError {
             header::CONTENT_TYPE,
             header::HeaderValue::from_static(PROBLEM_CONTENT_TYPE),
         );
+        if status == StatusCode::UNAUTHORIZED {
+            response.headers_mut().insert(
+                header::WWW_AUTHENTICATE,
+                header::HeaderValue::from_static(WWW_AUTHENTICATE_BEARER),
+            );
+        }
         response
     }
 }

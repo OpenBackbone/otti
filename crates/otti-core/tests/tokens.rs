@@ -400,3 +400,24 @@ fn migrates_from_version_1_database_to_tokens_schema() {
         .unwrap();
     assert_eq!(meta_value, META_VALUE);
 }
+
+#[test]
+fn refuses_revoking_last_admin_token() {
+    let store = Store::open_in_memory().unwrap();
+    let now = build_timestamp(T0_SECONDS);
+    let first = store
+        .create_token(&build_token(TokenScope::Admin, None, None), now)
+        .unwrap();
+    assert!(matches!(
+        store.revoke_token(&first.summary.id, now),
+        Err(StoreError::LastAdminToken)
+    ));
+    let second = store
+        .create_token(&build_token(TokenScope::Admin, None, None), now)
+        .unwrap();
+    store.revoke_token(&first.summary.id, now).unwrap();
+    assert!(matches!(
+        store.revoke_token(&second.summary.id, now),
+        Err(StoreError::LastAdminToken)
+    ));
+}

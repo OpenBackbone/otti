@@ -410,6 +410,16 @@
           "204": {
             "description": "Token revoked"
           },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "401": {
             "description": "Unauthorized",
             "content": {

@@ -10,11 +10,11 @@ use std::path::PathBuf;
 use common::constant::*;
 use common::{build_test_config, build_test_timestamp};
 use otti_api::TokenScope;
-use otti_core::store::Store;
+use otti_core::store::{NewToken, Store};
 use otti_server::bootstrap::{BootstrapError, ensure_admin_token, get_admin_token_path};
 use otti_server::constant::{
     ADMIN_TOKEN_FILE_MODE, ADMIN_TOKEN_FILE_NAME, ADMIN_TOKEN_FILE_TRAILING_NEWLINE,
-    DATABASE_FILE_NAME,
+    ADMIN_TOKEN_TEMP_FILE_NAME, DATABASE_FILE_NAME,
 };
 
 fn build_bootstrap_state() -> (tempfile::TempDir, PathBuf, Store, otti_server::ServerConfig) {
@@ -120,4 +120,77 @@ fn bootstrap_does_not_regenerate_missing_token_file() {
     ));
     assert!(!token_path.exists());
     assert_eq!(store.list_tokens().expect("list tokens").len(), 1);
+}
+
+#[test]
+fn bootstrap_rolls_back_when_token_file_cannot_be_written() {
+    let (_directory, _database_path, store, config) = build_bootstrap_state();
+    let now = build_test_timestamp(FIXED_NOW_SECONDS);
+    let temp_path = config.state_dir.join(ADMIN_TOKEN_TEMP_FILE_NAME);
+    std::fs::write(&temp_path, ADMIN_TOKEN_BLOCKING_TEMP_CONTENT).expect("create blocking temp");
+
+    let error = ensure_admin_token(&store, &config, now).expect_err("temp create fails");
+    assert!(matches!(error, BootstrapError::Io { path, .. } if path == temp_path));
+    assert!(!get_admin_token_path(&config).exists());
+    assert!(store.list_tokens().expect("list tokens").is_empty());
+
+    std::fs::remove_file(&temp_path).expect("remove blocking temp");
+    ensure_admin_token(&store, &config, now).expect("retry succeeds after rollback");
+    assert_eq!(store.list_tokens().expect("list tokens").len(), 1);
+}
+
+#[test]
+fn bootstrap_rejects_stale_admin_token_file() {
+    let (_directory, _database_path, store, config) = build_bootstrap_state();
+    let now = build_test_timestamp(FIXED_NOW_SECONDS);
+    let admin = store
+        .create_token(
+            &NewToken {
+                scope: TokenScope::Admin,
+                reporter_id: None,
+                expires_at: None,
+            },
+            now,
+        )
+        .expect("create unrecorded admin token");
+    let token_path = get_admin_token_path(&config);
+    std::fs::write(
+        &token_path,
+        format!("{}{}", admin.token, ADMIN_TOKEN_FILE_TRAILING_NEWLINE),
+    )
+    .expect("write stale admin token");
+    std::fs::set_permissions(
+        &token_path,
+        std::fs::Permissions::from_mode(ADMIN_TOKEN_FILE_MODE),
+    )
+    .expect("set private permissions");
+
+    let error = ensure_admin_token(&store, &config, now).expect_err("stale token refused");
+    assert!(matches!(
+        error,
+        BootstrapError::StaleAdminToken { path } if path == token_path
+    ));
+    assert_eq!(store.list_tokens().expect("list tokens").len(), 1);
+}
+
+#[test]
+fn bootstrap_rejects_symlink_admin_token_file() {
+    let (_directory, _database_path, store, config) = build_bootstrap_state();
+    let now = build_test_timestamp(FIXED_NOW_SECONDS);
+    let target = config.state_dir.join(ADMIN_TOKEN_SYMLINK_TARGET_NAME);
+    std::fs::write(&target, ADMIN_TOKEN_SYMLINK_TARGET_CONTENT).expect("write symlink target");
+    let token_path = get_admin_token_path(&config);
+    std::os::unix::fs::symlink(&target, &token_path).expect("create symlink");
+
+    let error = ensure_admin_token(&store, &config, now).expect_err("symlink refused");
+    assert!(matches!(
+        error,
+        BootstrapError::NotRegularFile { path } if path == token_path
+    ));
+    assert!(
+        std::fs::symlink_metadata(&token_path)
+            .expect("symlink metadata")
+            .file_type()
+            .is_symlink()
+    );
 }

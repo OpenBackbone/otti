@@ -796,6 +796,7 @@ dependencies = [
  "http-body-util",
  "otti-api",
  "otti-core",
+ "rustix",
  "serde",
  "serde-saphyr",
  "serde_json",

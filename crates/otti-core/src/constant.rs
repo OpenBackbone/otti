@@ -66,6 +66,9 @@ pub const MARK_JOIN_TOKEN_CONSUMED_SQL: &str = include_str!("../sql/mark_join_to
 /// Revokes every unrevoked collect token bound to one reporter.
 pub const REVOKE_COLLECT_TOKENS_FOR_REPORTER_SQL: &str =
     include_str!("../sql/revoke_collect_tokens_for_reporter.sql");
+/// Counts unrevoked admin tokens.
+pub const COUNT_UNREVOKED_ADMIN_TOKENS_SQL: &str =
+    include_str!("../sql/count_unrevoked_admin_tokens.sql");
 /// Reads one meta value by key.
 pub const SELECT_META_VALUE_SQL: &str = include_str!("../sql/select_meta_value.sql");
 /// Inserts one meta key/value pair.
