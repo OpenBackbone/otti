@@ -1,0 +1,33 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: outcome
+input_file: crates/otti-core/tests/fixtures/impact/cycle.yaml
+---
+{
+  "Ok": {
+    "entries": [
+      {
+        "node": "host-a#container:app/api",
+        "path": [
+          {
+            "edge": "startup",
+            "node": "host-a#container:app/db"
+          },
+          {
+            "edge": "startup",
+            "node": "host-a#container:app/api"
+          }
+        ]
+      },
+      {
+        "node": "host-a#container:app/db",
+        "path": [
+          {
+            "edge": "startup",
+            "node": "host-a#container:app/db"
+          }
+        ]
+      }
+    ]
+  }
+}

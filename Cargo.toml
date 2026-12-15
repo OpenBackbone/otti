@@ -46,6 +46,9 @@ uuid = { version = "1.29", features = ["serde", "v4"] }
 # log: serde_yaml_ng depends on unmaintained unsafe-libyaml.
 serde-saphyr = { version = "=3.1.0", default-features = false, features = ["deserialize"] }
 insta = { version = "1.49", default-features = false, features = ["json", "glob"] }
+# Property test for impact traversal (#100 step 11); default features include
+# `std` for the per-case timeout in `proptest::test_runner::Config`.
+proptest = "1.12"
 # In-memory graph model. Default features off; `std` is required by
 # `stable_graph` for the stable graph's index maps.
 petgraph = { version = "0.8", default-features = false, features = ["std", "stable_graph"] }

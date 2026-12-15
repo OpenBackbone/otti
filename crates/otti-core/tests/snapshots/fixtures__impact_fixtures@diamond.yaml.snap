@@ -1,0 +1,42 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: outcome
+input_file: crates/otti-core/tests/fixtures/impact/diamond.yaml
+---
+{
+  "Ok": {
+    "entries": [
+      {
+        "node": "host-a#container:app/a",
+        "path": [
+          {
+            "edge": "startup",
+            "node": "host-a#container:app/a"
+          }
+        ]
+      },
+      {
+        "node": "host-a#container:app/b",
+        "path": [
+          {
+            "edge": "startup",
+            "node": "host-a#container:app/b"
+          }
+        ]
+      },
+      {
+        "node": "host-a#container:app/c",
+        "path": [
+          {
+            "edge": "startup",
+            "node": "host-a#container:app/a"
+          },
+          {
+            "edge": "startup",
+            "node": "host-a#container:app/c"
+          }
+        ]
+      }
+    ]
+  }
+}

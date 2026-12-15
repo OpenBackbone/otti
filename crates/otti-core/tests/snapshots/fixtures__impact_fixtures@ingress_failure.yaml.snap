@@ -1,0 +1,29 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: outcome
+input_file: crates/otti-core/tests/fixtures/impact/ingress_failure.yaml
+---
+{
+  "Ok": {
+    "entries": [
+      {
+        "node": "route:api.example.test",
+        "path": [
+          {
+            "edge": "route_via",
+            "node": "route:api.example.test"
+          }
+        ]
+      },
+      {
+        "node": "route:app.example.test",
+        "path": [
+          {
+            "edge": "route_via",
+            "node": "route:app.example.test"
+          }
+        ]
+      }
+    ]
+  }
+}

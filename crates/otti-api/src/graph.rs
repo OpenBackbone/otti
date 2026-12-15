@@ -95,6 +95,48 @@ pub enum EdgeKind {
     RouteVia,
 }
 
+/// Nodes affected when one root fails, excluding the root itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct Impact {
+    /// Affected nodes, ordered by public ID and deduplicated.
+    pub entries: Vec<ImpactEntry>,
+}
+
+/// One node affected by the root's failure.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct ImpactEntry {
+    /// The affected node.
+    pub node: NodeId,
+    /// Shortest path from the root to `node`, starting with the root's first
+    /// neighbor.
+    pub path: Vec<PathStep>,
+}
+
+/// One step along an impact path.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct PathStep {
+    /// Relation type traversed by this step.
+    pub edge: EdgeKind,
+    /// Node reached by this step.
+    pub node: NodeId,
+}
+
+/// Why the root query did not identify exactly one node.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ImpactError {
+    /// The root query matched no node.
+    NotFound {
+        /// The query that matched nothing.
+        query: String,
+    },
+    /// The root query matched more than one node.
+    Ambiguous {
+        /// Every node the query matched, sorted by public ID.
+        candidates: Vec<NodeId>,
+    },
+}
+
 /// A broken rule; Otti never fixes it by guessing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct Violation {
