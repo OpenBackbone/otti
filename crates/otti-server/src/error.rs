@@ -7,18 +7,20 @@ use otti_api::Problem;
 use otti_api::constant::{
     PROBLEM_CODE_FORBIDDEN, PROBLEM_CODE_INTERNAL, PROBLEM_CODE_INVALID_REQUEST,
     PROBLEM_CODE_JOIN_TOKEN_INVALID, PROBLEM_CODE_METHOD_NOT_ALLOWED, PROBLEM_CODE_NOT_FOUND,
-    PROBLEM_CODE_PAYLOAD_TOO_LARGE, PROBLEM_CODE_UNAUTHORIZED, PROBLEM_CONTENT_TYPE,
-    PROBLEM_TYPE_DEFAULT,
+    PROBLEM_CODE_PAYLOAD_TOO_LARGE, PROBLEM_CODE_UNAUTHORIZED,
+    PROBLEM_CODE_UNSUPPORTED_REPORT_FORMAT, PROBLEM_CONTENT_TYPE, PROBLEM_TYPE_DEFAULT,
 };
 use otti_core::store::StoreError;
 
 use crate::constant::{
     PROBLEM_DETAIL_FORBIDDEN, PROBLEM_DETAIL_INTERNAL, PROBLEM_DETAIL_INVALID_JOIN_TOKEN,
-    PROBLEM_DETAIL_METHOD_NOT_ALLOWED, PROBLEM_DETAIL_NOT_FOUND, PROBLEM_DETAIL_PAYLOAD_TOO_LARGE,
-    PROBLEM_DETAIL_TOKEN_NOT_FOUND, PROBLEM_DETAIL_UNAUTHORIZED, PROBLEM_TITLE_FORBIDDEN,
-    PROBLEM_TITLE_INTERNAL, PROBLEM_TITLE_INVALID_JOIN_TOKEN, PROBLEM_TITLE_INVALID_REQUEST,
+    PROBLEM_DETAIL_METADATA_TOO_LARGE, PROBLEM_DETAIL_METHOD_NOT_ALLOWED, PROBLEM_DETAIL_NOT_FOUND,
+    PROBLEM_DETAIL_PAYLOAD_TOO_LARGE, PROBLEM_DETAIL_TOKEN_NOT_FOUND, PROBLEM_DETAIL_UNAUTHORIZED,
+    PROBLEM_DETAIL_UNSUPPORTED_REPORT_FORMAT, PROBLEM_TITLE_FORBIDDEN, PROBLEM_TITLE_INTERNAL,
+    PROBLEM_TITLE_INVALID_JOIN_TOKEN, PROBLEM_TITLE_INVALID_REQUEST,
     PROBLEM_TITLE_METHOD_NOT_ALLOWED, PROBLEM_TITLE_NOT_FOUND, PROBLEM_TITLE_PAYLOAD_TOO_LARGE,
-    PROBLEM_TITLE_UNAUTHORIZED, SERVER_ERROR_LOG_PREFIX, WWW_AUTHENTICATE_BEARER,
+    PROBLEM_TITLE_UNAUTHORIZED, PROBLEM_TITLE_UNSUPPORTED_REPORT_FORMAT, SERVER_ERROR_LOG_PREFIX,
+    WWW_AUTHENTICATE_BEARER,
 };
 
 /// Builds a problem body from its wire fields.
@@ -59,6 +61,12 @@ pub enum ServerError {
     /// No token has the ID named by a revoke request.
     #[error("no token has this ID")]
     TokenNotFound,
+    /// The report format is not supported by this server.
+    #[error("the report format is not supported by this server")]
+    UnsupportedReportFormat,
+    /// Node metadata exceeds `Config::max_metadata_bytes`.
+    #[error("node metadata exceeds the configured limit")]
+    MetadataTooLarge,
     /// A store operation failed.
     #[error(transparent)]
     Store(#[from] StoreError),
@@ -119,6 +127,18 @@ impl ServerError {
                 PROBLEM_DETAIL_TOKEN_NOT_FOUND,
                 PROBLEM_CODE_NOT_FOUND,
             ),
+            ServerError::UnsupportedReportFormat => build_problem(
+                StatusCode::BAD_REQUEST,
+                PROBLEM_TITLE_UNSUPPORTED_REPORT_FORMAT,
+                PROBLEM_DETAIL_UNSUPPORTED_REPORT_FORMAT,
+                PROBLEM_CODE_UNSUPPORTED_REPORT_FORMAT,
+            ),
+            ServerError::MetadataTooLarge => build_problem(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                PROBLEM_TITLE_PAYLOAD_TOO_LARGE,
+                PROBLEM_DETAIL_METADATA_TOO_LARGE,
+                PROBLEM_CODE_PAYLOAD_TOO_LARGE,
+            ),
             ServerError::Store(_) | ServerError::BlockingTask(_) => build_problem(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 PROBLEM_TITLE_INTERNAL,
@@ -136,7 +156,10 @@ impl ServerError {
             ServerError::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             ServerError::Unauthorized | ServerError::InvalidJoinToken => StatusCode::UNAUTHORIZED,
             ServerError::Forbidden => StatusCode::FORBIDDEN,
-            ServerError::InvalidRequest(_) => StatusCode::BAD_REQUEST,
+            ServerError::InvalidRequest(_) | ServerError::UnsupportedReportFormat => {
+                StatusCode::BAD_REQUEST
+            }
+            ServerError::MetadataTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
             ServerError::Store(_) | ServerError::BlockingTask(_) => {
                 StatusCode::INTERNAL_SERVER_ERROR
             }
@@ -155,7 +178,9 @@ impl ServerError {
             | ServerError::Forbidden
             | ServerError::InvalidJoinToken
             | ServerError::InvalidRequest(_)
-            | ServerError::TokenNotFound => {}
+            | ServerError::TokenNotFound
+            | ServerError::UnsupportedReportFormat
+            | ServerError::MetadataTooLarge => {}
         }
     }
 }

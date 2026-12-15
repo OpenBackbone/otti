@@ -60,7 +60,8 @@ pub fn build_test_config(state_dir: PathBuf) -> ServerConfig {
 /// Builds handler state with the given config, an in-memory store and a fixed
 /// clock.
 pub fn build_test_state_with_config(config: ServerConfig) -> AppState {
-    let store = Store::open_in_memory().expect("open in-memory store");
+    let store =
+        Store::open_in_memory_with_config(config.core.clone()).expect("open in-memory store");
     let clock = FixedClock {
         now: build_test_timestamp(FIXED_NOW_SECONDS),
     };

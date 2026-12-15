@@ -7,7 +7,8 @@ use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use otti_api::constant::API_VERSION;
 use otti_api::{
-    JoinRequest, JoinResponse, JoinTokenCreateRequest, Meta, Problem, TokenCreateRequest,
+    Heartbeat, HeartbeatReply, IdentityKey, JoinRequest, JoinResponse, JoinTokenCreateRequest,
+    Leaving, Liveness, Meta, Problem, Report, ReportedNode, TokenCreateRequest,
     TokenCreateResponse, TokenScope, TokenSummary,
 };
 use utoipa::OpenApi as _;
@@ -17,6 +18,10 @@ use utoipa_axum::routes;
 
 use crate::constant::{OPENAPI_DESCRIPTION, OPENAPI_TITLE};
 use crate::error::ServerError;
+use crate::report_routes::{
+    __path_put_report, __path_record_heartbeat, __path_record_leaving, put_report,
+    record_heartbeat, record_leaving,
+};
 use crate::routes::{__path_get_meta, get_meta, handle_method_not_allowed, handle_not_found};
 use crate::state::AppState;
 use crate::token_routes::{
@@ -41,7 +46,14 @@ use crate::token_routes::{
         TokenCreateResponse,
         JoinTokenCreateRequest,
         JoinRequest,
-        JoinResponse
+        JoinResponse,
+        Report,
+        ReportedNode,
+        Liveness,
+        IdentityKey,
+        Heartbeat,
+        HeartbeatReply,
+        Leaving
     ))
 )]
 struct ApiDocument;
@@ -56,6 +68,9 @@ pub fn build_openapi_router() -> OpenApiRouter<AppState> {
         .routes(routes!(list_tokens))
         .routes(routes!(create_token))
         .routes(routes!(revoke_token))
+        .routes(routes!(put_report))
+        .routes(routes!(record_heartbeat))
+        .routes(routes!(record_leaving))
 }
 
 /// Builds the HTTP router with the problem fallback applied to unmatched

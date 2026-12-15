@@ -33,9 +33,10 @@ use crate::token::{
     parse_presented_token,
 };
 
-/// The store's SQLite connection behind a mutex.
+/// The store's SQLite connection behind a mutex and its core configuration.
 pub struct Store {
     connection: Mutex<rusqlite::Connection>,
+    config: Config,
 }
 
 /// Everything `build_graph` needs, read atomically from the store.
@@ -533,25 +534,40 @@ fn load_links(connection: &Connection) -> Result<Vec<IdentityLink>, StoreError> 
 }
 
 impl Store {
-    /// Opens or creates the database at `path` with WAL, foreign keys and the
-    /// latest schema.
+    /// Opens or creates the database at `path` with the default core
+    /// configuration, WAL, foreign keys and the latest schema.
     pub fn open(path: &Path) -> Result<Store, StoreError> {
+        Store::open_with_config(path, Config::default())
+    }
+
+    /// Opens or creates the database at `path` with `config`, WAL, foreign
+    /// keys and the latest schema.
+    pub fn open_with_config(path: &Path, config: Config) -> Result<Store, StoreError> {
         let mut connection = Connection::open(path)?;
         connection.pragma_update(None, PRAGMA_JOURNAL_MODE, JOURNAL_MODE_WAL)?;
         connection.pragma_update(None, PRAGMA_FOREIGN_KEYS, FOREIGN_KEYS_ENABLED)?;
         migrations().to_latest(&mut connection)?;
         Ok(Store {
             connection: Mutex::new(connection),
+            config,
         })
     }
 
-    /// Opens a fresh in-memory database with the latest schema, for tests.
+    /// Opens a fresh in-memory database with the default core configuration
+    /// and the latest schema, for tests.
     pub fn open_in_memory() -> Result<Store, StoreError> {
+        Store::open_in_memory_with_config(Config::default())
+    }
+
+    /// Opens a fresh in-memory database with `config` and the latest schema,
+    /// for tests.
+    pub fn open_in_memory_with_config(config: Config) -> Result<Store, StoreError> {
         let mut connection = Connection::open_in_memory()?;
         connection.pragma_update(None, PRAGMA_FOREIGN_KEYS, FOREIGN_KEYS_ENABLED)?;
         migrations().to_latest(&mut connection)?;
         Ok(Store {
             connection: Mutex::new(connection),
+            config,
         })
     }
 
@@ -570,7 +586,7 @@ impl Store {
                 expected: REPORT_FORMAT,
             });
         }
-        let max_metadata_bytes = Config::default().max_metadata_bytes;
+        let max_metadata_bytes = self.config.max_metadata_bytes;
         for node in std::iter::once(&report.subject).chain(&report.children) {
             check_metadata_size(node, max_metadata_bytes)?;
         }

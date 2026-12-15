@@ -38,6 +38,12 @@ pub const JOIN_TOKENS_PATH: &str = "/v1/join-tokens";
 pub const TOKENS_PATH: &str = "/v1/tokens";
 /// Path template of one token endpoint in the `/v1` API.
 pub const TOKEN_DELETE_PATH: &str = "/v1/tokens/{id}";
+/// Path of the report ingestion endpoint in the `/v1` API.
+pub const REPORTS_PATH: &str = "/v1/reports";
+/// Path of the heartbeat endpoint in the `/v1` API.
+pub const HEARTBEAT_PATH: &str = "/v1/heartbeat";
+/// Path of the leaving endpoint in the `/v1` API.
+pub const LEAVING_PATH: &str = "/v1/leaving";
 
 /// Scheme name of an `Authorization` header carrying a bearer token.
 pub const AUTHORIZATION_BEARER_SCHEME: &str = "Bearer";
@@ -81,6 +87,15 @@ pub const PROBLEM_DETAIL_PAYLOAD_TOO_LARGE: &str = "the request body exceeds the
 pub const PROBLEM_TITLE_INTERNAL: &str = "Internal server error";
 /// Detail of the `500 internal_error` problem.
 pub const PROBLEM_DETAIL_INTERNAL: &str = "the server could not complete the request";
+/// Title of the `400 unsupported_report_format` problem.
+pub const PROBLEM_TITLE_UNSUPPORTED_REPORT_FORMAT: &str = "Unsupported report format";
+/// Detail of the `400 unsupported_report_format` problem.
+pub const PROBLEM_DETAIL_UNSUPPORTED_REPORT_FORMAT: &str =
+    "the report format is not supported by this server";
+/// Detail of the `413 payload_too_large` problem when node metadata exceeds
+/// `Config::max_metadata_bytes`.
+pub const PROBLEM_DETAIL_METADATA_TOO_LARGE: &str =
+    "node metadata exceeds the configured max_metadata_bytes limit";
 
 /// Prefix of the startup line written to stderr once the server is listening.
 pub const SERVER_LISTENING_LOG_PREFIX: &str = "otti-server listening on ";

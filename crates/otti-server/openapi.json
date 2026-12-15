@@ -10,6 +10,94 @@
     "version": "v1"
   },
   "paths": {
+    "/v1/heartbeat": {
+      "post": {
+        "summary": "Renews the reporter's lease and answers whether a full snapshot is needed.",
+        "operationId": "record_heartbeat",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Heartbeat"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Whether the agent must send a full snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HeartbeatReply"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/join": {
       "post": {
         "summary": "Exchanges a single-use join token for a `collect` token bound to the\nrequest's node identity hash.",
@@ -176,6 +264,87 @@
         }
       }
     },
+    "/v1/leaving": {
+      "post": {
+        "summary": "Records the reporter's planned shutdown as a leaving lease.",
+        "operationId": "record_leaving",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Leaving"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Leaving recorded"
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/meta": {
       "get": {
         "summary": "Returns the API version and the server version.",
@@ -193,6 +362,87 @@
           },
           "404": {
             "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/reports": {
+      "post": {
+        "summary": "Stores a full snapshot for the reporter bound to the token.",
+        "operationId": "put_report",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Report"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Report stored"
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -486,6 +736,97 @@
   },
   "components": {
     "schemas": {
+      "Heartbeat": {
+        "type": "object",
+        "description": "Renews the reporter's lease.",
+        "required": [
+          "instance_id",
+          "sequence",
+          "snapshot_hash",
+          "sent_at"
+        ],
+        "properties": {
+          "instance_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The sending agent process."
+          },
+          "sent_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "The reporter's clock, used only for the clock-skew warning."
+          },
+          "sequence": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Increases with every message from this instance.",
+            "minimum": 0
+          },
+          "snapshot_hash": {
+            "type": "string",
+            "description": "[`compute_snapshot_hash`](crate::compute_snapshot_hash) of the agent's\ncurrent snapshot."
+          }
+        },
+        "additionalProperties": false
+      },
+      "HeartbeatReply": {
+        "type": "object",
+        "description": "The server's answer to a heartbeat.",
+        "required": [
+          "want_snapshot"
+        ],
+        "properties": {
+          "want_snapshot": {
+            "type": "boolean",
+            "description": "The stored snapshot differs or is missing: send a full report."
+          }
+        },
+        "additionalProperties": false
+      },
+      "IdentityKey": {
+        "oneOf": [
+          {
+            "type": "object",
+            "description": "SMBIOS system UUID of a machine or VM.",
+            "required": [
+              "smbios_uuid"
+            ],
+            "properties": {
+              "smbios_uuid": {
+                "type": "string",
+                "format": "uuid",
+                "description": "SMBIOS system UUID of a machine or VM."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "Serial number of a device, e.g. a router or a KVM.",
+            "required": [
+              "serial"
+            ],
+            "properties": {
+              "serial": {
+                "type": "string",
+                "description": "Serial number of a device, e.g. a router or a KVM."
+              }
+            }
+          },
+          {
+            "type": "object",
+            "description": "MAC address of a NIC.",
+            "required": [
+              "mac_address"
+            ],
+            "properties": {
+              "mac_address": {
+                "type": "string",
+                "description": "MAC address of a NIC."
+              }
+            }
+          }
+        ],
+        "description": "An identity a collector read from a node; a strong key merges two reports on\na unique match, a weak key only proposes the merge."
+      },
       "JoinRequest": {
         "type": "object",
         "description": "Request to exchange a join token for a reporter's `collect` token.",
@@ -529,6 +870,49 @@
             ],
             "format": "int32",
             "description": "Lifetime of the join token in seconds; defaults to 15 minutes.",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "Leaving": {
+        "type": "object",
+        "description": "A planned shutdown: the reporter becomes `stopped`, not `lost`.",
+        "required": [
+          "instance_id"
+        ],
+        "properties": {
+          "instance_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Must be the reporter's current instance, or the message is ignored."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Liveness": {
+        "type": "object",
+        "description": "How many instances of a node run.\n\nA struct, not an enum: every kind answers the same three questions, so the\nwire keeps one shape without a tag, and a replicated container differs from\na machine only in its counts.",
+        "required": [
+          "running",
+          "replicas",
+          "running_replicas"
+        ],
+        "properties": {
+          "replicas": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of instances; one for a node that can't be replicated.",
+            "minimum": 0
+          },
+          "running": {
+            "type": "boolean",
+            "description": "Whether any instance runs."
+          },
+          "running_replicas": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Number of instances that run.",
             "minimum": 0
           }
         },
@@ -586,6 +970,135 @@
             "description": "URI reference identifying the problem type."
           }
         }
+      },
+      "Report": {
+        "type": "object",
+        "description": "A full snapshot from one reporter: itself plus the nodes it hosts directly.",
+        "required": [
+          "format",
+          "instance_id",
+          "sequence",
+          "sent_at",
+          "identity_weak",
+          "subject",
+          "children"
+        ],
+        "properties": {
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReportedNode"
+            },
+            "description": "Nodes the reporter hosts directly. They have no children of their own."
+          },
+          "format": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Must be [`REPORT_FORMAT`](crate::REPORT_FORMAT).",
+            "minimum": 0
+          },
+          "identity_weak": {
+            "type": "boolean",
+            "description": "The reporter's identity is a random persisted ID, not derived from a\nmachine ID."
+          },
+          "instance_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Random per agent process; a new value supersedes the previous one."
+          },
+          "sent_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "The reporter's clock, used only for the clock-skew warning."
+          },
+          "sequence": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Increases with every message from this instance.",
+            "minimum": 0
+          },
+          "subject": {
+            "$ref": "#/components/schemas/ReportedNode",
+            "description": "The reporter's own node."
+          },
+          "ttl_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Set by proxy reporters only; its presence marks the report as a proxy.",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "ReportedNode": {
+        "type": "object",
+        "description": "One node as the wire carries it; a report's subject or one of its children.",
+        "required": [
+          "key",
+          "kind",
+          "name",
+          "liveness",
+          "identity_keys",
+          "starts_after",
+          "labels",
+          "metadata"
+        ],
+        "properties": {
+          "group": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Group the node belongs to; the public ID takes a default for `None`."
+          },
+          "identity_keys": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IdentityKey"
+            },
+            "description": "Identities of the node, canonical as its collector read them."
+          },
+          "key": {
+            "type": "string",
+            "description": "Stable key of the node within its reporter's report."
+          },
+          "kind": {
+            "type": "string",
+            "description": "Open kind string; the well-known values are the `NODE_KIND_*` constants."
+          },
+          "labels": {
+            "type": "object",
+            "description": "`io.otti.*` labels of the node.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          },
+          "liveness": {
+            "$ref": "#/components/schemas/Liveness",
+            "description": "How many of its instances run."
+          },
+          "metadata": {
+            "type": "object",
+            "description": "Free-form JSON that Otti stores and returns without interpreting it."
+          },
+          "name": {
+            "type": "string",
+            "description": "Name of the node inside its group."
+          },
+          "starts_after": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Names of the siblings this node starts after."
+          }
+        },
+        "additionalProperties": false
       },
       "ReporterId": {
         "type": "string",
