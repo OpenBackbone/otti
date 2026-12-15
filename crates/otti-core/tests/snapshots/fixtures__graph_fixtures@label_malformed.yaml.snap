@@ -1,0 +1,69 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/label_malformed.yaml
+---
+{
+  "revision": "bd21505d9755ac4bc11238f9e7adf4ed58ba11999323d753dc1a7cc90e80d55d",
+  "nodes": [
+    {
+      "id": "vm-a1",
+      "public_id": "vm-a1",
+      "aliases": [],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": "vm-a1",
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1#container:app/db",
+      "public_id": "vm-a1/app/db",
+      "aliases": [],
+      "kind": "container",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1#container:app/web",
+      "public_id": "vm-a1/app/web",
+      "aliases": [],
+      "kind": "container",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "vm-a1",
+      "to": "vm-a1#container:app/db",
+      "kind": "hosts",
+      "note": null
+    },
+    {
+      "from": "vm-a1",
+      "to": "vm-a1#container:app/web",
+      "kind": "hosts",
+      "note": null
+    }
+  ],
+  "violations": [
+    {
+      "rule": "label.malformed",
+      "severity": "error",
+      "node": "vm-a1#container:app/web",
+      "key": "io.otti.depends_on.Bad.target",
+      "value": "db",
+      "candidates": []
+    },
+    {
+      "rule": "label.malformed",
+      "severity": "error",
+      "node": "vm-a1#container:app/web",
+      "key": "io.otti.route.web.host",
+      "value": "not a hostname",
+      "candidates": []
+    }
+  ]
+}

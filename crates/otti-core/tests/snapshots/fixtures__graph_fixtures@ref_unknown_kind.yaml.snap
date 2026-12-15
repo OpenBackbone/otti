@@ -1,0 +1,46 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/ref_unknown_kind.yaml
+---
+{
+  "revision": "0dfaf6c974f03cbbfca6cddf54577b8ac631b89249fdbe69698cfad1d88edd59",
+  "nodes": [
+    {
+      "id": "vm-a1",
+      "public_id": "vm-a1",
+      "aliases": [],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": "vm-a1",
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1#container:app/web",
+      "public_id": "vm-a1/app/web",
+      "aliases": [],
+      "kind": "container",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "vm-a1",
+      "to": "vm-a1#container:app/web",
+      "kind": "hosts",
+      "note": null
+    }
+  ],
+  "violations": [
+    {
+      "rule": "ref.unknown_kind",
+      "severity": "error",
+      "node": "vm-a1#container:app/web",
+      "key": "io.otti.depends_on",
+      "value": "url:host-a",
+      "candidates": []
+    }
+  ]
+}

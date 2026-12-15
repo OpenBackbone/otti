@@ -1,0 +1,79 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/labels_shorthand.yaml
+---
+{
+  "revision": "cebe5ed2b6c59c6da4a213eb86851a23771fab3f0c75a7d04c4bb7be2b3fdb57",
+  "nodes": [
+    {
+      "id": "vm-a1",
+      "public_id": "vm-a1",
+      "aliases": [],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": "vm-a1",
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1#container:app/db",
+      "public_id": "vm-a1/app/db",
+      "aliases": [],
+      "kind": "container",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1#container:app/redis",
+      "public_id": "vm-a1/app/redis",
+      "aliases": [],
+      "kind": "container",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1#container:app/web",
+      "public_id": "vm-a1/app/web",
+      "aliases": [],
+      "kind": "container",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "vm-a1",
+      "to": "vm-a1#container:app/db",
+      "kind": "hosts",
+      "note": null
+    },
+    {
+      "from": "vm-a1",
+      "to": "vm-a1#container:app/redis",
+      "kind": "hosts",
+      "note": null
+    },
+    {
+      "from": "vm-a1",
+      "to": "vm-a1#container:app/web",
+      "kind": "hosts",
+      "note": null
+    },
+    {
+      "from": "vm-a1#container:app/web",
+      "to": "vm-a1#container:app/db",
+      "kind": "depends_on",
+      "note": null
+    },
+    {
+      "from": "vm-a1#container:app/web",
+      "to": "vm-a1#container:app/redis",
+      "kind": "depends_on",
+      "note": null
+    }
+  ],
+  "violations": []
+}

@@ -1,0 +1,47 @@
+# Reference to no node: ref.dangling.
+now: 2026-12-14T10:01:00Z
+server_boot: 2026-12-14T09:00:00Z
+reports:
+  - reporter: "vm-a1"
+    received_at: 2026-12-14T10:00:50Z
+    hash: "hash-labels-34"
+    report:
+      format: 1
+      instance_id: 00000000-0000-4000-8000-000000000034
+      sequence: 1
+      sent_at: 2026-12-14T10:00:50Z
+      ttl_seconds: null
+      identity_weak: false
+      subject:
+        key: vm-a1
+        kind: vm
+        name: vm-a1
+        group: null
+        liveness:
+          running: true
+          replicas: 1
+          running_replicas: 1
+        identity_keys: []
+        starts_after: []
+        labels: {}
+        metadata: {}
+      children:
+        - key: container:app/web
+          kind: container
+          name: web
+          group: app
+          liveness:
+            running: true
+            replicas: 1
+            running_replicas: 1
+          identity_keys: []
+          starts_after: []
+          labels:
+            "io.otti.depends_on": "missing"
+          metadata: {}
+leases:
+  - reporter: "vm-a1"
+    instance_id: 00000000-0000-4000-8000-000000000001
+    last_seen_at: 2026-12-14T10:00:50Z
+    last_sent_at: 2026-12-14T10:00:50Z
+    state_flag: none

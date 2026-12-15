@@ -1,0 +1,67 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/labels_cross_host_svc.yaml
+---
+{
+  "revision": "b2b2db6d2020c99ebac0296a099e4fa8416b4368427b83a73142cf4ff83173f2",
+  "nodes": [
+    {
+      "id": "vm-a1",
+      "public_id": "vm-a1",
+      "aliases": [],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": "vm-a1",
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1#container:app/web",
+      "public_id": "vm-a1/app/web",
+      "aliases": [],
+      "kind": "container",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    },
+    {
+      "id": "vm-b",
+      "public_id": "vm-b",
+      "aliases": [],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": "vm-b",
+      "metadata": {}
+    },
+    {
+      "id": "vm-b#container:idp/auth",
+      "public_id": "vm-b/idp/auth",
+      "aliases": [],
+      "kind": "container",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "vm-a1",
+      "to": "vm-a1#container:app/web",
+      "kind": "hosts",
+      "note": null
+    },
+    {
+      "from": "vm-a1#container:app/web",
+      "to": "vm-b#container:idp/auth",
+      "kind": "depends_on",
+      "note": null
+    },
+    {
+      "from": "vm-b",
+      "to": "vm-b#container:idp/auth",
+      "kind": "hosts",
+      "note": null
+    }
+  ],
+  "violations": []
+}

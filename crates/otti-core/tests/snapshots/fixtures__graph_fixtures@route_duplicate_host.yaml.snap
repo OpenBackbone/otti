@@ -1,0 +1,100 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/route_duplicate_host.yaml
+---
+{
+  "revision": "1ec38693fffc2f48636906605a5a5069c54b10c0fe91cebc52a23f25fb21537e",
+  "nodes": [
+    {
+      "id": "route:app.example.test",
+      "public_id": "app.example.test",
+      "aliases": [],
+      "kind": "route",
+      "state": "unknown",
+      "reporter": null,
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1",
+      "public_id": "vm-a1",
+      "aliases": [],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": "vm-a1",
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1#container:app/api",
+      "public_id": "vm-a1/app/api",
+      "aliases": [],
+      "kind": "container",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1#container:app/web",
+      "public_id": "vm-a1/app/web",
+      "aliases": [],
+      "kind": "container",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "route:app.example.test",
+      "to": "vm-a1",
+      "kind": "route_via",
+      "note": null
+    },
+    {
+      "from": "route:app.example.test",
+      "to": "vm-a1#container:app/api",
+      "kind": "route_destination",
+      "note": null
+    },
+    {
+      "from": "route:app.example.test",
+      "to": "vm-a1#container:app/web",
+      "kind": "route_destination",
+      "note": null
+    },
+    {
+      "from": "vm-a1",
+      "to": "vm-a1#container:app/api",
+      "kind": "hosts",
+      "note": null
+    },
+    {
+      "from": "vm-a1",
+      "to": "vm-a1#container:app/web",
+      "kind": "hosts",
+      "note": null
+    }
+  ],
+  "violations": [
+    {
+      "rule": "route.duplicate_host",
+      "severity": "error",
+      "node": "vm-a1#container:app/api",
+      "key": "io.otti.route.api.host",
+      "value": "app.example.test",
+      "candidates": [
+        "vm-a1#container:app/web"
+      ]
+    },
+    {
+      "rule": "route.duplicate_host",
+      "severity": "error",
+      "node": "vm-a1#container:app/web",
+      "key": "io.otti.route.web.host",
+      "value": "app.example.test",
+      "candidates": [
+        "vm-a1#container:app/api"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,69 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/label_note_conflict.yaml
+---
+{
+  "revision": "4dbb7d2e294e961252e6eb23b3037ec414a3d49af5fa8c37d124572c6deb581d",
+  "nodes": [
+    {
+      "id": "vm-a1",
+      "public_id": "vm-a1",
+      "aliases": [],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": "vm-a1",
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1#container:app/db",
+      "public_id": "vm-a1/app/db",
+      "aliases": [],
+      "kind": "container",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1#container:app/web",
+      "public_id": "vm-a1/app/web",
+      "aliases": [],
+      "kind": "container",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "vm-a1",
+      "to": "vm-a1#container:app/db",
+      "kind": "hosts",
+      "note": null
+    },
+    {
+      "from": "vm-a1",
+      "to": "vm-a1#container:app/web",
+      "kind": "hosts",
+      "note": null
+    },
+    {
+      "from": "vm-a1#container:app/web",
+      "to": "vm-a1#container:app/db",
+      "kind": "depends_on",
+      "note": null
+    }
+  ],
+  "violations": [
+    {
+      "rule": "label.note_conflict",
+      "severity": "warning",
+      "node": "vm-a1#container:app/web",
+      "key": "io.otti.depends_on.b.note",
+      "value": "second note",
+      "candidates": [
+        "first note"
+      ]
+    }
+  ]
+}

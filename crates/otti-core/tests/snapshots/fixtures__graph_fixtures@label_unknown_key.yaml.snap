@@ -1,0 +1,46 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/label_unknown_key.yaml
+---
+{
+  "revision": "251a26935dced1b96fca6d86841a552ac9a398a455852b3048bfdbaf5e8dd8e2",
+  "nodes": [
+    {
+      "id": "vm-a1",
+      "public_id": "vm-a1",
+      "aliases": [],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": "vm-a1",
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1#container:app/web",
+      "public_id": "vm-a1/app/web",
+      "aliases": [],
+      "kind": "container",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "vm-a1",
+      "to": "vm-a1#container:app/web",
+      "kind": "hosts",
+      "note": null
+    }
+  ],
+  "violations": [
+    {
+      "rule": "label.unknown_key",
+      "severity": "warning",
+      "node": "vm-a1#container:app/web",
+      "key": "io.otti.mystery",
+      "value": "value",
+      "candidates": []
+    }
+  ]
+}

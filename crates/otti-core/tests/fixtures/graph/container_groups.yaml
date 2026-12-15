@@ -39,8 +39,7 @@ reports:
           identity_keys: []
           starts_after:
             - redis
-          labels:
-            io.otti.depends_on: redis
+          labels: {}
           metadata:
             docker.image: app.example.test/web:1
         - key: container:app/redis

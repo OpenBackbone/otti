@@ -1,0 +1,46 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: graph
+input_file: crates/otti-core/tests/fixtures/graph/ref_dangling.yaml
+---
+{
+  "revision": "9092908d5c82ff4500eea25c648c916d71a07d1f49d332b17767314a579d2acc",
+  "nodes": [
+    {
+      "id": "vm-a1",
+      "public_id": "vm-a1",
+      "aliases": [],
+      "kind": "vm",
+      "state": "alive",
+      "reporter": "vm-a1",
+      "metadata": {}
+    },
+    {
+      "id": "vm-a1#container:app/web",
+      "public_id": "vm-a1/app/web",
+      "aliases": [],
+      "kind": "container",
+      "state": "alive",
+      "reporter": null,
+      "metadata": {}
+    }
+  ],
+  "edges": [
+    {
+      "from": "vm-a1",
+      "to": "vm-a1#container:app/web",
+      "kind": "hosts",
+      "note": null
+    }
+  ],
+  "violations": [
+    {
+      "rule": "ref.dangling",
+      "severity": "error",
+      "node": "vm-a1#container:app/web",
+      "key": "io.otti.depends_on",
+      "value": "missing",
+      "candidates": []
+    }
+  ]
+}

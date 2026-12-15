@@ -92,3 +92,30 @@ pub const INSERT_UNREADABLE_LEASE_SQL: &str = include_str!("../sql/insert_unread
 pub const PRAGMA_INTEGRITY_CHECK_SQL: &str = include_str!("../sql/pragma_integrity_check.sql");
 /// Counts stored reports.
 pub const COUNT_REPORTS_SQL: &str = include_str!("../sql/count_reports.sql");
+
+/// Host name used in reference parsing tests.
+pub const REFERENCE_HOST: &str = "host-b";
+/// Group used in reference parsing tests.
+pub const REFERENCE_GROUP: &str = "app";
+/// Node name used in reference parsing tests.
+pub const REFERENCE_NAME: &str = "web";
+/// Bare node name used in reference parsing tests.
+pub const REFERENCE_BARE_NODE_NAME: &str = "metrics";
+/// Fully qualified service reference.
+pub const REFERENCE_SERVICE: &str = "svc:host-b/app/web";
+/// Fully qualified bare node reference.
+pub const REFERENCE_BARE_NODE: &str = "ext:host-a/metrics";
+/// Host node reference.
+pub const REFERENCE_HOST_NODE: &str = "host:host-b";
+/// Local reference without a group.
+pub const REFERENCE_LOCAL_NAME: &str = "web";
+/// Local reference with a group.
+pub const REFERENCE_LOCAL_GROUP_NAME: &str = "app/web";
+/// Three segments without a reference kind.
+pub const REFERENCE_MALFORMED_THREE_SEGMENTS: &str = "a/b/c";
+/// Container reference with a missing segment.
+pub const REFERENCE_MALFORMED_SERVICE: &str = "svc:host-b/app";
+/// Empty reference string.
+pub const REFERENCE_MALFORMED_EMPTY: &str = "";
+/// Reference with an unknown kind prefix.
+pub const REFERENCE_UNKNOWN_KIND: &str = "url:host-a";
