@@ -14,9 +14,14 @@ optional):
 | `leases` | A list of full `otti_core::store::Lease` values: `{ reporter, instance_id, last_seen_at, last_sent_at, state_flag }` (`state_flag`: `none`, `leaving`, `conflict`), or the literal `failed` for a failed lease read. Omitted means an empty list. |
 | `links` | Full `otti_core::store::IdentityLink` values: `{ vm_reporter, host_reporter, local_id, decided_at }`; `local_id` is the matched child key in that host's report. |
 | `config` | Partial `otti_core::config::Config`; omitted fields use their defaults. |
+| `root` | Impact fixtures only (`impact/`): the lookup query passed to `compute_impact`. Graph fixtures omit it and must not set it. |
 
 Every field of a report, lease and link is spelled out; there are no
 fixture-side defaults.
+
+Impact fixtures in `impact/` use the same format plus `root`; their
+snapshot is the JSON of `compute_impact(&model, root)`, either `Impact` or
+`ImpactError`.
 
 Example:
 

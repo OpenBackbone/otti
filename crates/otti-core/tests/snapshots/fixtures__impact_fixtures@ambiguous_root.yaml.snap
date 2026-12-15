@@ -1,0 +1,15 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: outcome
+input_file: crates/otti-core/tests/fixtures/impact/ambiguous_root.yaml
+---
+{
+  "Err": {
+    "ambiguous": {
+      "candidates": [
+        "host-a",
+        "host-b"
+      ]
+    }
+  }
+}

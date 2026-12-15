@@ -16,6 +16,10 @@ pub const OVERSIZED_METADATA_REPORT_JSON: &str =
 pub const GRAPH_FIXTURES_DIR: &str = "tests/fixtures/graph";
 /// Graph fixtures glob, relative to the test file.
 pub const GRAPH_FIXTURES_GLOB: &str = "fixtures/graph/*.yaml";
+/// Impact fixtures, relative to the crate root (for reading the directory).
+pub const IMPACT_FIXTURES_DIR: &str = "tests/fixtures/impact";
+/// Impact fixtures, relative to the test file (for `insta::glob!`).
+pub const IMPACT_FIXTURES_GLOB: &str = "fixtures/impact/*.yaml";
 /// File extension of fixture files.
 pub const FIXTURE_EXTENSION: &str = "yaml";
 /// Literal value of `leases` in a fixture when the lease read failed.
@@ -67,6 +71,29 @@ pub const T_HASH_OTHER_NOW_SECONDS: i64 = 1_040;
 pub const T_LATER_SECONDS: i64 = 1_100;
 /// Heartbeat from a superseded instance just after the TTL expires.
 pub const T_AFTER_TTL_SECONDS: i64 = T0_SECONDS + DEFAULT_HEARTBEAT_TTL_SECONDS as i64 + 1;
+
+/// Number of nodes in the synthetic benchmark input (#100 Acceptance).
+pub const BENCHMARK_NODE_COUNT: usize = 1_000;
+/// Number of timed benchmark runs; the fastest run is compared.
+pub const BENCHMARK_RUNS: usize = 5;
+
+/// Number of random cases the impact property test runs.
+pub const PROPTEST_CASES: u32 = 64;
+/// Per-case timeout in milliseconds for the impact property test.
+pub const PROPTEST_TIMEOUT_MILLISECONDS: u32 = 5_000;
+/// Maximum number of services in a random dependency graph.
+pub const PROPTEST_MAX_NODES: usize = 8;
+/// Maximum number of random `DependsOn` edges in a property-test graph.
+pub const PROPTEST_MAX_EDGES: usize = 16;
+
+/// Prefix of service names in generated synthetic inputs.
+pub const SYNTHETIC_SERVICE_NAME_PREFIX: &str = "svc-";
+/// Instance UUID of generated synthetic reports and their leases.
+pub const SYNTHETIC_INSTANCE_ID: u128 = 1;
+/// Sequence number of generated synthetic reports.
+pub const REPORT_SEQUENCE: u64 = 1;
+/// Replica count of nodes in generated synthetic inputs.
+pub const SINGLE_REPLICA_COUNT: u32 = 1;
 
 /// Key inserted into the `meta` table.
 pub const META_KEY: &str = "schema";

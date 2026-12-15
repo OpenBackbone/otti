@@ -1,5 +1,6 @@
-//! Graph fixtures: YAML inputs in `tests/fixtures/graph/`, one JSON snapshot per
-//! fixture; the format is documented in `tests/fixtures/README.md`.
+//! Graph and impact fixtures: YAML inputs in `tests/fixtures/graph/` and
+//! `tests/fixtures/impact/`, one JSON snapshot per fixture; the format is
+//! documented in `tests/fixtures/README.md`.
 
 mod common;
 
@@ -10,12 +11,15 @@ use std::path::Path;
 use common::constant::*;
 use otti_api::{Graph, Timestamp};
 use otti_core::config::Config;
-use otti_core::graph::build_graph;
+use otti_core::graph::{build_graph, build_model};
+use otti_core::model::Model;
+use otti_core::query::compute_impact;
 use otti_core::store::{IdentityLink, Inputs, Lease, StoredReport};
 use serde::Deserialize;
 use serde::de::{self, Deserializer, SeqAccess, Visitor};
 
-/// One fixture file: inputs to [`build_graph`] at a fixed `now`.
+/// One fixture file: inputs to [`build_graph`] at a fixed `now`, plus an
+/// optional impact root query.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Fixture {
@@ -29,6 +33,8 @@ struct Fixture {
     links: Vec<IdentityLink>,
     #[serde(default)]
     config: Config,
+    #[serde(default)]
+    root: Option<String>,
 }
 
 /// Stored leases, or the literal `leases: failed` for a failed lease read.
@@ -117,20 +123,19 @@ impl Fixture {
         let inputs = self.build_inputs();
         build_graph(&inputs, self.now, self.server_boot, &self.config)
     }
+
+    /// Runs [`build_model`] on the fixture inputs.
+    fn build_model(&self) -> Model {
+        let inputs = self.build_inputs();
+        build_model(&inputs, self.now, self.server_boot, &self.config)
+    }
 }
 
-#[test]
-fn graph_fixtures() {
-    insta::glob!(GRAPH_FIXTURES_GLOB, |path| {
-        let fixture = Fixture::load(path);
-        let graph = fixture.build_graph();
-        insta::assert_json_snapshot!(graph);
-    });
-}
-
-#[test]
-fn all_fixtures_parse() {
-    let fixtures_dir = Path::new(GRAPH_FIXTURES_DIR);
+/// Parses every fixture in `fixtures_dir` and returns how many it saw.
+///
+/// Checks fixture invariants, including that `root` is present exactly when
+/// `expect_root` is true.
+fn parse_all(fixtures_dir: &str, expect_root: bool) -> usize {
     let mut count = 0;
     for entry in fs::read_dir(fixtures_dir).expect("fixtures directory") {
         let path = entry.expect("fixture entry").path();
@@ -143,7 +148,41 @@ fn all_fixtures_parse() {
             "{}: now must not precede server_boot",
             path.display()
         );
+        assert_eq!(
+            fixture.root.is_some(),
+            expect_root,
+            "{}: root field presence",
+            path.display()
+        );
         count += 1;
     }
-    assert!(count > 0, "no graph fixtures found");
+    count
+}
+
+#[test]
+fn graph_fixtures() {
+    insta::glob!(GRAPH_FIXTURES_GLOB, |path| {
+        let fixture = Fixture::load(path);
+        let graph = fixture.build_graph();
+        insta::assert_json_snapshot!(graph);
+    });
+}
+
+#[test]
+fn impact_fixtures() {
+    insta::glob!(IMPACT_FIXTURES_GLOB, |path| {
+        let fixture = Fixture::load(path);
+        let root = fixture.root.as_deref().expect("impact fixture has a root");
+        let model = fixture.build_model();
+        let outcome = compute_impact(&model, root);
+        insta::assert_json_snapshot!(outcome);
+    });
+}
+
+#[test]
+fn all_fixtures_parse() {
+    let graph_count = parse_all(GRAPH_FIXTURES_DIR, false);
+    let impact_count = parse_all(IMPACT_FIXTURES_DIR, true);
+    assert!(graph_count > 0, "no graph fixtures found");
+    assert!(impact_count > 0, "no impact fixtures found");
 }

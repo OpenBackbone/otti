@@ -1,0 +1,12 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: outcome
+input_file: crates/otti-core/tests/fixtures/impact/not_found.yaml
+---
+{
+  "Err": {
+    "not_found": {
+      "query": "host-missing"
+    }
+  }
+}

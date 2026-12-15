@@ -9,6 +9,7 @@ pub mod identifiers;
 pub mod identity;
 pub mod labels;
 pub mod model;
+pub mod query;
 pub mod references;
 pub mod revision;
 pub mod rules;

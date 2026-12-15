@@ -18,7 +18,10 @@ pub mod smbios;
 mod timestamp;
 
 pub use constant::REPORT_FORMAT;
-pub use graph::{Edge, EdgeKind, Graph, Node, NodeId, NodeState, Severity, Violation};
+pub use graph::{
+    Edge, EdgeKind, Graph, Impact, ImpactEntry, ImpactError, Node, NodeId, NodeState, PathStep,
+    Severity, Violation,
+};
 pub use hash::{IdentityError, compute_snapshot_hash, derive_node_identity};
 pub use mac::normalize_mac_address;
 pub use node::{CollectError, Collector, IdentityKey, Liveness, ObservedNode, ReportedNode};

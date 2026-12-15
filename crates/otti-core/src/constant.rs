@@ -71,6 +71,10 @@ pub const DEFAULT_CLOCK_SKEW_SECONDS: u32 = 30;
 /// Default maximum size of one node's metadata JSON, in bytes.
 pub const DEFAULT_MAX_METADATA_BYTES: u32 = 8_192;
 
+/// Acceptance bound for `build_graph` on a synthetic 1,000-node input in
+/// release builds (#100 Acceptance), in milliseconds.
+pub const BUILD_GRAPH_BUDGET_MILLISECONDS: u64 = 50;
+
 /// Separator between a reporter ID and its child key in internal node IDs.
 pub const CHILD_KEY_SEPARATOR: &str = "#";
 /// Separator between path segments in public IDs.

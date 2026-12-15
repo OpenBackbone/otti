@@ -1,0 +1,47 @@
+---
+source: crates/otti-core/tests/fixtures.rs
+expression: outcome
+input_file: crates/otti-core/tests/fixtures/impact/ordering.yaml
+---
+{
+  "Ok": {
+    "entries": [
+      {
+        "node": "host-a#container:app/zebra",
+        "path": [
+          {
+            "edge": "hosts",
+            "node": "host-a#container:app/zebra"
+          }
+        ]
+      },
+      {
+        "node": "host-a#service:alpha",
+        "path": [
+          {
+            "edge": "hosts",
+            "node": "host-a#service:alpha"
+          }
+        ]
+      },
+      {
+        "node": "host-a#vm:vm-a1",
+        "path": [
+          {
+            "edge": "hosts",
+            "node": "host-a#vm:vm-a1"
+          }
+        ]
+      },
+      {
+        "node": "host-a#vm:vm-b2",
+        "path": [
+          {
+            "edge": "hosts",
+            "node": "host-a#vm:vm-b2"
+          }
+        ]
+      }
+    ]
+  }
+}
