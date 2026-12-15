@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use otti_core::store::Store;
 
+use crate::bootstrap::ensure_admin_token;
 use crate::cli::CommandLineError;
 use crate::config::ServerConfig;
 use crate::constant::{
@@ -13,13 +14,15 @@ use crate::constant::{
 use crate::router::build_router;
 use crate::state::{AppState, Clock, SystemClock};
 
-/// Runs the HTTP server until ctrl-c or SIGTERM and shuts down gracefully.
+/// Ensures the bootstrap admin token file with [`crate::bootstrap::ensure_admin_token`],
+/// then runs the HTTP server until ctrl-c or SIGTERM and shuts down gracefully.
 pub async fn serve_server(config: ServerConfig) -> Result<(), CommandLineError> {
     std::fs::create_dir_all(&config.state_dir)?;
     let database_path = get_database_path(&config);
     let store = Arc::new(Store::open(&database_path)?);
     let clock: Arc<dyn Clock> = Arc::new(SystemClock);
     let server_boot = clock.get_now();
+    ensure_admin_token(store.as_ref(), &config, server_boot)?;
     let bind_address = config.bind_address;
     let state = AppState::build(store, config, clock, server_boot);
     let router = build_router(state);

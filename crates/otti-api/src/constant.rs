@@ -136,6 +136,19 @@ pub const TEST_SMBIOS_UUID_VARIANTS: [&str; 2] =
 /// Version of the /v1 API reported by `GET /v1/meta`.
 pub const API_VERSION: &str = "v1";
 
+/// Prefix of every presented token, including the separator after `otti`.
+pub const TOKEN_PREFIX: &str = "otti_";
+/// Separator between the token ID and its secret.
+pub const TOKEN_FIELD_SEPARATOR: &str = "_";
+/// Random bytes in a token ID.
+pub const TOKEN_ID_BYTES: usize = 16;
+/// Random bytes in a token secret.
+pub const TOKEN_SECRET_BYTES: usize = 32;
+/// Lowercase hex characters in a token ID.
+pub const TOKEN_ID_HEX_LENGTH: usize = TOKEN_ID_BYTES * 2;
+/// Lowercase hex characters in a token secret.
+pub const TOKEN_SECRET_HEX_LENGTH: usize = TOKEN_SECRET_BYTES * 2;
+
 /// Media type of RFC 9457 problem responses.
 pub const PROBLEM_CONTENT_TYPE: &str = "application/problem+json";
 /// Default `type` URI of an RFC 9457 problem.
@@ -146,5 +159,13 @@ pub const PROBLEM_CODE_NOT_FOUND: &str = "not_found";
 pub const PROBLEM_CODE_METHOD_NOT_ALLOWED: &str = "method_not_allowed";
 /// Stable `code` of the `413 payload_too_large` problem.
 pub const PROBLEM_CODE_PAYLOAD_TOO_LARGE: &str = "payload_too_large";
+/// Stable `code` of the `401 unauthorized` problem.
+pub const PROBLEM_CODE_UNAUTHORIZED: &str = "unauthorized";
+/// Stable `code` of the `403 forbidden` problem.
+pub const PROBLEM_CODE_FORBIDDEN: &str = "forbidden";
+/// Stable `code` of the `400 invalid_request` problem.
+pub const PROBLEM_CODE_INVALID_REQUEST: &str = "invalid_request";
+/// Stable `code` of the `401 join_token_invalid` problem.
+pub const PROBLEM_CODE_JOIN_TOKEN_INVALID: &str = "join_token_invalid";
 /// Stable `code` of the `500 internal_error` problem.
 pub const PROBLEM_CODE_INTERNAL: &str = "internal_error";

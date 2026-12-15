@@ -30,6 +30,35 @@ pub const SERVER_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Path of the metadata endpoint in the `/v1` API.
 pub const META_PATH: &str = "/v1/meta";
+/// Path of the join endpoint in the `/v1` API.
+pub const JOIN_PATH: &str = "/v1/join";
+/// Path of the join-token creation endpoint in the `/v1` API.
+pub const JOIN_TOKENS_PATH: &str = "/v1/join-tokens";
+/// Path of the token collection endpoint in the `/v1` API.
+pub const TOKENS_PATH: &str = "/v1/tokens";
+/// Path template of one token endpoint in the `/v1` API.
+pub const TOKEN_DELETE_PATH: &str = "/v1/tokens/{id}";
+
+/// Scheme name of an `Authorization` header carrying a bearer token.
+pub const AUTHORIZATION_BEARER_SCHEME: &str = "Bearer";
+/// Separator between the bearer scheme and its token.
+pub const AUTHORIZATION_HEADER_SEPARATOR: &str = " ";
+/// `WWW-Authenticate` value sent with `401` responses.
+pub const WWW_AUTHENTICATE_BEARER: &str = "Bearer";
+/// File name of the bootstrap admin token inside the state directory.
+pub const ADMIN_TOKEN_FILE_NAME: &str = "admin.token";
+/// Temporary file name used while atomically replacing the admin token file.
+pub const ADMIN_TOKEN_TEMP_FILE_NAME: &str = "admin.token.tmp";
+/// Permissions required of the bootstrap admin token file.
+pub const ADMIN_TOKEN_FILE_MODE: u32 = 0o600;
+/// Permission bits reported when checking the bootstrap admin token file.
+pub const ADMIN_TOKEN_FILE_PERMISSION_BITS_MASK: u32 = 0o777;
+/// Permission bits a private admin token file may not have (group and other).
+pub const ADMIN_TOKEN_FILE_FORBIDDEN_MODE_MASK: u32 = 0o077;
+/// Line ending written after the bootstrap admin token.
+pub const ADMIN_TOKEN_FILE_TRAILING_NEWLINE: &str = "\n";
+/// Default lifetime of a single-use join token, in seconds (15 minutes).
+pub const DEFAULT_JOIN_TOKEN_TTL_SECONDS: u32 = 900;
 
 /// Title of the generated OpenAPI document.
 pub const OPENAPI_TITLE: &str = "Otti API";
@@ -61,3 +90,42 @@ pub const SERVER_ERROR_LOG_PREFIX: &str = "otti-server error: ";
 pub const DATABASE_MISSING_MESSAGE: &str = "database file does not exist";
 /// Message passed to `expect` when registering a shutdown signal listener fails.
 pub const SHUTDOWN_SIGNAL_ERROR_MESSAGE: &str = "failed to listen for a shutdown signal";
+
+/// Title of the `401 unauthorized` problem.
+pub const PROBLEM_TITLE_UNAUTHORIZED: &str = "Unauthorized";
+/// Detail of the `401 unauthorized` problem.
+pub const PROBLEM_DETAIL_UNAUTHORIZED: &str = "missing or invalid bearer token";
+/// Title of the `403 forbidden` problem.
+pub const PROBLEM_TITLE_FORBIDDEN: &str = "Forbidden";
+/// Detail of the `403 forbidden` problem.
+pub const PROBLEM_DETAIL_FORBIDDEN: &str = "the token scope does not allow this action";
+/// Title of the `400 invalid_request` problem.
+pub const PROBLEM_TITLE_INVALID_REQUEST: &str = "Invalid request";
+/// Title of the `401 join_token_invalid` problem.
+pub const PROBLEM_TITLE_INVALID_JOIN_TOKEN: &str = "Invalid join token";
+/// Detail of the `401 join_token_invalid` problem.
+pub const PROBLEM_DETAIL_INVALID_JOIN_TOKEN: &str =
+    "the join token is invalid, expired, revoked or already used";
+/// Detail of `404 not_found` when a token ID matches no token.
+pub const PROBLEM_DETAIL_TOKEN_NOT_FOUND: &str = "no token has this ID";
+/// Detail of `400 invalid_request` when creating a join-scoped token through
+/// `POST /v1/tokens`.
+pub const PROBLEM_DETAIL_JOIN_SCOPE_NOT_CREATABLE: &str =
+    "scope join is created only by POST /v1/join-tokens";
+/// Detail of `400 invalid_request` when a collect token has no reporter.
+pub const PROBLEM_DETAIL_COLLECT_REQUIRES_REPORTER: &str = "a collect token requires a reporter_id";
+/// Detail of `400 invalid_request` when a non-collect token names a reporter.
+pub const PROBLEM_DETAIL_REPORTER_NOT_ALLOWED: &str = "only a collect token may set a reporter_id";
+/// Detail of `400 invalid_request` for a non-positive token lifetime.
+pub const PROBLEM_DETAIL_TTL_NOT_POSITIVE: &str = "ttl_seconds must be at least 1";
+/// Detail of `400 invalid_request` for a malformed node identity hash.
+pub const PROBLEM_DETAIL_IDENTITY_HASH_INVALID: &str =
+    "identity_hash must be a lowercase hex node identity hash";
+/// Detail of `400 invalid_request` when a JSON body cannot be parsed.
+pub const PROBLEM_DETAIL_INVALID_BODY: &str = "request body is not valid JSON for this endpoint";
+/// Detail of `400 invalid_request` when revoking would leave no admin token.
+pub const PROBLEM_DETAIL_LAST_ADMIN_TOKEN: &str = "cannot revoke the last unrevoked admin token";
+/// Detail of `400 invalid_request` for a collect token reporter outside the
+/// node identity hash format.
+pub const PROBLEM_DETAIL_REPORTER_ID_INVALID: &str =
+    "reporter_id must be a lowercase hex node identity hash";

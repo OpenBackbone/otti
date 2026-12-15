@@ -5,15 +5,20 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use otti_api::Problem;
 use otti_api::constant::{
-    PROBLEM_CODE_INTERNAL, PROBLEM_CODE_METHOD_NOT_ALLOWED, PROBLEM_CODE_NOT_FOUND,
-    PROBLEM_CODE_PAYLOAD_TOO_LARGE, PROBLEM_CONTENT_TYPE, PROBLEM_TYPE_DEFAULT,
+    PROBLEM_CODE_FORBIDDEN, PROBLEM_CODE_INTERNAL, PROBLEM_CODE_INVALID_REQUEST,
+    PROBLEM_CODE_JOIN_TOKEN_INVALID, PROBLEM_CODE_METHOD_NOT_ALLOWED, PROBLEM_CODE_NOT_FOUND,
+    PROBLEM_CODE_PAYLOAD_TOO_LARGE, PROBLEM_CODE_UNAUTHORIZED, PROBLEM_CONTENT_TYPE,
+    PROBLEM_TYPE_DEFAULT,
 };
 use otti_core::store::StoreError;
 
 use crate::constant::{
-    PROBLEM_DETAIL_INTERNAL, PROBLEM_DETAIL_METHOD_NOT_ALLOWED, PROBLEM_DETAIL_NOT_FOUND,
-    PROBLEM_DETAIL_PAYLOAD_TOO_LARGE, PROBLEM_TITLE_INTERNAL, PROBLEM_TITLE_METHOD_NOT_ALLOWED,
-    PROBLEM_TITLE_NOT_FOUND, PROBLEM_TITLE_PAYLOAD_TOO_LARGE, SERVER_ERROR_LOG_PREFIX,
+    PROBLEM_DETAIL_FORBIDDEN, PROBLEM_DETAIL_INTERNAL, PROBLEM_DETAIL_INVALID_JOIN_TOKEN,
+    PROBLEM_DETAIL_METHOD_NOT_ALLOWED, PROBLEM_DETAIL_NOT_FOUND, PROBLEM_DETAIL_PAYLOAD_TOO_LARGE,
+    PROBLEM_DETAIL_TOKEN_NOT_FOUND, PROBLEM_DETAIL_UNAUTHORIZED, PROBLEM_TITLE_FORBIDDEN,
+    PROBLEM_TITLE_INTERNAL, PROBLEM_TITLE_INVALID_JOIN_TOKEN, PROBLEM_TITLE_INVALID_REQUEST,
+    PROBLEM_TITLE_METHOD_NOT_ALLOWED, PROBLEM_TITLE_NOT_FOUND, PROBLEM_TITLE_PAYLOAD_TOO_LARGE,
+    PROBLEM_TITLE_UNAUTHORIZED, SERVER_ERROR_LOG_PREFIX, WWW_AUTHENTICATE_BEARER,
 };
 
 /// Builds a problem body from its wire fields.
@@ -39,6 +44,21 @@ pub enum ServerError {
     /// The request body exceeded the configured limit.
     #[error("payload too large")]
     PayloadTooLarge,
+    /// The request has no valid bearer token, or its token is rejected.
+    #[error("missing or invalid bearer token")]
+    Unauthorized,
+    /// The authenticated token lacks the scope the endpoint requires.
+    #[error("the token scope does not allow this action")]
+    Forbidden,
+    /// The presented join token is missing, invalid, expired, revoked or used.
+    #[error("the join token is invalid, expired, revoked or already used")]
+    InvalidJoinToken,
+    /// The request failed validation; the static text is the problem detail.
+    #[error("{0}")]
+    InvalidRequest(&'static str),
+    /// No token has the ID named by a revoke request.
+    #[error("no token has this ID")]
+    TokenNotFound,
     /// A store operation failed.
     #[error(transparent)]
     Store(#[from] StoreError),
@@ -69,6 +89,36 @@ impl ServerError {
                 PROBLEM_DETAIL_PAYLOAD_TOO_LARGE,
                 PROBLEM_CODE_PAYLOAD_TOO_LARGE,
             ),
+            ServerError::Unauthorized => build_problem(
+                StatusCode::UNAUTHORIZED,
+                PROBLEM_TITLE_UNAUTHORIZED,
+                PROBLEM_DETAIL_UNAUTHORIZED,
+                PROBLEM_CODE_UNAUTHORIZED,
+            ),
+            ServerError::Forbidden => build_problem(
+                StatusCode::FORBIDDEN,
+                PROBLEM_TITLE_FORBIDDEN,
+                PROBLEM_DETAIL_FORBIDDEN,
+                PROBLEM_CODE_FORBIDDEN,
+            ),
+            ServerError::InvalidJoinToken => build_problem(
+                StatusCode::UNAUTHORIZED,
+                PROBLEM_TITLE_INVALID_JOIN_TOKEN,
+                PROBLEM_DETAIL_INVALID_JOIN_TOKEN,
+                PROBLEM_CODE_JOIN_TOKEN_INVALID,
+            ),
+            ServerError::InvalidRequest(detail) => build_problem(
+                StatusCode::BAD_REQUEST,
+                PROBLEM_TITLE_INVALID_REQUEST,
+                detail,
+                PROBLEM_CODE_INVALID_REQUEST,
+            ),
+            ServerError::TokenNotFound => build_problem(
+                StatusCode::NOT_FOUND,
+                PROBLEM_TITLE_NOT_FOUND,
+                PROBLEM_DETAIL_TOKEN_NOT_FOUND,
+                PROBLEM_CODE_NOT_FOUND,
+            ),
             ServerError::Store(_) | ServerError::BlockingTask(_) => build_problem(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 PROBLEM_TITLE_INTERNAL,
@@ -81,9 +131,12 @@ impl ServerError {
     /// Returns the HTTP status code of this error.
     pub fn get_status(&self) -> StatusCode {
         match self {
-            ServerError::RouteNotFound => StatusCode::NOT_FOUND,
+            ServerError::RouteNotFound | ServerError::TokenNotFound => StatusCode::NOT_FOUND,
             ServerError::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             ServerError::PayloadTooLarge => StatusCode::PAYLOAD_TOO_LARGE,
+            ServerError::Unauthorized | ServerError::InvalidJoinToken => StatusCode::UNAUTHORIZED,
+            ServerError::Forbidden => StatusCode::FORBIDDEN,
+            ServerError::InvalidRequest(_) => StatusCode::BAD_REQUEST,
             ServerError::Store(_) | ServerError::BlockingTask(_) => {
                 StatusCode::INTERNAL_SERVER_ERROR
             }
@@ -97,7 +150,12 @@ impl ServerError {
             ServerError::BlockingTask(message) => eprintln!("{SERVER_ERROR_LOG_PREFIX}{message}"),
             ServerError::RouteNotFound
             | ServerError::MethodNotAllowed
-            | ServerError::PayloadTooLarge => {}
+            | ServerError::PayloadTooLarge
+            | ServerError::Unauthorized
+            | ServerError::Forbidden
+            | ServerError::InvalidJoinToken
+            | ServerError::InvalidRequest(_)
+            | ServerError::TokenNotFound => {}
         }
     }
 }
@@ -112,6 +170,12 @@ impl IntoResponse for ServerError {
             header::CONTENT_TYPE,
             header::HeaderValue::from_static(PROBLEM_CONTENT_TYPE),
         );
+        if status == StatusCode::UNAUTHORIZED {
+            response.headers_mut().insert(
+                header::WWW_AUTHENTICATE,
+                header::HeaderValue::from_static(WWW_AUTHENTICATE_BEARER),
+            );
+        }
         response
     }
 }
