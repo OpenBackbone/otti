@@ -10,6 +10,172 @@
     "version": "v1"
   },
   "paths": {
+    "/v1/join": {
+      "post": {
+        "summary": "Exchanges a single-use join token for a `collect` token bound to the\nrequest's node identity hash.",
+        "operationId": "join",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Collect token bound to the joined reporter",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JoinResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Invalid join token",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/join-tokens": {
+      "post": {
+        "summary": "Creates a single-use join token; the default lifetime is 15 minutes.",
+        "operationId": "create_join_token",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinTokenCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Single-use join token",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenCreateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/meta": {
       "get": {
         "summary": "Returns the API version and the server version.",
@@ -67,10 +233,297 @@
           }
         }
       }
+    },
+    "/v1/tokens": {
+      "get": {
+        "summary": "Lists every token's metadata without secrets.",
+        "operationId": "list_tokens",
+        "responses": {
+          "200": {
+            "description": "Token metadata without secrets",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TokenSummary"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Creates a scoped token and returns its secret once.",
+        "operationId": "create_token",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created token with its secret",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenCreateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tokens/{id}": {
+      "delete": {
+        "summary": "Revokes the token with the given ID.",
+        "operationId": "revoke_token",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Token ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Token revoked"
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "JoinRequest": {
+        "type": "object",
+        "description": "Request to exchange a join token for a reporter's `collect` token.",
+        "required": [
+          "identity_hash"
+        ],
+        "properties": {
+          "identity_hash": {
+            "type": "string",
+            "description": "Hex node identity hash the new `collect` token is bound to."
+          }
+        },
+        "additionalProperties": false
+      },
+      "JoinResponse": {
+        "type": "object",
+        "description": "Response to a successful join exchange.",
+        "required": [
+          "token",
+          "reporter_id"
+        ],
+        "properties": {
+          "reporter_id": {
+            "$ref": "#/components/schemas/ReporterId",
+            "description": "Reporter the token is bound to."
+          },
+          "token": {
+            "type": "string",
+            "description": "New `collect` token in the `otti_<id>_<secret>` format."
+          }
+        }
+      },
+      "JoinTokenCreateRequest": {
+        "type": "object",
+        "description": "Request to create a single-use join token.",
+        "properties": {
+          "ttl_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Lifetime of the join token in seconds; defaults to 15 minutes.",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
       "Meta": {
         "type": "object",
         "description": "API and server versions reported by `GET /v1/meta`.",
@@ -121,6 +574,145 @@
           "type": {
             "type": "string",
             "description": "URI reference identifying the problem type."
+          }
+        }
+      },
+      "ReporterId": {
+        "type": "string",
+        "description": "Who sent a report: the node identity bound to the caller's token, never\nread from the payload."
+      },
+      "Timestamp": {
+        "type": "string",
+        "format": "date-time",
+        "description": "A point in time serialized as RFC 3339, pinned here so the wire format and\nschema stay independent of the underlying time library."
+      },
+      "TokenCreateRequest": {
+        "type": "object",
+        "description": "Request to create a scoped token.",
+        "required": [
+          "scope"
+        ],
+        "properties": {
+          "reporter_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReporterId",
+                "description": "Reporter a `collect` token is bound to; required for `collect` and\nforbidden for every other scope."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/TokenScope",
+            "description": "Scope the token grants; `join` tokens come only from\n`POST /v1/join-tokens`."
+          },
+          "ttl_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Lifetime of the token in seconds; `None` means no expiry.",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "TokenCreateResponse": {
+        "type": "object",
+        "description": "A newly created token, shown once with its secret.",
+        "required": [
+          "token",
+          "summary"
+        ],
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/TokenSummary",
+            "description": "Secret-free metadata of the created token."
+          },
+          "token": {
+            "type": "string",
+            "description": "Full token in the `otti_<id>_<secret>` format; shown only in this\nresponse."
+          }
+        }
+      },
+      "TokenScope": {
+        "type": "string",
+        "description": "Capability granted by a token.",
+        "enum": [
+          "read",
+          "write",
+          "collect",
+          "admin",
+          "join"
+        ]
+      },
+      "TokenSummary": {
+        "type": "object",
+        "description": "Metadata of a token; never carries the secret or its hash.",
+        "required": [
+          "id",
+          "scope",
+          "created_at"
+        ],
+        "properties": {
+          "consumed_at": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp",
+                "description": "Server time when a single-use join token was exchanged."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "created_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "Server time when the token was created."
+          },
+          "expires_at": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp",
+                "description": "Server time after which the token is rejected, if any."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "id": {
+            "type": "string",
+            "description": "Token ID, the first part of the presented token."
+          },
+          "reporter_id": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReporterId",
+                "description": "Reporter a `collect` token is bound to."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revoked_at": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp",
+                "description": "Server time when the token was revoked."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/TokenScope",
+            "description": "Scope the token grants."
           }
         }
       }

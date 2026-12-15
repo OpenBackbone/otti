@@ -69,6 +69,8 @@ pub const T_HASH_OTHER_SENT_SECONDS: i64 = 1_030;
 pub const T_HASH_OTHER_NOW_SECONDS: i64 = 1_040;
 /// Time of a replacement report or link.
 pub const T_LATER_SECONDS: i64 = 1_100;
+/// Expiry time of join tokens in the token tests.
+pub const T_JOIN_TOKEN_EXPIRY_SECONDS: i64 = 1_060;
 /// Heartbeat from a superseded instance just after the TTL expires.
 pub const T_AFTER_TTL_SECONDS: i64 = T0_SECONDS + DEFAULT_HEARTBEAT_TTL_SECONDS as i64 + 1;
 
@@ -109,16 +111,22 @@ pub const PRAGMA_USER_VERSION_SQL: &str = include_str!("../sql/pragma_user_versi
 pub const TABLE_EXISTS_SQL: &str = include_str!("../sql/table_exists.sql");
 /// Reads a reporter's identity hash and name.
 pub const SELECT_REPORTER_SQL: &str = include_str!("../sql/select_reporter.sql");
-/// Inserts a meta key/value pair.
-pub const INSERT_META_SQL: &str = include_str!("../sql/insert_meta.sql");
-/// Reads a meta value by key.
-pub const SELECT_META_VALUE_SQL: &str = include_str!("../sql/select_meta_value.sql");
 /// Inserts a lease row with unparseable UUID and timestamps.
 pub const INSERT_UNREADABLE_LEASE_SQL: &str = include_str!("../sql/insert_unreadable_lease.sql");
 /// Checks the database integrity.
 pub const PRAGMA_INTEGRITY_CHECK_SQL: &str = include_str!("../sql/pragma_integrity_check.sql");
 /// Counts stored reports.
 pub const COUNT_REPORTS_SQL: &str = include_str!("../sql/count_reports.sql");
+/// Reads the stored secret hash of one token.
+pub const SELECT_TOKEN_SECRET_HASH_SQL: &str = include_str!("../sql/select_token_secret_hash.sql");
+
+/// Token text that does not match the `otti_<id>_<secret>` format.
+pub const MALFORMED_TOKEN: &str = "not-an-otti-token";
+/// Token secret that does not match a created token's secret.
+pub const WRONG_TOKEN_SECRET: &str =
+    "0000000000000000000000000000000000000000000000000000000000000000";
+/// Token ID that matches no stored token.
+pub const UNKNOWN_TOKEN_ID: &str = "ffffffffffffffffffffffffffffffff";
 
 /// Host name used in reference parsing tests.
 pub const REFERENCE_HOST: &str = "host-b";

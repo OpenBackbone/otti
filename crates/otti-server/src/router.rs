@@ -6,7 +6,10 @@ use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use otti_api::constant::API_VERSION;
-use otti_api::{Meta, Problem};
+use otti_api::{
+    JoinRequest, JoinResponse, JoinTokenCreateRequest, Meta, Problem, TokenCreateRequest,
+    TokenCreateResponse, TokenScope, TokenSummary,
+};
 use utoipa::OpenApi as _;
 use utoipa::openapi::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
@@ -16,6 +19,10 @@ use crate::constant::{OPENAPI_DESCRIPTION, OPENAPI_TITLE};
 use crate::error::ServerError;
 use crate::routes::{__path_get_meta, get_meta, handle_method_not_allowed, handle_not_found};
 use crate::state::AppState;
+use crate::token_routes::{
+    __path_create_join_token, __path_create_token, __path_join, __path_list_tokens,
+    __path_revoke_token, create_join_token, create_token, join, list_tokens, revoke_token,
+};
 
 /// OpenAPI metadata and reusable schemas merged with the router's paths.
 #[derive(utoipa::OpenApi)]
@@ -25,14 +32,30 @@ use crate::state::AppState;
         description = OPENAPI_DESCRIPTION,
         version = API_VERSION
     ),
-    components(schemas(Meta, Problem))
+    components(schemas(
+        Meta,
+        Problem,
+        TokenScope,
+        TokenSummary,
+        TokenCreateRequest,
+        TokenCreateResponse,
+        JoinTokenCreateRequest,
+        JoinRequest,
+        JoinResponse
+    ))
 )]
 struct ApiDocument;
 
 /// Registers every `/v1` handler on an OpenAPI router with the shared state
 /// type.
 pub fn build_openapi_router() -> OpenApiRouter<AppState> {
-    OpenApiRouter::new().routes(routes!(get_meta))
+    OpenApiRouter::new()
+        .routes(routes!(get_meta))
+        .routes(routes!(join))
+        .routes(routes!(create_join_token))
+        .routes(routes!(list_tokens))
+        .routes(routes!(create_token))
+        .routes(routes!(revoke_token))
 }
 
 /// Builds the HTTP router with the problem fallback applied to unmatched

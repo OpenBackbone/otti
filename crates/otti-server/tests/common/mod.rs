@@ -7,18 +7,23 @@ pub mod constant;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use crate::common::constant::{FIXED_NOW_SECONDS, FIXED_SERVER_BOOT_SECONDS, TEST_STATE_DIRECTORY};
+use crate::common::constant::{
+    FIXED_NOW_SECONDS, FIXED_SERVER_BOOT_SECONDS, JSON_CONTENT_TYPE, TEST_STATE_DIRECTORY,
+};
 use axum::Router;
 use axum::body::Body;
+use axum::http::header::{AUTHORIZATION, CONTENT_TYPE};
 use axum::http::{HeaderMap, HeaderName, Method, Request, StatusCode};
 use axum::response::Response;
 use http_body_util::BodyExt;
-use otti_api::Timestamp;
+use otti_api::constant::PROBLEM_CONTENT_TYPE;
+use otti_api::{Problem, Timestamp};
 use otti_core::config::Config;
 use otti_core::store::Store;
 use otti_server::config::ServerConfig;
 use otti_server::constant::{
-    DEFAULT_BIND_ADDRESS, DEFAULT_MAX_REQUEST_BODY_BYTES, SERVER_CONFIG_FORMAT,
+    AUTHORIZATION_BEARER_PREFIX, DEFAULT_BIND_ADDRESS, DEFAULT_MAX_REQUEST_BODY_BYTES,
+    SERVER_CONFIG_FORMAT,
 };
 use otti_server::router::build_router;
 use otti_server::state::{AppState, Clock};
@@ -73,6 +78,24 @@ pub fn build_test_state() -> AppState {
     build_test_state_with_config(config)
 }
 
+/// Builds handler state from an existing store and a fixed clock at
+/// `now_seconds`.
+pub fn build_test_state_with_store(
+    store: Arc<Store>,
+    config: ServerConfig,
+    now_seconds: i64,
+) -> AppState {
+    let clock = FixedClock {
+        now: build_test_timestamp(now_seconds),
+    };
+    AppState::build(
+        store,
+        config,
+        Arc::new(clock),
+        build_test_timestamp(FIXED_SERVER_BOOT_SECONDS),
+    )
+}
+
 /// Sends one request through `router` in process and returns the response.
 pub async fn send_router_request(
     router: Router,
@@ -88,6 +111,55 @@ pub async fn send_router_request(
     router.oneshot(request).await.expect("router response")
 }
 
+/// Sends one API request through a router clone and returns the full response.
+pub async fn send_api_request(
+    router: Router,
+    method: Method,
+    uri: &str,
+    token: Option<&str>,
+    json_body: Option<serde_json::Value>,
+) -> Response {
+    let mut builder = Request::builder().method(method).uri(uri);
+    if let Some(token) = token {
+        builder = builder.header(
+            AUTHORIZATION,
+            format!("{AUTHORIZATION_BEARER_PREFIX}{token}"),
+        );
+    }
+    let body = match json_body {
+        Some(value) => {
+            builder = builder.header(CONTENT_TYPE, JSON_CONTENT_TYPE);
+            Body::from(serde_json::to_vec(&value).expect("serialize JSON body"))
+        }
+        None => Body::empty(),
+    };
+    let request = builder.body(body).expect("valid request");
+    router.oneshot(request).await.expect("router response")
+}
+
+/// Parses a JSON request fixture into a value for [`send_api_request`].
+pub fn parse_json_fixture(fixture: &str) -> serde_json::Value {
+    serde_json::from_str(fixture).expect("valid JSON fixture")
+}
+
+/// Serializes a wire request type into a value for [`send_api_request`].
+pub fn serialize_request<Request: serde::Serialize>(request: &Request) -> serde_json::Value {
+    serde_json::to_value(request).expect("serialize request")
+}
+
+/// Reads an error response asserted to be an RFC 9457 problem and returns its
+/// status and body.
+pub async fn read_problem_response(response: Response) -> (StatusCode, Problem) {
+    let (status, headers, body) = read_response(response).await;
+    assert_eq!(
+        headers
+            .get(CONTENT_TYPE)
+            .and_then(|value| value.to_str().ok()),
+        Some(PROBLEM_CONTENT_TYPE)
+    );
+    let problem: Problem = serde_json::from_slice(&body).expect("problem JSON");
+    (status, problem)
+}
 /// Sends one request through the test router in process.
 pub async fn send_request(method: Method, uri: &str) -> Response {
     let router = build_router(build_test_state());

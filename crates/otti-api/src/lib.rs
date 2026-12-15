@@ -19,6 +19,7 @@ mod problem;
 mod report;
 pub mod smbios;
 mod timestamp;
+mod token;
 
 pub use constant::REPORT_FORMAT;
 pub use graph::{
@@ -33,3 +34,7 @@ pub use problem::Problem;
 pub use report::{Heartbeat, HeartbeatReply, Leaving, Report, ReporterId};
 pub use smbios::{build_smbios_uuid_variants, normalize_smbios_uuid};
 pub use timestamp::Timestamp;
+pub use token::{
+    JoinRequest, JoinResponse, JoinTokenCreateRequest, TokenCreateRequest, TokenCreateResponse,
+    TokenScope, TokenSummary,
+};

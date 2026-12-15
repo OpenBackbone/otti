@@ -7,8 +7,8 @@ use std::path::PathBuf;
 use common::constant::*;
 use otti_api::{Heartbeat, REPORT_FORMAT, Report, ReporterId, Timestamp, compute_snapshot_hash};
 use otti_core::constant::{
-    DEFAULT_HEARTBEAT_TTL_SECONDS, DEFAULT_MAX_METADATA_BYTES, SCHEMA_VERSION,
-    SQLITE_FILE_SUFFIXES, TABLES,
+    DEFAULT_HEARTBEAT_TTL_SECONDS, DEFAULT_MAX_METADATA_BYTES, INSERT_META_VALUE_SQL,
+    SCHEMA_VERSION, SELECT_META_VALUE_SQL, SQLITE_FILE_SUFFIXES, TABLES,
 };
 use otti_core::store::{IdentityLink, Lease, LeaseFlag, Store, StoreError, StoredReport};
 use tempfile::TempDir;
@@ -50,7 +50,7 @@ fn heartbeat_ttl() -> Duration {
 }
 
 #[test]
-fn migrates_from_empty_to_user_version_1() {
+fn migrates_from_empty_to_latest_schema() {
     let (_directory, database) = create_temp_database();
     let store = Store::open(&database).unwrap();
     drop(store);
@@ -411,7 +411,7 @@ fn meta_table_round_trips() {
     let store = Store::open(&database).unwrap();
     let connection = rusqlite::Connection::open(&database).unwrap();
     connection
-        .execute(INSERT_META_SQL, [META_KEY, META_VALUE])
+        .execute(INSERT_META_VALUE_SQL, [META_KEY, META_VALUE])
         .unwrap();
     let value: String = connection
         .query_row(SELECT_META_VALUE_SQL, [META_KEY], |row| row.get(0))

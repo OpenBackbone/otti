@@ -4,9 +4,14 @@ use crate::rules::RuleId;
 
 /// The initial schema migration, embedded in the binary.
 pub const MIGRATIONS_SQL: &str = include_str!("../migrations/0001_init.sql");
+/// The tokens schema migration, embedded in the binary.
+pub const TOKENS_MIGRATION_SQL: &str = include_str!("../migrations/0002_tokens.sql");
 
+/// Schema version stored in SQLite's `user_version` after the initial
+/// migration.
+pub const INITIAL_SCHEMA_VERSION: i32 = 1;
 /// Schema version stored in SQLite's `user_version` after all migrations.
-pub const SCHEMA_VERSION: i32 = 1;
+pub const SCHEMA_VERSION: i32 = 2;
 
 /// Default heartbeat TTL; a superseded heartbeat within this window of its last
 /// seen time raises a conflict.
@@ -17,7 +22,14 @@ pub const DEFAULT_HEARTBEAT_TTL_SECONDS: u32 = 45;
 pub const SQLITE_FILE_SUFFIXES: [&str; 3] = ["", "-wal", "-shm"];
 
 /// Tables created by the schema migrations, in creation order.
-pub const TABLES: [&str; 5] = ["reporters", "reports", "leases", "identity_links", "meta"];
+pub const TABLES: [&str; 6] = [
+    "reporters",
+    "reports",
+    "leases",
+    "identity_links",
+    "meta",
+    "tokens",
+];
 
 /// Upserts the reporter row with its identity hash and display name.
 pub const UPSERT_REPORTER_SQL: &str = include_str!("../sql/upsert_reporter.sql");
@@ -41,6 +53,29 @@ pub const SELECT_IDENTITY_LINKS_SQL: &str = include_str!("../sql/select_identity
 pub const DELETE_IDENTITY_LINK_SQL: &str = include_str!("../sql/delete_identity_link.sql");
 /// Writes a consistent copy of the database to a path.
 pub const VACUUM_INTO_SQL: &str = include_str!("../sql/vacuum_into.sql");
+/// Inserts one token row.
+pub const INSERT_TOKEN_SQL: &str = include_str!("../sql/insert_token.sql");
+/// Reads one token row by ID, including its secret hash.
+pub const SELECT_TOKEN_SQL: &str = include_str!("../sql/select_token.sql");
+/// Lists every token's metadata without secret hashes.
+pub const SELECT_TOKENS_SQL: &str = include_str!("../sql/select_tokens.sql");
+/// Revokes one token, keeping its first revocation time.
+pub const REVOKE_TOKEN_SQL: &str = include_str!("../sql/revoke_token.sql");
+/// Marks an unrevoked join token consumed.
+pub const MARK_JOIN_TOKEN_CONSUMED_SQL: &str = include_str!("../sql/mark_join_token_consumed.sql");
+/// Revokes every unrevoked collect token bound to one reporter.
+pub const REVOKE_COLLECT_TOKENS_FOR_REPORTER_SQL: &str =
+    include_str!("../sql/revoke_collect_tokens_for_reporter.sql");
+/// Reads one meta value by key.
+pub const SELECT_META_VALUE_SQL: &str = include_str!("../sql/select_meta_value.sql");
+/// Inserts one meta key/value pair.
+pub const INSERT_META_VALUE_SQL: &str = include_str!("../sql/insert_meta_value.sql");
+
+/// Meta key recording the ID of the bootstrap admin token.
+pub const META_KEY_BOOTSTRAP_ADMIN_TOKEN_ID: &str = "bootstrap_admin_token_id";
+
+/// SQLite pragma holding the schema version.
+pub const PRAGMA_USER_VERSION: &str = "user_version";
 
 /// SQLite pragma selecting the journal mode.
 pub const PRAGMA_JOURNAL_MODE: &str = "journal_mode";

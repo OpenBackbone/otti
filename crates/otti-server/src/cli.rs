@@ -4,6 +4,7 @@ use std::path::PathBuf;
 
 use clap::{Args, Parser, Subcommand};
 
+use crate::bootstrap::BootstrapError;
 use crate::config::{ConfigError, load_server_config};
 use crate::constant::DATABASE_MISSING_MESSAGE;
 use crate::server::{backup_database, serve_server};
@@ -54,6 +55,9 @@ pub enum CommandLineError {
     /// A store operation failed.
     #[error(transparent)]
     Store(#[from] StoreError),
+    /// The bootstrap admin token file could not be prepared.
+    #[error(transparent)]
+    Bootstrap(#[from] BootstrapError),
     /// An I/O operation failed.
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
