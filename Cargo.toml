@@ -25,6 +25,7 @@ unused_dependencies = "deny"
 [workspace.dependencies]
 base16ct = { version = "1", features = ["alloc"] }
 hmac = "0.13"
+hostname-validator = "1.1"
 macaddr = { version = "1.0.1", default-features = false }
 # Pinned: rusqlite_migration 2.9 and serde_rusqlite 0.45 require rusqlite ^0.43.
 rusqlite = { version = "=0.43", default-features = false, features = ["bundled", "serde_json"] }

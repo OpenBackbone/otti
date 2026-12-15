@@ -14,6 +14,7 @@ workspace = true
 [dependencies]
 otti-api = { path = "../otti-api" }
 base16ct.workspace = true
+hostname-validator.workspace = true
 petgraph.workspace = true
 rusqlite.workspace = true
 rusqlite_migration.workspace = true

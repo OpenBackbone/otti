@@ -103,6 +103,37 @@ pub const RULE_REF_UNKNOWN_KIND: &str = "ref.unknown_kind";
 /// Wire ID of [`RuleId::RouteDuplicateHost`].
 pub const RULE_ROUTE_DUPLICATE_HOST: &str = "route.duplicate_host";
 
+/// Prefix of every Otti label key.
+pub const LABEL_PREFIX: &str = "io.otti.";
+/// Suffix after [`LABEL_PREFIX`] of the shorthand `depends_on` label.
+pub const DEPENDS_ON_SHORTHAND_LABEL_SUFFIX: &str = "depends_on";
+/// Prefix after [`LABEL_PREFIX`] of long-form `depends_on` labels.
+pub const DEPENDS_ON_LONG_LABEL_PREFIX: &str = "depends_on.";
+/// Prefix after [`LABEL_PREFIX`] of route labels.
+pub const ROUTE_LABEL_PREFIX: &str = "route.";
+/// Suffix of a `depends_on.<alias>.target` key.
+pub const TARGET_KEY_SUFFIX: &str = ".target";
+/// Suffix of a `route.<alias>.host` key.
+pub const HOST_KEY_SUFFIX: &str = ".host";
+/// Suffix of a `route.<alias>.via` key.
+pub const VIA_KEY_SUFFIX: &str = ".via";
+/// Suffix of a `.note` key on `depends_on` and route declarations.
+pub const NOTE_KEY_SUFFIX: &str = ".note";
+/// Maximum alias length; an alias is `[a-z][a-z0-9-]{0,30}`.
+pub const ALIAS_MAXIMUM_LENGTH: usize = 31;
+/// Hyphen allowed after the first alias character.
+pub const ALIAS_HYPHEN: char = '-';
+/// A trailing root dot accepted once on a route hostname before validation.
+pub const HOSTNAME_TRAILING_DOT: &str = ".";
+/// Reference kind prefix for a `svc:` container reference.
+pub const REFERENCE_KIND_SERVICE_PREFIX: &str = "svc:";
+/// Reference kind prefix for an `ext:` bare node reference.
+pub const REFERENCE_KIND_EXTERNAL_PREFIX: &str = "ext:";
+/// Reference kind prefix for a `host:` host reference.
+pub const REFERENCE_KIND_HOST_PREFIX: &str = "host:";
+/// Prefix of the internal ID of a route node (`route:<hostname>`).
+pub const ROUTE_NODE_ID_PREFIX: &str = "route:";
+
 /// Every rule, in stable declaration order.
 pub const ALL_RULES: [RuleId; 13] = [
     RuleId::NodeDuplicateName,

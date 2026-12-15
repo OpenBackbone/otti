@@ -93,7 +93,7 @@ pub fn build_model(
 
     merge_identities(inputs, &mut build, config);
     propagate_states(&mut build);
-    add_label_edges(inputs, &mut build, config);
+    crate::labels::add_label_edges(inputs, &mut build, config);
     add_duplicate_name_violations(&mut build, config);
 
     finalize_model(build, inputs)
@@ -264,7 +264,7 @@ fn emit_clock_skew(
 }
 
 /// Adds `node` unless its internal ID is already present, returning the index.
-fn insert_node(
+pub(crate) fn insert_node(
     graph: &mut StableDiGraph<Node, EdgeWeight>,
     by_id: &mut BTreeMap<NodeId, NodeIndex>,
     node: Node,
@@ -279,7 +279,7 @@ fn insert_node(
 }
 
 /// Adds an edge unless the same `(from, to, kind)` edge exists.
-fn add_edge_once(
+pub(crate) fn add_edge_once(
     graph: &mut StableDiGraph<Node, EdgeWeight>,
     from: NodeIndex,
     to: NodeIndex,
@@ -382,9 +382,6 @@ fn merge_identities(inputs: &Inputs, build: &mut Build, config: &Config) {
 fn build_candidate_node_id(candidate: &MatchCandidate) -> String {
     identifiers::build_node_id(&candidate.host_reporter, Some(&candidate.child_key)).0
 }
-
-/// Placeholder for `io.otti.*` label parsing and route nodes, added in PR5.
-fn add_label_edges(_inputs: &Inputs, _build: &mut Build, _config: &Config) {}
 
 /// Emits `node.duplicate_name` for every reporter node whose public ID is
 /// shared with another reporter node.
