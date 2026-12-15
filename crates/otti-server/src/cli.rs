@@ -30,6 +30,7 @@ pub enum CommandLineCommand {
 #[derive(Debug, Args)]
 pub struct ServeOptions {
     /// Path of the YAML configuration file; defaults apply when it is absent.
+    #[arg(long)]
     pub config: Option<PathBuf>,
 }
 
@@ -39,6 +40,7 @@ pub struct BackupOptions {
     /// Destination path of the backup file.
     pub path: PathBuf,
     /// Path of the YAML configuration file; defaults apply when it is absent.
+    #[arg(long)]
     pub config: Option<PathBuf>,
 }
 

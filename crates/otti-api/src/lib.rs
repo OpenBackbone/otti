@@ -6,7 +6,8 @@
 //! Every input type carries `#[serde(deny_unknown_fields)]`, enums with data
 //! stay externally tagged because serde ignores that attribute on internally
 //! tagged enums (serde#2123), and no type uses `#[serde(flatten)]`, which also
-//! defeats it.
+//! defeats it. Response types omit `deny_unknown_fields`, so clients keep
+//! reading them when the API adds fields within `/v1`.
 
 pub mod constant;
 mod graph;

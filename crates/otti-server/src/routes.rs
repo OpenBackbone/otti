@@ -6,6 +6,8 @@ use otti_api::Meta;
 use crate::error::ServerError;
 
 /// Returns the API version and the server version.
+// `utoipa::path` needs a literal path; tests/openapi.rs checks the document
+// contains `constant::META_PATH` so the literal cannot drift from the constant.
 #[utoipa::path(
     get,
     path = "/v1/meta",

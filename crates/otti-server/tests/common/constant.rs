@@ -48,3 +48,14 @@ pub const OPENAPI_UPDATE_ENVIRONMENT_VARIABLE: &str = "OTTI_UPDATE_OPENAPI";
 pub const FIXED_NOW_SECONDS: i64 = 1_000;
 /// Fixed server boot time in test states, in Unix seconds.
 pub const FIXED_SERVER_BOOT_SECONDS: i64 = 900;
+
+/// Program name used in CLI parsing tests.
+pub const CLI_BINARY_NAME: &str = "otti-server";
+/// Subcommand name used in CLI parsing tests for serving.
+pub const CLI_SERVE_COMMAND: &str = "serve";
+/// Subcommand name used in CLI parsing tests for backups.
+pub const CLI_BACKUP_COMMAND: &str = "backup";
+/// Flag name used in CLI parsing tests for the config path.
+pub const CLI_CONFIG_FLAG: &str = "--config";
+/// Config path passed in CLI parsing tests.
+pub const CLI_CONFIG_FILE_NAME: &str = "server-config.yaml";

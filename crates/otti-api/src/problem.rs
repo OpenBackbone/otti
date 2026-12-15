@@ -5,7 +5,6 @@ use utoipa::ToSchema;
 
 /// An error response in the RFC 9457 `application/problem+json` format.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-#[serde(deny_unknown_fields)]
 pub struct Problem {
     /// URI reference identifying the problem type.
     #[serde(rename = "type")]
