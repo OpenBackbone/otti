@@ -64,13 +64,32 @@ pub const NODES_QUERY_PARAMETER: &str = "query";
 pub const IMPACT_ROOT_PARAMETER: &str = "root";
 
 /// Quotes around an entity tag's opaque value.
-pub const ENTITY_TAG_QUOTE: &str = "\"";
+pub const ENTITY_TAG_QUOTE: char = '"';
 /// Prefix marking a weak entity tag.
 pub const ENTITY_TAG_WEAK_PREFIX: &str = "W/";
 /// `If-None-Match` value that matches any current representation.
 pub const IF_NONE_MATCH_ANY: &str = "*";
 /// Separator between entity tags in an `If-None-Match` list.
 pub const IF_NONE_MATCH_LIST_SEPARATOR: char = ',';
+
+/// Separator between query parameters in a raw query string.
+pub const QUERY_PARAMETER_SEPARATOR: char = '&';
+/// Separator between a query parameter name and its value.
+pub const QUERY_KEY_VALUE_SEPARATOR: char = '=';
+/// Byte value of a `+` encoding a space in a query component.
+pub const QUERY_SPACE_ENCODING: u8 = b'+';
+/// Byte value of a space in a decoded query component.
+pub const QUERY_SPACE_BYTE: u8 = b' ';
+/// Prefix of a percent-encoded byte in a query component.
+pub const QUERY_PERCENT_ENCODING_PREFIX: u8 = b'%';
+/// Number of hex digits in a percent-encoded byte.
+pub const QUERY_PERCENT_ENCODING_DIGITS: usize = 2;
+/// Length of a percent-encoded escape sequence (`%XX`).
+pub const QUERY_PERCENT_ENCODING_LENGTH: usize = 3;
+/// Radix of percent-encoding hex digits.
+pub const QUERY_PERCENT_ENCODING_RADIX: u32 = 16;
+/// Empty value used when a query pair has no `=`.
+pub const EMPTY_QUERY_COMPONENT: &str = "";
 
 /// Scheme name of an `Authorization` header carrying a bearer token.
 pub const AUTHORIZATION_BEARER_SCHEME: &str = "Bearer";

@@ -207,8 +207,6 @@ pub const IF_NONE_MATCH_WHITESPACE: &str = " ";
 
 /// Separator between a URI path and its query string.
 pub const QUERY_STRING_SEPARATOR: &str = "?";
-/// Separator between a query parameter name and its value.
-pub const QUERY_VALUE_SEPARATOR: &str = "=";
 /// Separator between URI path segments in test requests.
 pub const URI_PATH_SEPARATOR: &str = "/";
 

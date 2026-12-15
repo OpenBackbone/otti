@@ -2,18 +2,32 @@
 
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
-use otti_api::constant::PROBLEM_CONTENT_TYPE;
-use otti_api::{ConflictResolveRequest, IdentityLinkRequest, Problem};
+use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, PROBLEM_CONTENT_TYPE};
+use otti_api::{ConflictResolveRequest, IdentityLinkRequest, Problem, ReporterId};
+use otti_core::store::StoreError;
+use otti_core::token::is_lowercase_hex;
 
-use crate::auth::Caller;
+use crate::auth::{Caller, Scope};
+use crate::blocking::run_store_operation;
 use crate::constant::{
-    PROBLEM_TITLE_FORBIDDEN, PROBLEM_TITLE_INTERNAL, PROBLEM_TITLE_INVALID_REQUEST,
-    PROBLEM_TITLE_METHOD_NOT_ALLOWED, PROBLEM_TITLE_PAYLOAD_TOO_LARGE, PROBLEM_TITLE_UNAUTHORIZED,
-    PROBLEM_TITLE_UNKNOWN_INSTANCE,
+    PROBLEM_DETAIL_CONFLICT_REPORTER_INVALID, PROBLEM_DETAIL_HOST_REPORTER_INVALID,
+    PROBLEM_DETAIL_LOCAL_ID_EMPTY, PROBLEM_DETAIL_VM_REPORTER_INVALID, PROBLEM_TITLE_FORBIDDEN,
+    PROBLEM_TITLE_INTERNAL, PROBLEM_TITLE_INVALID_REQUEST, PROBLEM_TITLE_METHOD_NOT_ALLOWED,
+    PROBLEM_TITLE_PAYLOAD_TOO_LARGE, PROBLEM_TITLE_UNAUTHORIZED, PROBLEM_TITLE_UNKNOWN_INSTANCE,
 };
 use crate::error::ServerError;
 use crate::extract::ApiJson;
 use crate::state::AppState;
+
+/// Maps an unknown conflict instance to its `409` problem error.
+fn convert_to_resolve_error(error: ServerError) -> ServerError {
+    match error {
+        ServerError::Store(StoreError::UnknownInstance { .. }) => {
+            ServerError::ConflictUnknownInstance
+        }
+        other => other,
+    }
+}
 
 /// Records a confirmed identity link between a self-reporting node and a
 /// host-side child.
@@ -38,8 +52,33 @@ pub async fn create_identity_link(
     caller: Caller,
     ApiJson(request): ApiJson<IdentityLinkRequest>,
 ) -> Result<StatusCode, ServerError> {
-    let _ = (state, caller, request);
-    todo!()
+    caller.require_scope(&Scope::Admin)?;
+    let valid_vm_reporter = is_lowercase_hex(&request.vm_reporter.0, NODE_IDENTITY_HEX_LENGTH);
+    if !valid_vm_reporter {
+        return Err(ServerError::InvalidRequest(
+            PROBLEM_DETAIL_VM_REPORTER_INVALID,
+        ));
+    }
+    let valid_host_reporter = is_lowercase_hex(&request.host_reporter.0, NODE_IDENTITY_HEX_LENGTH);
+    if !valid_host_reporter {
+        return Err(ServerError::InvalidRequest(
+            PROBLEM_DETAIL_HOST_REPORTER_INVALID,
+        ));
+    }
+    if request.local_id.is_empty() {
+        return Err(ServerError::InvalidRequest(PROBLEM_DETAIL_LOCAL_ID_EMPTY));
+    }
+    let IdentityLinkRequest {
+        vm_reporter,
+        host_reporter,
+        local_id,
+    } = request;
+    let now = state.get_now();
+    run_store_operation(state.store.clone(), move |store| {
+        store.link(&vm_reporter, &host_reporter, &local_id, now)
+    })
+    .await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Removes the identity decision of the self-reporting node with reporter
@@ -65,8 +104,15 @@ pub async fn delete_identity_link(
     caller: Caller,
     Path(vm_reporter): Path<String>,
 ) -> Result<StatusCode, ServerError> {
-    let _ = (state, caller, vm_reporter);
-    todo!()
+    caller.require_scope(&Scope::Admin)?;
+    if !is_lowercase_hex(&vm_reporter, NODE_IDENTITY_HEX_LENGTH) {
+        return Err(ServerError::InvalidRequest(
+            PROBLEM_DETAIL_VM_REPORTER_INVALID,
+        ));
+    }
+    let vm_reporter = ReporterId(vm_reporter);
+    run_store_operation(state.store.clone(), move |store| store.unlink(&vm_reporter)).await?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Resolves a conflicted node lease by accepting `instance_id` as the
@@ -93,6 +139,21 @@ pub async fn resolve_conflict(
     caller: Caller,
     ApiJson(request): ApiJson<ConflictResolveRequest>,
 ) -> Result<StatusCode, ServerError> {
-    let _ = (state, caller, request);
-    todo!()
+    caller.require_scope(&Scope::Admin)?;
+    let valid_reporter = is_lowercase_hex(&request.reporter.0, NODE_IDENTITY_HEX_LENGTH);
+    if !valid_reporter {
+        return Err(ServerError::InvalidRequest(
+            PROBLEM_DETAIL_CONFLICT_REPORTER_INVALID,
+        ));
+    }
+    let ConflictResolveRequest {
+        reporter,
+        instance_id,
+    } = request;
+    run_store_operation(state.store.clone(), move |store| {
+        store.resolve_conflict(&reporter, instance_id)
+    })
+    .await
+    .map_err(convert_to_resolve_error)?;
+    Ok(StatusCode::NO_CONTENT)
 }

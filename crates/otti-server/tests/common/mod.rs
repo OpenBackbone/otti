@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use crate::common::constant::{
     FIXED_NOW_SECONDS, FIXED_SERVER_BOOT_SECONDS, IF_NONE_MATCH_WHITESPACE, JSON_CONTENT_TYPE,
-    QUERY_STRING_SEPARATOR, QUERY_VALUE_SEPARATOR, TEST_STATE_DIRECTORY, UNRELATED_ENTITY_TAG,
+    QUERY_STRING_SEPARATOR, TEST_STATE_DIRECTORY, UNRELATED_ENTITY_TAG,
 };
 use axum::Router;
 use axum::body::Body;
@@ -25,7 +25,7 @@ use otti_server::config::ServerConfig;
 use otti_server::constant::{
     AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, DEFAULT_BIND_ADDRESS,
     DEFAULT_MAX_REQUEST_BODY_BYTES, ENTITY_TAG_WEAK_PREFIX, IF_NONE_MATCH_ANY,
-    IF_NONE_MATCH_LIST_SEPARATOR, SERVER_CONFIG_FORMAT,
+    IF_NONE_MATCH_LIST_SEPARATOR, QUERY_KEY_VALUE_SEPARATOR, SERVER_CONFIG_FORMAT,
 };
 use otti_server::router::build_router;
 use otti_server::state::{AppState, Clock};
@@ -168,7 +168,7 @@ pub fn create_test_token(
 
 /// Builds a GET URI from a path constant and one query parameter.
 pub fn build_query_uri(path: &str, parameter: &str, value: &str) -> String {
-    format!("{path}{QUERY_STRING_SEPARATOR}{parameter}{QUERY_VALUE_SEPARATOR}{value}")
+    format!("{path}{QUERY_STRING_SEPARATOR}{parameter}{QUERY_KEY_VALUE_SEPARATOR}{value}")
 }
 
 /// `If-None-Match` values that must match `entity_tag`: exact, weak, list,

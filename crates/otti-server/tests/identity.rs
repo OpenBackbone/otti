@@ -21,11 +21,10 @@ use otti_api::{
     ConflictResolveRequest, EdgeKind, Graph, Heartbeat, IdentityLinkRequest, NodeState, ReporterId,
     TokenScope,
 };
-use otti_core::constant::{DEFAULT_HEARTBEAT_TTL_SECONDS, RULE_IDENTITY_PROPOSED};
+use otti_core::constant::RULE_IDENTITY_PROPOSED;
 use otti_core::store::Store;
 use otti_server::build_router;
 use otti_server::constant::{CONFLICT_RESOLVE_PATH, GRAPH_PATH, IDENTITY_LINKS_PATH};
-use time::Duration;
 use uuid::Uuid;
 
 fn build_router_from_store(store: Arc<Store>) -> Router {
@@ -58,12 +57,7 @@ fn record_test_heartbeat(
         sent_at: now,
     };
     store
-        .record_heartbeat(
-            reporter,
-            &heartbeat,
-            now,
-            Duration::seconds(DEFAULT_HEARTBEAT_TTL_SECONDS.into()),
-        )
+        .record_heartbeat(reporter, &heartbeat, now)
         .expect("record heartbeat");
 }
 
