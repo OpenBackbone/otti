@@ -6,13 +6,16 @@
 //! Every input type carries `#[serde(deny_unknown_fields)]`, enums with data
 //! stay externally tagged because serde ignores that attribute on internally
 //! tagged enums (serde#2123), and no type uses `#[serde(flatten)]`, which also
-//! defeats it.
+//! defeats it. Response types omit `deny_unknown_fields`, so clients keep
+//! reading them when the API adds fields within `/v1`.
 
 pub mod constant;
 mod graph;
 mod hash;
 mod mac;
+mod meta;
 mod node;
+mod problem;
 mod report;
 pub mod smbios;
 mod timestamp;
@@ -24,7 +27,9 @@ pub use graph::{
 };
 pub use hash::{IdentityError, compute_snapshot_hash, derive_node_identity};
 pub use mac::normalize_mac_address;
+pub use meta::Meta;
 pub use node::{CollectError, Collector, IdentityKey, Liveness, ObservedNode, ReportedNode};
+pub use problem::Problem;
 pub use report::{Heartbeat, HeartbeatReply, Leaving, Report, ReporterId};
 pub use smbios::{build_smbios_uuid_variants, normalize_smbios_uuid};
 pub use timestamp::Timestamp;

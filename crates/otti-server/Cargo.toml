@@ -1,0 +1,40 @@
+[package]
+name = "otti-server"
+description = "HTTP server of Otti. The only crate that depends on otti-core."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "otti_server"
+path = "src/lib.rs"
+
+[[bin]]
+name = "otti-server"
+path = "src/main.rs"
+
+[dependencies]
+otti-api = { path = "../otti-api" }
+otti-core = { path = "../otti-core" }
+axum.workspace = true
+clap.workspace = true
+etcetera.workspace = true
+serde.workspace = true
+serde-saphyr.workspace = true
+thiserror.workspace = true
+time.workspace = true
+tokio.workspace = true
+utoipa.workspace = true
+utoipa-axum.workspace = true
+
+[dev-dependencies]
+http-body-util.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+tower.workspace = true

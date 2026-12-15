@@ -1,0 +1,11 @@
+format: 1
+bind_address: 127.0.0.1:9001
+state_dir: /var/lib/otti-test
+core:
+  heartbeat_ttl_seconds: 60
+  boot_grace_seconds: 120
+  clock_skew_seconds: 20
+  max_metadata_bytes: 4096
+  severities:
+    clock.skew: warning
+max_request_body_bytes: 2048

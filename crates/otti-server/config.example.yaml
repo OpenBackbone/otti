@@ -1,0 +1,12 @@
+# Synthetic example configuration for otti-server.
+format: 1
+bind_address: 127.0.0.1:8787
+state_dir: /var/lib/otti
+core:
+  heartbeat_ttl_seconds: 45
+  boot_grace_seconds: 90
+  clock_skew_seconds: 30
+  max_metadata_bytes: 8192
+  severities:
+    clock.skew: warning
+max_request_body_bytes: 1048576

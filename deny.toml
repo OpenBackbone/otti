@@ -1,6 +1,6 @@
 # cargo-deny policy: https://embarkstudios.github.io/cargo-deny/
-# Crate-boundary bans (only otti-server may use otti-core) arrive with the
-# crates they guard; the SQLite bans already guard `otti-core`.
+# Crate-boundary bans: only otti-server may use otti-core; SQLite is reachable
+# only through the SQLite crates.
 
 [advisories]
 # Every RustSec advisory fails the check, including unmaintained and yanked crates.
@@ -12,7 +12,9 @@ ignore = []
 # Unicode-3.0: unicode-ident, needed by every proc macro (serde, thiserror, utoipa).
 # Zlib: foldhash, the default hasher of hashbrown (via rusqlite's statement
 # cache and petgraph). Permissive, compatible with Apache-2.0.
-allow = ["Apache-2.0", "MIT", "Unicode-3.0", "Zlib"]
+# BSD-3-Clause: matchit (via axum) and encoding_rs (via serde-saphyr's
+# deserializer). Permissive, compatible with Apache-2.0.
+allow = ["Apache-2.0", "BSD-3-Clause", "MIT", "Unicode-3.0", "Zlib"]
 confidence-threshold = 0.9
 
 [bans]
@@ -21,6 +23,7 @@ wildcards = "deny"
 # Workspace path dependencies are not published, so they need no version.
 allow-wildcard-paths = true
 deny = [
+    { crate = "otti-core", wrappers = ["otti-server"], reason = "otti-core is reachable only through otti-server" },
     { crate = "rusqlite", wrappers = ["otti-core", "rusqlite_migration", "serde_rusqlite"], reason = "SQLite is reachable only through otti-core's Store" },
     { crate = "libsqlite3-sys", wrappers = ["rusqlite"], reason = "SQLite C bindings are reachable only through rusqlite" },
 ]
