@@ -5,8 +5,11 @@ use axum::extract::State;
 use axum::http::StatusCode;
 use otti_api::constant::PROBLEM_CONTENT_TYPE;
 use otti_api::{Heartbeat, HeartbeatReply, Leaving, Problem, Report};
+use otti_core::store::StoreError;
+use time::Duration;
 
 use crate::auth::Caller;
+use crate::blocking::run_store_operation;
 use crate::constant::{
     PROBLEM_TITLE_FORBIDDEN, PROBLEM_TITLE_INTERNAL, PROBLEM_TITLE_INVALID_REQUEST,
     PROBLEM_TITLE_METHOD_NOT_ALLOWED, PROBLEM_TITLE_PAYLOAD_TOO_LARGE, PROBLEM_TITLE_UNAUTHORIZED,
@@ -14,6 +17,17 @@ use crate::constant::{
 use crate::error::ServerError;
 use crate::extract::ApiJson;
 use crate::state::AppState;
+
+/// Maps store failures of report ingestion to their API problem errors.
+fn convert_to_report_error(error: ServerError) -> ServerError {
+    match error {
+        ServerError::Store(StoreError::UnsupportedFormat { .. }) => {
+            ServerError::UnsupportedReportFormat
+        }
+        ServerError::Store(StoreError::MetadataTooLarge { .. }) => ServerError::MetadataTooLarge,
+        other => other,
+    }
+}
 
 /// Stores a full snapshot for the reporter bound to the token.
 // The `utoipa::path` macro needs a literal path; tests/openapi_reports.rs
@@ -33,11 +47,18 @@ use crate::state::AppState;
     )
 )]
 pub async fn put_report(
-    State(_state): State<AppState>,
-    _caller: Caller,
-    ApiJson(_report): ApiJson<Report>,
+    State(state): State<AppState>,
+    caller: Caller,
+    ApiJson(report): ApiJson<Report>,
 ) -> Result<StatusCode, ServerError> {
-    todo!()
+    let reporter_id = caller.require_collect_reporter()?;
+    let now = state.get_now();
+    run_store_operation(state.store.clone(), move |store| {
+        store.put_report(&reporter_id, &report, now)
+    })
+    .await
+    .map_err(convert_to_report_error)?;
+    Ok(StatusCode::NO_CONTENT)
 }
 
 /// Renews the reporter's lease and answers whether a full snapshot is needed.
@@ -58,11 +79,18 @@ pub async fn put_report(
     )
 )]
 pub async fn record_heartbeat(
-    State(_state): State<AppState>,
-    _caller: Caller,
-    ApiJson(_heartbeat): ApiJson<Heartbeat>,
+    State(state): State<AppState>,
+    caller: Caller,
+    ApiJson(heartbeat): ApiJson<Heartbeat>,
 ) -> Result<Json<HeartbeatReply>, ServerError> {
-    todo!()
+    let reporter_id = caller.require_collect_reporter()?;
+    let now = state.get_now();
+    let ttl = Duration::seconds(i64::from(state.config.core.heartbeat_ttl_seconds));
+    let reply = run_store_operation(state.store.clone(), move |store| {
+        store.record_heartbeat(&reporter_id, &heartbeat, now, ttl)
+    })
+    .await?;
+    Ok(Json(reply))
 }
 
 /// Records the reporter's planned shutdown as a leaving lease.
@@ -83,9 +111,16 @@ pub async fn record_heartbeat(
     )
 )]
 pub async fn record_leaving(
-    State(_state): State<AppState>,
-    _caller: Caller,
-    ApiJson(_leaving): ApiJson<Leaving>,
+    State(state): State<AppState>,
+    caller: Caller,
+    ApiJson(leaving): ApiJson<Leaving>,
 ) -> Result<StatusCode, ServerError> {
-    todo!()
+    let reporter_id = caller.require_collect_reporter()?;
+    let now = state.get_now();
+    let instance_id = leaving.instance_id;
+    run_store_operation(state.store.clone(), move |store| {
+        store.record_leaving(&reporter_id, instance_id, now)
+    })
+    .await?;
+    Ok(StatusCode::NO_CONTENT)
 }

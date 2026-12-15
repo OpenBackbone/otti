@@ -48,7 +48,10 @@ impl Caller {
     /// Returns the reporter a `collect` token is bound to, or
     /// [`ServerError::Forbidden`] for any other scope.
     pub fn require_collect_reporter(&self) -> Result<ReporterId, ServerError> {
-        todo!()
+        match &self.scope {
+            Scope::Collect(reporter_id) => Ok(reporter_id.clone()),
+            _ => Err(ServerError::Forbidden),
+        }
     }
 
     /// Returns [`ServerError::InvalidJoinToken`] unless the caller holds a
