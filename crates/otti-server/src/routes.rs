@@ -2,7 +2,9 @@
 
 use axum::Json;
 use otti_api::Meta;
+use otti_api::constant::API_VERSION;
 
+use crate::constant::SERVER_VERSION;
 use crate::error::ServerError;
 
 /// Returns the API version and the server version.
@@ -16,10 +18,19 @@ use crate::error::ServerError;
     )
 )]
 pub async fn get_meta() -> Json<Meta> {
-    todo!()
+    Json(Meta {
+        api_version: API_VERSION.to_owned(),
+        server_version: SERVER_VERSION.to_owned(),
+    })
 }
 
 /// Answers every unmatched route with the `404 not_found` problem.
 pub async fn handle_not_found() -> ServerError {
-    todo!()
+    ServerError::RouteNotFound
+}
+
+/// Answers a known route called with an unsupported method with the `405`
+/// problem.
+pub async fn handle_method_not_allowed() -> ServerError {
+    ServerError::MethodNotAllowed
 }

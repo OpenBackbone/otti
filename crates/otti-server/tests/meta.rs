@@ -2,12 +2,14 @@
 
 mod common;
 
+use axum::http::Method;
 use axum::http::StatusCode;
 use axum::http::header::CONTENT_TYPE;
 use common::constant::{JSON_CONTENT_TYPE, UNKNOWN_ROUTE_PATH};
-use common::{read_response, send_get_request};
+use common::{read_response, send_get_request, send_request};
 use otti_api::constant::{
-    API_VERSION, PROBLEM_CODE_NOT_FOUND, PROBLEM_CONTENT_TYPE, PROBLEM_TYPE_DEFAULT,
+    API_VERSION, PROBLEM_CODE_METHOD_NOT_ALLOWED, PROBLEM_CODE_NOT_FOUND, PROBLEM_CONTENT_TYPE,
+    PROBLEM_TYPE_DEFAULT,
 };
 use otti_api::{Meta, Problem};
 use otti_server::constant::{META_PATH, SERVER_VERSION};
@@ -46,6 +48,27 @@ async fn unknown_route_returns_problem_details() {
     let problem: Problem = serde_json::from_slice(&body).expect("problem JSON");
     assert_eq!(problem.status, StatusCode::NOT_FOUND.as_u16());
     assert_eq!(problem.code, PROBLEM_CODE_NOT_FOUND);
+    assert_eq!(problem.problem_type, PROBLEM_TYPE_DEFAULT);
+    assert!(!problem.title.is_empty());
+    assert!(!problem.detail.is_empty());
+}
+
+#[tokio::test]
+async fn wrong_method_returns_problem_details() {
+    let response = send_request(Method::POST, META_PATH).await;
+    let (status, headers, body) = read_response(response).await;
+    assert_eq!(status, StatusCode::METHOD_NOT_ALLOWED);
+    assert_eq!(
+        headers
+            .get(CONTENT_TYPE)
+            .expect("content type")
+            .to_str()
+            .expect("text header"),
+        PROBLEM_CONTENT_TYPE
+    );
+    let problem: Problem = serde_json::from_slice(&body).expect("problem JSON");
+    assert_eq!(problem.status, StatusCode::METHOD_NOT_ALLOWED.as_u16());
+    assert_eq!(problem.code, PROBLEM_CODE_METHOD_NOT_ALLOWED);
     assert_eq!(problem.problem_type, PROBLEM_TYPE_DEFAULT);
     assert!(!problem.title.is_empty());
     assert!(!problem.detail.is_empty());

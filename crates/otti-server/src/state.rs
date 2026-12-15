@@ -19,7 +19,7 @@ pub struct SystemClock;
 
 impl Clock for SystemClock {
     fn get_now(&self) -> Timestamp {
-        todo!()
+        Timestamp(time::OffsetDateTime::now_utc())
     }
 }
 
@@ -44,12 +44,16 @@ impl AppState {
         clock: Arc<dyn Clock>,
         server_boot: Timestamp,
     ) -> AppState {
-        let _ = (store, config, clock, server_boot);
-        todo!()
+        AppState {
+            store,
+            config: Arc::new(config),
+            clock,
+            server_boot,
+        }
     }
 
     /// Returns the current server time from the injected clock.
     pub fn get_now(&self) -> Timestamp {
-        todo!()
+        self.clock.get_now()
     }
 }

@@ -60,11 +60,14 @@ pub enum CommandLineError {
 
 /// Runs the selected subcommand.
 pub async fn run_command_line(command_line: CommandLine) -> Result<(), CommandLineError> {
-    let _ = (
-        command_line,
-        load_server_config,
-        serve_server,
-        backup_database,
-    );
-    todo!()
+    match command_line.command {
+        CommandLineCommand::Serve(options) => {
+            let config = load_server_config(options.config.as_deref())?;
+            serve_server(config).await
+        }
+        CommandLineCommand::Backup(options) => {
+            let config = load_server_config(options.config.as_deref())?;
+            backup_database(&config, &options.path)
+        }
+    }
 }

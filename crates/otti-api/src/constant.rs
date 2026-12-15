@@ -142,5 +142,7 @@ pub const PROBLEM_CONTENT_TYPE: &str = "application/problem+json";
 pub const PROBLEM_TYPE_DEFAULT: &str = "about:blank";
 /// Stable `code` of the `404 not_found` problem.
 pub const PROBLEM_CODE_NOT_FOUND: &str = "not_found";
+/// Stable `code` of the `405 method_not_allowed` problem.
+pub const PROBLEM_CODE_METHOD_NOT_ALLOWED: &str = "method_not_allowed";
 /// Stable `code` of the `500 internal_error` problem.
 pub const PROBLEM_CODE_INTERNAL: &str = "internal_error";

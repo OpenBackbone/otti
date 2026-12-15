@@ -66,16 +66,21 @@ pub fn build_test_state() -> AppState {
     )
 }
 
-/// Sends one GET request through the router in process and returns the full
-/// response.
-pub async fn send_get_request(uri: &str) -> Response {
+/// Sends one request through the router in process and returns the response.
+pub async fn send_request(method: Method, uri: &str) -> Response {
     let router = build_router(build_test_state());
     let request = Request::builder()
-        .method(Method::GET)
+        .method(method)
         .uri(uri)
         .body(Body::empty())
         .expect("valid request");
     router.oneshot(request).await.expect("router response")
+}
+
+/// Sends one GET request through the router in process and returns the full
+/// response.
+pub async fn send_get_request(uri: &str) -> Response {
+    send_request(Method::GET, uri).await
 }
 
 /// Reads the status, headers and bytes of a response body.

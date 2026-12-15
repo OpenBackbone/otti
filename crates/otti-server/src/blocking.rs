@@ -15,6 +15,9 @@ where
     Output: Send + 'static,
     Operation: FnOnce(&Store) -> Result<Output, StoreError> + Send + 'static,
 {
-    let _ = (store, operation);
-    todo!()
+    let joined = tokio::task::spawn_blocking(move || operation(store.as_ref())).await;
+    match joined {
+        Ok(result) => result.map_err(ServerError::from),
+        Err(error) => Err(ServerError::BlockingTask(error.to_string())),
+    }
 }

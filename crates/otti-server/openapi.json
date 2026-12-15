@@ -2,6 +2,11 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Otti API",
+    "description": "HTTP server of Otti. The only crate that depends on otti-core.",
+    "license": {
+      "name": "Apache-2.0",
+      "identifier": "Apache-2.0"
+    },
     "version": "v1"
   },
   "paths": {
@@ -42,8 +47,7 @@
             "type": "string",
             "description": "Version of the server binary."
           }
-        },
-        "additionalProperties": false
+        }
       },
       "Problem": {
         "type": "object",
@@ -78,8 +82,7 @@
             "type": "string",
             "description": "URI reference identifying the problem type."
           }
-        },
-        "additionalProperties": false
+        }
       }
     }
   }

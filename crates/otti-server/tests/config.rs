@@ -80,3 +80,38 @@ fn missing_file_yields_defaults() {
     let defaults = build_default_server_config().expect("default config");
     assert_eq!(loaded, defaults);
 }
+
+#[test]
+fn malformed_yaml_is_reported() {
+    let error = parse_server_config(CONFIG_PARSE_ERROR_YAML).expect_err("wrong field type");
+    assert!(matches!(error, ConfigError::Parse(_)));
+}
+
+#[test]
+fn missing_format_is_rejected() {
+    assert!(parse_server_config(CONFIG_MISSING_FORMAT_YAML).is_err());
+}
+
+#[test]
+fn unreadable_config_path_is_reported() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let error = load_server_config(Some(directory.path())).expect_err("directory is not a file");
+    assert!(matches!(error, ConfigError::Read { .. }));
+}
+
+#[test]
+fn valid_config_file_loads_from_disk() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let config_path = directory.path().join(CLI_CONFIG_FILE_NAME);
+    std::fs::write(&config_path, CONFIG_VALID_YAML).expect("write config file");
+    let loaded = load_server_config(Some(&config_path)).expect("valid config file");
+    let parsed = parse_server_config(CONFIG_VALID_YAML).expect("valid config text");
+    assert_eq!(loaded, parsed);
+}
+
+#[test]
+fn omitted_config_path_yields_defaults() {
+    let loaded = load_server_config(None).expect("default config");
+    let defaults = build_default_server_config().expect("default config");
+    assert_eq!(loaded, defaults);
+}

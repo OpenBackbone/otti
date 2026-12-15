@@ -8,6 +8,10 @@ pub const CONFIG_MINIMAL_YAML: &str = include_str!("../data/config_minimal.yaml"
 pub const CONFIG_FORMAT_MISMATCH_YAML: &str = include_str!("../data/config_format_mismatch.yaml");
 /// Config fixture with a field outside the schema.
 pub const CONFIG_UNKNOWN_FIELD_YAML: &str = include_str!("../data/config_unknown_field.yaml");
+/// Config fixture whose field has the wrong type.
+pub const CONFIG_PARSE_ERROR_YAML: &str = include_str!("../data/config_parse_error.yaml");
+/// Config fixture without the required format field.
+pub const CONFIG_MISSING_FORMAT_YAML: &str = include_str!("../data/config_missing_format.yaml");
 
 /// Bind address the valid config fixture sets.
 pub const TEST_BIND_ADDRESS: &str = "127.0.0.1:9001";
