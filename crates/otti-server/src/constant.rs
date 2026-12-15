@@ -44,6 +44,33 @@ pub const REPORTS_PATH: &str = "/v1/reports";
 pub const HEARTBEAT_PATH: &str = "/v1/heartbeat";
 /// Path of the leaving endpoint in the `/v1` API.
 pub const LEAVING_PATH: &str = "/v1/leaving";
+/// Path of the graph endpoint in the `/v1` API.
+pub const GRAPH_PATH: &str = "/v1/graph";
+/// Path of the node lookup endpoint in the `/v1` API.
+pub const NODES_PATH: &str = "/v1/nodes";
+/// Path of the impact endpoint in the `/v1` API.
+pub const IMPACT_PATH: &str = "/v1/impact";
+/// Path of the label check endpoint in the `/v1` API.
+pub const CHECK_PATH: &str = "/v1/check";
+/// Path of the identity link collection endpoint in the `/v1` API.
+pub const IDENTITY_LINKS_PATH: &str = "/v1/identity-links";
+/// Path template of one identity link endpoint in the `/v1` API.
+pub const IDENTITY_LINK_DELETE_PATH: &str = "/v1/identity-links/{vm_reporter}";
+/// Path of the conflict resolution endpoint in the `/v1` API.
+pub const CONFLICT_RESOLVE_PATH: &str = "/v1/conflicts/resolve";
+/// Query parameter naming the public ID or alias to look up.
+pub const NODES_QUERY_PARAMETER: &str = "query";
+/// Query parameter naming the impact root public ID or alias.
+pub const IMPACT_ROOT_PARAMETER: &str = "root";
+
+/// Quotes around an entity tag's opaque value.
+pub const ENTITY_TAG_QUOTE: &str = "\"";
+/// Prefix marking a weak entity tag.
+pub const ENTITY_TAG_WEAK_PREFIX: &str = "W/";
+/// `If-None-Match` value that matches any current representation.
+pub const IF_NONE_MATCH_ANY: &str = "*";
+/// Separator between entity tags in an `If-None-Match` list.
+pub const IF_NONE_MATCH_LIST_SEPARATOR: char = ',';
 
 /// Scheme name of an `Authorization` header carrying a bearer token.
 pub const AUTHORIZATION_BEARER_SCHEME: &str = "Bearer";
@@ -158,3 +185,34 @@ pub const PROBLEM_DETAIL_LAST_ADMIN_TOKEN: &str = "cannot revoke the last unrevo
 /// node identity hash format.
 pub const PROBLEM_DETAIL_REPORTER_ID_INVALID: &str =
     "reporter_id must be a lowercase hex node identity hash";
+/// Title of the `404 impact_root_not_found` problem.
+pub const PROBLEM_TITLE_IMPACT_ROOT_NOT_FOUND: &str = "Impact root not found";
+/// Detail of the `404 impact_root_not_found` problem.
+pub const PROBLEM_DETAIL_IMPACT_ROOT_NOT_FOUND: &str =
+    "no node has the query as its public ID or alias";
+/// Title of the `409 impact_root_ambiguous` problem.
+pub const PROBLEM_TITLE_IMPACT_ROOT_AMBIGUOUS: &str = "Ambiguous impact root";
+/// Detail of the `409 impact_root_ambiguous` problem.
+pub const PROBLEM_DETAIL_IMPACT_ROOT_AMBIGUOUS: &str =
+    "the query matches more than one node; see candidates";
+/// Title of the `409 unknown_instance` problem.
+pub const PROBLEM_TITLE_UNKNOWN_INSTANCE: &str = "Unknown instance";
+/// Detail of the `409 unknown_instance` problem.
+pub const PROBLEM_DETAIL_UNKNOWN_INSTANCE: &str =
+    "the instance is not the reporter's current or superseded instance";
+/// Detail of `400 invalid_request` for a missing or malformed query string.
+pub const PROBLEM_DETAIL_INVALID_QUERY: &str =
+    "the query string is missing a required parameter or malformed";
+/// Detail of `400 invalid_request` for an empty label check host.
+pub const PROBLEM_DETAIL_HOST_EMPTY: &str = "host must not be empty";
+/// Detail of `400 invalid_request` for a malformed `vm_reporter`.
+pub const PROBLEM_DETAIL_VM_REPORTER_INVALID: &str =
+    "vm_reporter must be a lowercase hex node identity hash";
+/// Detail of `400 invalid_request` for a malformed `host_reporter`.
+pub const PROBLEM_DETAIL_HOST_REPORTER_INVALID: &str =
+    "host_reporter must be a lowercase hex node identity hash";
+/// Detail of `400 invalid_request` for an empty `local_id`.
+pub const PROBLEM_DETAIL_LOCAL_ID_EMPTY: &str = "local_id must not be empty";
+/// Detail of `400 invalid_request` for a malformed conflict reporter.
+pub const PROBLEM_DETAIL_CONFLICT_REPORTER_INVALID: &str =
+    "reporter must be a lowercase hex node identity hash";

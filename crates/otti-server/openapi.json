@@ -10,6 +10,272 @@
     "version": "v1"
   },
   "paths": {
+    "/v1/check": {
+      "post": {
+        "summary": "Checks candidate labels against the stored graph without storing\nanything and returns the violations.",
+        "operationId": "check_labels",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LabelCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Violations the candidate labels would raise",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LabelCheckResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/conflicts/resolve": {
+      "post": {
+        "summary": "Resolves a conflicted node lease by accepting `instance_id` as the\ncurrent instance.",
+        "operationId": "resolve_conflict",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConflictResolveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Conflict resolved"
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Unknown instance",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/graph": {
+      "get": {
+        "summary": "Returns the current graph as JSON with its revision as a strong `ETag`,\nor `304` when `If-None-Match` matches.",
+        "operationId": "get_graph",
+        "responses": {
+          "200": {
+            "description": "Current graph",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Strong entity tag of the graph revision"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Graph"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Graph unchanged for the request's If-None-Match",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Strong entity tag of the graph revision"
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/heartbeat": {
       "post": {
         "summary": "Renews the reporter's lease and answers whether a full snapshot is needed.",
@@ -67,6 +333,297 @@
           },
           "405": {
             "description": "Method not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/identity-links": {
+      "post": {
+        "summary": "Records a confirmed identity link between a self-reporting node and a\nhost-side child.",
+        "operationId": "create_identity_link",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IdentityLinkRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Identity link recorded"
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/identity-links/{vm_reporter}": {
+      "delete": {
+        "summary": "Removes the identity decision of the self-reporting node with reporter\n`vm_reporter`.",
+        "operationId": "delete_identity_link",
+        "parameters": [
+          {
+            "name": "vm_reporter",
+            "in": "path",
+            "description": "Reporter of the self-reporting node",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Identity link removed"
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/impact": {
+      "get": {
+        "summary": "Returns the impact of a failure of the node matched by the `root` query\nwith the graph's strong `ETag`, or `304` when `If-None-Match` matches.",
+        "operationId": "get_impact",
+        "parameters": [
+          {
+            "name": "root",
+            "in": "query",
+            "description": "Public ID or alias of the root node",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Nodes affected when the root fails",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Strong entity tag of the graph revision"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Impact"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Graph unchanged for the request's If-None-Match",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Strong entity tag of the graph revision"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Impact root not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Ambiguous impact root",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -362,6 +919,114 @@
           },
           "404": {
             "description": "Not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/nodes": {
+      "get": {
+        "summary": "Returns the nodes whose public ID or alias matches the `query` parameter\nwith the graph's strong `ETag`, or `304` when `If-None-Match` matches.",
+        "operationId": "lookup_nodes",
+        "parameters": [
+          {
+            "name": "query",
+            "in": "query",
+            "description": "Public ID or alias to look up",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Nodes matching the query",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Strong entity tag of the graph revision"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NodeLookup"
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Graph unchanged for the request's If-None-Match",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Strong entity tag of the graph revision"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -736,6 +1401,104 @@
   },
   "components": {
     "schemas": {
+      "ConflictResolveRequest": {
+        "type": "object",
+        "description": "Request to resolve a conflicted node lease by accepting one instance.",
+        "required": [
+          "reporter",
+          "instance_id"
+        ],
+        "properties": {
+          "instance_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Agent instance to keep as the current instance."
+          },
+          "reporter": {
+            "$ref": "#/components/schemas/ReporterId",
+            "description": "Reporter whose lease is conflicted."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Edge": {
+        "type": "object",
+        "description": "A typed relation.",
+        "required": [
+          "from",
+          "to",
+          "kind"
+        ],
+        "properties": {
+          "from": {
+            "$ref": "#/components/schemas/NodeId",
+            "description": "Source node."
+          },
+          "kind": {
+            "$ref": "#/components/schemas/EdgeKind",
+            "description": "Relation type."
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Free text from an `io.otti.*.note` label."
+          },
+          "to": {
+            "$ref": "#/components/schemas/NodeId",
+            "description": "Target node."
+          }
+        }
+      },
+      "EdgeKind": {
+        "type": "string",
+        "description": "Relation type. Impact follows each one from `to` back to `from`.",
+        "enum": [
+          "hosts",
+          "depends_on",
+          "startup",
+          "route_destination",
+          "route_via"
+        ]
+      },
+      "Graph": {
+        "type": "object",
+        "description": "The computed map.",
+        "required": [
+          "revision",
+          "nodes",
+          "edges",
+          "violations"
+        ],
+        "properties": {
+          "edges": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Edge"
+            },
+            "description": "Sorted by `(from, to, kind)`."
+          },
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Node"
+            },
+            "description": "Sorted by public ID, then by internal ID."
+          },
+          "revision": {
+            "type": "string",
+            "description": "Content hash of the inputs and states; the HTTP `ETag`."
+          },
+          "violations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Violation"
+            },
+            "description": "Every rule violation that is not switched off."
+          }
+        }
+      },
       "Heartbeat": {
         "type": "object",
         "description": "Renews the reporter's lease.",
@@ -827,6 +1590,67 @@
         ],
         "description": "An identity a collector read from a node; a strong key merges two reports on\na unique match, a weak key only proposes the merge."
       },
+      "IdentityLinkRequest": {
+        "type": "object",
+        "description": "Request to record a confirmed identity link between a self-reporting\nnode and a host-side child.",
+        "required": [
+          "vm_reporter",
+          "host_reporter",
+          "local_id"
+        ],
+        "properties": {
+          "host_reporter": {
+            "$ref": "#/components/schemas/ReporterId",
+            "description": "Reporter whose report contains the host-side child."
+          },
+          "local_id": {
+            "type": "string",
+            "description": "Local child key inside the host's report."
+          },
+          "vm_reporter": {
+            "$ref": "#/components/schemas/ReporterId",
+            "description": "Reporter of the self-reporting node."
+          }
+        },
+        "additionalProperties": false
+      },
+      "Impact": {
+        "type": "object",
+        "description": "Nodes affected when one root fails, excluding the root itself.",
+        "required": [
+          "entries"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImpactEntry"
+            },
+            "description": "Affected nodes, ordered by public ID and deduplicated."
+          }
+        }
+      },
+      "ImpactEntry": {
+        "type": "object",
+        "description": "One node affected by the root's failure.",
+        "required": [
+          "node",
+          "path"
+        ],
+        "properties": {
+          "node": {
+            "$ref": "#/components/schemas/NodeId",
+            "description": "The affected node."
+          },
+          "path": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PathStep"
+            },
+            "description": "Shortest path from the root to `node`, starting with the root's first\nneighbor."
+          }
+        }
+      },
       "JoinRequest": {
         "type": "object",
         "description": "Request to exchange a join token for a reporter's `collect` token.",
@@ -874,6 +1698,54 @@
           }
         },
         "additionalProperties": false
+      },
+      "LabelCheckRequest": {
+        "type": "object",
+        "description": "Request to check candidate labels against the stored graph without\nstoring anything.",
+        "required": [
+          "labels",
+          "host"
+        ],
+        "properties": {
+          "group": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Group of the candidate node, when it has one."
+          },
+          "host": {
+            "type": "string",
+            "description": "Public ID of the host the candidate node runs on, or of the node\nitself when it is a host."
+          },
+          "labels": {
+            "type": "object",
+            "description": "Candidate `io.otti.*` labels.",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "propertyNames": {
+              "type": "string"
+            }
+          }
+        },
+        "additionalProperties": false
+      },
+      "LabelCheckResponse": {
+        "type": "object",
+        "description": "Response of `POST /v1/check`.",
+        "required": [
+          "violations"
+        ],
+        "properties": {
+          "violations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Violation"
+            },
+            "description": "Violations the candidate labels would raise, in deterministic order."
+          }
+        }
       },
       "Leaving": {
         "type": "object",
@@ -936,6 +1808,107 @@
           }
         }
       },
+      "Node": {
+        "type": "object",
+        "description": "A resource on the map.",
+        "required": [
+          "id",
+          "public_id",
+          "aliases",
+          "kind",
+          "state",
+          "metadata"
+        ],
+        "properties": {
+          "aliases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Other names that look the node up, e.g. a merged VM's host-side name."
+          },
+          "id": {
+            "$ref": "#/components/schemas/NodeId",
+            "description": "Internal ID."
+          },
+          "kind": {
+            "type": "string",
+            "description": "Open kind string, as its reporter sent it."
+          },
+          "metadata": {
+            "type": "object",
+            "description": "Free-form JSON the node's reporter sent; Otti never interprets it."
+          },
+          "public_id": {
+            "type": "string",
+            "description": "Human ID: `host-a`, `host-a/app/web`, `app.example.test`."
+          },
+          "reporter": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/ReporterId",
+                "description": "The reporter that owns the node's lease, if any."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/NodeState",
+            "description": "Derived at read time from leases and the host's state."
+          }
+        }
+      },
+      "NodeId": {
+        "type": "string",
+        "description": "Stable internal node ID: the reporter's identity plus a child key\n(`vm:<local_id>`, `container:<project>/<service>`, `service:<name>`)."
+      },
+      "NodeLookup": {
+        "type": "object",
+        "description": "Response of `GET /v1/nodes`: nodes matching the lookup query.",
+        "required": [
+          "nodes"
+        ],
+        "properties": {
+          "nodes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Node"
+            },
+            "description": "Matching nodes, ordered by public ID and internal ID."
+          }
+        }
+      },
+      "NodeState": {
+        "type": "string",
+        "description": "Liveness of a node.",
+        "enum": [
+          "alive",
+          "stopped",
+          "lost",
+          "unknown",
+          "conflict"
+        ]
+      },
+      "PathStep": {
+        "type": "object",
+        "description": "One step along an impact path.",
+        "required": [
+          "edge",
+          "node"
+        ],
+        "properties": {
+          "edge": {
+            "$ref": "#/components/schemas/EdgeKind",
+            "description": "Relation type traversed by this step."
+          },
+          "node": {
+            "$ref": "#/components/schemas/NodeId",
+            "description": "Node reached by this step."
+          }
+        }
+      },
       "Problem": {
         "type": "object",
         "description": "An error response in the RFC 9457 `application/problem+json` format.",
@@ -947,6 +1920,13 @@
           "code"
         ],
         "properties": {
+          "candidates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Candidate identifiers relevant to an ambiguous request; omitted when\nempty."
+          },
           "code": {
             "type": "string",
             "description": "Stable machine-readable Otti error code."
@@ -1104,6 +2084,14 @@
         "type": "string",
         "description": "Who sent a report: the node identity bound to the caller's token, never\nread from the payload."
       },
+      "Severity": {
+        "type": "string",
+        "description": "How much a violation matters; rules configured `off` emit nothing.",
+        "enum": [
+          "error",
+          "warning"
+        ]
+      },
       "Timestamp": {
         "type": "string",
         "format": "date-time",
@@ -1236,6 +2224,57 @@
           "scope": {
             "$ref": "#/components/schemas/TokenScope",
             "description": "Scope the token grants."
+          }
+        }
+      },
+      "Violation": {
+        "type": "object",
+        "description": "A broken rule; Otti never fixes it by guessing.",
+        "required": [
+          "rule",
+          "severity",
+          "candidates"
+        ],
+        "properties": {
+          "candidates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Every candidate, for ambiguous references and identities."
+          },
+          "key": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The label key, when a label caused it."
+          },
+          "node": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/NodeId",
+                "description": "The node the violation is about."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rule": {
+            "type": "string",
+            "description": "Stable rule ID, e.g. `ref.dangling`."
+          },
+          "severity": {
+            "$ref": "#/components/schemas/Severity",
+            "description": "Configured severity of the rule."
+          },
+          "value": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The offending value."
           }
         }
       }

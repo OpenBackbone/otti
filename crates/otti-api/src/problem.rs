@@ -17,4 +17,8 @@ pub struct Problem {
     pub detail: String,
     /// Stable machine-readable Otti error code.
     pub code: String,
+    /// Candidate identifiers relevant to an ambiguous request; omitted when
+    /// empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub candidates: Vec<String>,
 }

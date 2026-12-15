@@ -1,0 +1,5 @@
+{
+  "labels": {"io.otti.depends_on": "db"},
+  "host": "host-a",
+  "group": "app"
+}

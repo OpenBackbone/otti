@@ -149,3 +149,81 @@ pub const TEST_NO_REPORT_SNAPSHOT_HASH: &str =
     "0000000000000000000000000000000000000000000000000000000000000000";
 /// Sequence number of test heartbeats.
 pub const TEST_HEARTBEAT_SEQUENCE: u64 = 1;
+
+/// Report fixture of host-a with its containers and VM child.
+pub const REPORT_HOST_A_JSON: &str = include_str!("../data/report_host_a.json");
+/// Report fixture of the self-reporting VM with a matching MAC address.
+pub const REPORT_VM_A1_JSON: &str = include_str!("../data/report_vm_a1.json");
+/// Report fixture whose subject is named `host-dup`.
+pub const REPORT_HOST_DUP_JSON: &str = include_str!("../data/report_host_dup.json");
+/// Label check request with a dangling dependency reference.
+pub const LABEL_CHECK_DANGLING_JSON: &str = include_str!("../data/label_check_dangling.json");
+/// Label check request whose dependency resolves to the stored graph.
+pub const LABEL_CHECK_CLEAN_JSON: &str = include_str!("../data/label_check_clean.json");
+
+/// Machine ID of the synthetic VM reporter.
+pub const TEST_VM_MACHINE_ID: &[u8] = b"vm-a1";
+/// Public ID of the synthetic VM subject.
+pub const VM_A1_PUBLIC_ID: &str = "vm-a1";
+/// Public ID of the host's VM child before a link merges it.
+pub const HOST_A_CHILD_VM_PUBLIC_ID: &str = "host-a/default/vm-a1";
+/// Local child key of the host's VM child.
+pub const HOST_A_CHILD_VM_KEY: &str = "vm:vm-a1";
+/// Local child key of the database container.
+pub const HOST_A_CHILD_DB_KEY: &str = "container:app/db";
+/// Public ID of the database container.
+pub const HOST_A_CHILD_DB_PUBLIC_ID: &str = "host-a/app/db";
+/// Local child key of the web container.
+pub const HOST_A_CHILD_WEB_KEY: &str = "container:app/web";
+/// Group of the host's containers.
+pub const APP_GROUP: &str = "app";
+/// Public ID shared by the duplicate-name reporters.
+pub const HOST_DUP_PUBLIC_ID: &str = "host-dup";
+/// Lookup query that matches no node.
+pub const MISSING_NODE_QUERY: &str = "host-missing";
+/// Dependency reference used by the dangling label check fixture.
+pub const DANGLING_REFERENCE: &str = "missing";
+/// Label key checked in the label check fixtures.
+pub const DEPENDS_ON_LABEL_KEY: &str = "io.otti.depends_on";
+/// Empty identifier rejected by identity decision validation.
+pub const EMPTY_IDENTIFIER: &str = "";
+
+/// Read report fixtures: host-a and vm-a1.
+pub const READ_REPORT_FIXTURES: [(&[u8], &str); 2] = [
+    (TEST_MACHINE_ID, REPORT_HOST_A_JSON),
+    (TEST_VM_MACHINE_ID, REPORT_VM_A1_JSON),
+];
+/// Duplicate-name report fixtures for the two synthetic reporters.
+pub const DUPLICATE_REPORT_FIXTURES: [(&[u8], &str); 2] = [
+    (TEST_MACHINE_ID, REPORT_HOST_DUP_JSON),
+    (TEST_OTHER_MACHINE_ID, REPORT_HOST_DUP_JSON),
+];
+
+/// Unrelated strong entity tag that matches no graph revision.
+pub const UNRELATED_ENTITY_TAG: &str =
+    "\"0000000000000000000000000000000000000000000000000000000000000000\"";
+/// Optional whitespace padded around an `If-None-Match` entity tag.
+pub const IF_NONE_MATCH_WHITESPACE: &str = " ";
+
+/// Separator between a URI path and its query string.
+pub const QUERY_STRING_SEPARATOR: &str = "?";
+/// Separator between a query parameter name and its value.
+pub const QUERY_VALUE_SEPARATOR: &str = "=";
+/// Separator between URI path segments in test requests.
+pub const URI_PATH_SEPARATOR: &str = "/";
+
+/// Snapshot hash stored in synthetic heartbeats.
+pub const TEST_SNAPSHOT_HASH: &str =
+    "0000000000000000000000000000000000000000000000000000000000000001";
+/// Time of the first heartbeating agent instance, in Unix seconds.
+pub const CONFLICT_FIRST_HEARTBEAT_SECONDS: i64 = FIXED_NOW_SECONDS - 20;
+/// Time of the second heartbeating agent instance, in Unix seconds.
+pub const CONFLICT_SECOND_HEARTBEAT_SECONDS: i64 = FIXED_NOW_SECONDS - 10;
+/// Time of the superseded instance's heartbeat that raises the conflict.
+pub const CONFLICT_SUPERSEDED_HEARTBEAT_SECONDS: i64 = FIXED_NOW_SECONDS;
+/// Identifier bits of the first synthetic agent instance.
+pub const TEST_FIRST_INSTANCE_BITS: u128 = 1;
+/// Identifier bits of the second synthetic agent instance.
+pub const TEST_SECOND_INSTANCE_BITS: u128 = 2;
+/// Identifier bits of an instance outside the synthetic reporter's lease.
+pub const TEST_UNKNOWN_INSTANCE_BITS: u128 = 3;

@@ -44,6 +44,7 @@ fn build_problem(status: StatusCode, title: &str, detail: &str, code: &str) -> P
         status: status.as_u16(),
         detail: detail.to_owned(),
         code: code.to_owned(),
+        candidates: Vec::new(),
     }
 }
 
@@ -85,6 +86,18 @@ pub enum ServerError {
         /// Largest metadata the config allows, in bytes.
         max_bytes: u32,
     },
+    /// The impact root query matched no node.
+    #[error("the impact root query matched no node")]
+    ImpactRootNotFound,
+    /// The impact root query matched more than one node.
+    #[error("the impact root query matched more than one node")]
+    ImpactRootAmbiguous {
+        /// Internal IDs of every matching node, sorted.
+        candidates: Vec<String>,
+    },
+    /// A conflict resolution named an instance outside the reporter's lease.
+    #[error("the instance is not the reporter's current or superseded instance")]
+    ConflictUnknownInstance,
     /// A store operation failed.
     #[error(transparent)]
     Store(#[from] StoreError),
@@ -157,6 +170,9 @@ impl ServerError {
                 &build_metadata_too_large_detail(key, *max_bytes),
                 PROBLEM_CODE_METADATA_TOO_LARGE,
             ),
+            ServerError::ImpactRootNotFound => todo!(),
+            ServerError::ImpactRootAmbiguous { .. } => todo!(),
+            ServerError::ConflictUnknownInstance => todo!(),
             ServerError::Store(_) | ServerError::BlockingTask(_) => build_problem(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 PROBLEM_TITLE_INTERNAL,
@@ -179,6 +195,9 @@ impl ServerError {
             ServerError::InvalidRequest(_) | ServerError::UnsupportedReportFormat => {
                 StatusCode::BAD_REQUEST
             }
+            ServerError::ConflictUnknownInstance => todo!(),
+            ServerError::ImpactRootNotFound => todo!(),
+            ServerError::ImpactRootAmbiguous { .. } => todo!(),
             ServerError::Store(_) | ServerError::BlockingTask(_) => {
                 StatusCode::INTERNAL_SERVER_ERROR
             }
@@ -199,7 +218,10 @@ impl ServerError {
             | ServerError::InvalidJoinToken
             | ServerError::InvalidRequest(_)
             | ServerError::TokenNotFound
-            | ServerError::UnsupportedReportFormat => {}
+            | ServerError::UnsupportedReportFormat
+            | ServerError::ImpactRootNotFound
+            | ServerError::ImpactRootAmbiguous { .. }
+            | ServerError::ConflictUnknownInstance => {}
         }
     }
 }

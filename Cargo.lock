@@ -807,6 +807,7 @@ dependencies = [
  "tower",
  "utoipa",
  "utoipa-axum",
+ "uuid",
 ]
 
 [[package]]
