@@ -4,6 +4,37 @@
 
 These rules come from owner review. Follow them in every crate, including tests.
 
+### Names a stranger can read
+
+Write code that someone new to this domain can read without comments.
+
+- Functions and methods are named with verbs: `build_model`, `get_name`,
+  `convert_to_wire`. Getters use `get_`; conversions use a verb (`convert_to_*`,
+  `build_*`), not `to_*`.
+- Every name is spelled out: `heartbeat`, not `hb`; `config`, not `cfg`;
+  `ttl_seconds`, not `ttl_s`. Acronyms that are public knowledge (DNS, UUID, MAC,
+  JSON, SQL, HTTP, API, TTL, ID) are fine.
+
+Use your judgement; no tool checks this.
+
+### Comments say what a construct is for
+
+A doc comment on a type, function, constant or field states its purpose in one or
+two sentences. It doesn't restate the logic, list steps, or explain how the body
+works: the code shows that. A short `//` comment inside a body is for a reason the
+code can't show (why a branch exists, why a library wasn't used).
+
+```rust
+// Wrong
+/// Looks up the lease, checks whether the instance is current, and if it is,
+/// renews last_seen_at; otherwise it compares against the superseded instance …
+fn apply_heartbeat(/* .. */)
+
+// Right
+/// Applies a heartbeat to the reporter's lease.
+fn apply_heartbeat(/* .. */)
+```
+
 ### No hard-coded values
 
 A value written once in code is invisible to the next agent, who will then repeat it
