@@ -14,11 +14,11 @@ use time::Duration;
 
 use crate::compose::ComposeInfo;
 use crate::config::Config;
-use crate::ids::{self, ChildKey};
+use crate::identifiers::{self, ChildKey};
 use crate::model::{EdgeWeight, Model};
-use crate::revision::revision;
-use crate::rules::{RuleId, violation};
-use crate::state::{child_state, proxy_state, reporter_state};
+use crate::revision::compute_revision;
+use crate::rules::{RuleId, build_violation};
+use crate::state::{derive_child_state, derive_proxy_state, derive_reporter_state};
 use crate::store::{Inputs, Lease, StoredReport};
 
 /// Mutable graph state while reports are added.
@@ -45,57 +45,18 @@ impl Build {
     }
 }
 
-/// Builds the graph from stored `inputs` at server time `now`.
-///
-/// Pure: no clock reads, no I/O, no global state. `server_boot` is the server
-/// start time used for the boot grace period. Thin wrapper over
-/// [`build_model`] followed by [`Model::to_wire`].
+/// Builds the wire graph from stored `inputs` at server time `now`.
 pub fn build_graph(
     inputs: &Inputs,
     now: Timestamp,
     server_boot: Timestamp,
     config: &Config,
 ) -> Graph {
-    build_model(inputs, now, server_boot, config).to_wire()
+    build_model(inputs, now, server_boot, config).convert_to_wire()
 }
 
-/// Builds the in-memory [`Model`] from stored `inputs` at server time `now`.
-///
-/// Order of work:
-///
-/// 1. Index reports by reporter and derive each reporter's state:
-///    [`crate::state::reporter_state`] for agents (with `leases: None`
-///    producing `unknown`) and [`crate::state::proxy_state`] for proxy
-///    reports. Emit `clock.skew` and `identity.weak` for the reporter node.
-/// 2. `merge_identities` (PR4): match VM reporters to host `Child::Vm` entries
-///    by UUID forms or stored `IdentityLink`s; merged nodes keep the agent's
-///    name as public ID, add the host-side VM name as alias, and drop the
-///    separate host-side VM node. Emit `identity.conflict` and
-///    `identity.proposed`. Not implemented in this PR.
-/// 3. Create nodes in the `StableDiGraph` and record each new node's
-///    `NodeIndex` in `Model::by_id`: subjects, unmerged host VMs, Compose
-///    containers ([`crate::compose::ComposeInfo::from_labels`], ignoring
-///    one-off and config-hash-less containers), native services. Public IDs
-///    and internal IDs come from [`crate::ids`]. Add `Hosts` edges from the
-///    host node to each child; propagate child state along those edges with
-///    petgraph (`neighbors_directed(host, Outgoing)` or `visit::Bfs`), a
-///    merged VM's own lease winning over inheritance. Add `Startup` edges
-///    from Compose `depends_on` within the project, skipping unresolved
-///    targets. Emit `node.duplicate_name` for repeated public IDs.
-/// 4. `add_label_edges` (PR5): parse `io.otti.*` labels into `DependsOn`,
-///    `RouteDestination` and `RouteVia` edges and route nodes; a declared
-///    `DependsOn` to a Compose `Startup` target replaces the `Startup` edge.
-///    Emit all `label.*`, `ref.*` and `route.duplicate_host` violations. Not
-///    implemented in this PR.
-/// 5. Record violations deterministically, compute `revision` via
-///    [`crate::revision::revision`] over the inputs and every
-///    `(NodeId, NodeState)` pair, and return the `Model`. Sorting into wire
-///    order happens in [`Model::to_wire`], not here.
-///
-/// PR6 queries (`lookup`, `impact`, `blast_radius`) are not part of this
-/// function: they read the returned [`Model`] through its
-/// [`Model::graph`] accessor and petgraph traversals in a separate query
-/// module.
+/// Builds the in-memory [`Model`] from stored `inputs` at server time `now`;
+/// pure, with no clock reads or I/O.
 pub fn build_model(
     inputs: &Inputs,
     now: Timestamp,
@@ -104,8 +65,8 @@ pub fn build_model(
 ) -> Model {
     let mut build = Build::new(inputs);
 
-    for stored in reports_by_reporter(inputs) {
-        let lease = lease_for(inputs, &stored.reporter);
+    for stored in collect_reports_by_reporter(inputs) {
+        let lease = find_lease(inputs, &stored.reporter);
         let subject_index = add_subject(&mut build, stored, lease, now, server_boot, config);
         let containers = add_children(&mut build, stored, subject_index);
         add_startup_edges(&mut build, &stored.reporter, &containers);
@@ -116,18 +77,18 @@ pub fn build_model(
     add_label_edges(inputs, &mut build, config);
     add_duplicate_name_violations(&mut build, config);
 
-    finish(build, inputs)
+    finalize_model(build, inputs)
 }
 
 /// Reports in `(reporter, report)` order, so node creation is deterministic.
-fn reports_by_reporter(inputs: &Inputs) -> Vec<&StoredReport> {
+fn collect_reports_by_reporter(inputs: &Inputs) -> Vec<&StoredReport> {
     let mut reports: Vec<&StoredReport> = inputs.reports.iter().collect();
-    reports.sort_by(|a, b| a.reporter.cmp(&b.reporter));
+    reports.sort_by(|left, right| left.reporter.cmp(&right.reporter));
     reports
 }
 
 /// The lease of `reporter`, or `None` when leases were not loaded or absent.
-fn lease_for<'a>(inputs: &'a Inputs, reporter: &ReporterId) -> Option<&'a Lease> {
+fn find_lease<'a>(inputs: &'a Inputs, reporter: &ReporterId) -> Option<&'a Lease> {
     inputs
         .leases
         .as_ref()?
@@ -145,13 +106,13 @@ fn add_subject(
     config: &Config,
 ) -> NodeIndex {
     let report = &stored.report;
-    let subject_id = ids::node_id(&stored.reporter, None);
+    let subject_id = identifiers::build_node_id(&stored.reporter, None);
     let node = Node {
         id: subject_id.clone(),
-        public_id: ids::subject_public_id(&report.subject.name),
+        public_id: identifiers::build_subject_public_id(&report.subject.name),
         aliases: Vec::new(),
-        kind: subject_kind(report.subject.kind),
-        state: report_state(stored, lease, build.leases_loaded, now, server_boot, config),
+        kind: convert_subject_kind(report.subject.kind),
+        state: derive_report_state(stored, lease, build.leases_loaded, now, server_boot, config),
         reporter: Some(stored.reporter.clone()),
     };
     let index = insert_node(&mut build.graph, &mut build.by_id, node);
@@ -162,66 +123,70 @@ fn add_subject(
 }
 
 /// Adds one report's VM, container and native-service children, returning the
-/// containers so their Compose `depends_on` entries can become `Startup` edges.
+/// containers for their Compose `depends_on` startup edges.
 fn add_children(
     build: &mut Build,
     stored: &StoredReport,
     subject_index: NodeIndex,
 ) -> Vec<(NodeIndex, ComposeInfo)> {
     let reporter = &stored.reporter;
-    let host_public_id = ids::subject_public_id(&stored.report.subject.name);
+    let host_public_id = identifiers::build_subject_public_id(&stored.report.subject.name);
     let mut containers = Vec::new();
 
     for child in &stored.report.children {
         match child {
             Child::Vm(vm) => {
-                let id = ids::node_id(
+                let id = identifiers::build_node_id(
                     reporter,
                     Some(&ChildKey::Vm {
                         local_id: vm.local_id.clone(),
                     }),
                 );
-                let node = child_node(
+                let node = build_child_node(
                     id,
-                    ids::vm_public_id(&vm.name),
+                    identifiers::build_vm_public_id(&vm.name),
                     NodeKind::Vm,
-                    child_placeholder(vm.running),
+                    derive_child_placeholder_state(vm.running),
                 );
                 add_child(build, subject_index, node);
             }
             Child::Container(container) => {
-                let Some(info) = ComposeInfo::from_labels(&container.labels) else {
+                let Some(compose_info) = ComposeInfo::parse_labels(&container.labels) else {
                     continue;
                 };
-                let id = ids::node_id(
+                let id = identifiers::build_node_id(
                     reporter,
                     Some(&ChildKey::Container {
-                        project: info.project.clone(),
-                        service: info.service.clone(),
+                        project: compose_info.project.clone(),
+                        service: compose_info.service.clone(),
                     }),
                 );
-                let node = child_node(
+                let node = build_child_node(
                     id,
-                    ids::container_public_id(&host_public_id, &info.project, &info.service),
+                    identifiers::build_container_public_id(
+                        &host_public_id,
+                        &compose_info.project,
+                        &compose_info.service,
+                    ),
                     NodeKind::Container,
-                    child_placeholder(container.running),
+                    derive_child_placeholder_state(container.running),
                 );
                 let index = add_child(build, subject_index, node);
-                containers.push((index, info));
+                containers.push((index, compose_info));
             }
         }
     }
 
     for service in &stored.report.subject.services {
-        let id = ids::node_id(
+        let id = identifiers::build_node_id(
             reporter,
             Some(&ChildKey::Service {
                 name: service.name.clone(),
             }),
         );
-        let node = child_node(
+        let node = build_child_node(
             id,
-            ids::service_public_id(&host_public_id, &service.name),
+            identifiers::build_service_public_id(&host_public_id, &service.name),
             NodeKind::Service,
             NodeState::Unknown,
         );
@@ -232,7 +197,7 @@ fn add_children(
 }
 
 /// A child node: no own reporter; only subjects and merged VMs have one.
-fn child_node(id: NodeId, public_id: String, kind: NodeKind, state: NodeState) -> Node {
+fn build_child_node(id: NodeId, public_id: String, kind: NodeKind, state: NodeState) -> Node {
     Node {
         id,
         public_id,
@@ -256,12 +221,12 @@ fn add_startup_edges(
     reporter: &ReporterId,
     containers: &[(NodeIndex, ComposeInfo)],
 ) {
-    for (from, info) in containers {
-        for dependency in &info.depends_on {
-            let target_id = ids::node_id(
+    for (from, compose_info) in containers {
+        for dependency in &compose_info.depends_on {
+            let target_id = identifiers::build_node_id(
                 reporter,
                 Some(&ChildKey::Container {
-                    project: info.project.clone(),
+                    project: compose_info.project.clone(),
                     service: dependency.service.clone(),
                 }),
             );
@@ -275,11 +240,11 @@ fn add_startup_edges(
 /// Whether `stored` is a proxy report: its subject is an agentless device, or
 /// it carries a proxy TTL.
 fn is_proxy(stored: &StoredReport) -> bool {
-    stored.report.subject.kind == SubjectKind::Device || stored.report.ttl_s.is_some()
+    stored.report.subject.kind == SubjectKind::Device || stored.report.ttl_seconds.is_some()
 }
 
 /// State of a reporter's own node, choosing agent or proxy derivation.
-fn report_state(
+fn derive_report_state(
     stored: &StoredReport,
     lease: Option<&Lease>,
     leases_loaded: bool,
@@ -288,15 +253,17 @@ fn report_state(
     config: &Config,
 ) -> NodeState {
     if is_proxy(stored) {
-        let ttl_s = stored.report.ttl_s.unwrap_or(config.proxy_ttl_default_s);
-        return proxy_state(stored.received_at, ttl_s, now);
+        let ttl_seconds = stored
+            .report
+            .ttl_seconds
+            .unwrap_or(config.proxy_ttl_default_seconds);
+        return derive_proxy_state(stored.received_at, ttl_seconds, now);
     }
-    reporter_state(lease, leases_loaded, now, server_boot, config)
+    derive_reporter_state(lease, leases_loaded, now, server_boot, config)
 }
 
-/// Placeholder state of a running child before inheritance; propagation turns
-/// it into `alive` or `unknown` from its host.
-fn child_placeholder(running: bool) -> NodeState {
+/// Placeholder state of a child before inheritance from its host.
+fn derive_child_placeholder_state(running: bool) -> NodeState {
     match running {
         true => NodeState::Unknown,
         false => NodeState::Stopped,
@@ -304,7 +271,7 @@ fn child_placeholder(running: bool) -> NodeState {
 }
 
 /// The wire kind of a reporter's own node.
-fn subject_kind(kind: SubjectKind) -> NodeKind {
+fn convert_subject_kind(kind: SubjectKind) -> NodeKind {
     match kind {
         SubjectKind::Machine => NodeKind::Machine,
         SubjectKind::Vm => NodeKind::Vm,
@@ -312,8 +279,7 @@ fn subject_kind(kind: SubjectKind) -> NodeKind {
     }
 }
 
-/// Emits the violations carried by one report: clock skew of its lease and a
-/// weak reporter identity.
+/// Emits the violations carried by one report: clock skew and weak identity.
 fn emit_report_violations(
     stored: &StoredReport,
     lease: Option<&Lease>,
@@ -322,7 +288,7 @@ fn emit_report_violations(
     violations: &mut Vec<Violation>,
 ) {
     if stored.report.subject.identity_weak {
-        violations.extend(violation(
+        violations.extend(build_violation(
             RuleId::IdentityWeak,
             Some(node),
             None,
@@ -333,8 +299,8 @@ fn emit_report_violations(
     }
     if let Some(lease) = lease {
         let skew = lease.last_sent_at.0 - lease.last_seen_at.0;
-        if skew.abs() > Duration::seconds(config.clock_skew_s.into()) {
-            violations.extend(violation(
+        if skew.abs() > Duration::seconds(config.clock_skew_seconds.into()) {
+            violations.extend(build_violation(
                 RuleId::ClockSkew,
                 Some(node),
                 None,
@@ -377,10 +343,7 @@ fn add_edge_once(
 }
 
 /// Propagates child state from every node that owns a lease along `Hosts`
-/// edges, recursively. A node with its own lease keeps its state.
-///
-/// PR4 extends `own_state` with merged VM nodes; until then every subject is a
-/// source.
+/// edges, recursively; a node with its own lease keeps its state.
 fn propagate_states(build: &mut Build) {
     let sources: Vec<NodeIndex> = build
         .own_state
@@ -405,7 +368,7 @@ fn propagate_states(build: &mut Build) {
                 let child_id = build.graph[child].id.clone();
                 if !build.own_state.contains(&child_id) {
                     let running = build.graph[child].state != NodeState::Stopped;
-                    build.graph[child].state = child_state(running, build.graph[host].state);
+                    build.graph[child].state = derive_child_state(running, build.graph[host].state);
                 }
                 stack.push(child);
             }
@@ -413,17 +376,14 @@ fn propagate_states(build: &mut Build) {
     }
 }
 
-/// PR4 fills this with VM ↔ host identity matching and merging. It is a no-op
-/// in PR3 so `build_graph` runs end to end.
+/// Placeholder for VM identity matching and merging, added in PR4.
 fn merge_identities(_inputs: &Inputs, _build: &mut Build, _config: &Config) {}
 
-/// PR5 fills this with `io.otti.*` label parsing, route nodes, the
-/// declared-edge-replaces-Startup rule, and label/reference/route violations.
-/// Compose `depends_on` startup edges are already added in PR3.
+/// Placeholder for `io.otti.*` label parsing and route nodes, added in PR5.
 fn add_label_edges(_inputs: &Inputs, _build: &mut Build, _config: &Config) {}
 
 /// Emits `node.duplicate_name` for every reporter node whose public ID is
-/// shared with another reporter node. `candidates` lists the other node IDs.
+/// shared with another reporter node.
 fn add_duplicate_name_violations(build: &mut Build, config: &Config) {
     let mut by_public_id: BTreeMap<&str, Vec<&NodeId>> = BTreeMap::new();
     for id in &build.subject_ids {
@@ -435,18 +395,18 @@ fn add_duplicate_name_violations(build: &mut Build, config: &Config) {
         }
     }
 
-    for (public_id, ids) in by_public_id {
-        if ids.len() <= 1 {
+    for (public_id, reporter_ids) in by_public_id {
+        if reporter_ids.len() <= 1 {
             continue;
         }
-        for id in ids.iter().copied() {
-            let candidates = ids
+        for id in reporter_ids.iter().copied() {
+            let candidates = reporter_ids
                 .iter()
                 .copied()
                 .filter(|other| *other != id)
                 .map(|other| other.0.clone())
                 .collect();
-            build.violations.extend(violation(
+            build.violations.extend(build_violation(
                 RuleId::NodeDuplicateName,
                 Some(id),
                 None,
@@ -460,33 +420,33 @@ fn add_duplicate_name_violations(build: &mut Build, config: &Config) {
 
 /// Sorts violations, records every node state in the revision and returns the
 /// model.
-fn finish(mut build: Build, inputs: &Inputs) -> Model {
+fn finalize_model(mut build: Build, inputs: &Inputs) -> Model {
     sort_violations(&mut build.violations);
     let states: Vec<(NodeId, NodeState)> = build
         .by_id
         .iter()
         .map(|(id, index)| (id.clone(), build.graph[*index].state))
         .collect();
-    let content_hash = revision(inputs, &states);
+    let content_hash = compute_revision(inputs, &states);
     Model::new(build.graph, build.by_id, build.violations, content_hash)
 }
 
 /// Orders violations by every field, so repeated builds produce the same JSON.
 fn sort_violations(violations: &mut [Violation]) {
-    violations.sort_by(|a, b| {
+    violations.sort_by(|left, right| {
         (
-            a.rule.as_str(),
-            a.node.as_ref(),
-            a.key.as_deref(),
-            a.value.as_deref(),
-            a.candidates.as_slice(),
+            left.rule.as_str(),
+            left.node.as_ref(),
+            left.key.as_deref(),
+            left.value.as_deref(),
+            left.candidates.as_slice(),
         )
             .cmp(&(
-                b.rule.as_str(),
-                b.node.as_ref(),
-                b.key.as_deref(),
-                b.value.as_deref(),
-                b.candidates.as_slice(),
+                right.rule.as_str(),
+                right.node.as_ref(),
+                right.key.as_deref(),
+                right.value.as_deref(),
+                right.candidates.as_slice(),
             ))
     });
 }

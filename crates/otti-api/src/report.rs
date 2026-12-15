@@ -8,17 +8,14 @@ use uuid::Uuid;
 
 use crate::Timestamp;
 
-/// Who sent a report: the node identity bound to the caller's token.
-///
-/// Never read from a payload. The server stamps it from the token (M2); in
-/// the core it is a separate argument.
+/// Who sent a report: the node identity bound to the caller's token, never
+/// read from the payload.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, ToSchema)]
 #[schema(value_type = String)]
 #[serde(transparent)]
 pub struct ReporterId(pub String);
 
-/// A full snapshot from one reporter: itself plus the nodes it hosts
-/// directly. It replaces the reporter's previous report.
+/// A full snapshot from one reporter: itself plus the nodes it hosts directly.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Report {
@@ -27,11 +24,11 @@ pub struct Report {
     /// Random per agent process; a new value supersedes the previous one.
     pub instance_id: Uuid,
     /// Increases with every message from this instance.
-    pub seq: u64,
-    /// The reporter's clock. Used only for the clock-skew warning.
+    pub sequence: u64,
+    /// The reporter's clock, used only for the clock-skew warning.
     pub sent_at: Timestamp,
-    /// Set by proxy reporters (agentless devices) only; agents use heartbeats.
-    pub ttl_s: Option<u32>,
+    /// Set by proxy reporters only; agents use heartbeats.
+    pub ttl_seconds: Option<u32>,
     /// The reporter's own node.
     pub subject: Subject,
     /// Nodes the reporter hosts directly. They have no children of their own.
@@ -42,7 +39,7 @@ pub struct Report {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, ToSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Subject {
-    /// From the agent config; the hostname by default. Becomes the public ID.
+    /// From the agent config; becomes the public ID.
     pub name: String,
     /// What the reporter runs on.
     pub kind: SubjectKind,
@@ -51,7 +48,7 @@ pub struct Subject {
     /// Raw SMBIOS `product_uuid` as read in the guest; VMs only.
     pub system_uuid: Option<String>,
     /// NIC MAC addresses, used only to propose a VM ↔ host match.
-    pub macs: Vec<String>,
+    pub mac_addresses: Vec<String>,
     /// `io.otti.*` labels on the node itself.
     pub labels: BTreeMap<String, String>,
     /// Native services declared in the agent config.
@@ -103,7 +100,7 @@ pub struct VmChild {
     /// SMBIOS UUID from the hypervisor config (`uuid.bios`, `smbios1`, `<uuid>`).
     pub system_uuid: Option<String>,
     /// MAC addresses of the VM's NICs.
-    pub macs: Vec<String>,
+    pub mac_addresses: Vec<String>,
 }
 
 /// One Compose service as the Docker engine reports it.
@@ -127,10 +124,11 @@ pub struct Heartbeat {
     /// The sending agent process.
     pub instance_id: Uuid,
     /// Increases with every message from this instance.
-    pub seq: u64,
-    /// [`snapshot_hash`](crate::snapshot_hash) of the agent's current snapshot.
+    pub sequence: u64,
+    /// [`compute_snapshot_hash`](crate::compute_snapshot_hash) of the agent's
+    /// current snapshot.
     pub snapshot_hash: String,
-    /// The reporter's clock. Used only for the clock-skew warning.
+    /// The reporter's clock, used only for the clock-skew warning.
     pub sent_at: Timestamp,
 }
 

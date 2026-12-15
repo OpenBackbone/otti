@@ -6,20 +6,9 @@ use sha2::{Digest, Sha256};
 
 use crate::store::Inputs;
 
-/// SHA-256 (64 lowercase hex characters) over a canonical, deterministic
-/// encoding of:
-///
-/// 1. `(reporter, snapshot_hash)` for every stored report, sorted by
-///    `(reporter, snapshot_hash)`;
-/// 2. `(node_id, state)` for every node state supplied by the caller, sorted
-///    by `(node_id, state)`;
-/// 3. `(vm_reporter, host_reporter, local_id, decided_at)` for every identity
-///    link, sorted by the tuple.
-///
-/// Equal inputs and states therefore yield the same revision; a state flip
-/// (for example a lease expiring) changes it. `Config` is deliberately not an
-/// input, so changing only rule severities does not change the revision.
-pub fn revision(inputs: &Inputs, states: &[(NodeId, NodeState)]) -> String {
+/// SHA-256 in lowercase hex over the stored reports, caller-supplied node
+/// states and identity links; rule configuration is deliberately excluded.
+pub fn compute_revision(inputs: &Inputs, states: &[(NodeId, NodeState)]) -> String {
     let mut reports: Vec<(&str, &str)> = inputs
         .reports
         .iter()
@@ -27,11 +16,11 @@ pub fn revision(inputs: &Inputs, states: &[(NodeId, NodeState)]) -> String {
         .collect();
     reports.sort_unstable();
 
-    let mut states: Vec<(&str, NodeState)> = states
+    let mut sorted_states: Vec<(&str, NodeState)> = states
         .iter()
         .map(|(id, state)| (id.0.as_str(), *state))
         .collect();
-    states.sort_unstable();
+    sorted_states.sort_unstable();
 
     let mut links: Vec<(&str, &str, &str, Timestamp)> = inputs
         .links
@@ -49,7 +38,7 @@ pub fn revision(inputs: &Inputs, states: &[(NodeId, NodeState)]) -> String {
 
     let canonical = RevisionInput {
         reports,
-        states,
+        states: sorted_states,
         links,
     };
     // Only strings and integers remain, so RFC 8785 serialization can't fail.

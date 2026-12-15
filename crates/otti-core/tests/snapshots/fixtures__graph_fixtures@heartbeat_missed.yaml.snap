@@ -4,7 +4,7 @@ expression: graph
 input_file: crates/otti-core/tests/fixtures/graph/heartbeat_missed.yaml
 ---
 {
-  "revision": "cc9fb42057c68e4d6396093669f48ed41dd8cd3221aedd9d3f7921f6df0925f0",
+  "revision": "3a360f6f2fce5e453f7a4dad49aefc3d58f3e856fa3da0531b59cf601b745734",
   "nodes": [
     {
       "id": "host-a",
@@ -15,7 +15,7 @@ input_file: crates/otti-core/tests/fixtures/graph/heartbeat_missed.yaml
       "reporter": "host-a"
     },
     {
-      "id": "host-a#svc:sshd",
+      "id": "host-a#service:sshd",
       "public_id": "host-a/sshd",
       "aliases": [],
       "kind": "service",
@@ -34,7 +34,7 @@ input_file: crates/otti-core/tests/fixtures/graph/heartbeat_missed.yaml
   "edges": [
     {
       "from": "host-a",
-      "to": "host-a#svc:sshd",
+      "to": "host-a#service:sshd",
       "kind": "hosts",
       "note": null
     },

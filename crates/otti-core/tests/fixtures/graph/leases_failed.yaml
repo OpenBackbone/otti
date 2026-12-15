@@ -8,15 +8,15 @@ reports:
     report:
       format: 1
       instance_id: 00000000-0000-4000-8000-000000000011
-      seq: 1
+      sequence: 1
       sent_at: 2026-12-14T10:00:50Z
-      ttl_s: null
+      ttl_seconds: null
       subject:
         name: host-a
         kind: machine
         identity_weak: false
         system_uuid: null
-        macs: []
+        mac_addresses: []
         labels: {}
         services:
           - name: sshd
@@ -27,5 +27,5 @@ reports:
             name: vm-a1
             running: true
             system_uuid: null
-            macs: []
+            mac_addresses: []
 leases: failed

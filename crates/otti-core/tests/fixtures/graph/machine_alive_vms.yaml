@@ -8,15 +8,15 @@ reports:
     report:
       format: 1
       instance_id: 00000000-0000-4000-8000-00000000000a
-      seq: 1
+      sequence: 1
       sent_at: 2026-12-14T10:00:50Z
-      ttl_s: null
+      ttl_seconds: null
       subject:
         name: host-a
         kind: machine
         identity_weak: false
         system_uuid: null
-        macs: ["02:00:00:00:00:01"]
+        mac_addresses: ["02:00:00:00:00:01"]
         labels: {}
         services: []
       children:
@@ -25,13 +25,13 @@ reports:
             name: vm-a1
             running: true
             system_uuid: null
-            macs: []
+            mac_addresses: []
         - vm:
             local_id: vm-a2
             name: vm-a2
             running: true
             system_uuid: null
-            macs: []
+            mac_addresses: []
 leases:
   - reporter: host-a
     instance_id: 00000000-0000-4000-8000-000000000001

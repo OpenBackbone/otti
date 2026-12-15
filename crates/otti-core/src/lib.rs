@@ -6,7 +6,7 @@ pub mod compose;
 pub mod config;
 pub mod constant;
 pub mod graph;
-pub mod ids;
+pub mod identifiers;
 pub mod model;
 pub mod revision;
 pub mod rules;

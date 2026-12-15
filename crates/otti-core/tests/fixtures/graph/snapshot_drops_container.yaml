@@ -9,15 +9,15 @@ reports:
     report:
       format: 1
       instance_id: 00000000-0000-4000-8000-00000000000b
-      seq: 2
+      sequence: 2
       sent_at: 2026-12-14T10:00:50Z
-      ttl_s: null
+      ttl_seconds: null
       subject:
         name: vm-a1
         kind: vm
         identity_weak: false
         system_uuid: null
-        macs: []
+        mac_addresses: []
         labels: {}
         services: []
       children: []

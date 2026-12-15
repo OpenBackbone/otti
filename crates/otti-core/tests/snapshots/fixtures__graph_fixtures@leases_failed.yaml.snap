@@ -4,7 +4,7 @@ expression: graph
 input_file: crates/otti-core/tests/fixtures/graph/leases_failed.yaml
 ---
 {
-  "revision": "aeb79768d057eee4861984de88c0e345e26385ff46cf6cd4665e14e69a3a4fdd",
+  "revision": "1655f07186c9a7dc6982494bdd0c8eed4e837157eb51e9a3439f3b81b0b03b48",
   "nodes": [
     {
       "id": "host-a",
@@ -15,7 +15,7 @@ input_file: crates/otti-core/tests/fixtures/graph/leases_failed.yaml
       "reporter": "host-a"
     },
     {
-      "id": "host-a#svc:sshd",
+      "id": "host-a#service:sshd",
       "public_id": "host-a/sshd",
       "aliases": [],
       "kind": "service",
@@ -34,7 +34,7 @@ input_file: crates/otti-core/tests/fixtures/graph/leases_failed.yaml
   "edges": [
     {
       "from": "host-a",
-      "to": "host-a#svc:sshd",
+      "to": "host-a#service:sshd",
       "kind": "hosts",
       "note": null
     },

@@ -4,7 +4,7 @@ expression: graph
 input_file: crates/otti-core/tests/fixtures/graph/compose_ignored_containers.yaml
 ---
 {
-  "revision": "ac0541cdc43916b1bd719822bf1e5404aa62793831ab10ad8d48fa4bbd1b477b",
+  "revision": "f5f7a999ce6f8f3ec03d6d1b3cd640dee71871acbc31bde503377b4ad019fb68",
   "nodes": [
     {
       "id": "vm-a1",
@@ -15,7 +15,7 @@ input_file: crates/otti-core/tests/fixtures/graph/compose_ignored_containers.yam
       "reporter": "vm-a1"
     },
     {
-      "id": "vm-a1#ctr:app/web",
+      "id": "vm-a1#container:app/web",
       "public_id": "vm-a1/app/web",
       "aliases": [],
       "kind": "container",
@@ -26,7 +26,7 @@ input_file: crates/otti-core/tests/fixtures/graph/compose_ignored_containers.yam
   "edges": [
     {
       "from": "vm-a1",
-      "to": "vm-a1#ctr:app/web",
+      "to": "vm-a1#container:app/web",
       "kind": "hosts",
       "note": null
     }
