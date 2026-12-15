@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::constant::{
     DEFAULT_BOOT_GRACE_SECONDS, DEFAULT_CLOCK_SKEW_SECONDS, DEFAULT_HEARTBEAT_TTL_SECONDS,
-    DEFAULT_PROXY_TTL_SECONDS,
+    DEFAULT_MAX_METADATA_BYTES,
 };
 use crate::rules::RuleId;
 
@@ -18,12 +18,11 @@ pub struct Config {
     pub heartbeat_ttl_seconds: u32,
     /// Seconds after server startup before an agent lease can expire. Default 90.
     pub boot_grace_seconds: u32,
-    /// TTL for a proxy report that does not set `ttl_seconds`, in seconds.
-    /// Default 24 hours.
-    pub proxy_ttl_default_seconds: u32,
     /// Maximum allowed clock difference of a heartbeat before `clock.skew` is
     /// emitted, in seconds. Default 30.
     pub clock_skew_seconds: u32,
+    /// Largest metadata JSON one node may carry, in bytes.
+    pub max_metadata_bytes: u32,
     /// Per-rule severity overrides; absent rules use the default level.
     pub severities: BTreeMap<RuleId, Level>,
 }
@@ -33,8 +32,8 @@ impl Default for Config {
         Self {
             heartbeat_ttl_seconds: DEFAULT_HEARTBEAT_TTL_SECONDS,
             boot_grace_seconds: DEFAULT_BOOT_GRACE_SECONDS,
-            proxy_ttl_default_seconds: DEFAULT_PROXY_TTL_SECONDS,
             clock_skew_seconds: DEFAULT_CLOCK_SKEW_SECONDS,
+            max_metadata_bytes: DEFAULT_MAX_METADATA_BYTES,
             severities: BTreeMap::new(),
         }
     }

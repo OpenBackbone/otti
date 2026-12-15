@@ -12,23 +12,26 @@ input_file: crates/otti-core/tests/fixtures/graph/machine_alive_vms.yaml
       "aliases": [],
       "kind": "machine",
       "state": "alive",
-      "reporter": "host-a"
+      "reporter": "host-a",
+      "metadata": {}
     },
     {
       "id": "host-a#vm:vm-a1",
-      "public_id": "vm-a1",
+      "public_id": "host-a/default/vm-a1",
       "aliases": [],
       "kind": "vm",
       "state": "alive",
-      "reporter": null
+      "reporter": null,
+      "metadata": {}
     },
     {
       "id": "host-a#vm:vm-a2",
-      "public_id": "vm-a2",
+      "public_id": "host-a/default/vm-a2",
       "aliases": [],
       "kind": "vm",
       "state": "alive",
-      "reporter": null
+      "reporter": null,
+      "metadata": {}
     }
   ],
   "edges": [

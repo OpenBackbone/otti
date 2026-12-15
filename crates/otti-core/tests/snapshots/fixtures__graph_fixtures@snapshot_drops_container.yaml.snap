@@ -12,7 +12,8 @@ input_file: crates/otti-core/tests/fixtures/graph/snapshot_drops_container.yaml
       "aliases": [],
       "kind": "vm",
       "state": "alive",
-      "reporter": "vm-a1"
+      "reporter": "vm-a1",
+      "metadata": {}
     }
   ],
   "edges": [],

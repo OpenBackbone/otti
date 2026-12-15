@@ -12,23 +12,26 @@ input_file: crates/otti-core/tests/fixtures/graph/leaving.yaml
       "aliases": [],
       "kind": "machine",
       "state": "stopped",
-      "reporter": "host-a"
+      "reporter": "host-a",
+      "metadata": {}
     },
     {
       "id": "host-a#service:sshd",
-      "public_id": "host-a/sshd",
+      "public_id": "host-a/default/sshd",
       "aliases": [],
       "kind": "service",
       "state": "unknown",
-      "reporter": null
+      "reporter": null,
+      "metadata": {}
     },
     {
       "id": "host-a#vm:vm-a1",
-      "public_id": "vm-a1",
+      "public_id": "host-a/default/vm-a1",
       "aliases": [],
       "kind": "vm",
       "state": "unknown",
-      "reporter": null
+      "reporter": null,
+      "metadata": {}
     }
   ],
   "edges": [

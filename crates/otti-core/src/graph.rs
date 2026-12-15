@@ -4,17 +4,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use otti_api::{
-    Child, EdgeKind, Graph, Node, NodeId, NodeKind, NodeState, ReporterId, SubjectKind, Timestamp,
-    Violation,
+    EdgeKind, Graph, Node, NodeId, NodeState, ReportedNode, ReporterId, Timestamp, Violation,
 };
 use petgraph::Direction;
 use petgraph::stable_graph::{NodeIndex, StableDiGraph};
 use petgraph::visit::EdgeRef;
 use time::Duration;
 
-use crate::compose::ComposeInfo;
 use crate::config::Config;
-use crate::identifiers::{self, ChildKey};
+use crate::identifiers;
 use crate::model::{EdgeWeight, Model};
 use crate::revision::compute_revision;
 use crate::rules::{RuleId, build_violation};
@@ -67,9 +65,29 @@ pub fn build_model(
 
     for stored in collect_reports_by_reporter(inputs) {
         let lease = find_lease(inputs, &stored.reporter);
-        let subject_index = add_subject(&mut build, stored, lease, now, server_boot, config);
-        let containers = add_children(&mut build, stored, subject_index);
-        add_startup_edges(&mut build, &stored.reporter, &containers);
+        let host_public_id = identifiers::build_subject_public_id(&stored.report.subject.name);
+        let subject_index = add_subject(
+            &mut build,
+            stored,
+            &host_public_id,
+            lease,
+            now,
+            server_boot,
+            config,
+        );
+        add_children(
+            &mut build,
+            &stored.reporter,
+            &host_public_id,
+            subject_index,
+            &stored.report.children,
+        );
+        add_startup_edges(
+            &mut build,
+            &stored.reporter,
+            &host_public_id,
+            &stored.report.children,
+        );
     }
 
     merge_identities(inputs, &mut build, config);
@@ -100,20 +118,22 @@ fn find_lease<'a>(inputs: &'a Inputs, reporter: &ReporterId) -> Option<&'a Lease
 fn add_subject(
     build: &mut Build,
     stored: &StoredReport,
+    host_public_id: &str,
     lease: Option<&Lease>,
     now: Timestamp,
     server_boot: Timestamp,
     config: &Config,
 ) -> NodeIndex {
-    let report = &stored.report;
+    let subject = &stored.report.subject;
     let subject_id = identifiers::build_node_id(&stored.reporter, None);
     let node = Node {
         id: subject_id.clone(),
-        public_id: identifiers::build_subject_public_id(&report.subject.name),
+        public_id: host_public_id.to_owned(),
         aliases: Vec::new(),
-        kind: convert_subject_kind(report.subject.kind),
+        kind: subject.kind.clone(),
         state: derive_report_state(stored, lease, build.leases_loaded, now, server_boot, config),
         reporter: Some(stored.reporter.clone()),
+        metadata: subject.metadata.clone(),
     };
     let index = insert_node(&mut build.graph, &mut build.by_id, node);
     build.own_state.insert(subject_id.clone());
@@ -122,89 +142,35 @@ fn add_subject(
     index
 }
 
-/// Adds one report's VM, container and native-service children, returning the
-/// containers for their Compose `depends_on` startup edges.
+/// Adds the nodes one report says its reporter hosts.
 fn add_children(
     build: &mut Build,
-    stored: &StoredReport,
-    subject_index: NodeIndex,
-) -> Vec<(NodeIndex, ComposeInfo)> {
-    let reporter = &stored.reporter;
-    let host_public_id = identifiers::build_subject_public_id(&stored.report.subject.name);
-    let mut containers = Vec::new();
-
-    for child in &stored.report.children {
-        match child {
-            Child::Vm(vm) => {
-                let id = identifiers::build_node_id(
-                    reporter,
-                    Some(&ChildKey::Vm {
-                        local_id: vm.local_id.clone(),
-                    }),
-                );
-                let node = build_child_node(
-                    id,
-                    identifiers::build_vm_public_id(&vm.name),
-                    NodeKind::Vm,
-                    derive_child_placeholder_state(vm.running),
-                );
-                add_child(build, subject_index, node);
-            }
-            Child::Container(container) => {
-                let Some(compose_info) = ComposeInfo::parse_labels(&container.labels) else {
-                    continue;
-                };
-                let id = identifiers::build_node_id(
-                    reporter,
-                    Some(&ChildKey::Container {
-                        project: compose_info.project.clone(),
-                        service: compose_info.service.clone(),
-                    }),
-                );
-                let node = build_child_node(
-                    id,
-                    identifiers::build_container_public_id(
-                        &host_public_id,
-                        &compose_info.project,
-                        &compose_info.service,
-                    ),
-                    NodeKind::Container,
-                    derive_child_placeholder_state(container.running),
-                );
-                let index = add_child(build, subject_index, node);
-                containers.push((index, compose_info));
-            }
-        }
-    }
-
-    for service in &stored.report.subject.services {
-        let id = identifiers::build_node_id(
-            reporter,
-            Some(&ChildKey::Service {
-                name: service.name.clone(),
-            }),
-        );
+    reporter: &ReporterId,
+    host_public_id: &str,
+    host_index: NodeIndex,
+    children: &[ReportedNode],
+) {
+    for child in children {
+        let id = identifiers::build_node_id(reporter, Some(&child.key));
         let node = build_child_node(
             id,
-            identifiers::build_service_public_id(&host_public_id, &service.name),
-            NodeKind::Service,
-            NodeState::Unknown,
+            identifiers::build_child_public_id(host_public_id, child.group.as_deref(), &child.name),
+            child,
         );
-        add_child(build, subject_index, node);
+        add_child(build, host_index, node);
     }
-
-    containers
 }
 
 /// A child node: no own reporter; only subjects and merged VMs have one.
-fn build_child_node(id: NodeId, public_id: String, kind: NodeKind, state: NodeState) -> Node {
+fn build_child_node(id: NodeId, public_id: String, child: &ReportedNode) -> Node {
     Node {
         id,
         public_id,
         aliases: Vec::new(),
-        kind,
-        state,
+        kind: child.kind.clone(),
+        state: derive_child_placeholder_state(child.liveness.running),
         reporter: None,
+        metadata: child.metadata.clone(),
     }
 }
 
@@ -215,32 +181,39 @@ fn add_child(build: &mut Build, host_index: NodeIndex, node: Node) -> NodeIndex 
     child_index
 }
 
-/// Adds Compose `depends_on` startup edges inside one project.
+/// Adds `startup` edges from each child to the siblings in its own group that
+/// it declares in `starts_after`.
 fn add_startup_edges(
     build: &mut Build,
     reporter: &ReporterId,
-    containers: &[(NodeIndex, ComposeInfo)],
+    _host_public_id: &str,
+    children: &[ReportedNode],
 ) {
-    for (from, compose_info) in containers {
-        for dependency in &compose_info.depends_on {
-            let target_id = identifiers::build_node_id(
-                reporter,
-                Some(&ChildKey::Container {
-                    project: compose_info.project.clone(),
-                    service: dependency.service.clone(),
-                }),
-            );
-            if let Some(target) = build.by_id.get(&target_id).copied() {
-                add_edge_once(&mut build.graph, *from, target, EdgeKind::Startup);
+    for child in children {
+        let dependent_id = identifiers::build_node_id(reporter, Some(&child.key));
+        let Some(dependent_index) = build.by_id.get(&dependent_id).copied() else {
+            continue;
+        };
+        for prerequisite_name in &child.starts_after {
+            for sibling in children {
+                let same_group = sibling.group == child.group;
+                let same_name = sibling.name == *prerequisite_name;
+                if !same_group || !same_name {
+                    continue;
+                }
+                let prerequisite_id = identifiers::build_node_id(reporter, Some(&sibling.key));
+                let Some(prerequisite_index) = build.by_id.get(&prerequisite_id).copied() else {
+                    continue;
+                };
+                add_edge_once(
+                    &mut build.graph,
+                    dependent_index,
+                    prerequisite_index,
+                    EdgeKind::Startup,
+                );
             }
         }
     }
-}
-
-/// Whether `stored` is a proxy report: its subject is an agentless device, or
-/// it carries a proxy TTL.
-fn is_proxy(stored: &StoredReport) -> bool {
-    stored.report.subject.kind == SubjectKind::Device || stored.report.ttl_seconds.is_some()
 }
 
 /// State of a reporter's own node, choosing agent or proxy derivation.
@@ -252,14 +225,10 @@ fn derive_report_state(
     server_boot: Timestamp,
     config: &Config,
 ) -> NodeState {
-    if is_proxy(stored) {
-        let ttl_seconds = stored
-            .report
-            .ttl_seconds
-            .unwrap_or(config.proxy_ttl_default_seconds);
-        return derive_proxy_state(stored.received_at, ttl_seconds, now);
+    match stored.report.ttl_seconds {
+        Some(ttl_seconds) => derive_proxy_state(stored.received_at, ttl_seconds, now),
+        None => derive_reporter_state(lease, leases_loaded, now, server_boot, config),
     }
-    derive_reporter_state(lease, leases_loaded, now, server_boot, config)
 }
 
 /// Placeholder state of a child before inheritance from its host.
@@ -267,15 +236,6 @@ fn derive_child_placeholder_state(running: bool) -> NodeState {
     match running {
         true => NodeState::Unknown,
         false => NodeState::Stopped,
-    }
-}
-
-/// The wire kind of a reporter's own node.
-fn convert_subject_kind(kind: SubjectKind) -> NodeKind {
-    match kind {
-        SubjectKind::Machine => NodeKind::Machine,
-        SubjectKind::Vm => NodeKind::Vm,
-        SubjectKind::Device => NodeKind::Device,
     }
 }
 
@@ -287,7 +247,7 @@ fn emit_report_violations(
     config: &Config,
     violations: &mut Vec<Violation>,
 ) {
-    if stored.report.subject.identity_weak {
+    if stored.report.identity_weak {
         violations.extend(build_violation(
             RuleId::IdentityWeak,
             Some(node),

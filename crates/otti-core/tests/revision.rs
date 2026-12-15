@@ -3,6 +3,7 @@
 mod common;
 
 use common::constant::*;
+use otti_api::constant::SHA256_HEX_LENGTH;
 use otti_api::{NodeId, NodeState, Report, ReporterId, Timestamp};
 use otti_core::config::Config;
 use otti_core::revision::compute_revision;

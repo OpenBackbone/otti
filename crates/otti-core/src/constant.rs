@@ -66,43 +66,14 @@ pub const REPORT_COLUMN_RECEIVED_AT: usize = 3;
 pub const SELECT_REPORT_HASH_COLUMN: usize = 0;
 /// Default boot grace period, in seconds.
 pub const DEFAULT_BOOT_GRACE_SECONDS: u32 = 90;
-/// Default TTL for a proxy report that does not set `ttl_seconds`, in seconds
-/// (24 hours).
-pub const DEFAULT_PROXY_TTL_SECONDS: u32 = 86_400;
 /// Default maximum allowed `|sent_at - now|` of a heartbeat, in seconds.
 pub const DEFAULT_CLOCK_SKEW_SECONDS: u32 = 30;
-
-/// `com.docker.compose.project`: the Compose project name.
-pub const PROJECT_LABEL: &str = "com.docker.compose.project";
-/// `com.docker.compose.service`: the Compose service name.
-pub const SERVICE_LABEL: &str = "com.docker.compose.service";
-/// `com.docker.compose.config-hash`: present only for real service containers.
-pub const CONFIG_HASH_LABEL: &str = "com.docker.compose.config-hash";
-/// `com.docker.compose.oneoff`: `"True"` for one-off `compose run` containers.
-pub const ONEOFF_LABEL: &str = "com.docker.compose.oneoff";
-/// `com.docker.compose.depends_on`: comma-separated
-/// `service:condition:restart` entries.
-pub const DEPENDS_ON_LABEL: &str = "com.docker.compose.depends_on";
-/// Separator between entries of `com.docker.compose.depends_on`.
-pub const DEPENDS_ON_ENTRY_SEPARATOR: &str = ",";
-/// Separator between the fields of one `com.docker.compose.depends_on` entry.
-pub const DEPENDS_ON_FIELD_SEPARATOR: &str = ":";
-/// `com.docker.compose.oneoff` value for one-off `compose run` containers.
-pub const ONEOFF_TRUE: &str = "True";
-/// Number of fields in one `com.docker.compose.depends_on` entry.
-pub const DEPENDS_ON_FIELD_COUNT: usize = 3;
-/// `com.docker.compose.depends_on` restart field value that means `true`.
-pub const DEPENDS_ON_RESTART_TRUE: &str = "true";
+/// Default maximum size of one node's metadata JSON, in bytes.
+pub const DEFAULT_MAX_METADATA_BYTES: u32 = 8_192;
 
 /// Separator between a reporter ID and its child key in internal node IDs.
 pub const CHILD_KEY_SEPARATOR: &str = "#";
-/// Prefix of a VM child key.
-pub const VM_CHILD_PREFIX: &str = "vm:";
-/// Prefix of a Compose container child key.
-pub const CONTAINER_CHILD_PREFIX: &str = "container:";
-/// Prefix of a native service child key.
-pub const SERVICE_CHILD_PREFIX: &str = "service:";
-/// Separator between path segments in child keys and public IDs.
+/// Separator between path segments in public IDs.
 pub const ID_SEGMENT_SEPARATOR: &str = "/";
 
 /// Wire ID of [`RuleId::NodeDuplicateName`].

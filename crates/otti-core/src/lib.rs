@@ -2,7 +2,6 @@
 //!
 //! Only `otti-server` may depend on this crate. It has no network code.
 
-pub mod compose;
 pub mod config;
 pub mod constant;
 pub mod graph;

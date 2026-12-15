@@ -4,15 +4,40 @@
   "sequence": 8,
   "sent_at": "2026-12-15T00:00:00Z",
   "ttl_seconds": null,
+  "identity_weak": false,
   "subject": {
-    "name": "host-a", "kind": "machine", "identity_weak": false,
-    "system_uuid": null, "mac_addresses": ["02:00:00:00:00:01"],
-    "labels": {}, "services": [{"name": "sshd", "labels": {}}]
+    "key": "host-a",
+    "kind": "machine",
+    "name": "host-a",
+    "group": null,
+    "liveness": {"running": true, "replicas": 1, "running_replicas": 1},
+    "identity_keys": [{"mac_address": "02:00:00:00:00:01"}],
+    "starts_after": [],
+    "labels": {},
+    "metadata": {"agent.platform": "linux"}
   },
   "children": [
-    {"vm": {"local_id": "vm-a1.vmx", "name": "vm-a1", "running": true,
-            "system_uuid": "564d0000-0000-0000-0000-000000000001", "mac_addresses": []}},
-    {"container": {"labels": {"com.docker.compose.project": "app"},
-                   "running": true, "replicas": 2, "running_replicas": 1}}
+    {
+      "key": "vm:vm-a1",
+      "kind": "vm",
+      "name": "vm-a1",
+      "group": null,
+      "liveness": {"running": true, "replicas": 1, "running_replicas": 1},
+      "identity_keys": [{"smbios_uuid": "564d0000-0000-0000-0000-000000000001"}],
+      "starts_after": [],
+      "labels": {},
+      "metadata": {}
+    },
+    {
+      "key": "container:app/web",
+      "kind": "container",
+      "name": "web",
+      "group": "app",
+      "liveness": {"running": true, "replicas": 2, "running_replicas": 1},
+      "identity_keys": [],
+      "starts_after": ["redis"],
+      "labels": {"io.otti.depends_on": "redis"},
+      "metadata": {"docker.image": "app.example.test/web:1"}
+    }
   ]
 }

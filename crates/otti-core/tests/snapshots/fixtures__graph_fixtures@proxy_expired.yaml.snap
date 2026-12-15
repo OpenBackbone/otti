@@ -12,7 +12,8 @@ input_file: crates/otti-core/tests/fixtures/graph/proxy_expired.yaml
       "aliases": [],
       "kind": "device",
       "state": "unknown",
-      "reporter": "edge-1"
+      "reporter": "edge-1",
+      "metadata": {}
     }
   ],
   "edges": [],

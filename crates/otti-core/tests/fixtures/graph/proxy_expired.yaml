@@ -11,12 +11,18 @@ reports:
       sequence: 1
       sent_at: 2026-12-14T10:00:00Z
       ttl_seconds: 60
+      identity_weak: false
       subject:
-        name: edge-1
+        key: edge-1
         kind: device
-        identity_weak: false
-        system_uuid: null
-        mac_addresses: []
+        name: edge-1
+        group: null
+        liveness:
+          running: true
+          replicas: 1
+          running_replicas: 1
+        identity_keys: []
+        starts_after: []
         labels: {}
-        services: []
+        metadata: {}
       children: []

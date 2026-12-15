@@ -5,7 +5,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::constant::{NODE_IDENTITY_HEX_LENGTH, NODE_IDENTITY_KEY, UNINITIALIZED_MACHINE_ID};
-use crate::{Child, Report, Subject};
+use crate::{Report, ReportedNode};
 
 /// A machine ID that can't identify a node.
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
@@ -21,8 +21,9 @@ pub enum IdentityError {
 struct Hashed<'a> {
     format: u32,
     ttl_seconds: Option<u32>,
-    subject: &'a Subject,
-    children: &'a [Child],
+    identity_weak: bool,
+    subject: &'a ReportedNode,
+    children: &'a [ReportedNode],
 }
 
 /// SHA-256 in lowercase hex of the report's canonical JSON without the
@@ -32,10 +33,12 @@ pub fn compute_snapshot_hash(report: &Report) -> String {
     let hashed = Hashed {
         format: report.format,
         ttl_seconds: report.ttl_seconds,
+        identity_weak: report.identity_weak,
         subject: &report.subject,
         children: &report.children,
     };
-    // Only strings, bools and u32 remain, so RFC 8785 serialization can't fail.
+    // Metadata is JSON too, so only a non-finite float could fail, and a
+    // `serde_json::Value` can't hold one.
     let json = serde_jcs::to_vec(&hashed).expect("report serializes to canonical JSON");
     base16ct::lower::encode_string(&Sha256::digest(json))
 }

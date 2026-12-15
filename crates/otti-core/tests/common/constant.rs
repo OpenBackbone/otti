@@ -8,6 +8,9 @@ pub const DB_FILE_NAME: &str = "otti-store.sqlite";
 
 /// Sample report fixture shared by the integration tests.
 pub const REPORT_JSON: &str = include_str!("../data/report.json");
+/// Report whose subject carries metadata above the default limit.
+pub const OVERSIZED_METADATA_REPORT_JSON: &str =
+    include_str!("../data/report_oversized_metadata.json");
 
 /// Graph fixtures directory, relative to the crate root.
 pub const GRAPH_FIXTURES_DIR: &str = "tests/fixtures/graph";
@@ -64,9 +67,6 @@ pub const T_HASH_OTHER_NOW_SECONDS: i64 = 1_040;
 pub const T_LATER_SECONDS: i64 = 1_100;
 /// Heartbeat from a superseded instance just after the TTL expires.
 pub const T_AFTER_TTL_SECONDS: i64 = T0_SECONDS + DEFAULT_HEARTBEAT_TTL_SECONDS as i64 + 1;
-
-/// Number of lowercase hex characters in a SHA-256 revision hash.
-pub const SHA256_HEX_LENGTH: usize = 64;
 
 /// Key inserted into the `meta` table.
 pub const META_KEY: &str = "schema";

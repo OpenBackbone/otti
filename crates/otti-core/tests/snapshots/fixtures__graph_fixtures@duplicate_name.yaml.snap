@@ -12,7 +12,8 @@ input_file: crates/otti-core/tests/fixtures/graph/duplicate_name.yaml
       "aliases": [],
       "kind": "machine",
       "state": "alive",
-      "reporter": "reporter-a"
+      "reporter": "reporter-a",
+      "metadata": {}
     },
     {
       "id": "reporter-b",
@@ -20,7 +21,8 @@ input_file: crates/otti-core/tests/fixtures/graph/duplicate_name.yaml
       "aliases": [],
       "kind": "machine",
       "state": "alive",
-      "reporter": "reporter-b"
+      "reporter": "reporter-b",
+      "metadata": {}
     }
   ],
   "edges": [],

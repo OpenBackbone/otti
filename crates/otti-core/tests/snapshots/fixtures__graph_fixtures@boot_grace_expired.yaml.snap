@@ -12,7 +12,8 @@ input_file: crates/otti-core/tests/fixtures/graph/boot_grace_expired.yaml
       "aliases": [],
       "kind": "machine",
       "state": "lost",
-      "reporter": "host-a"
+      "reporter": "host-a",
+      "metadata": {}
     }
   ],
   "edges": [],

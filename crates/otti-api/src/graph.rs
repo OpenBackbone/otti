@@ -1,5 +1,7 @@
 //! What the server computes: nodes, edges, states and rule violations.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
@@ -33,32 +35,15 @@ pub struct Node {
     pub public_id: String,
     /// Other names that look the node up, e.g. a merged VM's host-side name.
     pub aliases: Vec<String>,
-    /// The node's kind.
-    pub kind: NodeKind,
+    /// Open kind string, as its reporter sent it.
+    pub kind: String,
     /// Derived at read time from leases and the host's state.
     pub state: NodeState,
     /// The reporter that owns the node's lease, if any.
     pub reporter: Option<ReporterId>,
-}
-
-/// What a node is.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, ToSchema,
-)]
-#[serde(rename_all = "snake_case")]
-pub enum NodeKind {
-    /// A physical machine.
-    Machine,
-    /// A virtual machine.
-    Vm,
-    /// One Compose service.
-    Container,
-    /// A native service.
-    Service,
-    /// An agentless device.
-    Device,
-    /// A public hostname.
-    Route,
+    /// Free-form JSON the node's reporter sent; Otti never interprets it.
+    #[schema(value_type = Object)]
+    pub metadata: BTreeMap<String, serde_json::Value>,
 }
 
 /// Liveness of a node.
@@ -102,7 +87,7 @@ pub enum EdgeKind {
     Hosts,
     /// `from` needs `to` (declared in `io.otti.depends_on`).
     DependsOn,
-    /// `from` starts after `to` (Compose `depends_on`).
+    /// `from` starts after `to` (declared in `starts_after`).
     Startup,
     /// Route `from` ends at `to`.
     RouteDestination,

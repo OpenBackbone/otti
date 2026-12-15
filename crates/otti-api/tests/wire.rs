@@ -1,38 +1,51 @@
 //! Wire format of reports: what agents may send and what the server rejects.
 
-use otti_api::{Child, Report, compute_snapshot_hash};
+mod common;
 
-const REPORT: &str = include_str!("data/report.json");
-const REPORT_GRANDCHILD: &str = include_str!("data/report_grandchild.json");
-const REPORT_UNKNOWN_FIELD: &str = include_str!("data/report_unknown_field.json");
-/// `report.json` from a restarted agent: new identity fields.
-const REPORT_RESTARTED: &str = include_str!("data/report_restarted.json");
+use common::constant::*;
+use otti_api::constant::SHA256_HEX_LENGTH;
+use otti_api::{IdentityKey, Report, compute_snapshot_hash};
 
 fn parse(json: &str) -> Report {
     serde_json::from_str(json).expect("valid report")
 }
 
 #[test]
-fn children_are_externally_tagged() {
-    let report = parse(REPORT);
-    assert!(matches!(report.children[0], Child::Vm(_)));
-    assert!(matches!(report.children[1], Child::Container(_)));
+fn identity_keys_are_externally_tagged() {
+    let report = parse(REPORT_JSON);
+    assert!(matches!(
+        report.children[0].identity_keys[0],
+        IdentityKey::SmbiosUuid(_)
+    ));
+    assert!(matches!(
+        report.subject.identity_keys[0],
+        IdentityKey::MacAddress(_)
+    ));
+}
+
+#[test]
+fn metadata_is_free_form_json() {
+    let report = parse(REPORT_JSON);
+    assert_eq!(
+        report.children[1].metadata["docker.image"],
+        serde_json::json!("app.example.test/web:1")
+    );
 }
 
 #[test]
 fn grandchildren_are_rejected() {
-    assert!(serde_json::from_str::<Report>(REPORT_GRANDCHILD).is_err());
+    assert!(serde_json::from_str::<Report>(REPORT_GRANDCHILD_JSON).is_err());
 }
 
 #[test]
 fn unknown_fields_are_rejected() {
-    assert!(serde_json::from_str::<Report>(REPORT_UNKNOWN_FIELD).is_err());
+    assert!(serde_json::from_str::<Report>(REPORT_UNKNOWN_FIELD_JSON).is_err());
 }
 
 #[test]
 fn snapshot_hash_ignores_instance_seq_and_clock() {
-    let first = parse(REPORT);
-    let restarted = parse(REPORT_RESTARTED);
+    let first = parse(REPORT_JSON);
+    let restarted = parse(REPORT_RESTARTED_JSON);
     assert_ne!(
         (first.instance_id, first.sequence, first.sent_at),
         (restarted.instance_id, restarted.sequence, restarted.sent_at)
@@ -41,12 +54,12 @@ fn snapshot_hash_ignores_instance_seq_and_clock() {
         compute_snapshot_hash(&first),
         compute_snapshot_hash(&restarted)
     );
-    assert_eq!(compute_snapshot_hash(&first).len(), 64);
+    assert_eq!(compute_snapshot_hash(&first).len(), SHA256_HEX_LENGTH);
 }
 
 #[test]
 fn snapshot_hash_changes_with_content() {
-    let first = parse(REPORT);
+    let first = parse(REPORT_JSON);
     let mut changed = first.clone();
     changed.children.pop();
     assert_ne!(

@@ -4,7 +4,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use otti_api::{
-    Heartbeat, HeartbeatReply, REPORT_FORMAT, Report, ReporterId, Timestamp, compute_snapshot_hash,
+    Heartbeat, HeartbeatReply, REPORT_FORMAT, Report, ReportedNode, ReporterId, Timestamp,
+    compute_snapshot_hash,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use rusqlite_migration::{M, Migrations};
@@ -14,6 +15,7 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
 
+use crate::config::Config;
 use crate::constant::{
     DEFAULT_SERVER_EPOCH, DELETE_IDENTITY_LINK_SQL, FOREIGN_KEYS_ENABLED, JOURNAL_MODE_WAL,
     MIGRATIONS_SQL, PRAGMA_FOREIGN_KEYS, PRAGMA_JOURNAL_MODE, REPORT_COLUMN_BODY,
@@ -88,9 +90,9 @@ pub enum LeaseFlag {
 pub struct IdentityLink {
     /// The VM's reporter.
     pub vm_reporter: ReporterId,
-    /// The host reporter whose `Child::Vm` is matched.
+    /// The reporter that hosts the VM.
     pub host_reporter: ReporterId,
-    /// `VmChild::local_id` on that host.
+    /// Key of the matched VM in that host's report.
     pub local_id: String,
     /// Server time of the identity decision.
     pub decided_at: Timestamp,
@@ -133,6 +135,15 @@ pub enum StoreError {
         /// The instance that did not match.
         instance_id: Uuid,
     },
+    /// `put_report` received a node whose metadata is larger than the
+    /// configured limit.
+    #[error("metadata of node {key:?} exceeds {max_bytes} bytes")]
+    MetadataTooLarge {
+        /// Key of the node whose metadata is too large, as its reporter sent it.
+        key: String,
+        /// Largest metadata the config allows, in bytes.
+        max_bytes: u32,
+    },
 }
 
 /// A full `leases` row including the fields not exposed by [`Lease`].
@@ -146,6 +157,17 @@ struct LeaseRow {
     last_sent_at: Timestamp,
     state_flag: LeaseFlag,
     server_epoch: i64,
+}
+
+fn check_metadata_size(node: &ReportedNode, max_metadata_bytes: u32) -> Result<(), StoreError> {
+    let metadata_json = serde_json::to_string(&node.metadata)?;
+    if metadata_json.len() <= max_metadata_bytes as usize {
+        return Ok(());
+    }
+    Err(StoreError::MetadataTooLarge {
+        key: node.key.clone(),
+        max_bytes: max_metadata_bytes,
+    })
 }
 
 fn encode_timestamp(timestamp: Timestamp) -> Result<String, StoreError> {
@@ -346,7 +368,8 @@ impl Store {
     }
 
     /// Stores a full snapshot for `reporter`, replacing its previous report;
-    /// does not touch the lease.
+    /// does not touch the lease. Rejects metadata above
+    /// `Config::max_metadata_bytes` with [`StoreError::MetadataTooLarge`].
     pub fn put_report(
         &self,
         reporter: &ReporterId,
@@ -358,6 +381,10 @@ impl Store {
                 got: report.format,
                 expected: REPORT_FORMAT,
             });
+        }
+        let max_metadata_bytes = Config::default().max_metadata_bytes;
+        for node in std::iter::once(&report.subject).chain(&report.children) {
+            check_metadata_size(node, max_metadata_bytes)?;
         }
         let hash = compute_snapshot_hash(report);
         let body = serde_json::to_string(report)?;
