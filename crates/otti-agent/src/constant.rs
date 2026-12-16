@@ -257,3 +257,31 @@ pub const VMX_KEY_VALUE_SEPARATOR: char = '=';
 pub const VMX_VALUE_QUOTE: char = '"';
 /// Bytes in a raw SMBIOS wire-order UUID.
 pub const SMBIOS_WIRE_UUID_BYTES: usize = 16;
+
+/// File extension of VMware Fusion virtual machine configuration files.
+pub const VMX_FILE_EXTENSION: &str = "vmx";
+/// Comment line prefix in a `.vmx` file.
+pub const VMX_COMMENT_PREFIX: char = '#';
+/// Separator between the raw SMBIOS UUID bytes in a `.vmx` `uuid.bios` value.
+pub const SMBIOS_WIRE_UUID_BYTE_SEPARATOR: char = '-';
+/// Hex characters in one byte of a raw SMBIOS UUID value.
+pub const SMBIOS_WIRE_UUID_TOKEN_LENGTH: usize = 2;
+/// Radix of each hex byte in a raw SMBIOS UUID value.
+pub const SMBIOS_WIRE_UUID_HEX_RADIX: u32 = 16;
+
+/// Error detail when `vmrun` cannot be started.
+pub const VMRUN_SPAWN_ERROR_PREFIX: &str = "cannot run vmrun: ";
+/// Error detail when `vmrun` exits unsuccessfully.
+pub const VMRUN_EXIT_ERROR_PREFIX: &str = "vmrun exited with status ";
+/// Error detail when `vmrun` stdout is not UTF-8.
+pub const VMRUN_OUTPUT_ENCODING_ERROR_PREFIX: &str = "vmrun output is not UTF-8: ";
+/// Error detail when `vmrun` list output lacks its header.
+pub const VMRUN_LIST_HEADER_ERROR: &str = "missing Total running VMs header";
+/// Error detail when `vmrun` list output has a non-numeric count.
+pub const VMRUN_LIST_COUNT_ERROR: &str = "invalid running VM count";
+/// Error detail when `vmrun` list output lists a path that is not a `.vmx` file.
+pub const VMRUN_LIST_PATH_ERROR: &str = "running VM path is not a .vmx file";
+/// Error detail when the listed path count differs from the header count.
+pub const VMRUN_LIST_COUNT_MISMATCH_ERROR: &str = "running VM count does not match listed paths";
+/// Error detail prefix when a `.vmx` file cannot be read.
+pub const VMX_FILE_READ_ERROR_PREFIX: &str = "cannot read vmx file: ";
