@@ -1,5 +1,7 @@
 //! Constants of the crate.
 
+use otti_api::Liveness;
+
 /// Format version of the agent YAML configuration file.
 pub const AGENT_CONFIG_FORMAT: u32 = 1;
 
@@ -87,3 +89,49 @@ pub const HEARTBEAT_JITTER_PERCENT: u16 = 20;
 
 /// Prefix of a collector failure logged to stderr.
 pub const COLLECTOR_ERROR_LOG_PREFIX: &str = "otti-agent collector error: ";
+/// Prefix of an API failure logged to stderr.
+pub const API_ERROR_LOG_PREFIX: &str = "otti-agent API error: ";
+
+/// Liveness of a node that runs as a single instance.
+pub const SINGLE_NODE_LIVENESS: Liveness = Liveness {
+    running: true,
+    replicas: 1,
+    running_replicas: 1,
+};
+
+/// Field name of the heartbeat interval in config validation errors.
+pub const HEARTBEAT_INTERVAL_FIELD_NAME: &str = "heartbeat_interval_seconds";
+/// Field name of the snapshot interval in config validation errors.
+pub const SNAPSHOT_INTERVAL_FIELD_NAME: &str = "snapshot_interval_seconds";
+
+/// Full percent used to scale jittered durations.
+pub const PERCENT_MAX: u16 = 100;
+/// Scheme of plain HTTP server URLs.
+pub const HTTP_SCHEME: &str = "http";
+/// Scheme of HTTPS server URLs.
+pub const HTTPS_SCHEME: &str = "https";
+/// Path segment separator used when appending endpoint paths to a base URL.
+pub const URL_PATH_SEPARATOR: char = '/';
+
+/// First HTTP status code treated as success.
+pub const HTTP_STATUS_SUCCESS_MIN: u16 = 200;
+/// First HTTP status code after the success range.
+pub const HTTP_STATUS_SUCCESS_MAX_EXCLUSIVE: u16 = 300;
+/// HTTP status code of an unauthorized response.
+pub const HTTP_STATUS_UNAUTHORIZED: u16 = 401;
+/// HTTP status code of a forbidden response.
+pub const HTTP_STATUS_FORBIDDEN: u16 = 403;
+/// First HTTP status code in the client error range.
+pub const HTTP_STATUS_CLIENT_ERROR_MIN: u16 = 400;
+/// First HTTP status code after the client error range.
+pub const HTTP_STATUS_CLIENT_ERROR_MAX_EXCLUSIVE: u16 = 500;
+
+/// Fallback problem title when an error body is not a valid RFC 9457 problem.
+pub const FALLBACK_PROBLEM_TITLE: &str = "HTTP error";
+/// Fallback problem code when an error body is not a valid RFC 9457 problem.
+pub const FALLBACK_PROBLEM_CODE: &str = "http_error";
+
+/// Error message when a state path exists but is not a directory.
+pub const STATE_PATH_NOT_DIRECTORY_MESSAGE: &str = "state path is not a directory";
+/// Error message when an atomic state file path has no file name.
+pub const STATE_FILE_NAME_MISSING_MESSAGE: &str = "state file path has no file name";

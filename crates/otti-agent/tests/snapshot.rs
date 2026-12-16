@@ -7,8 +7,9 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use common::build_test_self_node;
 use common::constant::*;
+use common::get_expected_platform;
 use otti_agent::config::AgentKind;
-use otti_agent::constant::{AGENT_CONFIG_FORMAT, AGENT_PLATFORM_METADATA_KEY, PLATFORM_LINUX};
+use otti_agent::constant::{AGENT_CONFIG_FORMAT, AGENT_PLATFORM_METADATA_KEY};
 use otti_agent::native_service::NativeServiceNode;
 use otti_agent::self_node::SelfNode;
 use otti_agent::snapshot::SnapshotBuilder;
@@ -49,7 +50,7 @@ fn build_snapshot_builder() -> SnapshotBuilder {
         name: TEST_AGENT_NAME.to_owned(),
         kind: AgentKind::Machine,
         labels: BTreeMap::new(),
-        platform: PLATFORM_LINUX.to_owned(),
+        platform: get_expected_platform().to_owned(),
         identity_keys: Vec::new(),
     };
     SnapshotBuilder::new(
@@ -78,7 +79,7 @@ fn report_has_format_v1_no_ttl_and_subject_and_children() {
             .metadata
             .get(AGENT_PLATFORM_METADATA_KEY)
             .and_then(serde_json::Value::as_str),
-        Some(PLATFORM_LINUX)
+        Some(get_expected_platform())
     );
     assert_eq!(report.children.len(), 1);
     let expected_key = format!(

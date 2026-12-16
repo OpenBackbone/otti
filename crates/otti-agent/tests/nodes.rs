@@ -8,10 +8,9 @@ use common::build_test_agent_config;
 use common::build_test_identity;
 use common::build_test_self_node;
 use common::constant::*;
+use common::get_expected_platform;
 use otti_agent::config::NativeServiceConfig;
-use otti_agent::constant::{
-    AGENT_PLATFORM_METADATA_KEY, NATIVE_SERVICE_KEY_PREFIX, PLATFORM_LINUX,
-};
+use otti_agent::constant::{AGENT_PLATFORM_METADATA_KEY, NATIVE_SERVICE_KEY_PREFIX};
 use otti_agent::native_service::{NativeServiceCollector, NativeServiceNode};
 use otti_agent::self_node::SelfNode;
 use otti_api::constant::NODE_KIND_SERVICE;
@@ -46,7 +45,7 @@ fn self_node_has_platform_metadata_identity_and_labels() {
         node.get_metadata()
             .get(AGENT_PLATFORM_METADATA_KEY)
             .and_then(serde_json::Value::as_str),
-        Some(PLATFORM_LINUX)
+        Some(get_expected_platform())
     );
 }
 
@@ -107,6 +106,6 @@ fn self_node_fixture_builds_reported_node() {
             .metadata
             .get(AGENT_PLATFORM_METADATA_KEY)
             .and_then(serde_json::Value::as_str),
-        Some(PLATFORM_LINUX)
+        Some(get_expected_platform())
     );
 }

@@ -5,7 +5,15 @@ use std::collections::BTreeMap;
 use otti_api::{IdentityKey, Liveness, ObservedNode};
 
 use crate::config::{AgentConfig, AgentKind};
+use crate::constant::{AGENT_PLATFORM_METADATA_KEY, SINGLE_NODE_LIVENESS};
 use crate::identity::AgentIdentity;
+
+#[cfg(target_os = "linux")]
+const CURRENT_PLATFORM: &str = crate::constant::PLATFORM_LINUX;
+#[cfg(target_os = "macos")]
+const CURRENT_PLATFORM: &str = crate::constant::PLATFORM_MACOS;
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+const CURRENT_PLATFORM: &str = "";
 
 /// The self subject node the agent reports as.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -26,37 +34,45 @@ impl SelfNode {
     /// Builds the self subject node from the agent config and resolved
     /// identity.
     pub fn from_config(config: &AgentConfig, identity: &AgentIdentity) -> Self {
-        let _ = (config, identity);
-        todo!()
+        Self {
+            name: config.name.clone(),
+            kind: config.kind,
+            labels: config.labels.clone(),
+            platform: CURRENT_PLATFORM.to_owned(),
+            identity_keys: identity.identity_keys.clone(),
+        }
     }
 }
 
 impl ObservedNode for SelfNode {
     fn get_key(&self) -> String {
-        todo!()
+        self.name.clone()
     }
 
     fn get_kind(&self) -> &str {
-        todo!()
+        self.kind.get_node_kind()
     }
 
     fn get_name(&self) -> &str {
-        todo!()
+        &self.name
     }
 
     fn get_liveness(&self) -> Liveness {
-        todo!()
+        SINGLE_NODE_LIVENESS
     }
 
     fn get_labels(&self) -> BTreeMap<String, String> {
-        todo!()
+        self.labels.clone()
     }
 
     fn get_identity_keys(&self) -> Vec<IdentityKey> {
-        todo!()
+        self.identity_keys.clone()
     }
 
     fn get_metadata(&self) -> BTreeMap<String, serde_json::Value> {
-        todo!()
+        BTreeMap::from([(
+            AGENT_PLATFORM_METADATA_KEY.to_owned(),
+            serde_json::Value::String(self.platform.clone()),
+        )])
     }
 }

@@ -3,9 +3,17 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use etcetera::{AppStrategy, AppStrategyArgs, choose_app_strategy};
+use otti_api::constant::{NODE_KIND_MACHINE, NODE_KIND_VM};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use url::Url;
+
+use crate::constant::{
+    AGENT_CONFIG_FORMAT, APP_AUTHOR, APP_NAME, APP_TOP_LEVEL_DOMAIN,
+    DEFAULT_HEARTBEAT_INTERVAL_SECONDS, DEFAULT_SNAPSHOT_INTERVAL_SECONDS,
+    HEARTBEAT_INTERVAL_FIELD_NAME, HTTP_SCHEME, HTTPS_SCHEME, SNAPSHOT_INTERVAL_FIELD_NAME,
+};
 
 /// Kind of the machine the agent reports as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, JsonSchema)]
@@ -21,7 +29,10 @@ pub enum AgentKind {
 impl AgentKind {
     /// Returns the API node kind of this agent kind.
     pub fn get_node_kind(&self) -> &'static str {
-        todo!()
+        match self {
+            AgentKind::Machine => NODE_KIND_MACHINE,
+            AgentKind::Vm => NODE_KIND_VM,
+        }
     }
 }
 
@@ -123,6 +134,12 @@ pub enum ConfigError {
         #[source]
         source: url::ParseError,
     },
+    /// The server URL uses a scheme other than HTTP or HTTPS.
+    #[error("server_url {value} must use http or https")]
+    UnsupportedServerUrlScheme {
+        /// The configured server URL text.
+        value: String,
+    },
     /// A configured interval is not positive.
     #[error("invalid agent config: {field} must be at least 1")]
     InvalidInterval {
@@ -142,24 +159,111 @@ pub enum ConfigError {
 
 /// Returns the system host name used as the default agent name.
 pub fn get_default_agent_name() -> Result<String, ConfigError> {
-    let _ = gethostname::gethostname();
-    todo!()
+    gethostname::gethostname()
+        .into_string()
+        .map_err(|_| ConfigError::Hostname)
 }
 
 /// Parses the agent configuration from `yaml`, resolving absent fields from
 /// the defaults.
 pub fn parse_agent_config(yaml: &str) -> Result<AgentConfig, ConfigError> {
-    let _ = yaml;
-    todo!()
+    let file: AgentConfigFile = otti_api::parse_yaml(yaml)?;
+    if file.format != AGENT_CONFIG_FORMAT {
+        return Err(ConfigError::UnsupportedFormat {
+            got: file.format,
+            expected: AGENT_CONFIG_FORMAT,
+        });
+    }
+    let AgentConfigFile {
+        format,
+        server_url,
+        name,
+        kind,
+        state_dir,
+        join_token,
+        labels,
+        native_services,
+        heartbeat_interval_seconds,
+        snapshot_interval_seconds,
+    } = file;
+    let server_url = parse_server_url(&server_url)?;
+    let name = match name {
+        Some(name) => name,
+        None => get_default_agent_name()?,
+    };
+    let state_dir = match state_dir {
+        Some(state_dir) => state_dir,
+        None => get_default_state_directory()?,
+    };
+    let heartbeat_interval_seconds = resolve_interval(
+        heartbeat_interval_seconds,
+        DEFAULT_HEARTBEAT_INTERVAL_SECONDS,
+        HEARTBEAT_INTERVAL_FIELD_NAME,
+    )?;
+    let snapshot_interval_seconds = resolve_interval(
+        snapshot_interval_seconds,
+        DEFAULT_SNAPSHOT_INTERVAL_SECONDS,
+        SNAPSHOT_INTERVAL_FIELD_NAME,
+    )?;
+    Ok(AgentConfig {
+        format,
+        server_url,
+        name,
+        kind: kind.unwrap_or_default(),
+        state_dir,
+        join_token,
+        labels,
+        native_services,
+        heartbeat_interval_seconds,
+        snapshot_interval_seconds,
+    })
 }
 
 /// Loads the agent configuration from `path`.
 pub fn load_agent_config(path: &Path) -> Result<AgentConfig, ConfigError> {
-    let _ = path;
-    todo!()
+    let yaml = std::fs::read_to_string(path).map_err(|source| ConfigError::Read {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    parse_agent_config(&yaml)
 }
 
 /// Builds the JSON Schema of the agent YAML configuration file.
 pub fn build_agent_config_schema() -> schemars::Schema {
-    todo!()
+    schemars::schema_for!(AgentConfigFile)
+}
+
+fn parse_server_url(value: &str) -> Result<Url, ConfigError> {
+    let url = Url::parse(value).map_err(|source| ConfigError::InvalidServerUrl {
+        value: value.to_owned(),
+        source,
+    })?;
+    match url.scheme() {
+        HTTP_SCHEME | HTTPS_SCHEME => Ok(url),
+        _ => Err(ConfigError::UnsupportedServerUrlScheme {
+            value: value.to_owned(),
+        }),
+    }
+}
+
+fn resolve_interval(
+    configured: Option<u32>,
+    default_value: u32,
+    field: &'static str,
+) -> Result<u32, ConfigError> {
+    let value = configured.unwrap_or(default_value);
+    if value == 0 {
+        return Err(ConfigError::InvalidInterval { field });
+    }
+    Ok(value)
+}
+
+fn get_default_state_directory() -> Result<PathBuf, ConfigError> {
+    let strategy_args = AppStrategyArgs {
+        top_level_domain: APP_TOP_LEVEL_DOMAIN.to_owned(),
+        author: APP_AUTHOR.to_owned(),
+        app_name: APP_NAME.to_owned(),
+    };
+    let strategy = choose_app_strategy(strategy_args)?;
+    strategy.state_dir().ok_or(ConfigError::NoStateDirectory)
 }

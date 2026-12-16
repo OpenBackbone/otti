@@ -2,9 +2,11 @@
 
 use std::collections::BTreeMap;
 
+use otti_api::constant::NODE_KIND_SERVICE;
 use otti_api::{CollectError, Collector, Liveness, ObservedNode};
 
 use crate::config::NativeServiceConfig;
+use crate::constant::{NATIVE_SERVICE_KEY_PREFIX, SINGLE_NODE_LIVENESS};
 
 /// One native service observed on the agent's host.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -18,30 +20,29 @@ pub struct NativeServiceNode {
 impl NativeServiceNode {
     /// Builds a native service node from its name and labels.
     pub fn new(name: String, labels: BTreeMap<String, String>) -> Self {
-        let _ = (name, labels);
-        todo!()
+        Self { name, labels }
     }
 }
 
 impl ObservedNode for NativeServiceNode {
     fn get_key(&self) -> String {
-        todo!()
+        format!("{NATIVE_SERVICE_KEY_PREFIX}{}", self.name)
     }
 
     fn get_kind(&self) -> &str {
-        todo!()
+        NODE_KIND_SERVICE
     }
 
     fn get_name(&self) -> &str {
-        todo!()
+        &self.name
     }
 
     fn get_liveness(&self) -> Liveness {
-        todo!()
+        SINGLE_NODE_LIVENESS
     }
 
     fn get_labels(&self) -> BTreeMap<String, String> {
-        todo!()
+        self.labels.clone()
     }
 }
 
@@ -54,13 +55,21 @@ pub struct NativeServiceCollector {
 impl NativeServiceCollector {
     /// Builds a collector for the configured native services.
     pub fn new(services: Vec<NativeServiceConfig>) -> Self {
-        let _ = services;
-        todo!()
+        Self { services }
     }
 }
 
 impl Collector for NativeServiceCollector {
     fn collect_nodes(&self) -> Result<Vec<Box<dyn ObservedNode>>, CollectError> {
-        todo!()
+        let mut nodes: Vec<Box<dyn ObservedNode>> = self
+            .services
+            .iter()
+            .map(|service| {
+                let node = NativeServiceNode::new(service.name.clone(), service.labels.clone());
+                Box::new(node) as Box<dyn ObservedNode>
+            })
+            .collect();
+        nodes.sort_by_key(|node| node.get_key());
+        Ok(nodes)
     }
 }

@@ -1,8 +1,18 @@
 //! Agent reporter identity and node identity keys.
 
+use std::collections::BTreeSet;
+use std::fs;
 use std::path::{Path, PathBuf};
 
-use otti_api::IdentityKey;
+use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, UNINITIALIZED_MACHINE_ID};
+use otti_api::{IdentityKey, derive_node_identity, normalize_mac_address, normalize_smbios_uuid};
+
+use crate::constant::{
+    IDENTITY_FILE_NAME, IFCONFIG_ETHER_KEYWORD, IFCONFIG_LOOPBACK_FLAG, IFCONFIG_LOOPBACK_PREFIX,
+    IOREG_PLATFORM_UUID_KEY, LINUX_LOOPBACK_INTERFACE_NAME, LINUX_SYSFS_ADDRESS_FILE_NAME,
+    WEAK_IDENTITY_BYTES,
+};
+use crate::state::{create_private_directory, write_private_file};
 
 /// Reporter identity and identity keys observed on the agent's host.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -42,27 +52,65 @@ pub enum IdentityError {
 /// Parses a machine ID file's contents, trimming whitespace and rejecting
 /// empty or uninitialized values.
 pub fn parse_machine_id(contents: &str) -> Option<Vec<u8>> {
-    let _ = contents;
-    todo!()
+    let trimmed = contents.trim();
+    if trimmed.is_empty() || trimmed.as_bytes() == UNINITIALIZED_MACHINE_ID {
+        return None;
+    }
+    Some(trimmed.as_bytes().to_vec())
 }
 
 /// Extracts the `IOPlatformUUID` value from `ioreg` output.
 pub fn parse_ioreg_platform_uuid(output: &str) -> Option<String> {
-    let _ = output;
-    todo!()
+    for line in output.lines() {
+        let Some((key, value)) = line.split_once('=') else {
+            continue;
+        };
+        if key.trim().trim_matches('"') != IOREG_PLATFORM_UUID_KEY {
+            continue;
+        }
+        let value = value.trim().trim_matches('"');
+        if value.is_empty() {
+            return None;
+        }
+        return Some(value.to_owned());
+    }
+    None
 }
 
 /// Converts a raw SMBIOS UUID value into a normalized identity key.
 pub fn parse_smbios_identity_key(raw: &str) -> Option<IdentityKey> {
-    let _ = raw;
-    todo!()
+    normalize_smbios_uuid(raw).map(IdentityKey::SmbiosUuid)
 }
 
 /// Extracts normalized, deduplicated, sorted non-loopback MAC addresses from
 /// `ifconfig -a` output.
 pub fn parse_ifconfig_mac_addresses(output: &str) -> Vec<String> {
-    let _ = output;
-    todo!()
+    let mut addresses = BTreeSet::new();
+    let mut is_loopback = false;
+    for line in output.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let is_header = !line.starts_with(' ') && !line.starts_with('\t');
+        if is_header {
+            is_loopback = is_ifconfig_loopback_header(trimmed);
+            continue;
+        }
+        if is_loopback {
+            continue;
+        }
+        let Some(rest) = trimmed.strip_prefix(IFCONFIG_ETHER_KEYWORD) else {
+            continue;
+        };
+        let Some(raw_mac) = rest.split_whitespace().next() else {
+            continue;
+        };
+        if let Some(mac_address) = normalize_mac_address(raw_mac) {
+            addresses.insert(mac_address);
+        }
+    }
+    addresses.into_iter().collect()
 }
 
 /// Reads normalized, deduplicated, sorted non-loopback MAC addresses from a
@@ -70,8 +118,39 @@ pub fn parse_ifconfig_mac_addresses(output: &str) -> Vec<String> {
 pub fn parse_linux_mac_addresses(
     sysfs_network_directory: &Path,
 ) -> Result<Vec<String>, IdentityError> {
-    let _ = sysfs_network_directory;
-    todo!()
+    let entries = fs::read_dir(sysfs_network_directory).map_err(|source| IdentityError::Io {
+        path: sysfs_network_directory.to_path_buf(),
+        source,
+    })?;
+    let mut addresses = BTreeSet::new();
+    for entry in entries {
+        let entry = entry.map_err(|source| IdentityError::Io {
+            path: sysfs_network_directory.to_path_buf(),
+            source,
+        })?;
+        let file_name = entry.file_name();
+        let Some(interface_name) = file_name.to_str() else {
+            continue;
+        };
+        if interface_name == LINUX_LOOPBACK_INTERFACE_NAME {
+            continue;
+        }
+        let address_path = entry.path().join(LINUX_SYSFS_ADDRESS_FILE_NAME);
+        let contents = match fs::read_to_string(&address_path) {
+            Ok(contents) => contents,
+            Err(source) if source.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(source) => {
+                return Err(IdentityError::Io {
+                    path: address_path,
+                    source,
+                });
+            }
+        };
+        if let Some(mac_address) = normalize_mac_address(contents.trim()) {
+            addresses.insert(mac_address);
+        }
+    }
+    Ok(addresses.into_iter().collect())
 }
 
 /// Builds sorted, deduplicated subject identity keys from a parsed SMBIOS key
@@ -80,50 +159,166 @@ pub fn build_identity_keys(
     smbios_identity: Option<IdentityKey>,
     mac_addresses: &[String],
 ) -> Vec<IdentityKey> {
-    let _ = (smbios_identity, mac_addresses);
-    todo!()
+    let mut keys = BTreeSet::new();
+    if let Some(smbios_identity) = smbios_identity {
+        keys.insert(smbios_identity);
+    }
+    for mac_address in mac_addresses {
+        if let Some(normalized) = normalize_mac_address(mac_address) {
+            keys.insert(IdentityKey::MacAddress(normalized));
+        }
+    }
+    keys.into_iter().collect()
 }
 
 /// Reads `/etc/machine-id` on Linux.
 #[cfg(target_os = "linux")]
 pub fn read_linux_machine_id() -> Option<Vec<u8>> {
-    todo!()
+    fs::read_to_string(crate::constant::LINUX_MACHINE_ID_PATH)
+        .ok()
+        .and_then(|contents| parse_machine_id(&contents))
 }
 
 /// Reads the SMBIOS system UUID from `/sys/class/dmi/id/product_uuid` on Linux.
 #[cfg(target_os = "linux")]
 pub fn read_linux_smbios_uuid() -> Option<String> {
-    todo!()
+    fs::read_to_string(crate::constant::LINUX_SMBIOS_UUID_PATH).ok()
 }
 
 /// Reads non-loopback interface MAC addresses from sysfs on Linux.
 #[cfg(target_os = "linux")]
 pub fn read_linux_mac_addresses() -> Result<Vec<String>, IdentityError> {
-    todo!()
+    parse_linux_mac_addresses(Path::new(crate::constant::LINUX_SYSFS_NETWORK_DIRECTORY))
 }
 
 /// Reads `IOPlatformUUID` from `ioreg` on macOS.
 #[cfg(target_os = "macos")]
 pub fn read_macos_platform_uuid() -> Option<String> {
-    todo!()
+    let output = std::process::Command::new(crate::constant::IOREG_COMMAND)
+        .args(crate::constant::IOREG_ARGUMENTS)
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let stdout = String::from_utf8(output.stdout).ok()?;
+    parse_ioreg_platform_uuid(&stdout)
 }
 
 /// Reads non-loopback interface MAC addresses from `ifconfig` on macOS.
 #[cfg(target_os = "macos")]
 pub fn read_macos_mac_addresses() -> Result<Vec<String>, IdentityError> {
-    todo!()
+    let output = std::process::Command::new(crate::constant::IFCONFIG_COMMAND)
+        .args(crate::constant::IFCONFIG_ARGUMENTS)
+        .output()
+        .map_err(|source| IdentityError::Io {
+            path: PathBuf::from(crate::constant::IFCONFIG_COMMAND),
+            source,
+        })?;
+    if !output.status.success() {
+        return Ok(Vec::new());
+    }
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    Ok(parse_ifconfig_mac_addresses(&stdout))
 }
 
 /// Loads or creates the random persisted 32-lowercase-hex weak reporter ID in
 /// `state_dir`, stored with mode `0600`.
 pub fn load_or_create_weak_identity(state_dir: &Path) -> Result<String, IdentityError> {
-    let _ = state_dir;
-    todo!()
+    let identity_path = state_dir.join(IDENTITY_FILE_NAME);
+    match fs::read_to_string(&identity_path) {
+        Ok(contents) => {
+            let value = contents.trim();
+            if is_valid_persisted_identity(value) {
+                return Ok(value.to_owned());
+            }
+            return Err(IdentityError::InvalidPersistedIdentity {
+                path: identity_path,
+            });
+        }
+        Err(source) if source.kind() == std::io::ErrorKind::NotFound => {}
+        Err(source) => {
+            return Err(IdentityError::Io {
+                path: identity_path,
+                source,
+            });
+        }
+    }
+    create_private_directory(state_dir).map_err(|source| IdentityError::Io {
+        path: state_dir.to_path_buf(),
+        source,
+    })?;
+    let mut bytes = [0_u8; WEAK_IDENTITY_BYTES];
+    getrandom::fill(&mut bytes)?;
+    let reporter_id = base16ct::lower::encode_string(&bytes);
+    write_private_file(&identity_path, &reporter_id).map_err(|source| IdentityError::Io {
+        path: identity_path,
+        source,
+    })?;
+    Ok(reporter_id)
 }
 
 /// Resolves the reporter ID, weakness flag and subject identity keys from the
 /// host's platform probes, falling back to a persisted random ID.
 pub fn resolve_agent_identity(state_dir: &Path) -> Result<AgentIdentity, IdentityError> {
-    let _ = state_dir;
-    todo!()
+    let (reporter_id, identity_weak) = match probe_strong_reporter_id() {
+        Some(reporter_id) => (reporter_id, false),
+        None => (load_or_create_weak_identity(state_dir)?, true),
+    };
+    Ok(AgentIdentity {
+        reporter_id,
+        identity_weak,
+        identity_keys: probe_identity_keys(),
+    })
+}
+
+fn is_ifconfig_loopback_header(header: &str) -> bool {
+    let interface_name = header.split(':').next().unwrap_or_default();
+    interface_name.starts_with(IFCONFIG_LOOPBACK_PREFIX) || header.contains(IFCONFIG_LOOPBACK_FLAG)
+}
+
+fn is_valid_persisted_identity(value: &str) -> bool {
+    value.len() == NODE_IDENTITY_HEX_LENGTH
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+#[cfg(target_os = "linux")]
+fn probe_strong_reporter_id() -> Option<String> {
+    let machine_id = read_linux_machine_id()?;
+    derive_node_identity(&machine_id).ok()
+}
+
+#[cfg(target_os = "macos")]
+fn probe_strong_reporter_id() -> Option<String> {
+    let platform_uuid = read_macos_platform_uuid()?;
+    derive_node_identity(platform_uuid.as_bytes()).ok()
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+fn probe_strong_reporter_id() -> Option<String> {
+    None
+}
+
+#[cfg(target_os = "linux")]
+fn probe_identity_keys() -> Vec<IdentityKey> {
+    let smbios_identity = read_linux_smbios_uuid()
+        .as_deref()
+        .and_then(parse_smbios_identity_key);
+    let mac_addresses = read_linux_mac_addresses().unwrap_or_default();
+    build_identity_keys(smbios_identity, &mac_addresses)
+}
+
+#[cfg(target_os = "macos")]
+fn probe_identity_keys() -> Vec<IdentityKey> {
+    let platform_uuid = read_macos_platform_uuid();
+    let smbios_identity = platform_uuid.as_deref().and_then(parse_smbios_identity_key);
+    let mac_addresses = read_macos_mac_addresses().unwrap_or_default();
+    build_identity_keys(smbios_identity, &mac_addresses)
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos")))]
+fn probe_identity_keys() -> Vec<IdentityKey> {
+    Vec::new()
 }

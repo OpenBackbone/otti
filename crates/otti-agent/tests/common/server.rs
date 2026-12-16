@@ -96,6 +96,7 @@ fn serve_scripted_responses(
 }
 
 fn read_http_request(stream: &mut TcpStream) -> String {
+    let _ = stream.set_nonblocking(false);
     let _ = stream.set_read_timeout(Some(Duration::from_millis(HTTP_READ_TIMEOUT_MILLISECONDS)));
     let mut buffer = Vec::new();
     let mut chunk = [0_u8; HTTP_READ_BUFFER_BYTES];

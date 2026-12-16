@@ -54,13 +54,25 @@ pub fn build_test_identity() -> AgentIdentity {
     }
 }
 
+/// Returns the platform metadata expected on the test host.
+pub fn get_expected_platform() -> &'static str {
+    #[cfg(target_os = "macos")]
+    {
+        agent_constant::PLATFORM_MACOS
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        agent_constant::PLATFORM_LINUX
+    }
+}
+
 /// Builds a self node for collector and snapshot tests.
 pub fn build_test_self_node() -> SelfNode {
     SelfNode {
         name: TEST_AGENT_NAME.to_owned(),
         kind: AgentKind::Machine,
         labels: build_test_labels(),
-        platform: agent_constant::PLATFORM_LINUX.to_owned(),
+        platform: get_expected_platform().to_owned(),
         identity_keys: Vec::new(),
     }
 }
