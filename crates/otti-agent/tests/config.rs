@@ -11,7 +11,7 @@ use otti_agent::config::{
 };
 use otti_agent::constant::{
     AGENT_CONFIG_FORMAT, APP_NAME, DEFAULT_DOCKER_SOCKET_PATH, DEFAULT_HEARTBEAT_INTERVAL_SECONDS,
-    DEFAULT_SNAPSHOT_INTERVAL_SECONDS,
+    DEFAULT_SNAPSHOT_INTERVAL_SECONDS, VMRUN_COMMAND,
 };
 use url::Url;
 
@@ -75,9 +75,14 @@ fn valid_config_overrides_every_field() {
     );
     assert_eq!(
         parsed.collectors,
-        vec![CollectorConfig::Docker {
-            socket: Some(PathBuf::from(TEST_DOCKER_SOCKET_PATH)),
-        }]
+        vec![
+            CollectorConfig::Docker {
+                socket: Some(PathBuf::from(TEST_DOCKER_SOCKET_PATH)),
+            },
+            CollectorConfig::Fusion {
+                vmrun_path: Some(PathBuf::from(TEST_VMRUN_PATH)),
+            },
+        ]
     );
     assert_eq!(
         parsed.heartbeat_interval_seconds,
@@ -120,8 +125,42 @@ fn docker_collector_resolves_default_socket_path() {
 }
 
 #[test]
+fn fusion_collector_parses_and_defaults_vmrun_path() {
+    let parsed = parse_agent_config(CONFIG_COLLECTORS_YAML).expect("valid collectors config");
+    assert_eq!(
+        parsed.collectors,
+        vec![
+            CollectorConfig::Fusion { vmrun_path: None },
+            CollectorConfig::Fusion {
+                vmrun_path: Some(PathBuf::from(TEST_VMRUN_PATH)),
+            },
+        ]
+    );
+    assert_eq!(
+        parsed.collectors[0].get_vmrun_path(),
+        PathBuf::from(VMRUN_COMMAND)
+    );
+    assert_eq!(
+        parsed.collectors[1].get_vmrun_path(),
+        PathBuf::from(TEST_VMRUN_PATH)
+    );
+}
+
+#[test]
+fn collector_helpers_return_defaults_for_other_variant() {
+    let fusion = CollectorConfig::Fusion { vmrun_path: None };
+    assert_eq!(
+        fusion.get_docker_socket_path(),
+        std::path::Path::new(DEFAULT_DOCKER_SOCKET_PATH)
+    );
+    let docker = CollectorConfig::Docker { socket: None };
+    assert_eq!(docker.get_vmrun_path(), PathBuf::from(VMRUN_COMMAND));
+}
+
+#[test]
 fn unknown_collector_field_is_rejected() {
     assert!(parse_agent_config(CONFIG_COLLECTOR_UNKNOWN_FIELD_YAML).is_err());
+    assert!(parse_agent_config(CONFIG_COLLECTOR_FUSION_UNKNOWN_FIELD_YAML).is_err());
 }
 
 #[test]
@@ -261,7 +300,18 @@ fn example_config_parses() {
     );
     assert_eq!(
         parsed.collectors,
-        vec![CollectorConfig::Docker { socket: None }]
+        vec![
+            CollectorConfig::Docker { socket: None },
+            CollectorConfig::Fusion { vmrun_path: None },
+        ]
+    );
+    assert_eq!(
+        parsed.collectors[0].get_docker_socket_path(),
+        std::path::Path::new(DEFAULT_DOCKER_SOCKET_PATH)
+    );
+    assert_eq!(
+        parsed.collectors[1].get_vmrun_path(),
+        PathBuf::from(VMRUN_COMMAND)
     );
 }
 

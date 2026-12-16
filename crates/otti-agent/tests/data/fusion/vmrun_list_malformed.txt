@@ -1,0 +1,2 @@
+Total running VMs: many
+{{VMX_DIRECTORY}}/vm-a1.vmx

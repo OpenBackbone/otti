@@ -15,5 +15,7 @@ native_services:
 collectors:
   - type: docker
     socket: /run/otti-docker-test.sock
+  - type: vmware_fusion
+    vmrun_path: /opt/otti-test/vmrun
 heartbeat_interval_seconds: 30
 snapshot_interval_seconds: 600

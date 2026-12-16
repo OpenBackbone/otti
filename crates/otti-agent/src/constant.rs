@@ -230,3 +230,58 @@ pub const DOCKER_WORKER_START_ERROR_PREFIX: &str = "cannot start Docker worker t
 pub const DOCKER_RUNTIME_START_ERROR_PREFIX: &str = "cannot start Docker worker runtime: ";
 /// Error when the Docker worker thread is no longer running.
 pub const DOCKER_WORKER_STOPPED_MESSAGE: &str = "Docker collector worker stopped";
+
+/// Default program that lists and controls VMware Fusion VMs.
+pub const VMRUN_COMMAND: &str = "vmrun";
+/// Arguments passed to `vmrun` to list running VMware Fusion VMs.
+pub const VMRUN_FUSION_LIST_ARGUMENTS: [&str; 3] = ["-T", "fusion", "list"];
+/// Header line prefix of `vmrun -T fusion list` output.
+pub const VMRUN_LIST_HEADER_PREFIX: &str = "Total running VMs:";
+
+/// Prefix of a virtual machine node's child key.
+pub const VM_KEY_PREFIX: &str = "vm:";
+
+/// `.vmx` key holding the VM display name.
+pub const VMX_DISPLAY_NAME_KEY: &str = "displayName";
+/// `.vmx` key holding the raw SMBIOS system UUID.
+pub const VMX_UUID_BIOS_KEY: &str = "uuid.bios";
+/// `.vmx` key prefix holding a NIC's assigned MAC address.
+pub const VMX_ETHERNET_KEY_PREFIX: &str = "ethernet";
+/// `.vmx` key suffix of a NIC's assigned MAC address.
+pub const VMX_ADDRESS_KEY_SUFFIX: &str = ".address";
+/// `.vmx` key suffix of a NIC's generated MAC address.
+pub const VMX_GENERATED_ADDRESS_KEY_SUFFIX: &str = ".generatedAddress";
+/// Separator between a `.vmx` key and its value.
+pub const VMX_KEY_VALUE_SEPARATOR: char = '=';
+/// Quote character wrapping a `.vmx` value.
+pub const VMX_VALUE_QUOTE: char = '"';
+/// Bytes in a raw SMBIOS wire-order UUID.
+pub const SMBIOS_WIRE_UUID_BYTES: usize = 16;
+
+/// File extension of VMware Fusion virtual machine configuration files.
+pub const VMX_FILE_EXTENSION: &str = "vmx";
+/// Comment line prefix in a `.vmx` file.
+pub const VMX_COMMENT_PREFIX: char = '#';
+/// Separator between the raw SMBIOS UUID bytes in a `.vmx` `uuid.bios` value.
+pub const SMBIOS_WIRE_UUID_BYTE_SEPARATOR: char = '-';
+/// Hex characters in one byte of a raw SMBIOS UUID value.
+pub const SMBIOS_WIRE_UUID_TOKEN_LENGTH: usize = 2;
+/// Radix of each hex byte in a raw SMBIOS UUID value.
+pub const SMBIOS_WIRE_UUID_HEX_RADIX: u32 = 16;
+
+/// Error detail when `vmrun` cannot be started.
+pub const VMRUN_SPAWN_ERROR_PREFIX: &str = "cannot run vmrun: ";
+/// Error detail when `vmrun` exits unsuccessfully.
+pub const VMRUN_EXIT_ERROR_PREFIX: &str = "vmrun exited with status ";
+/// Error detail when `vmrun` stdout is not UTF-8.
+pub const VMRUN_OUTPUT_ENCODING_ERROR_PREFIX: &str = "vmrun output is not UTF-8: ";
+/// Error detail when `vmrun` list output lacks its header.
+pub const VMRUN_LIST_HEADER_ERROR: &str = "missing Total running VMs header";
+/// Error detail when `vmrun` list output has a non-numeric count.
+pub const VMRUN_LIST_COUNT_ERROR: &str = "invalid running VM count";
+/// Error detail when `vmrun` list output lists a path that is not a `.vmx` file.
+pub const VMRUN_LIST_PATH_ERROR: &str = "running VM path is not a .vmx file";
+/// Error detail when the listed path count differs from the header count.
+pub const VMRUN_LIST_COUNT_MISMATCH_ERROR: &str = "running VM count does not match listed paths";
+/// Error detail prefix when a `.vmx` file cannot be read.
+pub const VMX_FILE_READ_ERROR_PREFIX: &str = "cannot read vmx file: ";
