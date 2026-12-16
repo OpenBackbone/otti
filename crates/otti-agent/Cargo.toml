@@ -24,6 +24,7 @@ otti-api = { path = "../otti-api" }
 base16ct.workspace = true
 bollard.workspace = true
 clap.workspace = true
+futures-util.workspace = true
 etcetera.workspace = true
 gethostname.workspace = true
 getrandom.workspace = true

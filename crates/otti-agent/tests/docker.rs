@@ -3,8 +3,12 @@
 mod common;
 
 use std::collections::BTreeMap;
+use std::path::PathBuf;
 
+use common::build_test_agent_config;
 use common::constant::*;
+use otti_agent::collectors::{build_collectors, build_docker_event_watchers};
+use otti_agent::config::CollectorConfig;
 use otti_agent::constant::{
     COMPOSE_PROJECT_LABEL, COMPOSE_SERVICE_LABEL, CONTAINER_KEY_PREFIX, CONTAINER_KEY_SEPARATOR,
     DOCKER_IMAGE_METADATA_KEY,
@@ -206,4 +210,29 @@ fn docker_collector_uses_injected_fixture_source() {
             .iter()
             .all(|kind| *kind == otti_api::constant::NODE_KIND_CONTAINER)
     );
+}
+
+#[test]
+fn docker_collector_reports_unavailable_for_missing_socket() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let socket = directory.path().join(MISSING_DOCKER_SOCKET_FILE_NAME);
+    let collector = DockerCollector::new(&socket);
+    let error = match collector.collect_nodes() {
+        Ok(_) => panic!("expected missing Docker socket error"),
+        Err(error) => error,
+    };
+    assert!(matches!(error, CollectError::Unavailable(_)));
+}
+
+#[test]
+fn collector_builder_includes_native_and_docker_collectors() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let mut config = build_test_agent_config(directory.path().to_path_buf());
+    config.collectors.push(CollectorConfig::Docker {
+        socket: Some(PathBuf::from(TEST_DOCKER_SOCKET_PATH)),
+    });
+    let collectors = build_collectors(&config);
+    assert_eq!(collectors.len(), 2);
+    let watchers = build_docker_event_watchers(&config);
+    assert_eq!(watchers.len(), 1);
 }

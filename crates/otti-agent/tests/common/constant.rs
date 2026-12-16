@@ -257,3 +257,8 @@ pub const TEST_DOCKER_NON_RESYNC_ACTION: &str = "exec_start";
 pub const TEST_RESCAN_INITIAL_LABEL_VALUE: &str = "initial.example.test";
 /// Changed label value returned by the rescan test collector.
 pub const TEST_RESCAN_CHANGED_LABEL_VALUE: &str = "changed.example.test";
+
+/// File name of a Docker socket that does not exist in tests.
+pub const MISSING_DOCKER_SOCKET_FILE_NAME: &str = "missing-docker.sock";
+/// Maximum wait for a Docker event watcher task to stop, in milliseconds.
+pub const DOCKER_WATCHER_SHUTDOWN_TIMEOUT_MILLISECONDS: u64 = 1000;

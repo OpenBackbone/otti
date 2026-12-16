@@ -2,18 +2,35 @@
 
 use otti_api::Collector;
 
-use crate::config::AgentConfig;
-use crate::docker::DockerEventWatcher;
+use crate::config::{AgentConfig, CollectorConfig};
+use crate::docker::{DockerCollector, DockerEventWatcher};
+use crate::native_service::NativeServiceCollector;
 
 /// Builds every collector configured on the agent: native services first, then
 /// each configured collector in config order.
 pub fn build_collectors(config: &AgentConfig) -> Vec<Box<dyn Collector>> {
-    let _ = config;
-    todo!()
+    let mut collectors: Vec<Box<dyn Collector>> = vec![Box::new(NativeServiceCollector::new(
+        config.native_services.clone(),
+    ))];
+    for collector_config in &config.collectors {
+        match collector_config {
+            CollectorConfig::Docker { .. } => collectors.push(Box::new(DockerCollector::new(
+                collector_config.get_docker_socket_path(),
+            ))),
+        }
+    }
+    collectors
 }
 
 /// Builds a Docker event watcher for each configured Docker collector.
 pub fn build_docker_event_watchers(config: &AgentConfig) -> Vec<DockerEventWatcher> {
-    let _ = config;
-    todo!()
+    config
+        .collectors
+        .iter()
+        .map(|collector_config| match collector_config {
+            CollectorConfig::Docker { .. } => {
+                DockerEventWatcher::new(collector_config.get_docker_socket_path())
+            }
+        })
+        .collect()
 }

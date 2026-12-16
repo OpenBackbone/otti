@@ -1199,6 +1199,7 @@ dependencies = [
  "bollard",
  "clap",
  "etcetera",
+ "futures-util",
  "gethostname",
  "getrandom 0.4.4",
  "otti-api",

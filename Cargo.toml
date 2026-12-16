@@ -31,6 +31,8 @@ base16ct = { version = "1", features = ["alloc"] }
 # Docker daemon API over the local Unix socket only: default features off so
 # TLS and TCP transport stay out; `pipe` talks to the Unix socket.
 bollard = { version = "0.22", default-features = false, features = ["pipe"] }
+# Polls bollard's event stream; bollard already depends on this version.
+futures-util = "0.3"
 # Default features off: `derive` generates the parser and `std`, `help`, `usage`
 # and `error-context` give the CLI its standard errors; colour and suggestions
 # are not needed.

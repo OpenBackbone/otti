@@ -104,17 +104,22 @@ async fn rescan_with_changed_snapshot_sends_report() {
         .expect("agent loop");
     trigger_task.await.expect("rescan trigger task");
     let calls = api.get_calls();
-    assert_eq!(calls.len(), 2);
-    match (&calls[0], &calls[1]) {
-        (RecordedCall::Report(first), RecordedCall::Report(second)) => {
+    assert_eq!(calls.len(), 3);
+    match (&calls[0], &calls[1], &calls[2]) {
+        (
+            RecordedCall::Report(first),
+            RecordedCall::Report(second),
+            RecordedCall::Leaving(leaving),
+        ) => {
             assert_eq!(first.sequence, 1);
             assert_eq!(second.sequence, 2);
             assert_ne!(
                 otti_api::compute_snapshot_hash(first),
                 otti_api::compute_snapshot_hash(second)
             );
+            assert_eq!(leaving.instance_id, first.instance_id);
         }
-        other => panic!("expected two reports, got {other:?}"),
+        other => panic!("expected two reports then leaving, got {other:?}"),
     }
 }
 
@@ -146,14 +151,24 @@ async fn rescan_with_unchanged_snapshot_sends_no_report() {
         .expect("agent loop");
     trigger_task.await.expect("rescan trigger task");
     let calls = api.get_calls();
-    assert_eq!(calls.len(), 2);
+    assert_eq!(calls.len(), 3);
     let report_count = calls
         .iter()
         .filter(|call| matches!(call, RecordedCall::Report(_)))
         .count();
     assert_eq!(report_count, 1);
+    let report_instance_id = match &calls[0] {
+        RecordedCall::Report(report) => report.instance_id,
+        other => panic!("expected report first, got {other:?}"),
+    };
     match &calls[1] {
         RecordedCall::Heartbeat(_) => {}
         other => panic!("expected heartbeat after unchanged rescan, got {other:?}"),
+    }
+    match &calls[2] {
+        RecordedCall::Leaving(leaving) => {
+            assert_eq!(leaving.instance_id, report_instance_id);
+        }
+        other => panic!("expected leaving last, got {other:?}"),
     }
 }
