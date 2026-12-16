@@ -169,3 +169,64 @@ pub const FALLBACK_PROBLEM_CODE: &str = "http_error";
 pub const STATE_PATH_NOT_DIRECTORY_MESSAGE: &str = "state path is not a directory";
 /// Error message when an atomic state file path has no file name.
 pub const STATE_FILE_NAME_MISSING_MESSAGE: &str = "state file path has no file name";
+
+/// Default Unix socket path of the local Docker daemon.
+pub const DEFAULT_DOCKER_SOCKET_PATH: &str = "/var/run/docker.sock";
+
+/// Prefix of a Compose service node's child key.
+pub const CONTAINER_KEY_PREFIX: &str = "container:";
+/// Separator between the Compose project and service in a service node key.
+pub const CONTAINER_KEY_SEPARATOR: &str = "/";
+
+/// Docker label holding a container's Compose project name.
+pub const COMPOSE_PROJECT_LABEL: &str = "com.docker.compose.project";
+/// Docker label holding a container's Compose service name.
+pub const COMPOSE_SERVICE_LABEL: &str = "com.docker.compose.service";
+/// Docker label marking a one-off Compose container.
+pub const COMPOSE_ONE_OFF_LABEL: &str = "com.docker.compose.oneoff";
+/// Label value marking a one-off Compose container.
+pub const COMPOSE_ONE_OFF_TRUE_VALUE: &str = "True";
+/// Docker label holding the sibling services a Compose service depends on.
+pub const COMPOSE_DEPENDS_ON_LABEL: &str = "com.docker.compose.depends_on";
+/// Separator between entries in the Compose `depends_on` label.
+pub const COMPOSE_DEPENDS_ON_ENTRY_SEPARATOR: char = ',';
+/// Separator between fields of an entry in the Compose `depends_on` label.
+pub const COMPOSE_DEPENDS_ON_FIELD_SEPARATOR: char = ':';
+
+/// Metadata key holding the image of a Compose service's deterministic replica.
+pub const DOCKER_IMAGE_METADATA_KEY: &str = "docker.image";
+/// Docker container state name reported while a container runs.
+pub const DOCKER_CONTAINER_STATE_RUNNING: &str = "running";
+/// Docker event type emitted for container lifecycle events.
+pub const DOCKER_EVENT_TYPE_CONTAINER: &str = "container";
+/// Container event actions that can change Compose services or their state.
+pub const DOCKER_RESYNC_EVENT_ACTIONS: [&str; 10] = [
+    "create", "start", "stop", "die", "destroy", "rename", "update", "pause", "unpause", "restart",
+];
+
+/// Timeout of Docker daemon requests over the local socket, in seconds.
+pub const DOCKER_REQUEST_TIMEOUT_SECONDS: u64 = 30;
+/// Name of the worker thread that owns the Docker client runtime.
+pub const DOCKER_WORKER_THREAD_NAME: &str = "otti-docker-collector";
+/// Delay before a dropped Docker event stream reconnects, in seconds.
+pub const DOCKER_EVENT_RECONNECT_DELAY_SECONDS: u64 = 5;
+/// Events filter key selecting Docker event object types.
+pub const DOCKER_EVENT_FILTER_TYPE_KEY: &str = "type";
+/// Separator between a Docker event action name and its detail suffix.
+pub const DOCKER_EVENT_ACTION_DETAIL_SEPARATOR: char = ':';
+/// Capacity of the rescan trigger channel from event watchers to the loop.
+pub const RESCAN_CHANNEL_CAPACITY: usize = 4;
+/// Error when the Docker socket path cannot be represented as UTF-8.
+pub const DOCKER_SOCKET_PATH_UTF8_MESSAGE: &str = "Docker socket path is not valid UTF-8";
+/// Prefix of a Docker daemon connection failure.
+pub const DOCKER_CONNECT_ERROR_PREFIX: &str = "cannot connect to Docker daemon: ";
+/// Prefix of a Docker container listing failure.
+pub const DOCKER_LIST_ERROR_PREFIX: &str = "cannot list Docker containers: ";
+/// Prefix of a Docker event stream failure.
+pub const DOCKER_EVENT_ERROR_PREFIX: &str = "Docker event stream error: ";
+/// Prefix of a Docker worker thread startup failure.
+pub const DOCKER_WORKER_START_ERROR_PREFIX: &str = "cannot start Docker worker thread: ";
+/// Prefix of a Docker worker runtime startup failure.
+pub const DOCKER_RUNTIME_START_ERROR_PREFIX: &str = "cannot start Docker worker runtime: ";
+/// Error when the Docker worker thread is no longer running.
+pub const DOCKER_WORKER_STOPPED_MESSAGE: &str = "Docker collector worker stopped";

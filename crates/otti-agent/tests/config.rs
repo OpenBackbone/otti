@@ -6,10 +6,11 @@ use std::path::PathBuf;
 
 use common::constant::*;
 use otti_agent::config::{
-    AgentKind, ConfigError, build_agent_config_schema, load_agent_config, parse_agent_config,
+    AgentKind, CollectorConfig, ConfigError, build_agent_config_schema, load_agent_config,
+    parse_agent_config,
 };
 use otti_agent::constant::{
-    AGENT_CONFIG_FORMAT, APP_NAME, DEFAULT_HEARTBEAT_INTERVAL_SECONDS,
+    AGENT_CONFIG_FORMAT, APP_NAME, DEFAULT_DOCKER_SOCKET_PATH, DEFAULT_HEARTBEAT_INTERVAL_SECONDS,
     DEFAULT_SNAPSHOT_INTERVAL_SECONDS,
 };
 use url::Url;
@@ -28,6 +29,7 @@ fn minimal_config_uses_defaults() {
     assert!(parsed.join_token.is_none());
     assert!(parsed.labels.is_empty());
     assert!(parsed.native_services.is_empty());
+    assert!(parsed.collectors.is_empty());
     assert_eq!(
         parsed.heartbeat_interval_seconds,
         DEFAULT_HEARTBEAT_INTERVAL_SECONDS
@@ -72,6 +74,12 @@ fn valid_config_overrides_every_field() {
         Some(TEST_NATIVE_SERVICE_LABEL_VALUE)
     );
     assert_eq!(
+        parsed.collectors,
+        vec![CollectorConfig::Docker {
+            socket: Some(PathBuf::from(TEST_DOCKER_SOCKET_PATH)),
+        }]
+    );
+    assert_eq!(
         parsed.heartbeat_interval_seconds,
         TEST_HEARTBEAT_INTERVAL_SECONDS
     );
@@ -79,6 +87,41 @@ fn valid_config_overrides_every_field() {
         parsed.snapshot_interval_seconds,
         TEST_SNAPSHOT_INTERVAL_SECONDS
     );
+}
+
+#[test]
+fn docker_collector_entry_parses_configured_socket() {
+    let parsed = parse_agent_config(CONFIG_COLLECTORS_DOCKER_YAML).expect("valid config");
+    assert_eq!(
+        parsed.collectors,
+        vec![CollectorConfig::Docker {
+            socket: Some(PathBuf::from(TEST_DOCKER_SOCKET_PATH)),
+        }]
+    );
+}
+
+#[test]
+fn docker_collector_entry_defaults_socket_when_omitted() {
+    let parsed =
+        parse_agent_config(CONFIG_COLLECTORS_DOCKER_DEFAULT_SOCKET_YAML).expect("valid config");
+    assert_eq!(
+        parsed.collectors,
+        vec![CollectorConfig::Docker { socket: None }]
+    );
+}
+
+#[test]
+fn docker_collector_resolves_default_socket_path() {
+    let parsed = parse_agent_config(CONFIG_COLLECTORS_DOCKER_DEFAULT_SOCKET_YAML).expect("config");
+    assert_eq!(
+        parsed.collectors[0].get_docker_socket_path(),
+        std::path::Path::new(DEFAULT_DOCKER_SOCKET_PATH)
+    );
+}
+
+#[test]
+fn unknown_collector_field_is_rejected() {
+    assert!(parse_agent_config(CONFIG_COLLECTOR_UNKNOWN_FIELD_YAML).is_err());
 }
 
 #[test]
@@ -215,6 +258,10 @@ fn example_config_parses() {
             .get(TEST_NATIVE_SERVICE_LABEL_KEY)
             .map(String::as_str),
         Some(TEST_NATIVE_SERVICE_LABEL_VALUE)
+    );
+    assert_eq!(
+        parsed.collectors,
+        vec![CollectorConfig::Docker { socket: None }]
     );
 }
 

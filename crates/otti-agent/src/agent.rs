@@ -5,21 +5,30 @@ use std::time::Duration as StdDuration;
 
 use otti_api::{Heartbeat, HeartbeatReply, Leaving, Timestamp, compute_snapshot_hash};
 use time::{Duration, OffsetDateTime};
+use tokio::sync::{mpsc, watch};
 use uuid::Uuid;
 
 use crate::api::{AgentApi, AgentApiClient, ApiError};
+use crate::collectors::{build_collectors, build_docker_event_watchers};
 use crate::config::AgentConfig;
 use crate::constant::{
     API_ERROR_LOG_PREFIX, API_REJECTED_LOG_PREFIX, HEARTBEAT_JITTER_PERCENT, PERCENT_MAX,
+    RESCAN_CHANNEL_CAPACITY,
 };
 use crate::error::AgentError;
 use crate::identity::resolve_agent_identity;
-use crate::native_service::NativeServiceCollector;
 use crate::self_node::SelfNode;
 use crate::snapshot::SnapshotBuilder;
 use crate::state::{AgentState, ensure_collect_token};
 
+/// Signal from an event watcher asking the agent loop to rebuild its snapshot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RescanTrigger;
+
 /// Runs one agent process against the configured server.
+///
+/// Builds the configured collectors and Docker event watchers, then runs the
+/// agent loop until shutdown.
 pub async fn run_agent(config: AgentConfig) -> Result<(), AgentError> {
     let state = AgentState::open(&config.state_dir)?;
     let identity = resolve_agent_identity(&config.state_dir)?;
@@ -31,15 +40,40 @@ pub async fn run_agent(config: AgentConfig) -> Result<(), AgentError> {
         &api,
     )?;
     let subject = SelfNode::from_config(&config, &identity);
-    let native_services = NativeServiceCollector::new(config.native_services.clone());
     let snapshot_builder = SnapshotBuilder::new(
         Box::new(subject),
         identity.identity_weak,
-        vec![Box::new(native_services)],
+        build_collectors(&config),
     );
-    let mut agent_loop = AgentLoop::new(config, api, state, snapshot_builder, collect_token);
+    let (rescan_sender, rescan_receiver) = mpsc::channel(RESCAN_CHANNEL_CAPACITY);
+    let (cancellation_sender, cancellation_receiver) = watch::channel(false);
     let shutdown = build_shutdown_signal()?;
-    agent_loop.run(shutdown).await
+    let mut watcher_handles = Vec::new();
+    for mut watcher in build_docker_event_watchers(&config) {
+        let trigger = rescan_sender.clone();
+        let watcher_shutdown = wait_for_cancellation(cancellation_receiver.clone());
+        watcher_handles.push(tokio::spawn(async move {
+            watcher.run(trigger, watcher_shutdown).await;
+        }));
+    }
+    drop(rescan_sender);
+    let mut agent_loop = AgentLoop::new(config, api, state, snapshot_builder, collect_token)
+        .with_rescan_receiver(rescan_receiver);
+    let result = agent_loop.run(shutdown).await;
+    let _ = cancellation_sender.send(true);
+    for handle in watcher_handles {
+        let _ = handle.await;
+    }
+    result
+}
+
+/// Resolves when the agent cancels its event watcher tasks.
+async fn wait_for_cancellation(mut receiver: watch::Receiver<bool>) {
+    while receiver.changed().await.is_ok() {
+        if *receiver.borrow() {
+            return;
+        }
+    }
 }
 
 /// Builds a heartbeat delay from `interval` with ±20% random jitter.
@@ -70,6 +104,7 @@ pub struct AgentLoop<A> {
     _state: AgentState,
     snapshot_builder: SnapshotBuilder,
     collect_token: String,
+    rescan_receiver: Option<mpsc::Receiver<RescanTrigger>>,
 }
 
 impl<A: AgentApi> AgentLoop<A> {
@@ -88,7 +123,14 @@ impl<A: AgentApi> AgentLoop<A> {
             _state: state,
             snapshot_builder,
             collect_token,
+            rescan_receiver: None,
         }
+    }
+
+    /// Sets the receiver for rescan triggers sent by event watchers.
+    pub fn with_rescan_receiver(mut self, receiver: mpsc::Receiver<RescanTrigger>) -> Self {
+        self.rescan_receiver = Some(receiver);
+        self
     }
 
     /// Runs snapshots, heartbeats and leaving until `shutdown` resolves,
@@ -120,6 +162,11 @@ impl<A: AgentApi> AgentLoop<A> {
                 _ = &mut shutdown => {
                     self.send_leaving_best_effort(instance_id);
                     return Ok(());
+                }
+                rescan = receive_rescan(&mut self.rescan_receiver), if self.rescan_receiver.is_some() => {
+                    if rescan.is_some() {
+                        self.rescan_snapshot(instance_id, &mut sequence, &mut snapshot_hash)?;
+                    }
                 }
                 _ = tokio::time::sleep_until(heartbeat_deadline) => {
                     let reply = self.send_heartbeat_message(
@@ -168,6 +215,29 @@ impl<A: AgentApi> AgentLoop<A> {
         }
     }
 
+    fn rescan_snapshot(
+        &mut self,
+        instance_id: Uuid,
+        sequence: &mut u64,
+        snapshot_hash: &mut String,
+    ) -> Result<(), AgentError> {
+        let next_sequence = *sequence + 1;
+        let sent_at = Timestamp(OffsetDateTime::now_utc());
+        let report = self
+            .snapshot_builder
+            .build_report(instance_id, next_sequence, sent_at);
+        let next_hash = compute_snapshot_hash(&report);
+        if next_hash.as_str() == snapshot_hash.as_str() {
+            return Ok(());
+        }
+        *sequence = next_sequence;
+        *snapshot_hash = next_hash;
+        match self.api.put_report(&self.collect_token, &report) {
+            Ok(()) => Ok(()),
+            Err(error) => handle_api_error(error),
+        }
+    }
+
     fn send_heartbeat_message(
         &mut self,
         instance_id: Uuid,
@@ -196,6 +266,19 @@ impl<A: AgentApi> AgentLoop<A> {
             eprintln!("{API_ERROR_LOG_PREFIX}{error}");
         }
     }
+}
+
+async fn receive_rescan(
+    receiver: &mut Option<mpsc::Receiver<RescanTrigger>>,
+) -> Option<RescanTrigger> {
+    if let Some(inner) = receiver.as_mut() {
+        let result = inner.recv().await;
+        if result.is_none() {
+            *receiver = None;
+        }
+        return result;
+    }
+    std::future::pending().await
 }
 
 fn handle_api_error(error: ApiError) -> Result<(), AgentError> {

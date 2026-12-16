@@ -12,5 +12,8 @@ native_services:
     labels:
       io.otti.depends_on: host:host-a
   - name: tunnel
+collectors:
+  - type: docker
+    socket: /run/otti-docker-test.sock
 heartbeat_interval_seconds: 30
 snapshot_interval_seconds: 600

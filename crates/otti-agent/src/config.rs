@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::constant::{
-    AGENT_CONFIG_FORMAT, APP_AUTHOR, APP_NAME, APP_TOP_LEVEL_DOMAIN,
+    AGENT_CONFIG_FORMAT, APP_AUTHOR, APP_NAME, APP_TOP_LEVEL_DOMAIN, DEFAULT_DOCKER_SOCKET_PATH,
     DEFAULT_HEARTBEAT_INTERVAL_SECONDS, DEFAULT_SNAPSHOT_INTERVAL_SECONDS,
     HEARTBEAT_INTERVAL_FIELD_NAME, HTTP_SCHEME, HTTPS_SCHEME, SNAPSHOT_INTERVAL_FIELD_NAME,
 };
@@ -32,6 +32,29 @@ impl AgentKind {
         match self {
             AgentKind::Machine => NODE_KIND_MACHINE,
             AgentKind::Vm => NODE_KIND_VM,
+        }
+    }
+}
+
+/// One collector configured on the agent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum CollectorConfig {
+    /// Containers of the local Docker daemon, grouped into Compose services.
+    Docker {
+        /// Unix socket path of the Docker daemon; defaults to `/var/run/docker.sock`.
+        socket: Option<PathBuf>,
+    },
+}
+
+impl CollectorConfig {
+    /// Returns the Docker socket path, using the default local socket when the
+    /// configuration omits it.
+    pub fn get_docker_socket_path(&self) -> &Path {
+        match self {
+            CollectorConfig::Docker { socket } => socket
+                .as_deref()
+                .unwrap_or(Path::new(DEFAULT_DOCKER_SOCKET_PATH)),
         }
     }
 }
@@ -69,6 +92,9 @@ pub struct AgentConfigFile {
     /// Native services observed on the host.
     #[serde(default)]
     pub native_services: Vec<NativeServiceConfig>,
+    /// Collectors observed on the host.
+    #[serde(default)]
+    pub collectors: Vec<CollectorConfig>,
     /// Interval between heartbeats, in seconds; defaults to 15.
     #[schemars(range(min = 1))]
     pub heartbeat_interval_seconds: Option<u32>,
@@ -96,6 +122,8 @@ pub struct AgentConfig {
     pub labels: BTreeMap<String, String>,
     /// Native services observed on the host.
     pub native_services: Vec<NativeServiceConfig>,
+    /// Collectors observed on the host.
+    pub collectors: Vec<CollectorConfig>,
     /// Interval between heartbeats, in seconds.
     pub heartbeat_interval_seconds: u32,
     /// Interval between full snapshots, in seconds.
@@ -203,6 +231,7 @@ pub fn parse_agent_config(yaml: &str) -> Result<AgentConfig, ConfigError> {
         join_token,
         labels,
         native_services,
+        collectors,
         heartbeat_interval_seconds,
         snapshot_interval_seconds,
     } = file;
@@ -239,6 +268,7 @@ pub fn parse_agent_config(yaml: &str) -> Result<AgentConfig, ConfigError> {
         join_token,
         labels,
         native_services,
+        collectors,
         heartbeat_interval_seconds,
         snapshot_interval_seconds,
     })
