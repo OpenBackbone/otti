@@ -1,0 +1,9 @@
+HTTP/1.1 200 OK
+Content-Type: application/json
+Content-Length: 173
+Connection: close
+
+{
+  "token": "otti_33333333333333333333333333333333_3333333333333333333333333333333333333333333333333333333333333333",
+  "reporter_id": "0123456789abcdef0123456789abcdef"
+}

@@ -136,6 +136,19 @@ pub const TEST_SMBIOS_UUID_VARIANTS: [&str; 2] =
 /// Version of the /v1 API reported by `GET /v1/meta`.
 pub const API_VERSION: &str = "v1";
 
+/// Path of the join endpoint in the `/v1` API.
+pub const JOIN_PATH: &str = "/v1/join";
+/// Path of the report ingestion endpoint in the `/v1` API.
+pub const REPORTS_PATH: &str = "/v1/reports";
+/// Path of the heartbeat endpoint in the `/v1` API.
+pub const HEARTBEAT_PATH: &str = "/v1/heartbeat";
+/// Path of the leaving endpoint in the `/v1` API.
+pub const LEAVING_PATH: &str = "/v1/leaving";
+/// Scheme name of an `Authorization` header carrying a bearer token.
+pub const AUTHORIZATION_BEARER_SCHEME: &str = "Bearer";
+/// Separator between the bearer scheme and its token.
+pub const AUTHORIZATION_HEADER_SEPARATOR: &str = " ";
+
 /// Prefix of every presented token, including the separator after `otti`.
 pub const TOKEN_PREFIX: &str = "otti_";
 /// Separator between the token ID and its secret.

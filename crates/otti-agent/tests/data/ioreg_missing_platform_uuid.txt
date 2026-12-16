@@ -1,0 +1,4 @@
++-o Root  <class IORegistryEntry, id 0x100000100, retain 30>
+  {
+    "IOPlatformSerialNumber" = "SYNTHETIC0001"
+  }

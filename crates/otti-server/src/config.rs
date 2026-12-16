@@ -4,6 +4,7 @@ use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
 use etcetera::{AppStrategy, AppStrategyArgs, choose_app_strategy};
+use otti_api::{YamlError, parse_yaml};
 use otti_core::config::Config;
 use serde::Deserialize;
 
@@ -54,7 +55,7 @@ pub enum ConfigError {
     },
     /// The YAML text did not match the server config schema.
     #[error("invalid server config: {0}")]
-    Parse(#[from] serde_saphyr::Error),
+    Parse(#[from] YamlError),
     /// The config file declared a format this binary does not support.
     #[error("unsupported server config format {got} (expected {expected})")]
     UnsupportedFormat {
@@ -74,7 +75,7 @@ pub enum ConfigError {
 /// Loads the server configuration from `yaml`, resolving absent fields from
 /// the defaults.
 pub fn parse_server_config(yaml: &str) -> Result<ServerConfig, ConfigError> {
-    let file: ServerConfigFile = serde_saphyr::from_str(yaml)?;
+    let file: ServerConfigFile = parse_yaml(yaml)?;
     if file.format != SERVER_CONFIG_FORMAT {
         return Err(ConfigError::UnsupportedFormat {
             got: file.format,

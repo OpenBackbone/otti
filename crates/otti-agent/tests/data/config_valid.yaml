@@ -1,0 +1,16 @@
+format: 1
+server_url: https://otti.example.test:8443
+name: host-a
+kind: vm
+state_dir: /var/lib/otti-agent-test
+join_token: otti_22222222222222222222222222222222_2222222222222222222222222222222222222222222222222222222222222222
+labels:
+  io.otti.route.web.host: app.example.test
+  io.otti.route.web.via: ext:host-a/backup-agent
+native_services:
+  - name: backup-agent
+    labels:
+      io.otti.depends_on: host:host-a
+  - name: tunnel
+heartbeat_interval_seconds: 30
+snapshot_interval_seconds: 600

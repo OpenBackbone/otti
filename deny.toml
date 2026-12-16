@@ -14,7 +14,19 @@ ignore = []
 # cache and petgraph). Permissive, compatible with Apache-2.0.
 # BSD-3-Clause: matchit (via axum) and encoding_rs (via serde-saphyr's
 # deserializer). Permissive, compatible with Apache-2.0.
-allow = ["Apache-2.0", "BSD-3-Clause", "MIT", "Unicode-3.0", "Zlib"]
+# ISC: aws-lc-rs, aws-lc-sys, rustls-webpki and untrusted (via ureq's rustls
+# platform verifier). Permissive, compatible with Apache-2.0.
+# CDLA-Permissive-2.0: webpki-root-certs and webpki-roots (via rustls's
+# platform verifier). Permissive data licence, compatible with Apache-2.0.
+allow = [
+    "Apache-2.0",
+    "BSD-3-Clause",
+    "CDLA-Permissive-2.0",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+    "Zlib",
+]
 confidence-threshold = 0.9
 
 [bans]

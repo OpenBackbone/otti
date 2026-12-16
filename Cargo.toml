@@ -34,6 +34,8 @@ base16ct = { version = "1", features = ["alloc"] }
 clap = { version = "4", default-features = false, features = ["derive", "std", "help", "usage", "error-context"] }
 # OS-standard config and state directories on every target; no features.
 etcetera = "0.11"
+# Reads the host name for the agent config default name.
+gethostname = "1.1"
 # Token IDs and secrets come from the OS random source; no optional features.
 getrandom = { version = "0.4", default-features = false }
 hmac = "0.13"
@@ -50,6 +52,8 @@ serde = { version = "1", features = ["derive"] }
 # 1.0.157 fixes RUSTSEC-2026-0649, -0650 and -0659.
 serde_jcs = "0.4"
 serde_json = "1.0.157"
+# JSON Schema generation for the committed agent config schema.
+schemars = "1.2"
 sha2 = "0.11"
 # Safe Unix uid lookup for the admin token file owner check; process only.
 rustix = { version = "1", default-features = false, features = ["process"] }
@@ -58,16 +62,21 @@ subtle = { version = "2.6", default-features = false }
 tempfile = "3.27"
 thiserror = "2"
 time = { version = "0.3.55", default-features = false, features = ["std", "serde", "formatting", "parsing"] }
-# Server runtime: multi-threaded scheduler, `#[tokio::main]`, the TCP listener
-# and SIGTERM/ctrl-c handling; no time, fs or sync features yet.
-tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal"] }
+# Server and agent runtime: multi-threaded scheduler, `#[tokio::main]`, the TCP
+# listener, SIGTERM/ctrl-c handling, timers and channels for the agent loop.
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "signal", "time", "sync"] }
 # Default features off: only `util` is needed for `ServiceExt::oneshot` in tests.
 tower = { version = "0.5", default-features = false, features = ["util"] }
 utoipa = { version = "6", features = ["time", "uuid"] }
 # Collects axum handlers into an OpenAPI document; no optional features.
 utoipa-axum = "0.3"
 uuid = { version = "1.29", features = ["serde", "v4"] }
-# YAML for the server config and for fixture/snapshot tests. Pinned per #100
+# HTTP client of the agent: system-root TLS via the platform verifier and JSON.
+# Gzip and default features stay off.
+ureq = { version = "3.6", default-features = false, features = ["rustls", "platform-verifier", "json"] }
+# Parses and validates the agent server URL.
+url = "2"
+# YAML for the server, agent and fixture/snapshot configs. Pinned per #100
 # decision log: serde_yaml_ng depends on unmaintained unsafe-libyaml. Default
 # features off: config parsing only deserializes.
 serde-saphyr = { version = "=3.1.0", default-features = false, features = ["deserialize"] }
