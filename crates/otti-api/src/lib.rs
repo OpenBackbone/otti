@@ -12,10 +12,12 @@
 pub mod constant;
 mod graph;
 mod hash;
+mod identity;
 mod mac;
 mod meta;
 mod node;
 mod problem;
+mod read;
 mod report;
 pub mod smbios;
 mod timestamp;
@@ -27,10 +29,12 @@ pub use graph::{
     Severity, Violation,
 };
 pub use hash::{IdentityError, compute_snapshot_hash, derive_node_identity};
+pub use identity::{ConflictResolveRequest, IdentityLinkRequest};
 pub use mac::normalize_mac_address;
 pub use meta::Meta;
 pub use node::{CollectError, Collector, IdentityKey, Liveness, ObservedNode, ReportedNode};
 pub use problem::Problem;
+pub use read::{LabelCheckRequest, LabelCheckResponse, NodeLookup};
 pub use report::{Heartbeat, HeartbeatReply, Leaving, Report, ReporterId};
 pub use smbios::{build_smbios_uuid_variants, normalize_smbios_uuid};
 pub use timestamp::Timestamp;

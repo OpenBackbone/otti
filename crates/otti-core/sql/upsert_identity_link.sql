@@ -1,6 +1,6 @@
-INSERT INTO identity_links (vm_reporter, host_reporter, local_id, decided_at)
-VALUES (:vm_reporter, :host_reporter, :local_id, :decided_at)
-ON CONFLICT (vm_reporter) DO UPDATE SET
+INSERT INTO identity_links (subject_reporter, host_reporter, child_key, decided_at)
+VALUES (:subject_reporter, :host_reporter, :child_key, :decided_at)
+ON CONFLICT (subject_reporter) DO UPDATE SET
     host_reporter = excluded.host_reporter,
-    local_id = excluded.local_id,
+    child_key = excluded.child_key,
     decided_at = excluded.decided_at

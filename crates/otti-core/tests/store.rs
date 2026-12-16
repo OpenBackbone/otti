@@ -8,8 +8,9 @@ use common::constant::*;
 use otti_api::{Heartbeat, REPORT_FORMAT, Report, ReporterId, Timestamp, compute_snapshot_hash};
 use otti_core::config::Config;
 use otti_core::constant::{
-    DEFAULT_MAX_METADATA_BYTES, INSERT_META_VALUE_SQL, SCHEMA_VERSION, SELECT_META_VALUE_SQL,
-    SQLITE_FILE_SUFFIXES, TABLES,
+    DEFAULT_MAX_METADATA_BYTES, INSERT_META_VALUE_SQL, MIGRATIONS_SQL, PRAGMA_USER_VERSION,
+    SCHEMA_VERSION, SELECT_META_VALUE_SQL, SQLITE_FILE_SUFFIXES, TABLES, TOKENS_MIGRATION_SQL,
+    TOKENS_SCHEMA_VERSION,
 };
 use otti_core::store::{IdentityLink, Lease, LeaseFlag, Store, StoreError, StoredReport};
 use tempfile::TempDir;
@@ -424,31 +425,86 @@ fn leaving_only_applies_to_the_current_instance() {
 #[test]
 fn identity_links_round_trip_and_unlink() {
     let store = Store::open_in_memory().unwrap();
-    let vm = build_reporter_id(VM_A1);
+    let subject = build_reporter_id(VM_A1);
     let host = build_reporter_id(HOST_A);
     let now = build_timestamp(T0_SECONDS);
 
-    store.link(&vm, &host, VM_A1, now).unwrap();
+    store.link(&subject, &host, VM_A1, now).unwrap();
     assert_eq!(
         store.load().unwrap().links,
         vec![IdentityLink {
-            vm_reporter: vm.clone(),
+            subject_reporter: subject.clone(),
             host_reporter: host.clone(),
-            local_id: VM_A1.to_owned(),
+            child_key: VM_A1.to_owned(),
             decided_at: now,
         }]
     );
 
     let later = build_timestamp(T_LATER_SECONDS);
-    store.link(&vm, &host, VM_A2, later).unwrap();
+    store.link(&subject, &host, VM_A2, later).unwrap();
     let links = store.load().unwrap().links;
     assert_eq!(links.len(), 1);
-    assert_eq!(links[0].local_id, VM_A2);
+    assert_eq!(links[0].child_key, VM_A2);
     assert_eq!(links[0].decided_at, later);
 
-    store.unlink(&vm).unwrap();
+    store.unlink(&subject).unwrap();
     assert!(store.load().unwrap().links.is_empty());
-    store.unlink(&vm).unwrap();
+    store.unlink(&subject).unwrap();
+}
+
+#[test]
+fn migrates_identity_links_from_version_2_to_latest_schema() {
+    let (_directory, database) = create_temp_database();
+    let connection = rusqlite::Connection::open(&database).unwrap();
+    connection.execute_batch(MIGRATIONS_SQL).unwrap();
+    connection.execute_batch(TOKENS_MIGRATION_SQL).unwrap();
+    connection
+        .pragma_update(None, PRAGMA_USER_VERSION, TOKENS_SCHEMA_VERSION)
+        .unwrap();
+    let decided_at = build_timestamp(T0_SECONDS);
+    let decided_at_text = serde_json::to_value(decided_at)
+        .unwrap()
+        .as_str()
+        .unwrap()
+        .to_owned();
+    connection
+        .execute(
+            INSERT_LEGACY_IDENTITY_LINK_SQL,
+            [VM_A1, HOST_A, VM_A1, decided_at_text.as_str()],
+        )
+        .unwrap();
+    drop(connection);
+
+    let store = Store::open(&database).unwrap();
+    assert_eq!(
+        store.load().unwrap().links,
+        vec![IdentityLink {
+            subject_reporter: build_reporter_id(VM_A1),
+            host_reporter: build_reporter_id(HOST_A),
+            child_key: VM_A1.to_owned(),
+            decided_at,
+        }]
+    );
+
+    let connection = rusqlite::Connection::open(&database).unwrap();
+    let version: i32 = connection
+        .query_row(PRAGMA_USER_VERSION_SQL, [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(version, SCHEMA_VERSION);
+    let row: (String, String, String, String) = connection
+        .query_row(SELECT_MIGRATED_IDENTITY_LINK_SQL, [], |row| {
+            Ok((row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?))
+        })
+        .unwrap();
+    assert_eq!(
+        row,
+        (
+            VM_A1.to_owned(),
+            HOST_A.to_owned(),
+            VM_A1.to_owned(),
+            decided_at_text,
+        )
+    );
 }
 
 #[test]

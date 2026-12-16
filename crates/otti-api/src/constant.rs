@@ -171,5 +171,11 @@ pub const PROBLEM_CODE_UNSUPPORTED_REPORT_FORMAT: &str = "unsupported_report_for
 pub const PROBLEM_CODE_METADATA_TOO_LARGE: &str = "metadata_too_large";
 /// Stable `code` of the `401 join_token_invalid` problem.
 pub const PROBLEM_CODE_JOIN_TOKEN_INVALID: &str = "join_token_invalid";
+/// Stable `code` of the `404 impact_root_not_found` problem.
+pub const PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND: &str = "impact_root_not_found";
+/// Stable `code` of the `409 impact_root_ambiguous` problem.
+pub const PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS: &str = "impact_root_ambiguous";
+/// Stable `code` of the `409 unknown_instance` problem.
+pub const PROBLEM_CODE_UNKNOWN_INSTANCE: &str = "unknown_instance";
 /// Stable `code` of the `500 internal_error` problem.
 pub const PROBLEM_CODE_INTERNAL: &str = "internal_error";

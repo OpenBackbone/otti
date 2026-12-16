@@ -44,6 +44,53 @@ pub const REPORTS_PATH: &str = "/v1/reports";
 pub const HEARTBEAT_PATH: &str = "/v1/heartbeat";
 /// Path of the leaving endpoint in the `/v1` API.
 pub const LEAVING_PATH: &str = "/v1/leaving";
+/// Path of the graph endpoint in the `/v1` API.
+pub const GRAPH_PATH: &str = "/v1/graph";
+/// Path of the node lookup endpoint in the `/v1` API.
+pub const NODES_PATH: &str = "/v1/nodes";
+/// Path of the impact endpoint in the `/v1` API.
+pub const IMPACT_PATH: &str = "/v1/impact";
+/// Path of the label check endpoint in the `/v1` API.
+pub const CHECK_PATH: &str = "/v1/check";
+/// Path of the identity link collection endpoint in the `/v1` API.
+pub const IDENTITY_LINKS_PATH: &str = "/v1/identity-links";
+/// Path template of one identity link endpoint in the `/v1` API.
+pub const IDENTITY_LINK_DELETE_PATH: &str = "/v1/identity-links/{subject_reporter}";
+/// Path of the conflict resolution endpoint in the `/v1` API.
+pub const CONFLICT_RESOLVE_PATH: &str = "/v1/conflicts/resolve";
+/// Query parameter naming the public ID or alias to look up.
+pub const NODES_QUERY_PARAMETER: &str = "query";
+/// Query parameter naming the impact root public ID or alias.
+pub const IMPACT_ROOT_PARAMETER: &str = "root";
+
+/// Quotes around an entity tag's opaque value.
+pub const ENTITY_TAG_QUOTE: char = '"';
+/// Prefix marking a weak entity tag.
+pub const ENTITY_TAG_WEAK_PREFIX: &str = "W/";
+/// `If-None-Match` value that matches any current representation.
+pub const IF_NONE_MATCH_ANY: &str = "*";
+/// Separator between entity tags in an `If-None-Match` list.
+pub const IF_NONE_MATCH_LIST_SEPARATOR: char = ',';
+/// Value of the `Vary` header on ETag responses: responses depend on the
+/// bearer token.
+pub const VARY_AUTHORIZATION: &str = "Authorization";
+
+/// Separator between query parameters in a raw query string.
+pub const QUERY_PARAMETER_SEPARATOR: char = '&';
+/// Separator between a query parameter name and its value.
+pub const QUERY_KEY_VALUE_SEPARATOR: char = '=';
+/// Byte value of a `+` encoding a space in a query component.
+pub const QUERY_SPACE_ENCODING: u8 = b'+';
+/// Byte value of a space in a decoded query component.
+pub const QUERY_SPACE_BYTE: u8 = b' ';
+/// Prefix of a percent-encoded byte in a query component.
+pub const QUERY_PERCENT_ENCODING_PREFIX: u8 = b'%';
+/// Length of a percent-encoded escape sequence (`%XX`).
+pub const QUERY_PERCENT_ENCODING_LENGTH: usize = 3;
+/// Radix of percent-encoding hex digits.
+pub const QUERY_PERCENT_ENCODING_RADIX: u32 = 16;
+/// Empty value used when a query pair has no `=`.
+pub const EMPTY_QUERY_COMPONENT: &str = "";
 
 /// Scheme name of an `Authorization` header carrying a bearer token.
 pub const AUTHORIZATION_BEARER_SCHEME: &str = "Bearer";
@@ -158,3 +205,36 @@ pub const PROBLEM_DETAIL_LAST_ADMIN_TOKEN: &str = "cannot revoke the last unrevo
 /// node identity hash format.
 pub const PROBLEM_DETAIL_REPORTER_ID_INVALID: &str =
     "reporter_id must be a lowercase hex node identity hash";
+/// Title of the `404 impact_root_not_found` problem.
+pub const PROBLEM_TITLE_IMPACT_ROOT_NOT_FOUND: &str = "Impact root not found";
+/// Detail of the `404 impact_root_not_found` problem.
+pub const PROBLEM_DETAIL_IMPACT_ROOT_NOT_FOUND: &str =
+    "no node has the query as its public ID or alias";
+/// Title of the `409 impact_root_ambiguous` problem.
+pub const PROBLEM_TITLE_IMPACT_ROOT_AMBIGUOUS: &str = "Ambiguous impact root";
+/// Detail of the `409 impact_root_ambiguous` problem.
+pub const PROBLEM_DETAIL_IMPACT_ROOT_AMBIGUOUS: &str =
+    "the query matches more than one node; see candidates";
+/// Title of the `409 unknown_instance` problem.
+pub const PROBLEM_TITLE_UNKNOWN_INSTANCE: &str = "Unknown instance";
+/// Detail of the `409 unknown_instance` problem.
+pub const PROBLEM_DETAIL_UNKNOWN_INSTANCE: &str =
+    "the instance is not the reporter's current or superseded instance";
+/// Detail of `400 invalid_request` for a missing or malformed query string.
+pub const PROBLEM_DETAIL_INVALID_QUERY: &str =
+    "the query string is missing a required parameter or malformed";
+/// Detail of `400 invalid_request` for an empty query parameter value.
+pub const PROBLEM_DETAIL_QUERY_VALUE_EMPTY: &str = "the query parameter value must not be empty";
+/// Detail of `400 invalid_request` for an empty label check host.
+pub const PROBLEM_DETAIL_HOST_EMPTY: &str = "host must not be empty";
+/// Detail of `400 invalid_request` for a malformed `subject_reporter`.
+pub const PROBLEM_DETAIL_SUBJECT_REPORTER_INVALID: &str =
+    "subject_reporter must be a lowercase hex node identity hash";
+/// Detail of `400 invalid_request` for a malformed `host_reporter`.
+pub const PROBLEM_DETAIL_HOST_REPORTER_INVALID: &str =
+    "host_reporter must be a lowercase hex node identity hash";
+/// Detail of `400 invalid_request` for an empty `child_key`.
+pub const PROBLEM_DETAIL_CHILD_KEY_EMPTY: &str = "child_key must not be empty";
+/// Detail of `400 invalid_request` for a malformed conflict reporter.
+pub const PROBLEM_DETAIL_CONFLICT_REPORTER_INVALID: &str =
+    "reporter must be a lowercase hex node identity hash";

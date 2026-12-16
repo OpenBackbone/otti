@@ -5,23 +5,26 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use otti_api::Problem;
 use otti_api::constant::{
-    PROBLEM_CODE_FORBIDDEN, PROBLEM_CODE_INTERNAL, PROBLEM_CODE_INVALID_REQUEST,
-    PROBLEM_CODE_JOIN_TOKEN_INVALID, PROBLEM_CODE_METADATA_TOO_LARGE,
-    PROBLEM_CODE_METHOD_NOT_ALLOWED, PROBLEM_CODE_NOT_FOUND, PROBLEM_CODE_PAYLOAD_TOO_LARGE,
-    PROBLEM_CODE_UNAUTHORIZED, PROBLEM_CODE_UNSUPPORTED_REPORT_FORMAT, PROBLEM_CONTENT_TYPE,
-    PROBLEM_TYPE_DEFAULT,
+    PROBLEM_CODE_FORBIDDEN, PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS, PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND,
+    PROBLEM_CODE_INTERNAL, PROBLEM_CODE_INVALID_REQUEST, PROBLEM_CODE_JOIN_TOKEN_INVALID,
+    PROBLEM_CODE_METADATA_TOO_LARGE, PROBLEM_CODE_METHOD_NOT_ALLOWED, PROBLEM_CODE_NOT_FOUND,
+    PROBLEM_CODE_PAYLOAD_TOO_LARGE, PROBLEM_CODE_UNAUTHORIZED, PROBLEM_CODE_UNKNOWN_INSTANCE,
+    PROBLEM_CODE_UNSUPPORTED_REPORT_FORMAT, PROBLEM_CONTENT_TYPE, PROBLEM_TYPE_DEFAULT,
 };
 use otti_core::store::StoreError;
 
 use crate::constant::{
-    PROBLEM_DETAIL_FORBIDDEN, PROBLEM_DETAIL_INTERNAL, PROBLEM_DETAIL_INVALID_JOIN_TOKEN,
-    PROBLEM_DETAIL_METADATA_TOO_LARGE_PREFIX, PROBLEM_DETAIL_METADATA_TOO_LARGE_SEPARATOR,
-    PROBLEM_DETAIL_METADATA_TOO_LARGE_SUFFIX, PROBLEM_DETAIL_METHOD_NOT_ALLOWED,
-    PROBLEM_DETAIL_NOT_FOUND, PROBLEM_DETAIL_PAYLOAD_TOO_LARGE, PROBLEM_DETAIL_TOKEN_NOT_FOUND,
-    PROBLEM_DETAIL_UNAUTHORIZED, PROBLEM_DETAIL_UNSUPPORTED_REPORT_FORMAT, PROBLEM_TITLE_FORBIDDEN,
+    PROBLEM_DETAIL_FORBIDDEN, PROBLEM_DETAIL_IMPACT_ROOT_AMBIGUOUS,
+    PROBLEM_DETAIL_IMPACT_ROOT_NOT_FOUND, PROBLEM_DETAIL_INTERNAL,
+    PROBLEM_DETAIL_INVALID_JOIN_TOKEN, PROBLEM_DETAIL_METADATA_TOO_LARGE_PREFIX,
+    PROBLEM_DETAIL_METADATA_TOO_LARGE_SEPARATOR, PROBLEM_DETAIL_METADATA_TOO_LARGE_SUFFIX,
+    PROBLEM_DETAIL_METHOD_NOT_ALLOWED, PROBLEM_DETAIL_NOT_FOUND, PROBLEM_DETAIL_PAYLOAD_TOO_LARGE,
+    PROBLEM_DETAIL_TOKEN_NOT_FOUND, PROBLEM_DETAIL_UNAUTHORIZED, PROBLEM_DETAIL_UNKNOWN_INSTANCE,
+    PROBLEM_DETAIL_UNSUPPORTED_REPORT_FORMAT, PROBLEM_TITLE_FORBIDDEN,
+    PROBLEM_TITLE_IMPACT_ROOT_AMBIGUOUS, PROBLEM_TITLE_IMPACT_ROOT_NOT_FOUND,
     PROBLEM_TITLE_INTERNAL, PROBLEM_TITLE_INVALID_JOIN_TOKEN, PROBLEM_TITLE_INVALID_REQUEST,
     PROBLEM_TITLE_METADATA_TOO_LARGE, PROBLEM_TITLE_METHOD_NOT_ALLOWED, PROBLEM_TITLE_NOT_FOUND,
-    PROBLEM_TITLE_PAYLOAD_TOO_LARGE, PROBLEM_TITLE_UNAUTHORIZED,
+    PROBLEM_TITLE_PAYLOAD_TOO_LARGE, PROBLEM_TITLE_UNAUTHORIZED, PROBLEM_TITLE_UNKNOWN_INSTANCE,
     PROBLEM_TITLE_UNSUPPORTED_REPORT_FORMAT, SERVER_ERROR_LOG_PREFIX, WWW_AUTHENTICATE_BEARER,
 };
 
@@ -44,7 +47,21 @@ fn build_problem(status: StatusCode, title: &str, detail: &str, code: &str) -> P
         status: status.as_u16(),
         detail: detail.to_owned(),
         code: code.to_owned(),
+        candidates: Vec::new(),
     }
+}
+
+/// Builds a problem body carrying candidate identifiers.
+fn build_problem_with_candidates(
+    status: StatusCode,
+    title: &str,
+    detail: &str,
+    code: &str,
+    candidates: Vec<String>,
+) -> Problem {
+    let mut problem = build_problem(status, title, detail, code);
+    problem.candidates = candidates;
+    problem
 }
 
 /// Errors of HTTP request handling, each rendered as `application/problem+json`.
@@ -85,6 +102,18 @@ pub enum ServerError {
         /// Largest metadata the config allows, in bytes.
         max_bytes: u32,
     },
+    /// The impact root query matched no node.
+    #[error("the impact root query matched no node")]
+    ImpactRootNotFound,
+    /// The impact root query matched more than one node.
+    #[error("the impact root query matched more than one node")]
+    ImpactRootAmbiguous {
+        /// Internal IDs of every matching node, sorted.
+        candidates: Vec<String>,
+    },
+    /// A conflict resolution named an instance outside the reporter's lease.
+    #[error("the instance is not the reporter's current or superseded instance")]
+    ConflictUnknownInstance,
     /// A store operation failed.
     #[error(transparent)]
     Store(#[from] StoreError),
@@ -157,6 +186,25 @@ impl ServerError {
                 &build_metadata_too_large_detail(key, *max_bytes),
                 PROBLEM_CODE_METADATA_TOO_LARGE,
             ),
+            ServerError::ImpactRootNotFound => build_problem(
+                StatusCode::NOT_FOUND,
+                PROBLEM_TITLE_IMPACT_ROOT_NOT_FOUND,
+                PROBLEM_DETAIL_IMPACT_ROOT_NOT_FOUND,
+                PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND,
+            ),
+            ServerError::ImpactRootAmbiguous { candidates } => build_problem_with_candidates(
+                StatusCode::CONFLICT,
+                PROBLEM_TITLE_IMPACT_ROOT_AMBIGUOUS,
+                PROBLEM_DETAIL_IMPACT_ROOT_AMBIGUOUS,
+                PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS,
+                candidates.clone(),
+            ),
+            ServerError::ConflictUnknownInstance => build_problem(
+                StatusCode::CONFLICT,
+                PROBLEM_TITLE_UNKNOWN_INSTANCE,
+                PROBLEM_DETAIL_UNKNOWN_INSTANCE,
+                PROBLEM_CODE_UNKNOWN_INSTANCE,
+            ),
             ServerError::Store(_) | ServerError::BlockingTask(_) => build_problem(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 PROBLEM_TITLE_INTERNAL,
@@ -169,7 +217,9 @@ impl ServerError {
     /// Returns the HTTP status code of this error.
     pub fn get_status(&self) -> StatusCode {
         match self {
-            ServerError::RouteNotFound | ServerError::TokenNotFound => StatusCode::NOT_FOUND,
+            ServerError::RouteNotFound
+            | ServerError::TokenNotFound
+            | ServerError::ImpactRootNotFound => StatusCode::NOT_FOUND,
             ServerError::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             ServerError::PayloadTooLarge | ServerError::MetadataTooLarge { .. } => {
                 StatusCode::PAYLOAD_TOO_LARGE
@@ -178,6 +228,9 @@ impl ServerError {
             ServerError::Forbidden => StatusCode::FORBIDDEN,
             ServerError::InvalidRequest(_) | ServerError::UnsupportedReportFormat => {
                 StatusCode::BAD_REQUEST
+            }
+            ServerError::ConflictUnknownInstance | ServerError::ImpactRootAmbiguous { .. } => {
+                StatusCode::CONFLICT
             }
             ServerError::Store(_) | ServerError::BlockingTask(_) => {
                 StatusCode::INTERNAL_SERVER_ERROR
@@ -199,7 +252,10 @@ impl ServerError {
             | ServerError::InvalidJoinToken
             | ServerError::InvalidRequest(_)
             | ServerError::TokenNotFound
-            | ServerError::UnsupportedReportFormat => {}
+            | ServerError::UnsupportedReportFormat
+            | ServerError::ImpactRootNotFound
+            | ServerError::ImpactRootAmbiguous { .. }
+            | ServerError::ConflictUnknownInstance => {}
         }
     }
 }

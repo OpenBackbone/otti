@@ -7,9 +7,11 @@ use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use otti_api::constant::API_VERSION;
 use otti_api::{
-    Heartbeat, HeartbeatReply, IdentityKey, JoinRequest, JoinResponse, JoinTokenCreateRequest,
-    Leaving, Liveness, Meta, Problem, Report, ReportedNode, TokenCreateRequest,
-    TokenCreateResponse, TokenScope, TokenSummary,
+    ConflictResolveRequest, Edge, EdgeKind, Graph, Heartbeat, HeartbeatReply, IdentityKey,
+    IdentityLinkRequest, Impact, ImpactEntry, JoinRequest, JoinResponse, JoinTokenCreateRequest,
+    LabelCheckRequest, LabelCheckResponse, Leaving, Liveness, Meta, Node, NodeLookup, NodeState,
+    PathStep, Problem, Report, ReportedNode, Severity, TokenCreateRequest, TokenCreateResponse,
+    TokenScope, TokenSummary, Violation,
 };
 use utoipa::OpenApi as _;
 use utoipa::openapi::OpenApi;
@@ -18,6 +20,14 @@ use utoipa_axum::routes;
 
 use crate::constant::{OPENAPI_DESCRIPTION, OPENAPI_TITLE};
 use crate::error::ServerError;
+use crate::identity_routes::{
+    __path_create_identity_link, __path_delete_identity_link, __path_resolve_conflict,
+    create_identity_link, delete_identity_link, resolve_conflict,
+};
+use crate::read_routes::{
+    __path_check_labels, __path_get_graph, __path_get_impact, __path_lookup_nodes, check_labels,
+    get_graph, get_impact, lookup_nodes,
+};
 use crate::report_routes::{
     __path_put_report, __path_record_heartbeat, __path_record_leaving, put_report,
     record_heartbeat, record_leaving,
@@ -40,6 +50,21 @@ use crate::token_routes::{
     components(schemas(
         Meta,
         Problem,
+        Graph,
+        Node,
+        Edge,
+        EdgeKind,
+        NodeState,
+        Severity,
+        Violation,
+        Impact,
+        ImpactEntry,
+        PathStep,
+        NodeLookup,
+        LabelCheckRequest,
+        LabelCheckResponse,
+        IdentityLinkRequest,
+        ConflictResolveRequest,
         TokenScope,
         TokenSummary,
         TokenCreateRequest,
@@ -63,6 +88,13 @@ struct ApiDocument;
 pub fn build_openapi_router() -> OpenApiRouter<AppState> {
     OpenApiRouter::new()
         .routes(routes!(get_meta))
+        .routes(routes!(get_graph))
+        .routes(routes!(lookup_nodes))
+        .routes(routes!(get_impact))
+        .routes(routes!(check_labels))
+        .routes(routes!(create_identity_link))
+        .routes(routes!(delete_identity_link))
+        .routes(routes!(resolve_conflict))
         .routes(routes!(join))
         .routes(routes!(create_join_token))
         .routes(routes!(list_tokens))

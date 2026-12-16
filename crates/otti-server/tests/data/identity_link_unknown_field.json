@@ -1,0 +1,6 @@
+{
+  "subject_reporter": "0123456789abcdef0123456789abcdef",
+  "host_reporter": "fedcba9876543210fedcba9876543210",
+  "child_key": "vm:vm-a1",
+  "unexpected": true
+}
