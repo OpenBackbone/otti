@@ -36,6 +36,26 @@ impl AgentKind {
     }
 }
 
+/// One collector configured on the agent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum CollectorConfig {
+    /// Containers of the local Docker daemon, grouped into Compose services.
+    Docker {
+        /// Unix socket path of the Docker daemon; defaults to `/var/run/docker.sock`.
+        socket: Option<PathBuf>,
+    },
+}
+
+impl CollectorConfig {
+    /// Returns the Docker socket path, using the default local socket when the
+    /// configuration omits it.
+    pub fn get_docker_socket_path(&self) -> &Path {
+        let _ = self;
+        todo!()
+    }
+}
+
 /// One native service configured on the agent's host.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -69,6 +89,9 @@ pub struct AgentConfigFile {
     /// Native services observed on the host.
     #[serde(default)]
     pub native_services: Vec<NativeServiceConfig>,
+    /// Collectors observed on the host.
+    #[serde(default)]
+    pub collectors: Vec<CollectorConfig>,
     /// Interval between heartbeats, in seconds; defaults to 15.
     #[schemars(range(min = 1))]
     pub heartbeat_interval_seconds: Option<u32>,
@@ -96,6 +119,8 @@ pub struct AgentConfig {
     pub labels: BTreeMap<String, String>,
     /// Native services observed on the host.
     pub native_services: Vec<NativeServiceConfig>,
+    /// Collectors observed on the host.
+    pub collectors: Vec<CollectorConfig>,
     /// Interval between heartbeats, in seconds.
     pub heartbeat_interval_seconds: u32,
     /// Interval between full snapshots, in seconds.

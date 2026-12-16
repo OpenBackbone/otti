@@ -40,6 +40,7 @@ pub fn build_test_agent_config(state_dir: PathBuf) -> AgentConfig {
         join_token: None,
         labels: build_test_labels(),
         native_services: Vec::new(),
+        collectors: Vec::new(),
         heartbeat_interval_seconds: 1,
         snapshot_interval_seconds: 1,
     }

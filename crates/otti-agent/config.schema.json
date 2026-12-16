@@ -4,6 +4,14 @@
   "description": "Agent configuration exactly as written in the YAML file, before defaults.",
   "type": "object",
   "properties": {
+    "collectors": {
+      "description": "Collectors observed on the host.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/CollectorConfig"
+      }
+    },
     "format": {
       "description": "Configuration format; must be 1.",
       "type": "integer",
@@ -99,6 +107,32 @@
           "description": "A virtual machine.",
           "type": "string",
           "const": "vm"
+        }
+      ]
+    },
+    "CollectorConfig": {
+      "description": "One collector configured on the agent.",
+      "oneOf": [
+        {
+          "description": "Containers of the local Docker daemon, grouped into Compose services.",
+          "type": "object",
+          "properties": {
+            "socket": {
+              "description": "Unix socket path of the Docker daemon; defaults to `/var/run/docker.sock`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "type": {
+              "type": "string",
+              "const": "docker"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
         }
       ]
     },

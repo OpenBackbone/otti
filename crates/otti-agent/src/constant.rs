@@ -169,3 +169,39 @@ pub const FALLBACK_PROBLEM_CODE: &str = "http_error";
 pub const STATE_PATH_NOT_DIRECTORY_MESSAGE: &str = "state path is not a directory";
 /// Error message when an atomic state file path has no file name.
 pub const STATE_FILE_NAME_MISSING_MESSAGE: &str = "state file path has no file name";
+
+/// Default Unix socket path of the local Docker daemon.
+pub const DEFAULT_DOCKER_SOCKET_PATH: &str = "/var/run/docker.sock";
+
+/// Prefix of a Compose service node's child key.
+pub const CONTAINER_KEY_PREFIX: &str = "container:";
+/// Separator between the Compose project and service in a service node key.
+pub const CONTAINER_KEY_SEPARATOR: &str = "/";
+
+/// Docker label holding a container's Compose project name.
+pub const COMPOSE_PROJECT_LABEL: &str = "com.docker.compose.project";
+/// Docker label holding a container's Compose service name.
+pub const COMPOSE_SERVICE_LABEL: &str = "com.docker.compose.service";
+/// Docker label marking a one-off Compose container.
+pub const COMPOSE_ONE_OFF_LABEL: &str = "com.docker.compose.oneoff";
+/// Label value marking a one-off Compose container.
+pub const COMPOSE_ONE_OFF_TRUE_VALUE: &str = "True";
+/// Docker label holding the sibling services a Compose service depends on.
+pub const COMPOSE_DEPENDS_ON_LABEL: &str = "com.docker.compose.depends_on";
+/// Separator between entries in the Compose `depends_on` label.
+pub const COMPOSE_DEPENDS_ON_ENTRY_SEPARATOR: char = ',';
+/// Separator between fields of an entry in the Compose `depends_on` label.
+pub const COMPOSE_DEPENDS_ON_FIELD_SEPARATOR: char = ':';
+
+/// Prefix of labels exposed on Otti nodes.
+pub const OTTI_LABEL_PREFIX: &str = "io.otti.";
+/// Metadata key holding the image of a Compose service's deterministic replica.
+pub const DOCKER_IMAGE_METADATA_KEY: &str = "docker.image";
+/// Docker container state name reported while a container runs.
+pub const DOCKER_CONTAINER_STATE_RUNNING: &str = "running";
+/// Docker event type emitted for container lifecycle events.
+pub const DOCKER_EVENT_TYPE_CONTAINER: &str = "container";
+/// Container event actions that can change Compose services or their state.
+pub const DOCKER_RESYNC_EVENT_ACTIONS: [&str; 10] = [
+    "create", "start", "stop", "die", "destroy", "rename", "update", "pause", "unpause", "restart",
+];

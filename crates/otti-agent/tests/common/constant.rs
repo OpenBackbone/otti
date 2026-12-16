@@ -37,6 +37,15 @@ pub const CONFIG_BAD_SUBJECT_LABEL_KEY_YAML: &str =
 /// Config fixture with an invalid native service label key.
 pub const CONFIG_BAD_NATIVE_SERVICE_LABEL_KEY_YAML: &str =
     include_str!("../data/config_bad_native_service_label_key.yaml");
+/// Config fixture with a Docker collector and a configured socket.
+pub const CONFIG_COLLECTORS_DOCKER_YAML: &str =
+    include_str!("../data/config_collectors_docker.yaml");
+/// Config fixture with a Docker collector and no socket.
+pub const CONFIG_COLLECTORS_DOCKER_DEFAULT_SOCKET_YAML: &str =
+    include_str!("../data/config_collectors_docker_default_socket.yaml");
+/// Config fixture with an unknown field inside a collector entry.
+pub const CONFIG_COLLECTOR_UNKNOWN_FIELD_YAML: &str =
+    include_str!("../data/config_collector_unknown_field.yaml");
 /// Synthetic example config committed with the crate.
 pub const EXAMPLE_CONFIG_YAML: &str = include_str!("../../config.example.yaml");
 
@@ -64,6 +73,8 @@ pub const TEST_ROUTE_VIA_VALUE: &str = "ext:host-a/backup-agent";
 pub const TEST_NATIVE_SERVICE_LABEL_KEY: &str = "io.otti.depends_on";
 /// Dependency label value that the config fixtures set on a native service.
 pub const TEST_NATIVE_SERVICE_LABEL_VALUE: &str = "host:host-a";
+/// Socket path configured for the Docker collector in config fixtures.
+pub const TEST_DOCKER_SOCKET_PATH: &str = "/run/otti-docker-test.sock";
 /// Native service name used by the example config and native service tests.
 pub const TEST_NATIVE_SERVICE_NAME: &str = "backup-agent";
 /// Second native service name used by the valid config fixture.
@@ -195,3 +206,54 @@ pub const HTTP_STATUS_UNAUTHORIZED: u16 = 401;
 pub const HTTP_STATUS_SERVICE_UNAVAILABLE: u16 = 503;
 /// HTTP status code of a bad request, used by API error tests.
 pub const HTTP_STATUS_BAD_REQUEST: u16 = 400;
+
+/// Docker containers fixture covering Compose grouping and filtering.
+pub const DOCKER_CONTAINERS_FIXTURE_JSON: &str = include_str!("../data/docker_containers.json");
+/// Compose project name used by Docker fixtures.
+pub const TEST_COMPOSE_PROJECT: &str = "app";
+/// Compose service name used by Docker fixtures.
+pub const TEST_COMPOSE_SERVICE_WEB: &str = "web";
+/// Second Compose service name used by Docker fixtures.
+pub const TEST_COMPOSE_SERVICE_DB: &str = "db";
+/// Stopped Compose service name used by Docker fixtures.
+pub const TEST_COMPOSE_SERVICE_WORKER: &str = "worker";
+/// Service keys expected from the Docker containers fixture, sorted by node key.
+pub const TEST_COMPOSE_SERVICE_NAMES: [&str; 3] = [
+    TEST_COMPOSE_SERVICE_DB,
+    TEST_COMPOSE_SERVICE_WEB,
+    TEST_COMPOSE_SERVICE_WORKER,
+];
+/// One-off container ID in the Docker containers fixture.
+pub const TEST_DOCKER_ONE_OFF_CONTAINER_ID: &str =
+    "6000000000000000000000000000000000000000000000000000000000000006";
+/// Non-Compose container ID in the Docker containers fixture.
+pub const TEST_DOCKER_PLAIN_CONTAINER_ID: &str =
+    "7000000000000000000000000000000000000000000000000000000000000007";
+/// Image of the lowest-ID web container, which the service reports.
+pub const TEST_DOCKER_WEB_IMAGE: &str = "registry.example.test/app/web:1.2";
+/// Database image in the Docker containers fixture.
+pub const TEST_DOCKER_DB_IMAGE: &str = "registry.example.test/app/db:16";
+/// Worker image in the Docker containers fixture.
+pub const TEST_DOCKER_WORKER_IMAGE: &str = "registry.example.test/app/worker:1.0";
+/// Dependencies label value on the web service in the fixture.
+pub const TEST_DOCKER_WEB_DEPENDS_ON: &str = "db:service_healthy:true";
+/// Multiple dependencies label value with whitespace for parser tests.
+pub const TEST_DOCKER_DEPENDS_ON_MULTI: &str = "db:service_healthy:true, cache:service_started";
+/// Expected sibling service names parsed from the multiple dependency value.
+pub const TEST_DOCKER_DEPENDS_ON_SERVICES: [&str; 2] = [TEST_COMPOSE_SERVICE_DB, "cache"];
+/// Route host label key on the db fixture container.
+pub const TEST_DOCKER_DB_ROUTE_HOST_KEY: &str = "io.otti.route.db.host";
+/// Route host label value of the db fixture container.
+pub const TEST_DOCKER_DB_ROUTE_HOST_VALUE: &str = "db.example.test";
+/// Non-Otti label key in the Docker containers fixture.
+pub const TEST_DOCKER_IGNORED_LABEL_KEY: &str = "org.example.owner";
+/// Container event actions that should request a rescan.
+pub const TEST_DOCKER_RESYNC_ACTIONS: [&str; 9] = [
+    "create", "start", "stop", "die", "destroy", "rename", "update", "pause", "unpause",
+];
+/// Container event action that should not request a rescan.
+pub const TEST_DOCKER_NON_RESYNC_ACTION: &str = "exec_start";
+/// Initial label value returned by the rescan test collector.
+pub const TEST_RESCAN_INITIAL_LABEL_VALUE: &str = "initial.example.test";
+/// Changed label value returned by the rescan test collector.
+pub const TEST_RESCAN_CHANGED_LABEL_VALUE: &str = "changed.example.test";

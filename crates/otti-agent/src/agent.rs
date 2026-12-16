@@ -5,6 +5,7 @@ use std::time::Duration as StdDuration;
 
 use otti_api::{Heartbeat, HeartbeatReply, Leaving, Timestamp, compute_snapshot_hash};
 use time::{Duration, OffsetDateTime};
+use tokio::sync::mpsc;
 use uuid::Uuid;
 
 use crate::api::{AgentApi, AgentApiClient, ApiError};
@@ -19,7 +20,14 @@ use crate::self_node::SelfNode;
 use crate::snapshot::SnapshotBuilder;
 use crate::state::{AgentState, ensure_collect_token};
 
+/// Signal from an event watcher asking the agent loop to rebuild its snapshot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RescanTrigger;
+
 /// Runs one agent process against the configured server.
+///
+/// Builds the configured collectors and Docker event watchers, then runs the
+/// agent loop until shutdown.
 pub async fn run_agent(config: AgentConfig) -> Result<(), AgentError> {
     let state = AgentState::open(&config.state_dir)?;
     let identity = resolve_agent_identity(&config.state_dir)?;
@@ -70,6 +78,7 @@ pub struct AgentLoop<A> {
     _state: AgentState,
     snapshot_builder: SnapshotBuilder,
     collect_token: String,
+    rescan_receiver: Option<mpsc::Receiver<RescanTrigger>>,
 }
 
 impl<A: AgentApi> AgentLoop<A> {
@@ -89,6 +98,12 @@ impl<A: AgentApi> AgentLoop<A> {
             snapshot_builder,
             collect_token,
         }
+    }
+
+    /// Sets the receiver for rescan triggers sent by event watchers.
+    pub fn with_rescan_receiver(self, receiver: mpsc::Receiver<RescanTrigger>) -> Self {
+        let _ = (self, receiver);
+        todo!()
     }
 
     /// Runs snapshots, heartbeats and leaving until `shutdown` resolves,

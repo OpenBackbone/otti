@@ -5,8 +5,10 @@
 pub mod agent;
 pub mod api;
 pub mod cli;
+pub mod collectors;
 pub mod config;
 pub mod constant;
+pub mod docker;
 pub mod error;
 pub mod identity;
 pub mod native_service;
@@ -16,8 +18,12 @@ pub mod state;
 
 pub use api::{AgentApi, AgentApiClient, ApiError, classify_http_error};
 pub use config::{
-    AgentConfig, AgentConfigFile, AgentKind, ConfigError, NativeServiceConfig,
+    AgentConfig, AgentConfigFile, AgentKind, CollectorConfig, ConfigError, NativeServiceConfig,
     build_agent_config_schema, get_default_agent_name, load_agent_config, parse_agent_config,
+};
+pub use docker::{
+    DockerCollector, DockerContainer, DockerContainerSource, DockerEventWatcher, DockerServiceNode,
+    aggregate_docker_containers, parse_compose_depends_on, should_rescan_for_docker_event,
 };
 pub use error::AgentError;
 pub use identity::{
