@@ -66,9 +66,9 @@ reports:
         metadata: {}
       children: []
 links:
-  - vm_reporter: vm-a1
+  - subject_reporter: vm-a1
     host_reporter: host-a
-    local_id: "vm:vm-a1"
+    child_key: "vm:vm-a1"
     decided_at: 2026-12-14T10:00:55Z
 leases:
   - reporter: host-a

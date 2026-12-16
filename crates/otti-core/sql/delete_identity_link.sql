@@ -1,1 +1,1 @@
-DELETE FROM identity_links WHERE vm_reporter = ?1
+DELETE FROM identity_links WHERE subject_reporter = ?1

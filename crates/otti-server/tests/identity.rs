@@ -66,7 +66,7 @@ async fn identity_link_merges_and_unlink_reverses() {
     let store = build_store_with_reports(&READ_REPORT_FIXTURES);
     let now = build_test_timestamp(FIXED_NOW_SECONDS);
     let host_reporter = build_test_reporter_id(TEST_MACHINE_ID);
-    let vm_reporter = build_test_reporter_id(TEST_VM_MACHINE_ID);
+    let subject_reporter = build_test_reporter_id(TEST_SUBJECT_MACHINE_ID);
     let admin_token = create_test_token(&store, TokenScope::Admin, None, now);
     let read_token = create_test_token(&store, TokenScope::Read, None, now);
     let router = build_router_from_store(store);
@@ -86,9 +86,9 @@ async fn identity_link_merges_and_unlink_reverses() {
     assert!(subject_node.aliases.is_empty());
 
     let link_request = IdentityLinkRequest {
-        vm_reporter: vm_reporter.clone(),
+        subject_reporter: subject_reporter.clone(),
         host_reporter: host_reporter.clone(),
-        local_id: HOST_A_CHILD_VM_KEY.to_owned(),
+        child_key: HOST_A_CHILD_VM_KEY.to_owned(),
     };
     let response = send_api_request(
         router.clone(),
@@ -130,7 +130,10 @@ async fn identity_link_merges_and_unlink_reverses() {
         && edge.to == merged.id
         && edge.kind == EdgeKind::Hosts));
 
-    let delete_uri = format!("{IDENTITY_LINKS_PATH}{URI_PATH_SEPARATOR}{}", vm_reporter.0);
+    let delete_uri = format!(
+        "{IDENTITY_LINKS_PATH}{URI_PATH_SEPARATOR}{}",
+        subject_reporter.0
+    );
     let response = send_api_request(
         router.clone(),
         Method::DELETE,
@@ -165,33 +168,33 @@ async fn identity_link_merges_and_unlink_reverses() {
 }
 
 #[tokio::test]
-async fn identity_link_validates_reporter_hashes_and_local_id() {
+async fn identity_link_validates_reporter_hashes_and_child_key() {
     let store = build_store_with_reports(&READ_REPORT_FIXTURES);
     let now = build_test_timestamp(FIXED_NOW_SECONDS);
     let admin_token = create_test_token(&store, TokenScope::Admin, None, now);
     let router = build_router_from_store(store);
     let host_reporter = build_test_reporter_id(TEST_MACHINE_ID);
-    let vm_reporter = build_test_reporter_id(TEST_VM_MACHINE_ID);
+    let subject_reporter = build_test_reporter_id(TEST_SUBJECT_MACHINE_ID);
     let invalid_requests = [
         IdentityLinkRequest {
-            vm_reporter: ReporterId(SHORT_IDENTITY_HASH.to_owned()),
+            subject_reporter: ReporterId(SHORT_IDENTITY_HASH.to_owned()),
             host_reporter: host_reporter.clone(),
-            local_id: HOST_A_CHILD_VM_KEY.to_owned(),
+            child_key: HOST_A_CHILD_VM_KEY.to_owned(),
         },
         IdentityLinkRequest {
-            vm_reporter: ReporterId(vm_reporter.0.to_uppercase()),
+            subject_reporter: ReporterId(subject_reporter.0.to_uppercase()),
             host_reporter: host_reporter.clone(),
-            local_id: HOST_A_CHILD_VM_KEY.to_owned(),
+            child_key: HOST_A_CHILD_VM_KEY.to_owned(),
         },
         IdentityLinkRequest {
-            vm_reporter: vm_reporter.clone(),
+            subject_reporter: subject_reporter.clone(),
             host_reporter: ReporterId(EMPTY_VALUE.to_owned()),
-            local_id: HOST_A_CHILD_VM_KEY.to_owned(),
+            child_key: HOST_A_CHILD_VM_KEY.to_owned(),
         },
         IdentityLinkRequest {
-            vm_reporter: vm_reporter.clone(),
+            subject_reporter: subject_reporter.clone(),
             host_reporter: host_reporter.clone(),
-            local_id: EMPTY_VALUE.to_owned(),
+            child_key: EMPTY_VALUE.to_owned(),
         },
     ];
     for request in invalid_requests {
@@ -346,7 +349,7 @@ async fn admin_identity_endpoints_require_admin_scope() {
     let store = build_store_with_reports(&READ_REPORT_FIXTURES);
     let now = build_test_timestamp(FIXED_NOW_SECONDS);
     let host_reporter = build_test_reporter_id(TEST_MACHINE_ID);
-    let vm_reporter = build_test_reporter_id(TEST_VM_MACHINE_ID);
+    let subject_reporter = build_test_reporter_id(TEST_SUBJECT_MACHINE_ID);
     let read_token = create_test_token(&store, TokenScope::Read, None, now);
     let collect_token = create_test_token(
         &store,
@@ -356,15 +359,18 @@ async fn admin_identity_endpoints_require_admin_scope() {
     );
     let router = build_router_from_store(store);
     let link_body = serialize_request(&IdentityLinkRequest {
-        vm_reporter: vm_reporter.clone(),
+        subject_reporter: subject_reporter.clone(),
         host_reporter: host_reporter.clone(),
-        local_id: HOST_A_CHILD_VM_KEY.to_owned(),
+        child_key: HOST_A_CHILD_VM_KEY.to_owned(),
     });
     let resolve_body = serialize_request(&ConflictResolveRequest {
         reporter: host_reporter,
         instance_id: Uuid::from_u128(TEST_FIRST_INSTANCE_BITS),
     });
-    let delete_uri = format!("{IDENTITY_LINKS_PATH}{URI_PATH_SEPARATOR}{}", vm_reporter.0);
+    let delete_uri = format!(
+        "{IDENTITY_LINKS_PATH}{URI_PATH_SEPARATOR}{}",
+        subject_reporter.0
+    );
     let requests = [
         (
             Method::POST,

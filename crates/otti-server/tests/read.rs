@@ -311,9 +311,9 @@ async fn nodes_lookup_matches_merged_alias() {
     let store = build_store_with_reports(&READ_REPORT_FIXTURES);
     let now = build_test_timestamp(FIXED_NOW_SECONDS);
     let host_reporter = build_test_reporter_id(TEST_MACHINE_ID);
-    let vm_reporter = build_test_reporter_id(TEST_VM_MACHINE_ID);
+    let subject_reporter = build_test_reporter_id(TEST_SUBJECT_MACHINE_ID);
     store
-        .link(&vm_reporter, &host_reporter, HOST_A_CHILD_VM_KEY, now)
+        .link(&subject_reporter, &host_reporter, HOST_A_CHILD_VM_KEY, now)
         .expect("store identity link");
     let read_token = create_test_token(&store, TokenScope::Read, None, now);
     let router = build_router_from_store(store);
@@ -327,7 +327,7 @@ async fn nodes_lookup_matches_merged_alias() {
     let merged = &lookup.nodes[0];
     assert_eq!(merged.public_id, VM_A1_PUBLIC_ID);
     assert_eq!(merged.aliases, vec![HOST_A_CHILD_VM_PUBLIC_ID.to_owned()]);
-    assert_eq!(merged.id, build_node_id(&vm_reporter, None));
+    assert_eq!(merged.id, build_node_id(&subject_reporter, None));
 }
 
 #[tokio::test]

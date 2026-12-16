@@ -10,10 +10,11 @@ use otti_core::token::is_lowercase_hex;
 use crate::auth::{Caller, Scope};
 use crate::blocking::run_store_operation;
 use crate::constant::{
-    PROBLEM_DETAIL_CONFLICT_REPORTER_INVALID, PROBLEM_DETAIL_HOST_REPORTER_INVALID,
-    PROBLEM_DETAIL_LOCAL_ID_EMPTY, PROBLEM_DETAIL_VM_REPORTER_INVALID, PROBLEM_TITLE_FORBIDDEN,
-    PROBLEM_TITLE_INTERNAL, PROBLEM_TITLE_INVALID_REQUEST, PROBLEM_TITLE_METHOD_NOT_ALLOWED,
-    PROBLEM_TITLE_PAYLOAD_TOO_LARGE, PROBLEM_TITLE_UNAUTHORIZED, PROBLEM_TITLE_UNKNOWN_INSTANCE,
+    PROBLEM_DETAIL_CHILD_KEY_EMPTY, PROBLEM_DETAIL_CONFLICT_REPORTER_INVALID,
+    PROBLEM_DETAIL_HOST_REPORTER_INVALID, PROBLEM_DETAIL_SUBJECT_REPORTER_INVALID,
+    PROBLEM_TITLE_FORBIDDEN, PROBLEM_TITLE_INTERNAL, PROBLEM_TITLE_INVALID_REQUEST,
+    PROBLEM_TITLE_METHOD_NOT_ALLOWED, PROBLEM_TITLE_PAYLOAD_TOO_LARGE, PROBLEM_TITLE_UNAUTHORIZED,
+    PROBLEM_TITLE_UNKNOWN_INSTANCE,
 };
 use crate::error::ServerError;
 use crate::extract::ApiJson;
@@ -29,8 +30,8 @@ fn convert_to_resolve_error(error: ServerError) -> ServerError {
     }
 }
 
-/// Records a confirmed identity link between a self-reporting node and a
-/// host-side child.
+/// Records a confirmed identity link between a self-reporting subject and
+/// a host-side child.
 // `utoipa::path` needs a literal path; tests/openapi_read.rs checks the
 // document contains `constant::IDENTITY_LINKS_PATH`.
 #[utoipa::path(
@@ -53,10 +54,11 @@ pub async fn create_identity_link(
     ApiJson(request): ApiJson<IdentityLinkRequest>,
 ) -> Result<StatusCode, ServerError> {
     caller.require_scope(&Scope::Admin)?;
-    let valid_vm_reporter = is_lowercase_hex(&request.vm_reporter.0, NODE_IDENTITY_HEX_LENGTH);
-    if !valid_vm_reporter {
+    let valid_subject_reporter =
+        is_lowercase_hex(&request.subject_reporter.0, NODE_IDENTITY_HEX_LENGTH);
+    if !valid_subject_reporter {
         return Err(ServerError::InvalidRequest(
-            PROBLEM_DETAIL_VM_REPORTER_INVALID,
+            PROBLEM_DETAIL_SUBJECT_REPORTER_INVALID,
         ));
     }
     let valid_host_reporter = is_lowercase_hex(&request.host_reporter.0, NODE_IDENTITY_HEX_LENGTH);
@@ -65,30 +67,30 @@ pub async fn create_identity_link(
             PROBLEM_DETAIL_HOST_REPORTER_INVALID,
         ));
     }
-    if request.local_id.is_empty() {
-        return Err(ServerError::InvalidRequest(PROBLEM_DETAIL_LOCAL_ID_EMPTY));
+    if request.child_key.is_empty() {
+        return Err(ServerError::InvalidRequest(PROBLEM_DETAIL_CHILD_KEY_EMPTY));
     }
     let IdentityLinkRequest {
-        vm_reporter,
+        subject_reporter,
         host_reporter,
-        local_id,
+        child_key,
     } = request;
     let now = state.get_now();
     run_store_operation(state.store.clone(), move |store| {
-        store.link(&vm_reporter, &host_reporter, &local_id, now)
+        store.link(&subject_reporter, &host_reporter, &child_key, now)
     })
     .await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
-/// Removes the identity decision of the self-reporting node with reporter
-/// `vm_reporter`.
+/// Removes the identity decision of the self-reporting subject with reporter
+/// `subject_reporter`.
 // `utoipa::path` needs a literal path; tests/openapi_read.rs checks the
 // document contains `constant::IDENTITY_LINK_DELETE_PATH`.
 #[utoipa::path(
     delete,
-    path = "/v1/identity-links/{vm_reporter}",
-    params(("vm_reporter" = String, Path, description = "Reporter of the self-reporting node")),
+    path = "/v1/identity-links/{subject_reporter}",
+    params(("subject_reporter" = String, Path, description = "Reporter of the self-reporting subject")),
     responses(
         (status = 204, description = "Identity link removed"),
         (status = 400, description = PROBLEM_TITLE_INVALID_REQUEST, body = Problem, content_type = PROBLEM_CONTENT_TYPE),
@@ -101,16 +103,19 @@ pub async fn create_identity_link(
 pub async fn delete_identity_link(
     State(state): State<AppState>,
     caller: Caller,
-    Path(vm_reporter): Path<String>,
+    Path(subject_reporter): Path<String>,
 ) -> Result<StatusCode, ServerError> {
     caller.require_scope(&Scope::Admin)?;
-    if !is_lowercase_hex(&vm_reporter, NODE_IDENTITY_HEX_LENGTH) {
+    if !is_lowercase_hex(&subject_reporter, NODE_IDENTITY_HEX_LENGTH) {
         return Err(ServerError::InvalidRequest(
-            PROBLEM_DETAIL_VM_REPORTER_INVALID,
+            PROBLEM_DETAIL_SUBJECT_REPORTER_INVALID,
         ));
     }
-    let vm_reporter = ReporterId(vm_reporter);
-    run_store_operation(state.store.clone(), move |store| store.unlink(&vm_reporter)).await?;
+    let subject_reporter = ReporterId(subject_reporter);
+    run_store_operation(state.store.clone(), move |store| {
+        store.unlink(&subject_reporter)
+    })
+    .await?;
     Ok(StatusCode::NO_CONTENT)
 }
 

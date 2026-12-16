@@ -19,14 +19,15 @@ use uuid::Uuid;
 use crate::config::Config;
 use crate::constant::{
     COUNT_UNREVOKED_ADMIN_TOKENS_SQL, DEFAULT_SERVER_EPOCH, DELETE_IDENTITY_LINK_SQL,
-    FOREIGN_KEYS_ENABLED, INSERT_META_VALUE_SQL, INSERT_TOKEN_SQL, JOURNAL_MODE_WAL,
-    MARK_JOIN_TOKEN_CONSUMED_SQL, META_KEY_BOOTSTRAP_ADMIN_TOKEN_ID, MIGRATIONS_SQL,
-    PRAGMA_FOREIGN_KEYS, PRAGMA_JOURNAL_MODE, REPORT_COLUMN_BODY, REPORT_COLUMN_HASH,
-    REPORT_COLUMN_RECEIVED_AT, REPORT_COLUMN_REPORTER, REVOKE_COLLECT_TOKENS_FOR_REPORTER_SQL,
-    REVOKE_TOKEN_SQL, SELECT_IDENTITY_LINKS_SQL, SELECT_LEASE_SQL, SELECT_LEASES_SQL,
-    SELECT_META_VALUE_SQL, SELECT_REPORT_HASH_COLUMN, SELECT_REPORT_HASH_SQL, SELECT_REPORTS_SQL,
-    SELECT_TOKEN_SQL, SELECT_TOKENS_SQL, TOKENS_MIGRATION_SQL, UPSERT_IDENTITY_LINK_SQL,
-    UPSERT_LEASE_SQL, UPSERT_REPORT_SQL, UPSERT_REPORTER_SQL, VACUUM_INTO_SQL,
+    FOREIGN_KEYS_ENABLED, IDENTITY_LINK_NAMES_MIGRATION_SQL, INSERT_META_VALUE_SQL,
+    INSERT_TOKEN_SQL, JOURNAL_MODE_WAL, MARK_JOIN_TOKEN_CONSUMED_SQL,
+    META_KEY_BOOTSTRAP_ADMIN_TOKEN_ID, MIGRATIONS_SQL, PRAGMA_FOREIGN_KEYS, PRAGMA_JOURNAL_MODE,
+    REPORT_COLUMN_BODY, REPORT_COLUMN_HASH, REPORT_COLUMN_RECEIVED_AT, REPORT_COLUMN_REPORTER,
+    REVOKE_COLLECT_TOKENS_FOR_REPORTER_SQL, REVOKE_TOKEN_SQL, SELECT_IDENTITY_LINKS_SQL,
+    SELECT_LEASE_SQL, SELECT_LEASES_SQL, SELECT_META_VALUE_SQL, SELECT_REPORT_HASH_COLUMN,
+    SELECT_REPORT_HASH_SQL, SELECT_REPORTS_SQL, SELECT_TOKEN_SQL, SELECT_TOKENS_SQL,
+    TOKENS_MIGRATION_SQL, UPSERT_IDENTITY_LINK_SQL, UPSERT_LEASE_SQL, UPSERT_REPORT_SQL,
+    UPSERT_REPORTER_SQL, VACUUM_INTO_SQL,
 };
 use crate::token::{
     compare_secret_hashes, generate_token_id, generate_token_secret, hash_token_secret,
@@ -93,16 +94,17 @@ pub enum LeaseFlag {
     Conflict,
 }
 
-/// A confirmed reporter ↔ host child match stored in `identity_links`.
+/// A confirmed self-reporting subject ↔ host child match stored in
+/// `identity_links`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct IdentityLink {
-    /// The self-reporting subject's reporter.
-    pub vm_reporter: ReporterId,
-    /// The reporter that hosts the VM.
+    /// Reporter of the self-reporting subject.
+    pub subject_reporter: ReporterId,
+    /// Reporter whose report contains the host-side child.
     pub host_reporter: ReporterId,
     /// Key of the matched child in that host's report.
-    pub local_id: String,
+    pub child_key: String,
     /// Server time of the identity decision.
     pub decided_at: Timestamp,
 }
@@ -701,19 +703,19 @@ impl Store {
         Ok(())
     }
 
-    /// Stores a confirmed identity decision linking `vm_reporter` to
-    /// `host_reporter`'s VM child `local_id`.
+    /// Stores a confirmed identity decision linking `subject_reporter` to
+    /// `host_reporter`'s child `child_key`.
     pub fn link(
         &self,
-        vm_reporter: &ReporterId,
+        subject_reporter: &ReporterId,
         host_reporter: &ReporterId,
-        local_id: &str,
+        child_key: &str,
         now: Timestamp,
     ) -> Result<(), StoreError> {
         let link = IdentityLink {
-            vm_reporter: vm_reporter.clone(),
+            subject_reporter: subject_reporter.clone(),
             host_reporter: host_reporter.clone(),
-            local_id: local_id.to_owned(),
+            child_key: child_key.to_owned(),
             decided_at: now,
         };
         let named = to_params_named(&link).map_err(serde_serialization_error)?;
@@ -722,10 +724,13 @@ impl Store {
         Ok(())
     }
 
-    /// Removes the identity decision for `vm_reporter`.
-    pub fn unlink(&self, vm_reporter: &ReporterId) -> Result<(), StoreError> {
+    /// Removes the identity decision for `subject_reporter`.
+    pub fn unlink(&self, subject_reporter: &ReporterId) -> Result<(), StoreError> {
         let connection = lock_connection(&self.connection)?;
-        connection.execute(DELETE_IDENTITY_LINK_SQL, params![vm_reporter.0.as_str()])?;
+        connection.execute(
+            DELETE_IDENTITY_LINK_SQL,
+            params![subject_reporter.0.as_str()],
+        )?;
         Ok(())
     }
 
@@ -960,5 +965,9 @@ impl Store {
 
 /// The ordered schema migrations embedded in the binary.
 fn migrations() -> Migrations<'static> {
-    Migrations::new(vec![M::up(MIGRATIONS_SQL), M::up(TOKENS_MIGRATION_SQL)])
+    Migrations::new(vec![
+        M::up(MIGRATIONS_SQL),
+        M::up(TOKENS_MIGRATION_SQL),
+        M::up(IDENTITY_LINK_NAMES_MIGRATION_SQL),
+    ])
 }

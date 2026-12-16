@@ -6,12 +6,18 @@ use crate::rules::RuleId;
 pub const MIGRATIONS_SQL: &str = include_str!("../migrations/0001_init.sql");
 /// The tokens schema migration, embedded in the binary.
 pub const TOKENS_MIGRATION_SQL: &str = include_str!("../migrations/0002_tokens.sql");
+/// The identity link column rename migration, embedded in the binary.
+pub const IDENTITY_LINK_NAMES_MIGRATION_SQL: &str =
+    include_str!("../migrations/0003_identity_link_names.sql");
 
 /// Schema version stored in SQLite's `user_version` after the initial
 /// migration.
 pub const INITIAL_SCHEMA_VERSION: i32 = 1;
+/// Schema version stored in SQLite's `user_version` after the tokens
+/// migration.
+pub const TOKENS_SCHEMA_VERSION: i32 = 2;
 /// Schema version stored in SQLite's `user_version` after all migrations.
-pub const SCHEMA_VERSION: i32 = 2;
+pub const SCHEMA_VERSION: i32 = 3;
 
 /// Default heartbeat TTL; a superseded heartbeat within this window of its last
 /// seen time raises a conflict.
@@ -47,9 +53,9 @@ pub const UPSERT_LEASE_SQL: &str = include_str!("../sql/upsert_lease.sql");
 pub const SELECT_LEASES_SQL: &str = include_str!("../sql/select_leases.sql");
 /// Upserts one identity link.
 pub const UPSERT_IDENTITY_LINK_SQL: &str = include_str!("../sql/upsert_identity_link.sql");
-/// Reads every identity link ordered by VM reporter.
+/// Reads every identity link ordered by subject reporter.
 pub const SELECT_IDENTITY_LINKS_SQL: &str = include_str!("../sql/select_identity_links.sql");
-/// Deletes the identity link of one VM reporter.
+/// Deletes the identity link of one subject reporter.
 pub const DELETE_IDENTITY_LINK_SQL: &str = include_str!("../sql/delete_identity_link.sql");
 /// Writes a consistent copy of the database to a path.
 pub const VACUUM_INTO_SQL: &str = include_str!("../sql/vacuum_into.sql");

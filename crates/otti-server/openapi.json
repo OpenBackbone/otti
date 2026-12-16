@@ -366,7 +366,7 @@
     },
     "/v1/identity-links": {
       "post": {
-        "summary": "Records a confirmed identity link between a self-reporting node and a\nhost-side child.",
+        "summary": "Records a confirmed identity link between a self-reporting subject and\na host-side child.",
         "operationId": "create_identity_link",
         "requestBody": {
           "content": {
@@ -445,15 +445,15 @@
         }
       }
     },
-    "/v1/identity-links/{vm_reporter}": {
+    "/v1/identity-links/{subject_reporter}": {
       "delete": {
-        "summary": "Removes the identity decision of the self-reporting node with reporter\n`vm_reporter`.",
+        "summary": "Removes the identity decision of the self-reporting subject with reporter\n`subject_reporter`.",
         "operationId": "delete_identity_link",
         "parameters": [
           {
-            "name": "vm_reporter",
+            "name": "subject_reporter",
             "in": "path",
-            "description": "Reporter of the self-reporting node",
+            "description": "Reporter of the self-reporting subject",
             "required": true,
             "schema": {
               "type": "string"
@@ -1582,24 +1582,24 @@
       },
       "IdentityLinkRequest": {
         "type": "object",
-        "description": "Request to record a confirmed identity link between a self-reporting\nnode and a host-side child.",
+        "description": "Request to record a confirmed identity link between a self-reporting\nsubject and a host-side child.",
         "required": [
-          "vm_reporter",
+          "subject_reporter",
           "host_reporter",
-          "local_id"
+          "child_key"
         ],
         "properties": {
+          "child_key": {
+            "type": "string",
+            "description": "Key of the matched child in the host's report."
+          },
           "host_reporter": {
             "$ref": "#/components/schemas/ReporterId",
             "description": "Reporter whose report contains the host-side child."
           },
-          "local_id": {
-            "type": "string",
-            "description": "Local child key inside the host's report."
-          },
-          "vm_reporter": {
+          "subject_reporter": {
             "$ref": "#/components/schemas/ReporterId",
-            "description": "Reporter of the self-reporting node."
+            "description": "Reporter of the self-reporting subject."
           }
         },
         "additionalProperties": false
@@ -1852,7 +1852,7 @@
       },
       "NodeId": {
         "type": "string",
-        "description": "Stable internal node ID: the reporter's identity plus a child key\n(`vm:<local_id>`, `container:<project>/<service>`, `service:<name>`)."
+        "description": "Stable internal node ID: the reporter's identity plus a child key\n(`vm:<child_key>`, `container:<project>/<service>`, `service:<name>`)."
       },
       "NodeLookup": {
         "type": "object",

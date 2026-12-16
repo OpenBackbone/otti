@@ -65,7 +65,7 @@ pub struct Matches {
 /// Computes subject ↔ host-child identity matches from stored `inputs`.
 ///
 /// Stored [`crate::store::IdentityLink`]s whose host child still exists are
-/// honoured first as confirmed merges, with `local_id` naming the child key;
+/// honoured first as confirmed merges, with `child_key` naming the host child;
 /// they claim both the reporter and the host child. Remaining subject reporters
 /// are matched against unclaimed children of other reporters:
 ///
@@ -92,21 +92,21 @@ pub fn match_identities(inputs: &Inputs) -> Matches {
         let Some(host_stored) = reports_by_reporter.get(&link.host_reporter) else {
             continue;
         };
-        if find_child(host_stored, &link.local_id).is_none() {
+        if find_child(host_stored, &link.child_key).is_none() {
             continue;
         }
-        let host_child = (link.host_reporter.clone(), link.local_id.clone());
-        let already_claimed =
-            claimed_reporters.contains(&link.vm_reporter) || claimed_children.contains(&host_child);
+        let host_child = (link.host_reporter.clone(), link.child_key.clone());
+        let already_claimed = claimed_reporters.contains(&link.subject_reporter)
+            || claimed_children.contains(&host_child);
         if already_claimed {
             continue;
         }
-        claimed_reporters.insert(link.vm_reporter.clone());
+        claimed_reporters.insert(link.subject_reporter.clone());
         claimed_children.insert(host_child);
         outcomes.push(IdentityOutcome::Merge {
-            reporter: link.vm_reporter.clone(),
+            reporter: link.subject_reporter.clone(),
             host_reporter: link.host_reporter.clone(),
-            child_key: link.local_id.clone(),
+            child_key: link.child_key.clone(),
         });
     }
 
@@ -223,10 +223,10 @@ fn collect_weak_reporters(
 fn collect_sorted_links(inputs: &Inputs) -> Vec<&IdentityLink> {
     let mut links: Vec<&IdentityLink> = inputs.links.iter().collect();
     links.sort_by(|left, right| {
-        (&left.vm_reporter, &left.host_reporter, &left.local_id).cmp(&(
-            &right.vm_reporter,
+        (&left.subject_reporter, &left.host_reporter, &left.child_key).cmp(&(
+            &right.subject_reporter,
             &right.host_reporter,
-            &right.local_id,
+            &right.child_key,
         ))
     });
     links

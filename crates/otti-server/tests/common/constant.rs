@@ -152,7 +152,7 @@ pub const TEST_HEARTBEAT_SEQUENCE: u64 = 1;
 
 /// Report fixture of host-a with its containers and VM child.
 pub const REPORT_HOST_A_JSON: &str = include_str!("../data/report_host_a.json");
-/// Report fixture of the self-reporting VM with a matching MAC address.
+/// Report fixture of the self-reporting subject with a matching MAC address.
 pub const REPORT_VM_A1_JSON: &str = include_str!("../data/report_vm_a1.json");
 /// Report fixture whose subject is named `host-dup`.
 pub const REPORT_HOST_DUP_JSON: &str = include_str!("../data/report_host_dup.json");
@@ -170,19 +170,19 @@ pub const CONFLICT_RESOLVE_UNKNOWN_FIELD_JSON: &str =
 pub const LABEL_CHECK_UNKNOWN_FIELD_JSON: &str =
     include_str!("../data/label_check_unknown_field.json");
 
-/// Machine ID of the synthetic VM reporter.
-pub const TEST_VM_MACHINE_ID: &[u8] = b"vm-a1";
+/// Machine ID of the synthetic self-reporting subject.
+pub const TEST_SUBJECT_MACHINE_ID: &[u8] = b"vm-a1";
 /// Public ID of the synthetic VM subject.
 pub const VM_A1_PUBLIC_ID: &str = "vm-a1";
 /// Public ID of the host's VM child before a link merges it.
 pub const HOST_A_CHILD_VM_PUBLIC_ID: &str = "host-a/default/vm-a1";
-/// Local child key of the host's VM child.
+/// Child key of the host's VM child.
 pub const HOST_A_CHILD_VM_KEY: &str = "vm:vm-a1";
-/// Local child key of the database container.
+/// Child key of the database container.
 pub const HOST_A_CHILD_DB_KEY: &str = "container:app/db";
 /// Public ID of the database container.
 pub const HOST_A_CHILD_DB_PUBLIC_ID: &str = "host-a/app/db";
-/// Local child key of the web container.
+/// Child key of the web container.
 pub const HOST_A_CHILD_WEB_KEY: &str = "container:app/web";
 /// Group of the host's containers.
 pub const APP_GROUP: &str = "app";
@@ -224,7 +224,7 @@ pub const QUERY_INVALID_INPUTS: [&str; 7] = [
 /// Read report fixtures: host-a and vm-a1.
 pub const READ_REPORT_FIXTURES: [(&[u8], &str); 2] = [
     (TEST_MACHINE_ID, REPORT_HOST_A_JSON),
-    (TEST_VM_MACHINE_ID, REPORT_VM_A1_JSON),
+    (TEST_SUBJECT_MACHINE_ID, REPORT_VM_A1_JSON),
 ];
 /// Duplicate-name report fixtures for the two synthetic reporters.
 pub const DUPLICATE_REPORT_FIXTURES: [(&[u8], &str); 2] = [

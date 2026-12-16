@@ -55,7 +55,7 @@ pub const CHECK_PATH: &str = "/v1/check";
 /// Path of the identity link collection endpoint in the `/v1` API.
 pub const IDENTITY_LINKS_PATH: &str = "/v1/identity-links";
 /// Path template of one identity link endpoint in the `/v1` API.
-pub const IDENTITY_LINK_DELETE_PATH: &str = "/v1/identity-links/{vm_reporter}";
+pub const IDENTITY_LINK_DELETE_PATH: &str = "/v1/identity-links/{subject_reporter}";
 /// Path of the conflict resolution endpoint in the `/v1` API.
 pub const CONFLICT_RESOLVE_PATH: &str = "/v1/conflicts/resolve";
 /// Query parameter naming the public ID or alias to look up.
@@ -227,14 +227,14 @@ pub const PROBLEM_DETAIL_INVALID_QUERY: &str =
 pub const PROBLEM_DETAIL_QUERY_VALUE_EMPTY: &str = "the query parameter value must not be empty";
 /// Detail of `400 invalid_request` for an empty label check host.
 pub const PROBLEM_DETAIL_HOST_EMPTY: &str = "host must not be empty";
-/// Detail of `400 invalid_request` for a malformed `vm_reporter`.
-pub const PROBLEM_DETAIL_VM_REPORTER_INVALID: &str =
-    "vm_reporter must be a lowercase hex node identity hash";
+/// Detail of `400 invalid_request` for a malformed `subject_reporter`.
+pub const PROBLEM_DETAIL_SUBJECT_REPORTER_INVALID: &str =
+    "subject_reporter must be a lowercase hex node identity hash";
 /// Detail of `400 invalid_request` for a malformed `host_reporter`.
 pub const PROBLEM_DETAIL_HOST_REPORTER_INVALID: &str =
     "host_reporter must be a lowercase hex node identity hash";
-/// Detail of `400 invalid_request` for an empty `local_id`.
-pub const PROBLEM_DETAIL_LOCAL_ID_EMPTY: &str = "local_id must not be empty";
+/// Detail of `400 invalid_request` for an empty `child_key`.
+pub const PROBLEM_DETAIL_CHILD_KEY_EMPTY: &str = "child_key must not be empty";
 /// Detail of `400 invalid_request` for a malformed conflict reporter.
 pub const PROBLEM_DETAIL_CONFLICT_REPORTER_INVALID: &str =
     "reporter must be a lowercase hex node identity hash";

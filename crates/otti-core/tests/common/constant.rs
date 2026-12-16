@@ -31,9 +31,9 @@ pub const LEASES_FAILED_KEYWORD: &str = "failed";
 pub const HOST_A: &str = "host-a";
 /// New name sent by the same reporter when its report is replaced.
 pub const HOST_RENAMED: &str = "host-renamed";
-/// VM reporter and local ID of the VM child fixture.
+/// Self-reporting subject reporter and child key of the VM child fixture.
 pub const VM_A1: &str = "vm-a1";
-/// Replacement local ID of the VM child fixture.
+/// Replacement child key of the VM child fixture.
 pub const VM_A2: &str = "vm-a2";
 
 /// Snapshot hash that does not match any stored report.
@@ -123,6 +123,12 @@ pub const PRAGMA_INTEGRITY_CHECK_SQL: &str = include_str!("../sql/pragma_integri
 pub const COUNT_REPORTS_SQL: &str = include_str!("../sql/count_reports.sql");
 /// Reads the stored secret hash of one token.
 pub const SELECT_TOKEN_SECRET_HASH_SQL: &str = include_str!("../sql/select_token_secret_hash.sql");
+/// Inserts a row into the version-2 `identity_links` table by column position.
+pub const INSERT_LEGACY_IDENTITY_LINK_SQL: &str =
+    include_str!("../sql/insert_legacy_identity_link.sql");
+/// Reads the migrated `identity_links` columns.
+pub const SELECT_MIGRATED_IDENTITY_LINK_SQL: &str =
+    include_str!("../sql/select_migrated_identity_link.sql");
 
 /// Token text that does not match the `otti_<id>_<secret>` format.
 pub const MALFORMED_TOKEN: &str = "not-an-otti-token";

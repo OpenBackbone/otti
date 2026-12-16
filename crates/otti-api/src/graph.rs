@@ -8,7 +8,7 @@ use utoipa::ToSchema;
 use crate::ReporterId;
 
 /// Stable internal node ID: the reporter's identity plus a child key
-/// (`vm:<local_id>`, `container:<project>/<service>`, `service:<name>`).
+/// (`vm:<child_key>`, `container:<project>/<service>`, `service:<name>`).
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, ToSchema)]
 #[schema(value_type = String)]
 pub struct NodeId(pub String);

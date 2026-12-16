@@ -27,9 +27,9 @@ pub fn compute_revision(inputs: &Inputs, states: &[(NodeId, NodeState)]) -> Stri
         .iter()
         .map(|link| {
             (
-                link.vm_reporter.0.as_str(),
+                link.subject_reporter.0.as_str(),
                 link.host_reporter.0.as_str(),
-                link.local_id.as_str(),
+                link.child_key.as_str(),
                 link.decided_at,
             )
         })
