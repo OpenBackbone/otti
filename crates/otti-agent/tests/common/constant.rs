@@ -239,8 +239,11 @@ pub const TEST_DOCKER_WORKER_IMAGE: &str = "registry.example.test/app/worker:1.0
 pub const TEST_DOCKER_WEB_DEPENDS_ON: &str = "db:service_healthy:true";
 /// Multiple dependencies label value with whitespace for parser tests.
 pub const TEST_DOCKER_DEPENDS_ON_MULTI: &str = "db:service_healthy:true, cache:service_started";
-/// Expected sibling service names parsed from the multiple dependency value.
-pub const TEST_DOCKER_DEPENDS_ON_SERVICES: [&str; 2] = [TEST_COMPOSE_SERVICE_DB, "cache"];
+/// Unsorted dependency label value with a repeated sibling service.
+pub const TEST_DOCKER_DEPENDS_ON_UNSORTED_DUPLICATE: &str =
+    "cache:service_started, db:service_healthy:true, cache:service_started";
+/// Expected sorted sibling service names parsed from dependency labels.
+pub const TEST_DOCKER_DEPENDS_ON_SERVICES: [&str; 2] = ["cache", TEST_COMPOSE_SERVICE_DB];
 /// Route host label key on the db fixture container.
 pub const TEST_DOCKER_DB_ROUTE_HOST_KEY: &str = "io.otti.route.db.host";
 /// Route host label value of the db fixture container.

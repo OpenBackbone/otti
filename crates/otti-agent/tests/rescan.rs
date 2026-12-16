@@ -3,6 +3,7 @@
 mod common;
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use common::build_test_agent_config;
@@ -17,16 +18,20 @@ use otti_api::{CollectError, Collector, ObservedNode};
 use tokio::sync::{mpsc, oneshot};
 
 struct ScriptedCollector {
-    calls: AtomicUsize,
+    calls: Arc<AtomicUsize>,
     changes_after_first_call: bool,
 }
 
 impl ScriptedCollector {
-    fn new(changes_after_first_call: bool) -> Self {
-        Self {
-            calls: AtomicUsize::new(0),
-            changes_after_first_call,
-        }
+    fn new(changes_after_first_call: bool) -> (Self, Arc<AtomicUsize>) {
+        let calls = Arc::new(AtomicUsize::new(0));
+        (
+            Self {
+                calls: Arc::clone(&calls),
+                changes_after_first_call,
+            },
+            calls,
+        )
     }
 }
 
@@ -52,12 +57,15 @@ fn build_state(directory: &tempfile::TempDir) -> AgentState {
     AgentState::open(&state_dir).expect("open state")
 }
 
-fn build_snapshot_builder(changes_after_first_call: bool) -> SnapshotBuilder {
-    let collector = ScriptedCollector::new(changes_after_first_call);
-    SnapshotBuilder::new(
-        Box::new(build_test_self_node()),
-        false,
-        vec![Box::new(collector)],
+fn build_snapshot_builder(changes_after_first_call: bool) -> (SnapshotBuilder, Arc<AtomicUsize>) {
+    let (collector, calls) = ScriptedCollector::new(changes_after_first_call);
+    (
+        SnapshotBuilder::new(
+            Box::new(build_test_self_node()),
+            false,
+            vec![Box::new(collector)],
+        ),
+        calls,
     )
 }
 
@@ -88,11 +96,12 @@ async fn rescan_with_changed_snapshot_sends_report() {
     api.trigger_shutdown_after_calls(2, shutdown_sender);
     let (rescan_sender, rescan_receiver) = mpsc::channel(1);
     let trigger_task = spawn_rescan_after_first_call(api.clone(), rescan_sender);
+    let (snapshot_builder, collector_calls) = build_snapshot_builder(true);
     let mut agent_loop = AgentLoop::new(
         config,
         api.clone(),
         state,
-        build_snapshot_builder(true),
+        snapshot_builder,
         TEST_COLLECT_TOKEN.to_owned(),
     )
     .with_rescan_receiver(rescan_receiver);
@@ -103,8 +112,10 @@ async fn rescan_with_changed_snapshot_sends_report() {
         .await
         .expect("agent loop");
     trigger_task.await.expect("rescan trigger task");
+    assert_eq!(collector_calls.load(Ordering::SeqCst), 2);
     let calls = api.get_calls();
     assert_eq!(calls.len(), 3);
+    assert_eq!(collector_calls.load(Ordering::SeqCst), 2);
     match (&calls[0], &calls[1], &calls[2]) {
         (
             RecordedCall::Report(first),
@@ -135,11 +146,12 @@ async fn rescan_with_unchanged_snapshot_sends_no_report() {
     api.trigger_shutdown_after_calls(2, shutdown_sender);
     let (rescan_sender, rescan_receiver) = mpsc::channel(1);
     let trigger_task = spawn_rescan_after_first_call(api.clone(), rescan_sender);
+    let (snapshot_builder, collector_calls) = build_snapshot_builder(false);
     let mut agent_loop = AgentLoop::new(
         config,
         api.clone(),
         state,
-        build_snapshot_builder(false),
+        snapshot_builder,
         TEST_COLLECT_TOKEN.to_owned(),
     )
     .with_rescan_receiver(rescan_receiver);
@@ -150,6 +162,7 @@ async fn rescan_with_unchanged_snapshot_sends_no_report() {
         .await
         .expect("agent loop");
     trigger_task.await.expect("rescan trigger task");
+    assert_eq!(collector_calls.load(Ordering::SeqCst), 2);
     let calls = api.get_calls();
     assert_eq!(calls.len(), 3);
     let report_count = calls

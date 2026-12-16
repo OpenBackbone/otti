@@ -1,6 +1,6 @@
 //! Docker container collection over the local Unix socket and Compose grouping.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
@@ -358,9 +358,10 @@ pub fn aggregate_docker_containers(containers: &[DockerContainer]) -> Vec<Docker
     nodes
 }
 
-/// Parses sibling service names from a Compose `depends_on` label value.
+/// Parses sorted, deduplicated sibling service names from a Compose
+/// `depends_on` label value.
 pub fn parse_compose_depends_on(value: &str) -> Vec<String> {
-    value
+    let services: BTreeSet<String> = value
         .split(COMPOSE_DEPENDS_ON_ENTRY_SEPARATOR)
         .filter_map(|entry| {
             let service = entry
@@ -374,7 +375,17 @@ pub fn parse_compose_depends_on(value: &str) -> Vec<String> {
                 Some(service.to_owned())
             }
         })
-        .collect()
+        .collect();
+    services.into_iter().collect()
+}
+
+/// Sends a rescan trigger without blocking, returning false when the receiver
+/// is closed.
+pub fn try_send_rescan_trigger(trigger: &mpsc::Sender<RescanTrigger>) -> bool {
+    match trigger.try_send(RescanTrigger) {
+        Ok(()) | Err(mpsc::error::TrySendError::Full(_)) => true,
+        Err(mpsc::error::TrySendError::Closed(_)) => false,
+    }
 }
 
 /// Whether a Docker container event action can change Compose service nodes.
@@ -422,7 +433,7 @@ impl DockerEventWatcher {
                     continue;
                 }
             };
-            if !send_rescan(&trigger, shutdown.as_mut()).await {
+            if !try_send_rescan_trigger(&trigger) {
                 return;
             }
             let options = build_events_options();
@@ -442,7 +453,7 @@ impl DockerEventWatcher {
                         }
                     }
                 };
-                if should_rescan && !send_rescan(&trigger, shutdown.as_mut()).await {
+                if should_rescan && !try_send_rescan_trigger(&trigger) {
                     return;
                 }
             }
@@ -484,17 +495,5 @@ where
         biased;
         _ = shutdown => true,
         _ = tokio::time::sleep(delay) => false,
-    }
-}
-
-/// Sends a rescan trigger, returning false when shutdown or channel close stops it.
-async fn send_rescan<F>(trigger: &mpsc::Sender<RescanTrigger>, shutdown: Pin<&mut F>) -> bool
-where
-    F: Future<Output = ()>,
-{
-    tokio::select! {
-        biased;
-        _ = shutdown => false,
-        result = trigger.send(RescanTrigger) => result.is_ok(),
     }
 }

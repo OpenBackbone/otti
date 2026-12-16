@@ -194,6 +194,22 @@ fn compose_depends_on_label_parses_sibling_services() {
 }
 
 #[test]
+fn compose_depends_on_sorts_and_deduplicates_sibling_services() {
+    let expected: Vec<String> = TEST_DOCKER_DEPENDS_ON_SERVICES
+        .iter()
+        .map(|service| (*service).to_owned())
+        .collect();
+    assert_eq!(
+        parse_compose_depends_on(TEST_DOCKER_DEPENDS_ON_UNSORTED_DUPLICATE),
+        expected
+    );
+    assert_eq!(
+        parse_compose_depends_on(TEST_DOCKER_DEPENDS_ON_MULTI),
+        expected
+    );
+}
+
+#[test]
 fn docker_collector_uses_injected_fixture_source() {
     let source = FixtureDockerSource {
         containers: load_fixture_containers(),

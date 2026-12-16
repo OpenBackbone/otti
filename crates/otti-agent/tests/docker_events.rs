@@ -5,7 +5,11 @@ mod common;
 use std::time::Duration;
 
 use common::constant::*;
-use otti_agent::docker::{DockerEventWatcher, should_rescan_for_docker_event};
+use otti_agent::agent::RescanTrigger;
+use otti_agent::constant::RESCAN_CHANNEL_CAPACITY;
+use otti_agent::docker::{
+    DockerEventWatcher, should_rescan_for_docker_event, try_send_rescan_trigger,
+};
 use tokio::sync::{mpsc, oneshot};
 
 #[test]
@@ -43,4 +47,22 @@ async fn docker_event_watcher_stops_on_shutdown_without_daemon() {
         .expect("watcher stopped before timeout")
         .expect("watcher task");
     drop(trigger_receiver);
+}
+
+#[test]
+fn rescan_trigger_coalesces_when_channel_is_full_and_stops_when_closed() {
+    let (sender, mut receiver) = mpsc::channel(RESCAN_CHANNEL_CAPACITY);
+    for _ in 0..RESCAN_CHANNEL_CAPACITY {
+        sender
+            .try_send(RescanTrigger)
+            .expect("channel has capacity");
+    }
+    assert!(try_send_rescan_trigger(&sender));
+    let mut received = 0;
+    while receiver.try_recv().is_ok() {
+        received += 1;
+    }
+    assert_eq!(received, RESCAN_CHANNEL_CAPACITY);
+    drop(receiver);
+    assert!(!try_send_rescan_trigger(&sender));
 }
