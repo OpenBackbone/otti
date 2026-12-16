@@ -1,0 +1,12 @@
+HTTP/1.1 503 Service Unavailable
+Content-Type: application/json
+Content-Length: 166
+Connection: close
+
+{
+  "type": "about:blank",
+  "title": "Internal server error",
+  "status": 500,
+  "detail": "the server could not complete the request",
+  "code": "internal_error"
+}

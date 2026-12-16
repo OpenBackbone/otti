@@ -22,6 +22,7 @@ mod report;
 pub mod smbios;
 mod timestamp;
 mod token;
+pub mod yaml;
 
 pub use constant::REPORT_FORMAT;
 pub use graph::{
@@ -42,3 +43,4 @@ pub use token::{
     JoinRequest, JoinResponse, JoinTokenCreateRequest, TokenCreateRequest, TokenCreateResponse,
     TokenScope, TokenSummary,
 };
+pub use yaml::{YamlError, parse_yaml};

@@ -27,7 +27,6 @@ clap.workspace = true
 etcetera.workspace = true
 rustix.workspace = true
 serde.workspace = true
-serde-saphyr.workspace = true
 thiserror.workspace = true
 time.workspace = true
 tokio.workspace = true

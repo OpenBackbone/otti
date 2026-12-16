@@ -2,6 +2,11 @@
 
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 
+pub use otti_api::constant::{
+    AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, HEARTBEAT_PATH, JOIN_PATH,
+    LEAVING_PATH, REPORTS_PATH,
+};
+
 /// Format version of the server YAML configuration file.
 pub const SERVER_CONFIG_FORMAT: u32 = 1;
 
@@ -30,20 +35,12 @@ pub const SERVER_VERSION: &str = env!("CARGO_PKG_VERSION");
 
 /// Path of the metadata endpoint in the `/v1` API.
 pub const META_PATH: &str = "/v1/meta";
-/// Path of the join endpoint in the `/v1` API.
-pub const JOIN_PATH: &str = "/v1/join";
 /// Path of the join-token creation endpoint in the `/v1` API.
 pub const JOIN_TOKENS_PATH: &str = "/v1/join-tokens";
 /// Path of the token collection endpoint in the `/v1` API.
 pub const TOKENS_PATH: &str = "/v1/tokens";
 /// Path template of one token endpoint in the `/v1` API.
 pub const TOKEN_DELETE_PATH: &str = "/v1/tokens/{id}";
-/// Path of the report ingestion endpoint in the `/v1` API.
-pub const REPORTS_PATH: &str = "/v1/reports";
-/// Path of the heartbeat endpoint in the `/v1` API.
-pub const HEARTBEAT_PATH: &str = "/v1/heartbeat";
-/// Path of the leaving endpoint in the `/v1` API.
-pub const LEAVING_PATH: &str = "/v1/leaving";
 /// Path of the graph endpoint in the `/v1` API.
 pub const GRAPH_PATH: &str = "/v1/graph";
 /// Path of the node lookup endpoint in the `/v1` API.
@@ -92,10 +89,6 @@ pub const QUERY_PERCENT_ENCODING_RADIX: u32 = 16;
 /// Empty value used when a query pair has no `=`.
 pub const EMPTY_QUERY_COMPONENT: &str = "";
 
-/// Scheme name of an `Authorization` header carrying a bearer token.
-pub const AUTHORIZATION_BEARER_SCHEME: &str = "Bearer";
-/// Separator between the bearer scheme and its token.
-pub const AUTHORIZATION_HEADER_SEPARATOR: &str = " ";
 /// `WWW-Authenticate` value sent with `401` responses.
 pub const WWW_AUTHENTICATE_BEARER: &str = "Bearer";
 /// File name of the bootstrap admin token inside the state directory.

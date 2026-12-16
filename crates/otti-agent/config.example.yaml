@@ -1,0 +1,16 @@
+# Synthetic example configuration for otti-agent.
+format: 1
+server_url: https://otti.example.test
+name: host-a
+kind: machine
+state_dir: /var/lib/otti-agent
+join_token: otti_00000000000000000000000000000000_0000000000000000000000000000000000000000000000000000000000000000
+labels:
+  io.otti.route.web.host: app.example.test
+  io.otti.route.web.via: ext:host-a/backup-agent
+native_services:
+  - name: backup-agent
+    labels:
+      io.otti.depends_on: host:host-a
+heartbeat_interval_seconds: 15
+snapshot_interval_seconds: 300

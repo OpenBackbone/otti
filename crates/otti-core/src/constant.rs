@@ -2,6 +2,8 @@
 
 use crate::rules::RuleId;
 
+pub use otti_api::constant::LABEL_PREFIX;
+
 /// The initial schema migration, embedded in the binary.
 pub const MIGRATIONS_SQL: &str = include_str!("../migrations/0001_init.sql");
 /// The tokens schema migration, embedded in the binary.
@@ -151,8 +153,6 @@ pub const RULE_REF_UNKNOWN_KIND: &str = "ref.unknown_kind";
 /// Wire ID of [`RuleId::RouteDuplicateHost`].
 pub const RULE_ROUTE_DUPLICATE_HOST: &str = "route.duplicate_host";
 
-/// Prefix of every Otti label key.
-pub const LABEL_PREFIX: &str = "io.otti.";
 /// Separator between references in a label list.
 pub const LABEL_LIST_SEPARATOR: &str = ",";
 /// Suffix after [`LABEL_PREFIX`] of the shorthand `depends_on` label.

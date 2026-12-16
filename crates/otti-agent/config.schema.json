@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AgentConfigFile",
+  "description": "Agent configuration exactly as written in the YAML file, before defaults.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "description": "Configuration format; must be 1.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    },
+    "heartbeat_interval_seconds": {
+      "description": "Interval between heartbeats, in seconds; defaults to 15.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint32",
+      "minimum": 1
+    },
+    "join_token": {
+      "description": "Single-use join token exchanged on first start.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "kind": {
+      "description": "Kind of the self subject node; defaults to `machine`.",
+      "anyOf": [
+        {
+          "$ref": "#/$defs/AgentKind"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "labels": {
+      "description": "`io.otti.*` labels of the self subject node.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {}
+    },
+    "name": {
+      "description": "Name of the self subject node; defaults to the system host name.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "native_services": {
+      "description": "Native services observed on the host.",
+      "type": "array",
+      "default": [],
+      "items": {
+        "$ref": "#/$defs/NativeServiceConfig"
+      }
+    },
+    "server_url": {
+      "description": "Base URL of the Otti server.",
+      "type": "string"
+    },
+    "snapshot_interval_seconds": {
+      "description": "Interval between full snapshots, in seconds; defaults to 300.",
+      "type": [
+        "integer",
+        "null"
+      ],
+      "format": "uint32",
+      "minimum": 1
+    },
+    "state_dir": {
+      "description": "Directory holding the collect token and persisted weak identity.",
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "server_url"
+  ],
+  "$defs": {
+    "AgentKind": {
+      "description": "Kind of the machine the agent reports as.",
+      "oneOf": [
+        {
+          "description": "A physical machine.",
+          "type": "string",
+          "const": "machine"
+        },
+        {
+          "description": "A virtual machine.",
+          "type": "string",
+          "const": "vm"
+        }
+      ]
+    },
+    "NativeServiceConfig": {
+      "description": "One native service configured on the agent's host.",
+      "type": "object",
+      "properties": {
+        "labels": {
+          "description": "`io.otti.*` labels of the service node.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "name": {
+          "description": "Service name reported as the node name and child key suffix.",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name"
+      ]
+    }
+  }
+}

@@ -1,0 +1,197 @@
+#![allow(dead_code)]
+
+//! Constants used only by the integration tests.
+
+/// Config fixture with only the required fields, so defaults apply.
+pub const CONFIG_MINIMAL_YAML: &str = include_str!("../data/config_minimal.yaml");
+/// Config fixture overriding every field.
+pub const CONFIG_VALID_YAML: &str = include_str!("../data/config_valid.yaml");
+/// Config fixture with a field outside the schema.
+pub const CONFIG_UNKNOWN_FIELD_YAML: &str = include_str!("../data/config_unknown_field.yaml");
+/// Config fixture with a format version the agent does not accept.
+pub const CONFIG_FORMAT_MISMATCH_YAML: &str = include_str!("../data/config_format_mismatch.yaml");
+/// Config fixture whose heartbeat interval is zero.
+pub const CONFIG_ZERO_HEARTBEAT_YAML: &str = include_str!("../data/config_zero_heartbeat.yaml");
+/// Config fixture whose snapshot interval is zero.
+pub const CONFIG_ZERO_SNAPSHOT_YAML: &str = include_str!("../data/config_zero_snapshot.yaml");
+/// Config fixture whose field has the wrong type.
+pub const CONFIG_PARSE_ERROR_YAML: &str = include_str!("../data/config_parse_error.yaml");
+/// Config fixture without the required format field.
+pub const CONFIG_MISSING_FORMAT_YAML: &str = include_str!("../data/config_missing_format.yaml");
+/// Config fixture without the required server URL field.
+pub const CONFIG_MISSING_SERVER_URL_YAML: &str =
+    include_str!("../data/config_missing_server_url.yaml");
+/// Config fixture whose server URL is malformed.
+pub const CONFIG_BAD_SERVER_URL_YAML: &str = include_str!("../data/config_bad_server_url.yaml");
+/// Config fixture whose subject name is whitespace-only.
+pub const CONFIG_EMPTY_NAME_YAML: &str = include_str!("../data/config_empty_name.yaml");
+/// Config fixture whose native service name is whitespace-only.
+pub const CONFIG_EMPTY_NATIVE_SERVICE_NAME_YAML: &str =
+    include_str!("../data/config_empty_native_service_name.yaml");
+/// Config fixture with duplicate native service names.
+pub const CONFIG_DUPLICATE_NATIVE_SERVICE_NAMES_YAML: &str =
+    include_str!("../data/config_duplicate_native_service_names.yaml");
+/// Config fixture with an invalid subject label key.
+pub const CONFIG_BAD_SUBJECT_LABEL_KEY_YAML: &str =
+    include_str!("../data/config_bad_subject_label_key.yaml");
+/// Config fixture with an invalid native service label key.
+pub const CONFIG_BAD_NATIVE_SERVICE_LABEL_KEY_YAML: &str =
+    include_str!("../data/config_bad_native_service_label_key.yaml");
+/// Synthetic example config committed with the crate.
+pub const EXAMPLE_CONFIG_YAML: &str = include_str!("../../config.example.yaml");
+
+/// Server URL used by fixtures with default settings.
+pub const SYNTHETIC_SERVER_URL: &str = "https://otti.example.test";
+/// Server URL that the valid config fixture sets.
+pub const TEST_SERVER_URL: &str = "https://otti.example.test:8443";
+/// Agent name that the valid and example config fixtures set.
+pub const TEST_AGENT_NAME: &str = "host-a";
+/// State directory that the valid config fixture sets.
+pub const TEST_STATE_DIRECTORY: &str = "/var/lib/otti-agent-test";
+/// State directory that the example config sets.
+pub const EXAMPLE_STATE_DIRECTORY: &str = "/var/lib/otti-agent";
+/// Join token that the valid config fixture sets.
+pub const TEST_JOIN_TOKEN: &str = "otti_22222222222222222222222222222222_2222222222222222222222222222222222222222222222222222222222222222";
+/// Route host label key used by config fixtures.
+pub const TEST_LABEL_KEY: &str = "io.otti.route.web.host";
+/// Route host label value that the config fixtures set on the subject.
+pub const TEST_LABEL_VALUE: &str = "app.example.test";
+/// Route via label key used by config fixtures.
+pub const TEST_ROUTE_VIA_KEY: &str = "io.otti.route.web.via";
+/// Route via label value that the config fixtures set on the subject.
+pub const TEST_ROUTE_VIA_VALUE: &str = "ext:host-a/backup-agent";
+/// Dependency label key used by config fixtures on native services.
+pub const TEST_NATIVE_SERVICE_LABEL_KEY: &str = "io.otti.depends_on";
+/// Dependency label value that the config fixtures set on a native service.
+pub const TEST_NATIVE_SERVICE_LABEL_VALUE: &str = "host:host-a";
+/// Native service name used by the example config and native service tests.
+pub const TEST_NATIVE_SERVICE_NAME: &str = "backup-agent";
+/// Second native service name used by the valid config fixture.
+pub const SECOND_TEST_NATIVE_SERVICE_NAME: &str = "tunnel";
+/// Names of native services in the valid config fixture.
+pub const TEST_NATIVE_SERVICE_NAMES: [&str; 2] =
+    [TEST_NATIVE_SERVICE_NAME, SECOND_TEST_NATIVE_SERVICE_NAME];
+/// Heartbeat interval that the valid config fixture sets, in seconds.
+pub const TEST_HEARTBEAT_INTERVAL_SECONDS: u32 = 30;
+/// Snapshot interval that the valid config fixture sets, in seconds.
+pub const TEST_SNAPSHOT_INTERVAL_SECONDS: u32 = 600;
+/// Config format value the mismatch fixture uses.
+pub const UNSUPPORTED_CONFIG_FORMAT: u32 = 2;
+/// Config file name used for a path that does not exist.
+pub const MISSING_CONFIG_FILE_NAME: &str = "missing-agent.yaml";
+/// Instance identifier used by snapshot and loop tests.
+pub const TEST_INSTANCE_ID: &str = "6f1c2c1e-0000-4000-8000-000000000001";
+
+/// Path of the committed agent config schema, relative to the crate root.
+pub const AGENT_SCHEMA_FILE_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/config.schema.json");
+/// Environment variable that lets the drift test rewrite `config.schema.json`.
+pub const AGENT_SCHEMA_UPDATE_ENVIRONMENT_VARIABLE: &str = "OTTI_UPDATE_AGENT_SCHEMA";
+
+/// Program name used in CLI parsing tests.
+pub const CLI_BINARY_NAME: &str = "otti-agent";
+/// Flag name used in CLI parsing tests for the config path.
+pub const CLI_CONFIG_FLAG: &str = "--config";
+/// Config path passed in CLI parsing tests.
+pub const CLI_CONFIG_FILE_NAME: &str = "agent.yaml";
+
+/// Machine ID fixture with a valid value and trailing newline.
+pub const MACHINE_ID_VALID_FIXTURE: &str = include_str!("../data/machine_id_valid.txt");
+/// Machine ID value without the fixture's trailing newline.
+pub const MACHINE_ID_VALID: &str = "0123456789abcdef0123456789abcdef";
+/// Machine ID fixture with systemd's uninitialized placeholder.
+pub const MACHINE_ID_UNINITIALIZED_FIXTURE: &str =
+    include_str!("../data/machine_id_uninitialized.txt");
+/// Machine ID fixture containing only a newline.
+pub const MACHINE_ID_EMPTY_FIXTURE: &str = include_str!("../data/machine_id_empty.txt");
+/// `ioreg` fixture carrying a synthetic IOPlatformUUID.
+pub const IOREG_PLATFORM_UUID_FIXTURE: &str = include_str!("../data/ioreg_platform_uuid.txt");
+/// `ioreg` fixture without an IOPlatformUUID property.
+pub const IOREG_MISSING_PLATFORM_UUID_FIXTURE: &str =
+    include_str!("../data/ioreg_missing_platform_uuid.txt");
+/// IOPlatformUUID value in the `ioreg` fixture.
+pub const IOREG_PLATFORM_UUID_VALUE: &str = "a1b2c3d4-e5f6-4a5b-8c9d-0e1f2a3b4c5d";
+/// SMBIOS product UUID fixture.
+pub const PRODUCT_UUID_FIXTURE: &str = include_str!("../data/product_uuid.txt");
+/// SMBIOS product UUID placeholder fixture.
+pub const PRODUCT_UUID_PLACEHOLDER_FIXTURE: &str =
+    include_str!("../data/product_uuid_placeholder.txt");
+/// SMBIOS UUID value in the product UUID fixture.
+pub const TEST_SMBIOS_UUID: &str = "6b1f7c2a-3d4e-5f60-8a9b-0c1d2e3f4a5b";
+/// First MAC address in the network interface fixtures.
+pub const TEST_MAC_ADDRESS_ONE: &str = "02:00:00:aa:bb:01";
+/// Second MAC address in the network interface fixtures.
+pub const TEST_MAC_ADDRESS_TWO: &str = "02:00:00:aa:bb:02";
+/// Loopback interface MAC address that parsers must ignore.
+pub const TEST_LOOPBACK_MAC_ADDRESS: &str = "02:00:00:aa:bb:99";
+/// Normalized MAC addresses expected from the network fixtures, sorted.
+pub const EXPECTED_MAC_ADDRESSES: [&str; 2] = [TEST_MAC_ADDRESS_ONE, TEST_MAC_ADDRESS_TWO];
+/// `ifconfig -a` fixture.
+pub const IFCONFIG_FIXTURE: &str = include_str!("../data/ifconfig_a.txt");
+/// Linux sysfs fixture directory.
+pub const LINUX_SYSFS_FIXTURE_DIRECTORY: &str =
+    concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/linux_sysfs");
+
+/// Directory name created inside each state test's temporary directory.
+pub const STATE_DIRECTORY_NAME: &str = "state";
+/// Collect token used by state and join tests.
+pub const TEST_COLLECT_TOKEN: &str = "otti_33333333333333333333333333333333_3333333333333333333333333333333333333333333333333333333333333333";
+/// Reporter ID used by join fixtures.
+pub const TEST_REPORTER_ID: &str = "0123456789abcdef0123456789abcdef";
+/// Reporter ID in the mismatched join response fixture.
+pub const MISMATCH_REPORTER_ID: &str = "fedcba9876543210fedcba9876543210";
+/// Join request fixture.
+pub const JOIN_REQUEST_JSON: &str = include_str!("../data/join_request.json");
+/// Join response fixture.
+pub const JOIN_RESPONSE_JSON: &str = include_str!("../data/join_response.json");
+/// Mismatched join response fixture.
+pub const JOIN_RESPONSE_MISMATCH_JSON: &str = include_str!("../data/join_response_mismatch.json");
+/// Unauthorized RFC 9457 problem fixture.
+pub const PROBLEM_UNAUTHORIZED_JSON: &str = include_str!("../data/problem_unauthorized.json");
+/// Bad request RFC 9457 problem fixture.
+pub const PROBLEM_BAD_REQUEST_JSON: &str = include_str!("../data/problem_bad_request.json");
+/// Internal server error RFC 9457 problem fixture.
+pub const PROBLEM_INTERNAL_JSON: &str = include_str!("../data/problem_internal.json");
+/// Heartbeat reply fixture without `want_snapshot`.
+pub const HEARTBEAT_REPLY_NO_SNAPSHOT_JSON: &str =
+    include_str!("../data/heartbeat_reply_no_snapshot.json");
+/// Heartbeat reply fixture with `want_snapshot`.
+pub const HEARTBEAT_REPLY_WANT_SNAPSHOT_JSON: &str =
+    include_str!("../data/heartbeat_reply_want_snapshot.json");
+
+/// Bind address of the scripted test HTTP server.
+pub const FAKE_SERVER_BIND_ADDRESS: &str = "127.0.0.1:0";
+/// Prefix of an HTTP URL in test helpers.
+pub const HTTP_SCHEME_PREFIX: &str = "http://";
+/// Terminator of HTTP request headers.
+pub const HTTP_HEADER_TERMINATOR: &[u8] = b"\r\n\r\n";
+/// Lowercase prefix of the HTTP Content-Length request header.
+pub const HTTP_CONTENT_LENGTH_HEADER_PREFIX: &str = "content-length:";
+/// Separator between an HTTP header name and its value.
+pub const HTTP_HEADER_NAME_VALUE_SEPARATOR: &str = ": ";
+/// Synthetic collector failure message used by snapshot tests.
+pub const SYNTHETIC_COLLECTOR_FAILURE: &str = "synthetic failure";
+/// Synthetic API outage message used by agent loop tests.
+pub const SYNTHETIC_OUTAGE_MESSAGE: &str = "synthetic outage";
+/// Read timeout of the scripted test HTTP server, in milliseconds.
+pub const HTTP_READ_TIMEOUT_MILLISECONDS: u64 = 500;
+/// Poll interval of the scripted test HTTP server's nonblocking accept loop.
+pub const SERVER_POLL_INTERVAL_MILLISECONDS: u64 = 2;
+/// Buffer size for reading test HTTP requests, in bytes.
+pub const HTTP_READ_BUFFER_BYTES: usize = 4096;
+/// Raw HTTP response fixture for a successful join.
+pub const HTTP_JOIN_OK_RESPONSE: &[u8] = include_bytes!("../data/http_join_ok.txt");
+/// Raw HTTP response fixture for a join with a mismatched reporter ID.
+pub const HTTP_JOIN_MISMATCH_RESPONSE: &[u8] = include_bytes!("../data/http_join_mismatch.txt");
+/// Raw HTTP response fixture for an unauthorized request.
+pub const HTTP_UNAUTHORIZED_RESPONSE: &[u8] = include_bytes!("../data/http_unauthorized.txt");
+/// Raw HTTP response fixture for a bad request.
+pub const HTTP_BAD_REQUEST_RESPONSE: &[u8] = include_bytes!("../data/http_bad_request.txt");
+/// Raw HTTP response fixture for a transient server error.
+pub const HTTP_INTERNAL_ERROR_RESPONSE: &[u8] = include_bytes!("../data/http_internal_error.txt");
+
+/// HTTP status code of an unauthorized request, used by API error tests.
+pub const HTTP_STATUS_UNAUTHORIZED: u16 = 401;
+/// HTTP status code of a transient server error, used by API error tests.
+pub const HTTP_STATUS_SERVICE_UNAVAILABLE: u16 = 503;
+/// HTTP status code of a bad request, used by API error tests.
+pub const HTTP_STATUS_BAD_REQUEST: u16 = 400;
