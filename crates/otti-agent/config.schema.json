@@ -133,6 +133,28 @@
           "required": [
             "type"
           ]
+        },
+        {
+          "description": "VMware Fusion virtual machines observed through `vmrun`.",
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "const": "vmware_fusion"
+            },
+            "vmrun_path": {
+              "description": "Path of the `vmrun` program; defaults to `vmrun` on `PATH`.",
+              "type": [
+                "string",
+                "null"
+              ],
+              "default": null
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type"
+          ]
         }
       ]
     },

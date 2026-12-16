@@ -265,3 +265,86 @@ pub const TEST_RESCAN_CHANGED_LABEL_VALUE: &str = "changed.example.test";
 pub const MISSING_DOCKER_SOCKET_FILE_NAME: &str = "missing-docker.sock";
 /// Maximum wait for a Docker event watcher task to stop, in milliseconds.
 pub const DOCKER_WATCHER_SHUTDOWN_TIMEOUT_MILLISECONDS: u64 = 1000;
+
+/// Config fixture with a default and a custom VMware Fusion collector.
+pub const CONFIG_COLLECTORS_YAML: &str = include_str!("../data/config_collectors.yaml");
+
+/// Custom `vmrun` path that the collector config fixtures set.
+pub const TEST_VMRUN_PATH: &str = "/opt/otti-test/vmrun";
+
+/// Directory holding synthetic VMware Fusion test fixtures.
+pub const FUSION_FIXTURE_DIRECTORY: &str =
+    concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/fusion");
+
+/// Placeholder in the vmrun list fixture replaced with a VMX directory path.
+pub const FUSION_VMX_DIRECTORY_PLACEHOLDER: &str = "{{VMX_DIRECTORY}}";
+
+/// First synthetic Fusion VMX fixture file name.
+pub const FUSION_VMX_FILE_A1: &str = "vm-a1.vmx";
+
+/// Second synthetic Fusion VMX fixture file name.
+pub const FUSION_VMX_FILE_A2: &str = "vm-a2.vmx";
+
+/// Third synthetic Fusion VMX fixture file name.
+pub const FUSION_VMX_FILE_A3: &str = "vm-a3.vmx";
+
+/// Missing Fusion VMX fixture file name.
+pub const FUSION_MISSING_VMX_FILE: &str = "vm-missing.vmx";
+
+/// Display name of the first synthetic Fusion VM.
+pub const FUSION_VM_NAME_A1: &str = "vm-a1";
+
+/// Display name of the second synthetic Fusion VM.
+pub const FUSION_VM_NAME_A2: &str = "vm-a2";
+
+/// Fallback file-stem name of the third synthetic Fusion VM.
+pub const FUSION_VM_NAME_A3: &str = "vm-a3";
+
+/// `vmrun -T fusion list` fixture with two running VMs.
+pub const FUSION_VMRUN_LIST_FIXTURE: &str = include_str!("../data/fusion/vmrun_list.txt");
+
+/// `vmrun -T fusion list` fixture reporting zero running VMs.
+pub const FUSION_VMRUN_LIST_ZERO_FIXTURE: &str = include_str!("../data/fusion/vmrun_list_zero.txt");
+
+/// `vmrun -T fusion list` fixture with a malformed header.
+pub const FUSION_VMRUN_LIST_MALFORMED_FIXTURE: &str =
+    include_str!("../data/fusion/vmrun_list_malformed.txt");
+
+/// Empty `vmrun -T fusion list` output fixture.
+pub const FUSION_VMRUN_LIST_EMPTY_FIXTURE: &str =
+    include_str!("../data/fusion/vmrun_list_empty.txt");
+
+/// `vmrun -T fusion list` fixture listing an unreadable VMX path.
+pub const FUSION_VMRUN_LIST_MISSING_VMX_FIXTURE: &str =
+    include_str!("../data/fusion/vmrun_list_missing_vmx.txt");
+
+/// Fully populated synthetic Fusion VMX fixture.
+pub const FUSION_VMX_A1: &str = include_str!("../data/fusion/vm-a1.vmx");
+
+/// Synthetic Fusion VMX fixture with an invalid SMBIOS UUID.
+pub const FUSION_VMX_A2: &str = include_str!("../data/fusion/vm-a2.vmx");
+
+/// Synthetic Fusion VMX fixture without a display name or SMBIOS UUID.
+pub const FUSION_VMX_A3: &str = include_str!("../data/fusion/vm-a3.vmx");
+
+/// Raw SMBIOS wire-order UUID text from the Fusion VMX fixture.
+pub const TEST_FUSION_UUID_RAW: &str = "00 11 22 33 44 55 66 77-88 99 aa bb cc dd ee ff";
+
+/// Canonical UUID corresponding to [`TEST_FUSION_UUID_RAW`].
+pub const TEST_FUSION_UUID_CANONICAL: &str = "33221100-5544-7766-8899-aabbccddeeff";
+
+/// Malformed UUID text used by Fusion fixtures.
+pub const TEST_FUSION_UUID_INVALID: &str = "not-a-uuid";
+
+/// All-zero raw SMBIOS wire-order UUID text.
+pub const TEST_FUSION_UUID_NIL_RAW: &str = "00 00 00 00 00 00 00 00-00 00 00 00 00 00 00 00";
+
+/// Third synthetic MAC address used by Fusion fixtures.
+pub const TEST_MAC_ADDRESS_THREE: &str = "02:00:00:aa:bb:03";
+
+/// Fourth synthetic MAC address used by Fusion fixtures.
+pub const TEST_MAC_ADDRESS_FOUR: &str = "02:00:00:aa:bb:04";
+
+/// Config fixture with an unknown field inside a Fusion collector entry.
+pub const CONFIG_COLLECTOR_FUSION_UNKNOWN_FIELD_YAML: &str =
+    include_str!("../data/config_collector_fusion_unknown_field.yaml");

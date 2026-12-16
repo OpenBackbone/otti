@@ -230,3 +230,30 @@ pub const DOCKER_WORKER_START_ERROR_PREFIX: &str = "cannot start Docker worker t
 pub const DOCKER_RUNTIME_START_ERROR_PREFIX: &str = "cannot start Docker worker runtime: ";
 /// Error when the Docker worker thread is no longer running.
 pub const DOCKER_WORKER_STOPPED_MESSAGE: &str = "Docker collector worker stopped";
+
+/// Default program that lists and controls VMware Fusion VMs.
+pub const VMRUN_COMMAND: &str = "vmrun";
+/// Arguments passed to `vmrun` to list running VMware Fusion VMs.
+pub const VMRUN_FUSION_LIST_ARGUMENTS: [&str; 3] = ["-T", "fusion", "list"];
+/// Header line prefix of `vmrun -T fusion list` output.
+pub const VMRUN_LIST_HEADER_PREFIX: &str = "Total running VMs:";
+
+/// Prefix of a virtual machine node's child key.
+pub const VM_KEY_PREFIX: &str = "vm:";
+
+/// `.vmx` key holding the VM display name.
+pub const VMX_DISPLAY_NAME_KEY: &str = "displayName";
+/// `.vmx` key holding the raw SMBIOS system UUID.
+pub const VMX_UUID_BIOS_KEY: &str = "uuid.bios";
+/// `.vmx` key prefix holding a NIC's assigned MAC address.
+pub const VMX_ETHERNET_KEY_PREFIX: &str = "ethernet";
+/// `.vmx` key suffix of a NIC's assigned MAC address.
+pub const VMX_ADDRESS_KEY_SUFFIX: &str = ".address";
+/// `.vmx` key suffix of a NIC's generated MAC address.
+pub const VMX_GENERATED_ADDRESS_KEY_SUFFIX: &str = ".generatedAddress";
+/// Separator between a `.vmx` key and its value.
+pub const VMX_KEY_VALUE_SEPARATOR: char = '=';
+/// Quote character wrapping a `.vmx` value.
+pub const VMX_VALUE_QUOTE: char = '"';
+/// Bytes in a raw SMBIOS wire-order UUID.
+pub const SMBIOS_WIRE_UUID_BYTES: usize = 16;

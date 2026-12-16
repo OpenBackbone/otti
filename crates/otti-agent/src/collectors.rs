@@ -4,6 +4,7 @@ use otti_api::Collector;
 
 use crate::config::{AgentConfig, CollectorConfig};
 use crate::docker::{DockerCollector, DockerEventWatcher};
+use crate::fusion::FusionCollector;
 use crate::native_service::NativeServiceCollector;
 
 /// Builds every collector configured on the agent: native services first, then
@@ -17,6 +18,9 @@ pub fn build_collectors(config: &AgentConfig) -> Vec<Box<dyn Collector>> {
             CollectorConfig::Docker { .. } => collectors.push(Box::new(DockerCollector::new(
                 collector_config.get_docker_socket_path(),
             ))),
+            CollectorConfig::Fusion { .. } => collectors.push(Box::new(FusionCollector::new(
+                collector_config.get_vmrun_path(),
+            ))),
         }
     }
     collectors
@@ -27,10 +31,11 @@ pub fn build_docker_event_watchers(config: &AgentConfig) -> Vec<DockerEventWatch
     config
         .collectors
         .iter()
-        .map(|collector_config| match collector_config {
-            CollectorConfig::Docker { .. } => {
-                DockerEventWatcher::new(collector_config.get_docker_socket_path())
-            }
+        .filter_map(|collector_config| match collector_config {
+            CollectorConfig::Docker { .. } => Some(DockerEventWatcher::new(
+                collector_config.get_docker_socket_path(),
+            )),
+            CollectorConfig::Fusion { .. } => None,
         })
         .collect()
 }

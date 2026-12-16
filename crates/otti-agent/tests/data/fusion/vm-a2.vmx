@@ -1,0 +1,3 @@
+displayName = "vm-a2"
+uuid.bios = "not-a-uuid"
+ethernet0.address = "02:00:00:aa:bb:03"

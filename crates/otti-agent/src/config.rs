@@ -13,6 +13,7 @@ use crate::constant::{
     AGENT_CONFIG_FORMAT, APP_AUTHOR, APP_NAME, APP_TOP_LEVEL_DOMAIN, DEFAULT_DOCKER_SOCKET_PATH,
     DEFAULT_HEARTBEAT_INTERVAL_SECONDS, DEFAULT_SNAPSHOT_INTERVAL_SECONDS,
     HEARTBEAT_INTERVAL_FIELD_NAME, HTTP_SCHEME, HTTPS_SCHEME, SNAPSHOT_INTERVAL_FIELD_NAME,
+    VMRUN_COMMAND,
 };
 
 /// Kind of the machine the agent reports as.
@@ -45,6 +46,13 @@ pub enum CollectorConfig {
         /// Unix socket path of the Docker daemon; defaults to `/var/run/docker.sock`.
         socket: Option<PathBuf>,
     },
+    /// VMware Fusion virtual machines observed through `vmrun`.
+    #[serde(rename = "vmware_fusion")]
+    Fusion {
+        /// Path of the `vmrun` program; defaults to `vmrun` on `PATH`.
+        #[serde(default)]
+        vmrun_path: Option<PathBuf>,
+    },
 }
 
 impl CollectorConfig {
@@ -55,6 +63,17 @@ impl CollectorConfig {
             CollectorConfig::Docker { socket } => socket
                 .as_deref()
                 .unwrap_or(Path::new(DEFAULT_DOCKER_SOCKET_PATH)),
+            CollectorConfig::Fusion { .. } => Path::new(DEFAULT_DOCKER_SOCKET_PATH),
+        }
+    }
+
+    /// Returns the configured `vmrun` path, or the default `vmrun` program.
+    pub fn get_vmrun_path(&self) -> PathBuf {
+        match self {
+            CollectorConfig::Fusion { vmrun_path } => vmrun_path
+                .clone()
+                .unwrap_or_else(|| PathBuf::from(VMRUN_COMMAND)),
+            CollectorConfig::Docker { .. } => PathBuf::from(VMRUN_COMMAND),
         }
     }
 }

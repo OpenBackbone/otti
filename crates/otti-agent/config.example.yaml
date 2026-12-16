@@ -14,5 +14,6 @@ native_services:
       io.otti.depends_on: host:host-a
 collectors:
   - type: docker
+  - type: vmware_fusion
 heartbeat_interval_seconds: 15
 snapshot_interval_seconds: 300

@@ -1,0 +1,8 @@
+.encoding = "UTF-8"
+displayName = "vm-a1"
+uuid.bios = "00 11 22 33 44 55 66 77-88 99 aa bb cc dd ee ff"
+ethernet0.generatedAddress = "02:00:00:aa:bb:99"
+ethernet0.address = "02-00-00-AA-BB-01"
+ethernet1.generatedAddress = "0200.00aa.bb02"
+ethernet2.address = "not-a-mac"
+ethernet3.address = "02:00:00:AA:BB:01"
