@@ -12,6 +12,10 @@
 	</array>
 	<key>UserName</key>
 	<string>root</string>
+	<key>StandardOutPath</key>
+	<string>/var/log/otti-agent.log</string>
+	<key>StandardErrorPath</key>
+	<string>/var/log/otti-agent.log</string>
 	<key>RunAtLoad</key>
 	<true/>
 	<key>KeepAlive</key>

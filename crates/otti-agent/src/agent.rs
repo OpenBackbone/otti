@@ -9,7 +9,9 @@ use uuid::Uuid;
 
 use crate::api::{AgentApi, AgentApiClient, ApiError};
 use crate::config::AgentConfig;
-use crate::constant::{API_ERROR_LOG_PREFIX, HEARTBEAT_JITTER_PERCENT, PERCENT_MAX};
+use crate::constant::{
+    API_ERROR_LOG_PREFIX, API_REJECTED_LOG_PREFIX, HEARTBEAT_JITTER_PERCENT, PERCENT_MAX,
+};
 use crate::error::AgentError;
 use crate::identity::resolve_agent_identity;
 use crate::native_service::NativeServiceCollector;
@@ -131,6 +133,7 @@ impl<A: AgentApi> AgentLoop<A> {
                             &mut sequence,
                             &mut snapshot_hash,
                         )?;
+                        snapshot_deadline = tokio::time::Instant::now() + snapshot_duration;
                     }
                     heartbeat_deadline = tokio::time::Instant::now()
                         + convert_to_std_duration(build_jittered_heartbeat_delay(base_heartbeat));
@@ -202,7 +205,10 @@ fn handle_api_error(error: ApiError) -> Result<(), AgentError> {
             Ok(())
         }
         ApiError::Auth(problem) => Err(AgentError::Api(ApiError::Auth(problem))),
-        ApiError::Rejected(problem) => Err(AgentError::Api(ApiError::Rejected(problem))),
+        ApiError::Rejected(problem) => {
+            eprintln!("{API_REJECTED_LOG_PREFIX}{problem:?}");
+            Ok(())
+        }
     }
 }
 

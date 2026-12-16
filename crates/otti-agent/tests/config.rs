@@ -87,6 +87,43 @@ fn unknown_field_is_rejected() {
 }
 
 #[test]
+fn empty_name_is_rejected() {
+    let error = parse_agent_config(CONFIG_EMPTY_NAME_YAML).expect_err("empty name");
+    assert!(matches!(error, ConfigError::EmptyName));
+}
+
+#[test]
+fn empty_native_service_name_is_rejected() {
+    let error = parse_agent_config(CONFIG_EMPTY_NATIVE_SERVICE_NAME_YAML)
+        .expect_err("empty native service name");
+    assert!(matches!(error, ConfigError::EmptyNativeServiceName));
+}
+
+#[test]
+fn duplicate_native_service_names_are_rejected() {
+    let error = parse_agent_config(CONFIG_DUPLICATE_NATIVE_SERVICE_NAMES_YAML)
+        .expect_err("duplicate native service names");
+    assert!(matches!(
+        error,
+        ConfigError::DuplicateNativeServiceName { name } if name == TEST_NATIVE_SERVICE_NAME
+    ));
+}
+
+#[test]
+fn invalid_subject_label_key_is_rejected() {
+    let error = parse_agent_config(CONFIG_BAD_SUBJECT_LABEL_KEY_YAML)
+        .expect_err("invalid subject label key");
+    assert!(matches!(error, ConfigError::InvalidLabelKey { .. }));
+}
+
+#[test]
+fn invalid_native_service_label_key_is_rejected() {
+    let error = parse_agent_config(CONFIG_BAD_NATIVE_SERVICE_LABEL_KEY_YAML)
+        .expect_err("invalid native service label key");
+    assert!(matches!(error, ConfigError::InvalidLabelKey { .. }));
+}
+
+#[test]
 fn mismatched_format_is_rejected() {
     let error = parse_agent_config(CONFIG_FORMAT_MISMATCH_YAML).expect_err("format mismatch");
     assert!(matches!(

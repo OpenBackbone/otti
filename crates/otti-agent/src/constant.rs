@@ -60,6 +60,10 @@ pub const IOREG_COMMAND: &str = "ioreg";
 pub const IOREG_ARGUMENTS: [&str; 3] = ["-rd1", "-c", "IOPlatformExpertDevice"];
 /// Property key holding the macOS hardware UUID in `ioreg` output.
 pub const IOREG_PLATFORM_UUID_KEY: &str = "IOPlatformUUID";
+/// Separator between a property key and its value in `ioreg` output.
+pub const IOREG_KEY_VALUE_SEPARATOR: char = '=';
+/// Quote character around property keys and values in `ioreg` output.
+pub const IOREG_QUOTE: char = '"';
 
 /// Program that prints the macOS network interface configuration.
 pub const IFCONFIG_COMMAND: &str = "ifconfig";
@@ -71,11 +75,19 @@ pub const IFCONFIG_ETHER_KEYWORD: &str = "ether";
 pub const IFCONFIG_LOOPBACK_FLAG: &str = "LOOPBACK";
 /// Prefix of a macOS loopback interface name.
 pub const IFCONFIG_LOOPBACK_PREFIX: &str = "lo";
+/// Separator between an interface name and its flags in `ifconfig` output.
+pub const IFCONFIG_HEADER_FIELD_SEPARATOR: char = ':';
+/// Leading space of an indented `ifconfig` output line.
+pub const TEXT_INDENT_SPACE: char = ' ';
+/// Leading tab of an indented `ifconfig` output line.
+pub const TEXT_INDENT_TAB: char = '\t';
 
 /// Header name carrying a bearer token on API requests.
 pub const AUTHORIZATION_HEADER_NAME: &str = "Authorization";
 /// Connect timeout of API requests, in seconds.
 pub const API_CONNECT_TIMEOUT_SECONDS: u64 = 10;
+/// Global timeout of a complete API request, in seconds.
+pub const API_GLOBAL_TIMEOUT_SECONDS: u64 = 10;
 /// Read timeout of API requests, in seconds.
 pub const API_READ_TIMEOUT_SECONDS: u64 = 30;
 /// User agent sent with API requests.
@@ -89,8 +101,30 @@ pub const HEARTBEAT_JITTER_PERCENT: u16 = 20;
 
 /// Prefix of a collector failure logged to stderr.
 pub const COLLECTOR_ERROR_LOG_PREFIX: &str = "otti-agent collector error: ";
-/// Prefix of an API failure logged to stderr.
+/// Prefix of a transient API failure logged to stderr.
 pub const API_ERROR_LOG_PREFIX: &str = "otti-agent API error: ";
+/// Prefix of an API request rejection logged to stderr.
+pub const API_REJECTED_LOG_PREFIX: &str = "otti-agent API rejected: ";
+
+/// First lowercase hex letter byte.
+pub const LOWERCASE_HEX_FIRST_BYTE: u8 = b'a';
+/// Last lowercase hex letter byte.
+pub const LOWERCASE_HEX_LAST_BYTE: u8 = b'f';
+
+/// Prefix of an API error message carrying the HTTP status.
+pub const HTTP_ERROR_MESSAGE_PREFIX: &str = "HTTP ";
+/// Separator between an HTTP status and a problem code in an error message.
+pub const HTTP_ERROR_STATUS_SEPARATOR: &str = " ";
+/// Separator between a problem code and its detail in an error message.
+pub const PROBLEM_CODE_DETAIL_SEPARATOR: &str = ": ";
+/// Prefix of a message when an API request could not be sent.
+pub const API_REQUEST_FAILED_PREFIX: &str = "request to ";
+/// Separator between the API request URL and its failure cause.
+pub const API_REQUEST_FAILED_SEPARATOR: &str = " failed: ";
+/// Prefix of a message when reading an API response body failed.
+pub const API_RESPONSE_READ_FAILED_PREFIX: &str = "failed to read response body: ";
+/// Prefix of a message when an API response body is not valid JSON.
+pub const API_INVALID_RESPONSE_JSON_PREFIX: &str = "invalid JSON response: ";
 
 /// Liveness of a node that runs as a single instance.
 pub const SINGLE_NODE_LIVENESS: Liveness = Liveness {

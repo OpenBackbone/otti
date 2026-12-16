@@ -8,9 +8,11 @@ use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, UNINITIALIZED_MACHINE_ID};
 use otti_api::{IdentityKey, derive_node_identity, normalize_mac_address, normalize_smbios_uuid};
 
 use crate::constant::{
-    IDENTITY_FILE_NAME, IFCONFIG_ETHER_KEYWORD, IFCONFIG_LOOPBACK_FLAG, IFCONFIG_LOOPBACK_PREFIX,
-    IOREG_PLATFORM_UUID_KEY, LINUX_LOOPBACK_INTERFACE_NAME, LINUX_SYSFS_ADDRESS_FILE_NAME,
-    WEAK_IDENTITY_BYTES,
+    IDENTITY_FILE_NAME, IFCONFIG_ETHER_KEYWORD, IFCONFIG_HEADER_FIELD_SEPARATOR,
+    IFCONFIG_LOOPBACK_FLAG, IFCONFIG_LOOPBACK_PREFIX, IOREG_KEY_VALUE_SEPARATOR,
+    IOREG_PLATFORM_UUID_KEY, IOREG_QUOTE, LINUX_LOOPBACK_INTERFACE_NAME,
+    LINUX_SYSFS_ADDRESS_FILE_NAME, LOWERCASE_HEX_FIRST_BYTE, LOWERCASE_HEX_LAST_BYTE,
+    TEXT_INDENT_SPACE, TEXT_INDENT_TAB, WEAK_IDENTITY_BYTES,
 };
 use crate::state::{create_private_directory, write_private_file};
 
@@ -62,13 +64,13 @@ pub fn parse_machine_id(contents: &str) -> Option<Vec<u8>> {
 /// Extracts the `IOPlatformUUID` value from `ioreg` output.
 pub fn parse_ioreg_platform_uuid(output: &str) -> Option<String> {
     for line in output.lines() {
-        let Some((key, value)) = line.split_once('=') else {
+        let Some((key, value)) = line.split_once(IOREG_KEY_VALUE_SEPARATOR) else {
             continue;
         };
-        if key.trim().trim_matches('"') != IOREG_PLATFORM_UUID_KEY {
+        if key.trim().trim_matches(IOREG_QUOTE) != IOREG_PLATFORM_UUID_KEY {
             continue;
         }
-        let value = value.trim().trim_matches('"');
+        let value = value.trim().trim_matches(IOREG_QUOTE);
         if value.is_empty() {
             return None;
         }
@@ -92,7 +94,7 @@ pub fn parse_ifconfig_mac_addresses(output: &str) -> Vec<String> {
         if trimmed.is_empty() {
             continue;
         }
-        let is_header = !line.starts_with(' ') && !line.starts_with('\t');
+        let is_header = !line.starts_with(TEXT_INDENT_SPACE) && !line.starts_with(TEXT_INDENT_TAB);
         if is_header {
             is_loopback = is_ifconfig_loopback_header(trimmed);
             continue;
@@ -273,15 +275,19 @@ pub fn resolve_agent_identity(state_dir: &Path) -> Result<AgentIdentity, Identit
 }
 
 fn is_ifconfig_loopback_header(header: &str) -> bool {
-    let interface_name = header.split(':').next().unwrap_or_default();
+    let interface_name = header
+        .split(IFCONFIG_HEADER_FIELD_SEPARATOR)
+        .next()
+        .unwrap_or_default();
     interface_name.starts_with(IFCONFIG_LOOPBACK_PREFIX) || header.contains(IFCONFIG_LOOPBACK_FLAG)
 }
 
 fn is_valid_persisted_identity(value: &str) -> bool {
-    value.len() == NODE_IDENTITY_HEX_LENGTH
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    value.len() == NODE_IDENTITY_HEX_LENGTH && value.bytes().all(is_lowercase_hex_byte)
+}
+
+fn is_lowercase_hex_byte(byte: u8) -> bool {
+    byte.is_ascii_digit() || (LOWERCASE_HEX_FIRST_BYTE..=LOWERCASE_HEX_LAST_BYTE).contains(&byte)
 }
 
 #[cfg(target_os = "linux")]

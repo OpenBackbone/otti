@@ -1,0 +1,4 @@
+format: 1
+server_url: https://otti.example.test
+labels:
+  synthetic.label: synthetic

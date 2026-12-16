@@ -13,10 +13,13 @@ use ureq::tls::{RootCerts, TlsConfig};
 use url::Url;
 
 use crate::constant::{
-    AGENT_USER_AGENT, API_CONNECT_TIMEOUT_SECONDS, API_MAX_REDIRECTS, API_READ_TIMEOUT_SECONDS,
+    AGENT_USER_AGENT, API_CONNECT_TIMEOUT_SECONDS, API_GLOBAL_TIMEOUT_SECONDS,
+    API_INVALID_RESPONSE_JSON_PREFIX, API_MAX_REDIRECTS, API_READ_TIMEOUT_SECONDS,
+    API_REQUEST_FAILED_PREFIX, API_REQUEST_FAILED_SEPARATOR, API_RESPONSE_READ_FAILED_PREFIX,
     AUTHORIZATION_HEADER_NAME, FALLBACK_PROBLEM_CODE, FALLBACK_PROBLEM_TITLE,
-    HTTP_STATUS_CLIENT_ERROR_MAX_EXCLUSIVE, HTTP_STATUS_CLIENT_ERROR_MIN, HTTP_STATUS_FORBIDDEN,
-    HTTP_STATUS_SUCCESS_MAX_EXCLUSIVE, HTTP_STATUS_SUCCESS_MIN, HTTP_STATUS_UNAUTHORIZED,
+    HTTP_ERROR_MESSAGE_PREFIX, HTTP_ERROR_STATUS_SEPARATOR, HTTP_STATUS_CLIENT_ERROR_MAX_EXCLUSIVE,
+    HTTP_STATUS_CLIENT_ERROR_MIN, HTTP_STATUS_FORBIDDEN, HTTP_STATUS_SUCCESS_MAX_EXCLUSIVE,
+    HTTP_STATUS_SUCCESS_MIN, HTTP_STATUS_UNAUTHORIZED, PROBLEM_CODE_DETAIL_SEPARATOR,
     URL_PATH_SEPARATOR,
 };
 
@@ -74,6 +77,7 @@ impl AgentApiClient {
             .http_status_as_error(false)
             .tls_config(tls_config)
             .timeout_connect(Some(Duration::from_secs(API_CONNECT_TIMEOUT_SECONDS)))
+            .timeout_global(Some(Duration::from_secs(API_GLOBAL_TIMEOUT_SECONDS)))
             .timeout_per_read(Some(Duration::from_secs(API_READ_TIMEOUT_SECONDS)))
             .max_redirects(API_MAX_REDIRECTS)
             .user_agent(AGENT_USER_AGENT)
@@ -127,16 +131,27 @@ pub fn classify_http_error(status: u16, body: &str) -> ApiError {
     if (HTTP_STATUS_CLIENT_ERROR_MIN..HTTP_STATUS_CLIENT_ERROR_MAX_EXCLUSIVE).contains(&status) {
         return ApiError::Rejected(Box::new(problem));
     }
-    ApiError::Transient(format!(
-        "HTTP {status} {}: {}",
-        problem.code, problem.detail
-    ))
+    let status_text = status.to_string();
+    ApiError::Transient(
+        [
+            HTTP_ERROR_MESSAGE_PREFIX,
+            status_text.as_str(),
+            HTTP_ERROR_STATUS_SEPARATOR,
+            problem.code.as_str(),
+            PROBLEM_CODE_DETAIL_SEPARATOR,
+            problem.detail.as_str(),
+        ]
+        .concat(),
+    )
 }
 
 fn build_endpoint_url(server_url: &Url, endpoint_path: &str) -> Url {
     let mut url = server_url.clone();
     let base_path = server_url.path().trim_end_matches(URL_PATH_SEPARATOR);
-    url.set_path(&format!("{base_path}{endpoint_path}"));
+    let mut path = String::with_capacity(base_path.len() + endpoint_path.len());
+    path.push_str(base_path);
+    path.push_str(endpoint_path);
+    url.set_path(&path);
     url.set_query(None);
     url.set_fragment(None);
     url
@@ -162,14 +177,18 @@ fn send_json_request<B: Serialize>(
         .post(url.as_str())
         .header_raw(AUTHORIZATION_HEADER_NAME, authorization.as_bytes())
         .send_json(body)
-        .map_err(|error| ApiError::Transient(format!("request to {url} failed: {error}")))
+        .map_err(|error| {
+            ApiError::Transient(format!(
+                "{API_REQUEST_FAILED_PREFIX}{url}{API_REQUEST_FAILED_SEPARATOR}{error}"
+            ))
+        })
 }
 
 fn read_response_body(response: &mut ureq::http::Response<ureq::Body>) -> Result<String, ApiError> {
     response
         .body_mut()
         .read_to_string()
-        .map_err(|error| ApiError::Transient(format!("failed to read response body: {error}")))
+        .map_err(|error| ApiError::Transient(format!("{API_RESPONSE_READ_FAILED_PREFIX}{error}")))
 }
 
 fn is_success_status(status: u16) -> bool {
@@ -185,7 +204,7 @@ fn read_json_success<R: DeserializeOwned>(
         return Err(classify_http_error(status, &body));
     }
     serde_json::from_str(&body)
-        .map_err(|error| ApiError::Transient(format!("invalid JSON response: {error}")))
+        .map_err(|error| ApiError::Transient(format!("{API_INVALID_RESPONSE_JSON_PREFIX}{error}")))
 }
 
 fn read_empty_success(mut response: ureq::http::Response<ureq::Body>) -> Result<(), ApiError> {

@@ -136,6 +136,9 @@ pub const TEST_SMBIOS_UUID_VARIANTS: [&str; 2] =
 /// Version of the /v1 API reported by `GET /v1/meta`.
 pub const API_VERSION: &str = "v1";
 
+/// Prefix of every Otti label key.
+pub const LABEL_PREFIX: &str = "io.otti.";
+
 /// Path of the join endpoint in the `/v1` API.
 pub const JOIN_PATH: &str = "/v1/join";
 /// Path of the report ingestion endpoint in the `/v1` API.

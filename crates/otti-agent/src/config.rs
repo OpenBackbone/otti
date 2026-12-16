@@ -1,10 +1,10 @@
 //! Agent YAML configuration and its defaults.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use etcetera::{AppStrategy, AppStrategyArgs, choose_app_strategy};
-use otti_api::constant::{NODE_KIND_MACHINE, NODE_KIND_VM};
+use otti_api::constant::{LABEL_PREFIX, NODE_KIND_MACHINE, NODE_KIND_VM};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use url::Url;
@@ -146,6 +146,26 @@ pub enum ConfigError {
         /// Name of the interval field that is not positive.
         field: &'static str,
     },
+    /// The agent subject name is empty or whitespace-only.
+    #[error("agent name must not be empty")]
+    EmptyName,
+    /// A native service name is empty or whitespace-only.
+    #[error("native service name must not be empty")]
+    EmptyNativeServiceName,
+    /// Two native services have the same name.
+    #[error("duplicate native service name {name:?}")]
+    DuplicateNativeServiceName {
+        /// The repeated native service name.
+        name: String,
+    },
+    /// A label key does not start with the Otti label prefix.
+    #[error("label key {key:?} must start with {prefix:?}")]
+    InvalidLabelKey {
+        /// The invalid label key.
+        key: String,
+        /// The required label prefix.
+        prefix: &'static str,
+    },
     /// The operating system failed to report a home directory.
     #[error("cannot locate the state directory: {0}")]
     StateDirectory(#[from] etcetera::HomeDirError),
@@ -191,6 +211,11 @@ pub fn parse_agent_config(yaml: &str) -> Result<AgentConfig, ConfigError> {
         Some(name) => name,
         None => get_default_agent_name()?,
     };
+    if name.trim().is_empty() {
+        return Err(ConfigError::EmptyName);
+    }
+    validate_label_keys(&labels)?;
+    validate_native_services(&native_services)?;
     let state_dir = match state_dir {
         Some(state_dir) => state_dir,
         None => get_default_state_directory()?,
@@ -266,4 +291,32 @@ fn get_default_state_directory() -> Result<PathBuf, ConfigError> {
     };
     let strategy = choose_app_strategy(strategy_args)?;
     strategy.state_dir().ok_or(ConfigError::NoStateDirectory)
+}
+
+fn validate_label_keys(labels: &BTreeMap<String, String>) -> Result<(), ConfigError> {
+    for key in labels.keys() {
+        if !key.starts_with(LABEL_PREFIX) {
+            return Err(ConfigError::InvalidLabelKey {
+                key: key.clone(),
+                prefix: LABEL_PREFIX,
+            });
+        }
+    }
+    Ok(())
+}
+
+fn validate_native_services(services: &[NativeServiceConfig]) -> Result<(), ConfigError> {
+    let mut names = BTreeSet::new();
+    for service in services {
+        if service.name.trim().is_empty() {
+            return Err(ConfigError::EmptyNativeServiceName);
+        }
+        if !names.insert(service.name.as_str()) {
+            return Err(ConfigError::DuplicateNativeServiceName {
+                name: service.name.clone(),
+            });
+        }
+        validate_label_keys(&service.labels)?;
+    }
+    Ok(())
 }

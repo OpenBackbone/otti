@@ -222,6 +222,37 @@ async fn auth_rejection_is_fatal() {
 }
 
 #[tokio::test]
+async fn rejected_report_is_logged_and_loop_continues() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let state = build_state(&directory);
+    let mut config = build_test_agent_config(state.get_state_directory().to_path_buf());
+    config.snapshot_interval_seconds = TEST_SNAPSHOT_INTERVAL_SECONDS;
+    let api = FakeAgentApi::new();
+    let problem: Problem =
+        serde_json::from_str(PROBLEM_BAD_REQUEST_JSON).expect("bad request problem fixture");
+    api.push_report_result(Err(ApiError::Rejected(Box::new(problem))));
+    let (shutdown_sender, shutdown_receiver) = oneshot::channel();
+    api.trigger_shutdown_after_calls(2, shutdown_sender);
+    let mut agent_loop = AgentLoop::new(
+        config,
+        api.clone(),
+        state,
+        build_snapshot_builder(),
+        TEST_COLLECT_TOKEN.to_owned(),
+    );
+    agent_loop
+        .run(async move {
+            let _ = shutdown_receiver.await;
+        })
+        .await
+        .expect("agent loop");
+    let calls = api.get_calls();
+    assert!(matches!(calls[0], RecordedCall::Report(_)));
+    assert!(matches!(calls[1], RecordedCall::Heartbeat(_)));
+    assert!(matches!(calls.last(), Some(RecordedCall::Leaving(_))));
+}
+
+#[tokio::test]
 async fn transient_error_is_retried_at_heartbeat_cadence() {
     let directory = tempfile::tempdir().expect("temp dir");
     let state = build_state(&directory);

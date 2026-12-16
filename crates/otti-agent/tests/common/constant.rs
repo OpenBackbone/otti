@@ -23,6 +23,20 @@ pub const CONFIG_MISSING_SERVER_URL_YAML: &str =
     include_str!("../data/config_missing_server_url.yaml");
 /// Config fixture whose server URL is malformed.
 pub const CONFIG_BAD_SERVER_URL_YAML: &str = include_str!("../data/config_bad_server_url.yaml");
+/// Config fixture whose subject name is whitespace-only.
+pub const CONFIG_EMPTY_NAME_YAML: &str = include_str!("../data/config_empty_name.yaml");
+/// Config fixture whose native service name is whitespace-only.
+pub const CONFIG_EMPTY_NATIVE_SERVICE_NAME_YAML: &str =
+    include_str!("../data/config_empty_native_service_name.yaml");
+/// Config fixture with duplicate native service names.
+pub const CONFIG_DUPLICATE_NATIVE_SERVICE_NAMES_YAML: &str =
+    include_str!("../data/config_duplicate_native_service_names.yaml");
+/// Config fixture with an invalid subject label key.
+pub const CONFIG_BAD_SUBJECT_LABEL_KEY_YAML: &str =
+    include_str!("../data/config_bad_subject_label_key.yaml");
+/// Config fixture with an invalid native service label key.
+pub const CONFIG_BAD_NATIVE_SERVICE_LABEL_KEY_YAML: &str =
+    include_str!("../data/config_bad_native_service_label_key.yaml");
 /// Synthetic example config committed with the crate.
 pub const EXAMPLE_CONFIG_YAML: &str = include_str!("../../config.example.yaml");
 
@@ -133,6 +147,8 @@ pub const JOIN_RESPONSE_JSON: &str = include_str!("../data/join_response.json");
 pub const JOIN_RESPONSE_MISMATCH_JSON: &str = include_str!("../data/join_response_mismatch.json");
 /// Unauthorized RFC 9457 problem fixture.
 pub const PROBLEM_UNAUTHORIZED_JSON: &str = include_str!("../data/problem_unauthorized.json");
+/// Bad request RFC 9457 problem fixture.
+pub const PROBLEM_BAD_REQUEST_JSON: &str = include_str!("../data/problem_bad_request.json");
 /// Internal server error RFC 9457 problem fixture.
 pub const PROBLEM_INTERNAL_JSON: &str = include_str!("../data/problem_internal.json");
 /// Heartbeat reply fixture without `want_snapshot`.
