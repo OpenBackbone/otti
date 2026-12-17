@@ -69,7 +69,13 @@ impl Config {
 
     /// Rejects a zero change lease or a default lease above the maximum.
     pub fn validate(&self) -> Result<(), InvalidConfig> {
-        todo!()
+        if self.change_lease_seconds == 0 {
+            return Err(InvalidConfig::ZeroChangeLease);
+        }
+        if self.change_lease_seconds > self.max_change_lease_seconds {
+            return Err(InvalidConfig::ChangeLeaseAboveMaximum);
+        }
+        Ok(())
     }
 }
 

@@ -56,15 +56,38 @@ pub enum ChangeError {
 /// Returns the state of a change at `now`: an expired open lease reads as
 /// abandoned.
 pub fn derive_change_state(
-    _state: ChangeState,
-    _expires_at: Timestamp,
-    _now: Timestamp,
+    state: ChangeState,
+    expires_at: Timestamp,
+    now: Timestamp,
 ) -> ChangeState {
-    todo!()
+    match (state, now >= expires_at) {
+        (ChangeState::Open, true) => ChangeState::Abandoned,
+        (state, _) => state,
+    }
 }
 
 /// Resolves a touch text to exactly one node by public ID, alias or exact
 /// internal ID.
-pub fn resolve_touch_node(_model: &Model, _touch: &str) -> Result<NodeId, ChangeError> {
-    todo!()
+pub fn resolve_touch_node(model: &Model, touch: &str) -> Result<NodeId, ChangeError> {
+    let mut matched: Vec<NodeId> = model
+        .get_graph()
+        .node_weights()
+        .filter(|node| {
+            node.public_id == touch
+                || node.id.0 == touch
+                || node.aliases.iter().any(|alias| alias == touch)
+        })
+        .map(|node| node.id.clone())
+        .collect();
+    matched.sort();
+    match matched.as_slice() {
+        [] => Err(ChangeError::TouchNotFound {
+            touch: touch.to_owned(),
+        }),
+        [node_id] => Ok(node_id.clone()),
+        candidates => Err(ChangeError::TouchAmbiguous {
+            touch: touch.to_owned(),
+            candidates: candidates.iter().map(|node_id| node_id.0.clone()).collect(),
+        }),
+    }
 }

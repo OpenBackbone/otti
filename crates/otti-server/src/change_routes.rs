@@ -7,8 +7,10 @@ use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use otti_api::constant::PROBLEM_CONTENT_TYPE;
 use otti_api::{Change, ChangeOpenRequest, ChangeRenewRequest, Problem};
+use otti_core::revision::compute_change_revision;
 
-use crate::auth::Caller;
+use crate::auth::{Caller, Scope};
+use crate::blocking::run_store_operation;
 use crate::constant::{
     CHANGE_BAD_REQUEST_DESCRIPTION, CHANGE_OPEN_CONFLICT_DESCRIPTION,
     PROBLEM_TITLE_CHANGE_NOT_FOUND, PROBLEM_TITLE_CHANGE_NOT_OPEN,
@@ -16,6 +18,7 @@ use crate::constant::{
     PROBLEM_TITLE_METHOD_NOT_ALLOWED, PROBLEM_TITLE_PAYLOAD_TOO_LARGE, PROBLEM_TITLE_UNAUTHORIZED,
 };
 use crate::error::ServerError;
+use crate::etag::{build_entity_tag, build_json_response_with_etag};
 use crate::extract::{ApiJson, OptionalApiJson};
 use crate::state::AppState;
 
@@ -39,11 +42,22 @@ use crate::state::AppState;
     )
 )]
 pub async fn list_changes(
-    _state: State<AppState>,
-    _caller: Caller,
-    _headers: HeaderMap,
+    State(state): State<AppState>,
+    caller: Caller,
+    headers: HeaderMap,
 ) -> Result<Response, ServerError> {
-    todo!()
+    caller.require_scope(&Scope::Read)?;
+    let now = state.get_now();
+    let changes = run_store_operation(state.store.clone(), move |store| {
+        store.list_open_changes(now)
+    })
+    .await?;
+    let entity_tag = build_entity_tag(&compute_change_revision(&changes));
+    Ok(build_json_response_with_etag(
+        &headers,
+        &entity_tag,
+        changes,
+    ))
 }
 
 /// Opens a coordination change after resolving its touches and checking
@@ -67,11 +81,19 @@ pub async fn list_changes(
     )
 )]
 pub async fn open_change(
-    _state: State<AppState>,
-    _caller: Caller,
-    ApiJson(_request): ApiJson<ChangeOpenRequest>,
+    State(state): State<AppState>,
+    caller: Caller,
+    ApiJson(request): ApiJson<ChangeOpenRequest>,
 ) -> Result<(StatusCode, Json<Change>), ServerError> {
-    todo!()
+    caller.require_scope(&Scope::Write)?;
+    let owner_token_id = caller.token_id;
+    let now = state.get_now();
+    let server_boot = state.server_boot;
+    let change = run_store_operation(state.store.clone(), move |store| {
+        store.open_change(&request, &owner_token_id, now, server_boot)
+    })
+    .await?;
+    Ok((StatusCode::CREATED, Json(change)))
 }
 
 /// Returns one change with its effective state. Requires the read scope.
@@ -92,11 +114,15 @@ pub async fn open_change(
     )
 )]
 pub async fn get_change(
-    _state: State<AppState>,
-    _caller: Caller,
-    Path(_id): Path<String>,
+    State(state): State<AppState>,
+    caller: Caller,
+    Path(id): Path<String>,
 ) -> Result<Json<Change>, ServerError> {
-    todo!()
+    caller.require_scope(&Scope::Read)?;
+    let now = state.get_now();
+    let change =
+        run_store_operation(state.store.clone(), move |store| store.get_change(&id, now)).await?;
+    Ok(Json(change))
 }
 
 /// Renews an open change's lease for its owner token or an admin. Requires
@@ -121,12 +147,21 @@ pub async fn get_change(
     )
 )]
 pub async fn renew_change(
-    _state: State<AppState>,
-    _caller: Caller,
-    Path(_id): Path<String>,
-    OptionalApiJson(_request): OptionalApiJson<ChangeRenewRequest>,
+    State(state): State<AppState>,
+    caller: Caller,
+    Path(id): Path<String>,
+    OptionalApiJson(request): OptionalApiJson<ChangeRenewRequest>,
 ) -> Result<Json<Change>, ServerError> {
-    todo!()
+    caller.require_scope(&Scope::Write)?;
+    let is_admin = caller.scope == Scope::Admin;
+    let caller_token_id = caller.token_id;
+    let lease_seconds = request.and_then(|request| request.lease_seconds);
+    let now = state.get_now();
+    let change = run_store_operation(state.store.clone(), move |store| {
+        store.renew_change(&id, &caller_token_id, is_admin, lease_seconds, now)
+    })
+    .await?;
+    Ok(Json(change))
 }
 
 /// Closes an open change for its owner token or an admin. Requires the write
@@ -149,11 +184,19 @@ pub async fn renew_change(
     )
 )]
 pub async fn close_change(
-    _state: State<AppState>,
-    _caller: Caller,
-    Path(_id): Path<String>,
+    State(state): State<AppState>,
+    caller: Caller,
+    Path(id): Path<String>,
 ) -> Result<Json<Change>, ServerError> {
-    todo!()
+    caller.require_scope(&Scope::Write)?;
+    let is_admin = caller.scope == Scope::Admin;
+    let caller_token_id = caller.token_id;
+    let now = state.get_now();
+    let change = run_store_operation(state.store.clone(), move |store| {
+        store.close_change(&id, &caller_token_id, is_admin, now)
+    })
+    .await?;
+    Ok(Json(change))
 }
 
 /// Abandons an open change for its owner token or an admin. Requires the
@@ -176,9 +219,17 @@ pub async fn close_change(
     )
 )]
 pub async fn abandon_change(
-    _state: State<AppState>,
-    _caller: Caller,
-    Path(_id): Path<String>,
+    State(state): State<AppState>,
+    caller: Caller,
+    Path(id): Path<String>,
 ) -> Result<Json<Change>, ServerError> {
-    todo!()
+    caller.require_scope(&Scope::Write)?;
+    let is_admin = caller.scope == Scope::Admin;
+    let caller_token_id = caller.token_id;
+    let now = state.get_now();
+    let change = run_store_operation(state.store.clone(), move |store| {
+        store.abandon_change(&id, &caller_token_id, is_admin, now)
+    })
+    .await?;
+    Ok(Json(change))
 }

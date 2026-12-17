@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use etcetera::{AppStrategy, AppStrategyArgs, choose_app_strategy};
 use otti_api::{YamlError, parse_yaml};
-use otti_core::config::Config;
+use otti_core::config::{Config, InvalidConfig};
 use serde::Deserialize;
 
 use crate::constant::{
@@ -70,6 +70,9 @@ pub enum ConfigError {
     /// The operating system provides no state directory.
     #[error("the operating system provides no state directory")]
     NoStateDirectory,
+    /// The core configuration is invalid.
+    #[error(transparent)]
+    InvalidConfig(#[from] InvalidConfig),
 }
 
 /// Loads the server configuration from `yaml`, resolving absent fields from
@@ -82,6 +85,8 @@ pub fn parse_server_config(yaml: &str) -> Result<ServerConfig, ConfigError> {
             expected: SERVER_CONFIG_FORMAT,
         });
     }
+    let core = file.core.unwrap_or_default();
+    core.validate()?;
     let state_dir = match file.state_dir {
         Some(state_dir) => state_dir,
         None => get_default_state_directory()?,
@@ -90,7 +95,7 @@ pub fn parse_server_config(yaml: &str) -> Result<ServerConfig, ConfigError> {
         format: file.format,
         bind_address: file.bind_address.unwrap_or(DEFAULT_BIND_ADDRESS),
         state_dir,
-        core: file.core.unwrap_or_default(),
+        core,
         max_request_body_bytes: file
             .max_request_body_bytes
             .unwrap_or(DEFAULT_MAX_REQUEST_BODY_BYTES),

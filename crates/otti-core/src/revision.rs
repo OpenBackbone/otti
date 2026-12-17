@@ -48,8 +48,13 @@ pub fn compute_revision(inputs: &Inputs, states: &[(NodeId, NodeState)]) -> Stri
 
 /// SHA-256 in lowercase hex over the effective-open changes, independent of
 /// their order.
-pub fn compute_change_revision(_changes: &[Change]) -> String {
-    todo!()
+pub fn compute_change_revision(changes: &[Change]) -> String {
+    let mut sorted: Vec<&Change> = changes.iter().collect();
+    sorted.sort_by(|left, right| left.id.cmp(&right.id));
+    // The change list contains only strings, integers and optionals, so RFC
+    // 8785 serialization can't fail.
+    let json = serde_jcs::to_vec(&sorted).expect("change list serializes to canonical JSON");
+    base16ct::lower::encode_string(&Sha256::digest(json))
 }
 
 /// The three sorted tuples that make up a revision.
