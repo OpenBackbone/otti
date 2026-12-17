@@ -130,6 +130,12 @@ match instance_role(&row, hb.instance_id) {
 }
 ```
 
+### Keep functions small
+
+If a function grows past what reads comfortably on one screen or needs nested
+state or branches, extract module-level helpers or a small state type. The entry
+function should show the flow at a glance. Tests follow the same rule.
+
 ### Templates and test data live in files
 
 Don't embed JSON, YAML, SQL or other templates in Rust string literals. Put them in
