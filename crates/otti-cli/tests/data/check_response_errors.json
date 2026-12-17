@@ -1,0 +1,12 @@
+{
+  "violations": [
+    {
+      "rule": "ref.dangling",
+      "severity": "error",
+      "node": null,
+      "key": "io.otti.depends_on",
+      "value": "missing",
+      "candidates": []
+    }
+  ]
+}

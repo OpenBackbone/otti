@@ -1,7 +1,10 @@
 //! CLI errors and process exit codes.
 
+use std::path::PathBuf;
+
 use crate::agentless::AgentlessError;
 use crate::api::{ApiError, ProblemClass, classify_problem};
+
 use crate::config::{ConfigError, TokenError};
 use crate::constant::{EXIT_CODE_DOMAIN, EXIT_CODE_FAILURE, EXIT_CODE_SUCCESS};
 
@@ -57,7 +60,22 @@ pub enum CliError {
     /// Neither exactly one device name nor `--all` was selected for refresh.
     #[error("refresh requires exactly one device name or --all")]
     InvalidRefreshSelection,
-    /// Writing command output failed.
+    /// The label check found at least one error-severity violation.
+    #[error("label check found error-severity violations")]
+    CheckFailed,
+    /// The command input was malformed or incomplete.
+    #[error("{0}")]
+    Usage(String),
+    /// Reading a candidate labels file failed.
+    #[error("cannot read labels file {path}: {source}")]
+    LabelsFile {
+        /// Path of the unreadable labels file.
+        path: PathBuf,
+        /// The underlying I/O error.
+        #[source]
+        source: std::io::Error,
+    },
+    /// Writing command output or serializing output failed.
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
 }
@@ -66,7 +84,7 @@ impl CliError {
     /// Returns the exit code category for this failure.
     pub fn get_exit_code(&self) -> CommandExitCode {
         match self {
-            CliError::NoMatch { .. } => CommandExitCode::Domain,
+            CliError::NoMatch { .. } | CliError::CheckFailed => CommandExitCode::Domain,
             CliError::Api(ApiError::Problem(problem))
                 if classify_problem(problem) == ProblemClass::Domain =>
             {

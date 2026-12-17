@@ -3,14 +3,14 @@
 use std::time::Duration;
 
 use otti_api::constant::{
-    AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, GRAPH_PATH, IMPACT_PATH,
-    IMPACT_ROOT_PARAMETER, JOIN_PATH, JOIN_TOKENS_PATH, NODES_PATH, NODES_QUERY_PARAMETER,
-    PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS, PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND, PROBLEM_TYPE_DEFAULT,
-    REPORTS_PATH,
+    AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, CHECK_PATH, GRAPH_PATH,
+    IMPACT_PATH, IMPACT_ROOT_PARAMETER, JOIN_PATH, JOIN_TOKENS_PATH, NODES_PATH,
+    NODES_QUERY_PARAMETER, PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS, PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND,
+    PROBLEM_TYPE_DEFAULT, REPORTS_PATH,
 };
 use otti_api::{
-    Impact, JoinRequest, JoinResponse, JoinTokenCreateRequest, NodeLookup, Problem, Report,
-    TokenCreateResponse,
+    Impact, JoinRequest, JoinResponse, JoinTokenCreateRequest, LabelCheckRequest,
+    LabelCheckResponse, NodeLookup, Problem, Report, TokenCreateResponse,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -142,6 +142,17 @@ impl ApiClient {
         let url = build_endpoint_url(&self.server_url, REPORTS_PATH);
         let response = send_json_request(&self.agent, &url, collect_token, report)?;
         read_empty_success(response)
+    }
+
+    /// Checks candidate labels through `POST /v1/check`.
+    pub fn check_labels(
+        &self,
+        token: &str,
+        request: &LabelCheckRequest,
+    ) -> Result<LabelCheckResponse, ApiError> {
+        let url = build_endpoint_url(&self.server_url, CHECK_PATH);
+        let response = send_json_request(&self.agent, &url, token, request)?;
+        read_json_success(response)
     }
 }
 
