@@ -168,6 +168,18 @@ fn empty_token_file_is_empty_error() {
 }
 
 #[test]
+fn token_file_with_internal_whitespace_is_rejected() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let token_path = temp_dir.path().join(MISSING_TOKEN_FILE_NAME);
+    std::fs::write(&token_path, MULTILINE_TOKEN_FILE_CONTENT).expect("write multiline token file");
+    let error = load_token(&token_path).expect_err("multiline token file");
+    assert!(matches!(
+        error,
+        TokenError::ContainsWhitespace { path } if path == token_path
+    ));
+}
+
+#[test]
 fn directory_token_path_is_read_error() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let token_path = temp_dir.path().to_path_buf();

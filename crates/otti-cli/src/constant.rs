@@ -1,7 +1,5 @@
 //! Constants of the crate.
 
-use time::format_description::well_known::Rfc3339;
-
 /// Program name of the CLI binary.
 pub const CLI_PROGRAM_NAME: &str = "otti";
 /// Environment variable holding the default server URL.
@@ -98,6 +96,3 @@ pub const EXIT_CODE_SUCCESS: u8 = 0;
 pub const EXIT_CODE_DOMAIN: u8 = 1;
 /// Exit code of a usage, configuration, connection, auth or server failure.
 pub const EXIT_CODE_FAILURE: u8 = 2;
-
-/// RFC 3339 format of timestamps in human-readable output.
-pub const TIMESTAMP_FORMAT: Rfc3339 = Rfc3339;

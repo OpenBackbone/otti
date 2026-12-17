@@ -6,14 +6,18 @@ use common::constant::*;
 use common::fake_server::ScriptedHttpServer;
 use common::{parse_test_command_line, write_test_token_file};
 use otti_api::constant::{
-    GRAPH_PATH, IMPACT_PATH, JOIN_TOKENS_PATH, NODES_PATH, PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND,
+    GRAPH_PATH, IMPACT_PATH, JOIN_TOKENS_PATH, NODES_PATH, PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS,
+    PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND, PROBLEM_CODE_INTERNAL, PROBLEM_CODE_UNAUTHORIZED,
 };
-use otti_cli::api::ApiError;
+use otti_cli::api::{ApiError, ProblemClass, classify_problem};
 use otti_cli::cli::CommandLine;
 use otti_cli::command::run_command_line;
 use otti_cli::config::TokenError;
-use otti_cli::constant::LINE_TERMINATOR;
-use otti_cli::error::CliError;
+use otti_cli::constant::{
+    HTTP_STATUS_UNAUTHORIZED, LINE_TERMINATOR, OUTPUT_EDGE_DEPENDS_ON, OUTPUT_PATH_SEPARATOR,
+    OUTPUT_STEP_SEPARATOR,
+};
+use otti_cli::error::{CliError, CommandExitCode};
 
 fn run_test_command(command_line: CommandLine) -> (Result<(), CliError>, String) {
     let mut output = Vec::new();
@@ -128,6 +132,76 @@ fn join_token_default_output_is_only_the_token() {
     assert_eq!(output, [TEST_JOIN_TOKEN, LINE_TERMINATOR].concat());
     assert_eq!(requests.len(), 1);
     assert!(requests[0].contains(JOIN_TOKENS_PATH));
+}
+
+#[test]
+fn impact_human_output_prints_path() {
+    let (result, output, requests) =
+        run_scripted_command(HTTP_IMPACT_OK_RESPONSE, &[CLI_IMPACT_COMMAND, TEST_ROOT]);
+    result.expect("impact command");
+    let expected = [
+        TEST_IMPACT_NODE_ID,
+        OUTPUT_PATH_SEPARATOR,
+        OUTPUT_EDGE_DEPENDS_ON,
+        OUTPUT_STEP_SEPARATOR,
+        TEST_IMPACT_NODE_ID,
+        LINE_TERMINATOR,
+    ]
+    .concat();
+    assert_eq!(output, expected);
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].contains(IMPACT_PATH));
+    assert!(requests[0].contains(ENCODED_ROOT_VALUE));
+}
+
+#[test]
+fn unauthorized_response_returns_authentication_error() {
+    let (result, _output, _requests) =
+        run_scripted_command(HTTP_UNAUTHORIZED_RESPONSE, &[CLI_GRAPH_COMMAND]);
+    let error = result.expect_err("unauthorized response");
+    assert_eq!(error.get_exit_code(), CommandExitCode::Failure);
+    let CliError::Api(ApiError::Problem(problem)) = error else {
+        panic!("expected API problem error");
+    };
+    assert_eq!(problem.status, HTTP_STATUS_UNAUTHORIZED);
+    assert_eq!(problem.code, PROBLEM_CODE_UNAUTHORIZED);
+    assert_eq!(classify_problem(&problem), ProblemClass::Authentication);
+}
+
+#[test]
+fn internal_error_response_returns_server_error() {
+    let (result, _output, _requests) = run_scripted_command(
+        HTTP_INTERNAL_ERROR_RESPONSE,
+        &[CLI_WHERE_COMMAND, TEST_QUERY],
+    );
+    let error = result.expect_err("internal server error");
+    assert_eq!(error.get_exit_code(), CommandExitCode::Failure);
+    let CliError::Api(ApiError::Problem(problem)) = error else {
+        panic!("expected API problem error");
+    };
+    assert_eq!(problem.status, HTTP_STATUS_INTERNAL_SERVER_ERROR);
+    assert_eq!(problem.code, PROBLEM_CODE_INTERNAL);
+    assert_eq!(classify_problem(&problem), ProblemClass::Server);
+}
+
+#[test]
+fn impact_ambiguous_response_returns_domain_error() {
+    let (result, _output, _requests) = run_scripted_command(
+        HTTP_IMPACT_AMBIGUOUS_RESPONSE,
+        &[CLI_IMPACT_COMMAND, TEST_ROOT],
+    );
+    let error = result.expect_err("ambiguous impact root");
+    assert_eq!(error.get_exit_code(), CommandExitCode::Domain);
+    let CliError::Api(ApiError::Problem(problem)) = error else {
+        panic!("expected API problem error");
+    };
+    assert_eq!(problem.status, HTTP_STATUS_CONFLICT);
+    assert_eq!(problem.code, PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS);
+    assert_eq!(
+        problem.candidates,
+        vec![TEST_CANDIDATE_ONE.to_owned(), TEST_CANDIDATE_TWO.to_owned()]
+    );
+    assert_eq!(classify_problem(&problem), ProblemClass::Domain);
 }
 
 #[test]

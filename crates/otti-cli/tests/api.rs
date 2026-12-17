@@ -2,6 +2,8 @@
 
 mod common;
 
+use std::net::TcpListener;
+
 use common::constant::*;
 use common::fake_server::ScriptedHttpServer;
 use otti_api::constant::{
@@ -18,6 +20,7 @@ use otti_cli::constant::{
     AUTHORIZATION_HEADER_NAME, FALLBACK_PROBLEM_CODE, FALLBACK_PROBLEM_TITLE,
     HTTP_STATUS_UNAUTHORIZED,
 };
+use url::Url;
 
 fn assert_bearer_authorization(request: &str) {
     let expected = [
@@ -107,6 +110,17 @@ fn classify_http_error_uses_fallback_for_non_problem_body() {
             assert_eq!(problem.detail, NOT_A_PROBLEM_TEXT.trim());
         }
         other => panic!("expected fallback problem, got {other:?}"),
+    }
+}
+
+#[test]
+fn classify_http_error_uses_actual_http_status() {
+    match classify_http_error(HTTP_STATUS_INTERNAL_SERVER_ERROR, PROBLEM_UNAUTHORIZED_JSON) {
+        ApiError::Problem(problem) => {
+            assert_eq!(problem.status, HTTP_STATUS_INTERNAL_SERVER_ERROR);
+            assert_eq!(classify_problem(&problem), ProblemClass::Server);
+        }
+        other => panic!("expected problem error, got {other:?}"),
     }
 }
 
@@ -221,4 +235,52 @@ fn api_client_preserves_server_base_path() {
     let requests = server.get_requests();
     assert_eq!(requests.len(), 1);
     assert!(requests[0].contains(&[TEST_SERVER_BASE_PATH, GRAPH_PATH].concat()));
+}
+
+#[test]
+fn connection_error_redacts_url_credentials() {
+    let listener = TcpListener::bind(FAKE_SERVER_BIND_ADDRESS).expect("bind unused port");
+    let address = listener.local_addr().expect("unused port address");
+    drop(listener);
+    let address_text = address.to_string();
+    let mut server_url =
+        Url::parse(&[HTTP_SCHEME_PREFIX, address_text.as_str()].concat()).expect("server URL");
+    server_url
+        .set_username(TEST_URL_USERNAME)
+        .expect("set username");
+    server_url
+        .set_password(Some(TEST_URL_PASSWORD))
+        .expect("set password");
+    let client = ApiClient::new(server_url).expect("build client");
+    let error = client
+        .get_graph(TEST_ADMIN_TOKEN)
+        .expect_err("connection failure");
+    let ApiError::Connection(message) = error else {
+        panic!("expected connection error");
+    };
+    assert!(!message.contains(TEST_URL_USERNAME));
+    assert!(!message.contains(TEST_URL_PASSWORD));
+    assert!(!message.contains(URL_USERINFO_SEPARATOR));
+}
+
+#[test]
+fn api_client_does_not_follow_redirects_or_forward_token() {
+    let target_server = ScriptedHttpServer::start(vec![HTTP_GRAPH_OK_RESPONSE.to_vec()]);
+    let target_url = target_server.get_url().to_string();
+    let redirect_response = HTTP_REDIRECT_RESPONSE_TEMPLATE
+        .replace(HTTP_REDIRECT_LOCATION_PLACEHOLDER, &target_url)
+        .into_bytes();
+    let redirect_server = ScriptedHttpServer::start(vec![redirect_response]);
+    let client = ApiClient::new(redirect_server.get_url()).expect("build client");
+    let error = client
+        .get_graph(TEST_ADMIN_TOKEN)
+        .expect_err("redirect not followed");
+    match error {
+        ApiError::Problem(problem) => assert_eq!(problem.status, HTTP_STATUS_TEMPORARY_REDIRECT),
+        other => panic!("expected redirect problem, got {other:?}"),
+    }
+    let redirect_requests = redirect_server.get_requests();
+    assert_eq!(redirect_requests.len(), 1);
+    assert_bearer_authorization(&redirect_requests[0]);
+    assert!(target_server.get_requests().is_empty());
 }

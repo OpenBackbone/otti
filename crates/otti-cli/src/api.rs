@@ -147,7 +147,8 @@ pub fn classify_problem(problem: &Problem) -> ProblemClass {
 
 /// Classifies an HTTP error status and body into an API error.
 pub fn classify_http_error(status: u16, body: &str) -> ApiError {
-    let problem = parse_problem(body).unwrap_or_else(|| build_fallback_problem(status, body));
+    let mut problem = parse_problem(body).unwrap_or_else(|| build_fallback_problem(status, body));
+    problem.status = status;
     ApiError::Problem(Box::new(problem))
 }
 
@@ -227,14 +228,22 @@ fn build_bearer_authorization(token: &str) -> String {
 }
 
 fn build_request_failed_message(url: &Url, error: &dyn std::fmt::Display) -> String {
+    let url_text = build_redacted_url(url);
     let error_text = error.to_string();
     [
         API_REQUEST_FAILED_PREFIX,
-        url.as_str(),
+        url_text.as_str(),
         API_REQUEST_FAILED_SEPARATOR,
         error_text.as_str(),
     ]
     .concat()
+}
+
+fn build_redacted_url(url: &Url) -> String {
+    let mut redacted = url.clone();
+    let _ = redacted.set_username("");
+    let _ = redacted.set_password(None);
+    redacted.to_string()
 }
 
 fn send_get_request(

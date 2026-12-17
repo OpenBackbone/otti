@@ -4,8 +4,6 @@
 
 /// Node lookup response fixture with one matching node.
 pub const NODE_LOOKUP_JSON: &str = include_str!("../data/node_lookup.json");
-/// Node lookup response fixture with no matching nodes.
-pub const NODE_LOOKUP_EMPTY_JSON: &str = include_str!("../data/node_lookup_empty.json");
 /// Impact response fixture with one affected node.
 pub const IMPACT_JSON: &str = include_str!("../data/impact.json");
 /// Graph response fixture with one node.
@@ -26,6 +24,8 @@ pub const PROBLEM_INTERNAL_JSON: &str = include_str!("../data/problem_internal.j
 pub const ADMIN_TOKEN_FILE_CONTENT: &str = include_str!("../data/admin_token.txt");
 /// Contents of a whitespace-only token fixture file.
 pub const EMPTY_TOKEN_FILE_CONTENT: &str = include_str!("../data/empty_token.txt");
+/// Contents of a token fixture file with an embedded newline.
+pub const MULTILINE_TOKEN_FILE_CONTENT: &str = include_str!("../data/multiline_token.txt");
 /// Body text that is not an RFC 9457 problem.
 pub const NOT_A_PROBLEM_TEXT: &str = include_str!("../data/not_a_problem.txt");
 
@@ -50,6 +50,10 @@ pub const HTTP_IMPACT_AMBIGUOUS_RESPONSE: &[u8] =
 pub const HTTP_UNAUTHORIZED_RESPONSE: &[u8] = include_bytes!("../data/http_unauthorized.txt");
 /// Raw HTTP response fixture for an internal server error problem.
 pub const HTTP_INTERNAL_ERROR_RESPONSE: &[u8] = include_bytes!("../data/http_internal_error.txt");
+/// Raw HTTP redirect response fixture with a location placeholder.
+pub const HTTP_REDIRECT_RESPONSE_TEMPLATE: &str = include_str!("../data/http_redirect.txt");
+/// Placeholder in the redirect response fixture replaced with a target URL.
+pub const HTTP_REDIRECT_LOCATION_PLACEHOLDER: &str = "{{LOCATION}}";
 
 /// Synthetic admin token stored in the token file fixture.
 pub const TEST_ADMIN_TOKEN: &str = "otti_44444444444444444444444444444444_4444444444444444444444444444444444444444444444444444444444444444";
@@ -80,6 +84,8 @@ pub const TEST_QUERY: &str = "host-a";
 pub const TEST_ROOT: &str = "host-a/app/db";
 /// Expected encoded root query in impact request tests.
 pub const ENCODED_ROOT_VALUE: &str = "host-a%2Fapp%2Fdb";
+/// Node ID of the affected node in the impact fixture.
+pub const TEST_IMPACT_NODE_ID: &str = "node-2";
 /// Join token lifetime used by join-token tests, in seconds.
 pub const TEST_TTL_SECONDS: u32 = 60;
 /// First candidate ID in the ambiguous impact problem fixture.
@@ -127,7 +133,18 @@ pub const SERVER_POLL_INTERVAL_MILLISECONDS: u64 = 2;
 /// Buffer size for reading test HTTP requests, in bytes.
 pub const HTTP_READ_BUFFER_BYTES: usize = 4096;
 
+/// HTTP status code of a temporary redirect response.
+pub const HTTP_STATUS_TEMPORARY_REDIRECT: u16 = 307;
+/// HTTP status code of an internal server error response.
+pub const HTTP_STATUS_INTERNAL_SERVER_ERROR: u16 = 500;
 /// HTTP status code of a service unavailable response.
 pub const HTTP_STATUS_SERVICE_UNAVAILABLE: u16 = 503;
 /// HTTP status code of the ambiguous impact fixture.
 pub const HTTP_STATUS_CONFLICT: u16 = 409;
+
+/// Synthetic username placed in connection error redaction tests.
+pub const TEST_URL_USERNAME: &str = "synthetic-user";
+/// Synthetic password placed in connection error redaction tests.
+pub const TEST_URL_PASSWORD: &str = "synthetic-password";
+/// Separator marking userinfo in a URL.
+pub const URL_USERINFO_SEPARATOR: &str = "@";

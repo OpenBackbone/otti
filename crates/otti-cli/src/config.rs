@@ -70,6 +70,12 @@ pub enum TokenError {
         /// Path of the empty token file.
         path: PathBuf,
     },
+    /// The token file contains whitespace inside the token.
+    #[error("token file {path} contains whitespace inside the token")]
+    ContainsWhitespace {
+        /// Path of the token file with internal whitespace.
+        path: PathBuf,
+    },
 }
 
 /// Resolves server URL and token file path from flags, environment and
@@ -110,6 +116,11 @@ pub fn load_token(token_file: &Path) -> Result<String, TokenError> {
     let token = contents.trim();
     if token.is_empty() {
         return Err(TokenError::Empty {
+            path: token_file.to_path_buf(),
+        });
+    }
+    if token.chars().any(char::is_whitespace) {
+        return Err(TokenError::ContainsWhitespace {
             path: token_file.to_path_buf(),
         });
     }
