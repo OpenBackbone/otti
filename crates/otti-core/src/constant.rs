@@ -13,6 +13,8 @@ pub const IDENTITY_LINK_NAMES_MIGRATION_SQL: &str =
     include_str!("../migrations/0003_identity_link_names.sql");
 /// The coordination changes schema migration, embedded in the binary.
 pub const CHANGES_MIGRATION_SQL: &str = include_str!("../migrations/0004_changes.sql");
+/// The coordination change expiry column migration, embedded in the binary.
+pub const CHANGE_EXPIRY_MIGRATION_SQL: &str = include_str!("../migrations/0005_change_expiry.sql");
 
 /// Schema version stored in SQLite's `user_version` after the initial
 /// migration.
@@ -23,8 +25,11 @@ pub const TOKENS_SCHEMA_VERSION: i32 = 2;
 /// Schema version stored in SQLite's `user_version` after the identity link
 /// column rename.
 pub const IDENTITY_LINK_NAMES_SCHEMA_VERSION: i32 = 3;
+/// Schema version stored in SQLite's `user_version` after the coordination
+/// changes migration.
+pub const CHANGES_SCHEMA_VERSION: i32 = 4;
 /// Schema version stored in SQLite's `user_version` after all migrations.
-pub const SCHEMA_VERSION: i32 = 4;
+pub const SCHEMA_VERSION: i32 = 5;
 
 /// Default heartbeat TTL; a superseded heartbeat within this window of its last
 /// seen time raises a conflict.
@@ -114,6 +119,13 @@ pub const SELECT_OPEN_CHANGE_NODES_SQL: &str = include_str!("../sql/select_open_
 /// and overridden change.
 pub const SELECT_OPEN_CHANGE_OVERRIDES_SQL: &str =
     include_str!("../sql/select_open_change_overrides.sql");
+/// Reads the ID and text expiry of changes whose unix nanosecond expiry is
+/// still missing.
+pub const SELECT_UNMIGRATED_CHANGE_EXPIRIES_SQL: &str =
+    include_str!("../sql/select_unmigrated_change_expiries.sql");
+/// Writes a change's expiry as unix nanoseconds.
+pub const UPDATE_CHANGE_EXPIRY_NANOSECONDS_SQL: &str =
+    include_str!("../sql/update_change_expiry_nanoseconds.sql");
 /// Updates a change's lease length and expiry time.
 pub const UPDATE_CHANGE_LEASE_SQL: &str = include_str!("../sql/update_change_lease.sql");
 /// Marks a change closed at a server time.

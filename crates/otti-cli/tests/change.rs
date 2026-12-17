@@ -197,6 +197,14 @@ fn format_change_touch_line(text: &str, node: &str) -> String {
 }
 
 fn build_open_human_block() -> String {
+    build_overridden_human_block(TEST_CHANGE_EXPIRES_AT)
+}
+
+fn build_renewed_human_block() -> String {
+    build_overridden_human_block(TEST_CHANGE_RENEWED_EXPIRES_AT)
+}
+
+fn build_overridden_human_block(expires_at: &str) -> String {
     [
         format_change_field(OUTPUT_CHANGE_ID_LABEL, TEST_CHANGE_ID),
         format_change_field(OUTPUT_CHANGE_STATE_LABEL, OUTPUT_CHANGE_STATE_OPEN),
@@ -204,7 +212,7 @@ fn build_open_human_block() -> String {
         format_change_field(OUTPUT_CHANGE_ACTOR_LABEL, TEST_CHANGE_ACTOR),
         format_change_touch_line(TEST_CHANGE_TOUCH_TEXT, TEST_CHANGE_TOUCH_NODE_ID),
         format_change_field(OUTPUT_CHANGE_OPENED_LABEL, TEST_CHANGE_OPENED_AT),
-        format_change_field(OUTPUT_CHANGE_EXPIRES_LABEL, TEST_CHANGE_EXPIRES_AT),
+        format_change_field(OUTPUT_CHANGE_EXPIRES_LABEL, expires_at),
         format_change_field(OUTPUT_CHANGE_OVERRIDE_LABEL, TEST_CHANGE_OVERRIDDEN_ID),
         format_change_field(
             OUTPUT_CHANGE_OVERRIDE_REASON_LABEL,
@@ -232,7 +240,19 @@ fn build_closed_human_block() -> String {
 }
 
 fn build_open_human_output() -> String {
-    [build_open_human_block().as_str(), LINE_TERMINATOR].concat()
+    build_human_output(&build_open_human_block())
+}
+
+fn build_renewed_human_output() -> String {
+    build_human_output(&build_renewed_human_block())
+}
+
+fn build_closed_human_output() -> String {
+    build_human_output(&build_closed_human_block())
+}
+
+fn build_human_output(block: &str) -> String {
+    [block, LINE_TERMINATOR].concat()
 }
 
 fn run_scripted_change(
@@ -920,7 +940,7 @@ fn run_change_renew_human_writes_renewed_change() {
     )));
     let (result, output, requests) = run_scripted_change(HTTP_CHANGE_RENEW_OK_RESPONSE, options);
     result.expect("renew change");
-    assert!(output.contains(TEST_CHANGE_RENEWED_EXPIRES_AT));
+    assert_eq!(output, build_renewed_human_output());
     assert_eq!(requests.len(), 1);
     let expected_path = build_expected_change_uri(CHANGE_RENEW_PATH, TEST_CHANGE_ID);
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, &expected_path);
@@ -949,6 +969,14 @@ fn run_change_renew_without_lease_sends_null_lease() {
             .is_some_and(serde_json::Value::is_null),
         "renew without lease must send null lease_seconds"
     );
+    let actual_request: ChangeRenewRequest =
+        serde_json::from_value(body).expect("renew request JSON");
+    assert_eq!(
+        actual_request,
+        ChangeRenewRequest {
+            lease_seconds: None,
+        }
+    );
 }
 
 #[test]
@@ -956,7 +984,7 @@ fn run_change_close_human_writes_closed_change() {
     let options = build_change_options(ChangeCommand::Close(build_test_close_options(false)));
     let (result, output, requests) = run_scripted_change(HTTP_CHANGE_CLOSED_OK_RESPONSE, options);
     result.expect("close change");
-    assert!(output.contains(OUTPUT_CHANGE_STATE_CLOSED));
+    assert_eq!(output, build_closed_human_output());
     assert_eq!(requests.len(), 1);
     let expected_path = build_expected_change_uri(CHANGE_CLOSE_PATH, TEST_CHANGE_ID);
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, &expected_path);

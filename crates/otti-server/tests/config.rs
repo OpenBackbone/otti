@@ -123,14 +123,8 @@ fn invalid_change_lease_configuration_is_rejected() {
         CONFIG_CHANGE_LEASE_ABOVE_MAXIMUM_YAML,
     ] {
         let parsed = parse_server_config(yaml);
-        if let Ok(config) = &parsed {
-            let _ = config
-                .core
-                .validate()
-                .expect_err("invalid change lease configuration accepted");
-        }
         assert!(
-            parsed.is_err(),
+            matches!(parsed, Err(ConfigError::InvalidConfig(_))),
             "invalid change lease configuration accepted"
         );
     }

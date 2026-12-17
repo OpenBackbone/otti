@@ -275,8 +275,11 @@ pub const CHANGE_INTENT: &str = "upgrade database";
 pub const CHANGE_INTENT_OTHER: &str = "restart web";
 /// Actor of the coordination change API tests.
 pub const CHANGE_ACTOR: &str = "test-operator";
-/// Whitespace-only text rejected as an empty change intent or actor.
+/// Whitespace-only text rejected as an empty change intent, actor or override
+/// reason.
 pub const CHANGE_BLANK_TEXT: &str = "   ";
+/// Empty text rejected as an empty change override reason.
+pub const CHANGE_EMPTY_TEXT: &str = "";
 /// Reason given when overriding an open change.
 pub const CHANGE_OVERRIDE_REASON: &str = "planned maintenance";
 /// Custom lease length used by change API tests, in seconds.

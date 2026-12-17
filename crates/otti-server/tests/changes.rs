@@ -30,7 +30,8 @@ use otti_server::build_router;
 use otti_server::constant::{
     CHANGE_ABANDON_PATH, CHANGE_CLOSE_PATH, CHANGE_PATH, CHANGE_RENEW_PATH, CHANGES_PATH,
     ENTITY_TAG_QUOTE, PROBLEM_DETAIL_CHANGE_ACTOR_EMPTY, PROBLEM_DETAIL_CHANGE_INTENT_EMPTY,
-    PROBLEM_DETAIL_CHANGE_TOUCHES_EMPTY, VARY_AUTHORIZATION,
+    PROBLEM_DETAIL_CHANGE_OVERRIDE_REASON_EMPTY, PROBLEM_DETAIL_CHANGE_TOUCHES_EMPTY,
+    VARY_AUTHORIZATION,
 };
 
 /// Shared store, router and tokens of the change API tests.
@@ -697,6 +698,75 @@ async fn open_rejects_empty_touches_and_blank_intent_or_actor() {
     }
     let (_, changes) = fetch_changes(&context.router, &context.read_token).await;
     assert!(changes.is_empty());
+}
+
+#[tokio::test]
+async fn open_rejects_blank_override_reason_with_and_without_conflict() {
+    let context = build_context();
+    for reason in [CHANGE_EMPTY_TEXT, CHANGE_BLANK_TEXT] {
+        let response = send_api_request(
+            context.router.clone(),
+            Method::POST,
+            CHANGES_PATH,
+            Some(&context.write_token),
+            Some(serialize_request(&build_open_request(
+                CHANGE_INTENT,
+                &[HOST_A_CHILD_DB_PUBLIC_ID],
+                None,
+                Some(reason),
+            ))),
+        )
+        .await;
+        let (status, problem) = read_problem_response(response).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{reason:?}");
+        assert_eq!(problem.code, PROBLEM_CODE_INVALID_REQUEST, "{reason:?}");
+        assert_eq!(problem.detail, PROBLEM_DETAIL_CHANGE_OVERRIDE_REASON_EMPTY);
+    }
+    let (_, changes) = fetch_changes(&context.router, &context.read_token).await;
+    assert!(changes.is_empty());
+
+    let first = open_change_ok(
+        &context.router,
+        &context.write_token,
+        &build_open_request(CHANGE_INTENT, &[HOST_A_CHILD_DB_PUBLIC_ID], None, None),
+    )
+    .await;
+    let response = send_api_request(
+        context.router.clone(),
+        Method::POST,
+        CHANGES_PATH,
+        Some(&context.write_token),
+        Some(serialize_request(&build_open_request(
+            CHANGE_INTENT_OTHER,
+            &[HOST_A_CHILD_WEB_PUBLIC_ID],
+            None,
+            Some(CHANGE_BLANK_TEXT),
+        ))),
+    )
+    .await;
+    let (status, problem) = read_problem_response(response).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(problem.code, PROBLEM_CODE_INVALID_REQUEST);
+    assert_eq!(problem.detail, PROBLEM_DETAIL_CHANGE_OVERRIDE_REASON_EMPTY);
+    let (_, changes) = fetch_changes(&context.router, &context.read_token).await;
+    assert_eq!(changes.len(), 1);
+
+    let second = open_change_ok(
+        &context.router,
+        &context.write_token,
+        &build_open_request(
+            CHANGE_INTENT_OTHER,
+            &[HOST_A_CHILD_WEB_PUBLIC_ID],
+            None,
+            Some(CHANGE_OVERRIDE_REASON),
+        ),
+    )
+    .await;
+    assert_eq!(
+        second.override_reason.as_deref(),
+        Some(CHANGE_OVERRIDE_REASON)
+    );
+    assert_eq!(second.overrides, vec![first.id.clone()]);
 }
 
 #[tokio::test]
