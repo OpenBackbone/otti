@@ -134,7 +134,7 @@ fn assert_request_line(raw_request: &str, method_prefix: &str, path: &str) {
         method_prefix,
         path,
         HTTP_REQUEST_LINE_VERSION_SUFFIX,
-        LINE_TERMINATOR,
+        HTTP_REQUEST_LINE_TERMINATOR,
     ]
     .concat();
     assert!(

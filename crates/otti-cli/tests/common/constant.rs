@@ -509,3 +509,5 @@ pub const CLI_CHANGE_ABANDON_COMMAND: &str = "abandon";
 
 /// Suffix of an HTTP/1.1 request line after the request target.
 pub const HTTP_REQUEST_LINE_VERSION_SUFFIX: &str = " HTTP/1.1";
+/// Terminator of an HTTP/1.1 request line.
+pub const HTTP_REQUEST_LINE_TERMINATOR: &str = "\r\n";

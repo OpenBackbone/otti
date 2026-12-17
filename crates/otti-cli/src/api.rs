@@ -3,7 +3,8 @@
 use std::time::Duration;
 
 use otti_api::constant::{
-    AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, CHECK_PATH, GRAPH_PATH,
+    AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, CHANGE_ABANDON_PATH,
+    CHANGE_CLOSE_PATH, CHANGE_PATH, CHANGE_RENEW_PATH, CHANGES_PATH, CHECK_PATH, GRAPH_PATH,
     IMPACT_PATH, IMPACT_ROOT_PARAMETER, JOIN_PATH, JOIN_TOKENS_PATH, NODES_PATH,
     NODES_QUERY_PARAMETER, PROBLEM_CODE_CHANGE_CONFLICT, PROBLEM_CODE_CHANGE_NOT_FOUND,
     PROBLEM_CODE_CHANGE_NOT_OPEN, PROBLEM_CODE_CHANGE_TOUCH_AMBIGUOUS,
@@ -24,8 +25,8 @@ use crate::constant::{
     API_CONNECT_TIMEOUT_SECONDS, API_GLOBAL_TIMEOUT_SECONDS, API_INVALID_RESPONSE_JSON_PREFIX,
     API_MAX_REDIRECTS, API_READ_TIMEOUT_SECONDS, API_REQUEST_FAILED_PREFIX,
     API_REQUEST_FAILED_SEPARATOR, API_RESPONSE_READ_FAILED_PREFIX, AUTHORIZATION_HEADER_NAME,
-    CLI_USER_AGENT, FALLBACK_PROBLEM_CODE, FALLBACK_PROBLEM_TITLE, HTTP_ERROR_MESSAGE_PREFIX,
-    HTTP_ERROR_STATUS_SEPARATOR, HTTP_STATUS_CLIENT_ERROR_MAX_EXCLUSIVE,
+    CHANGE_ID_PATH_PLACEHOLDER, CLI_USER_AGENT, FALLBACK_PROBLEM_CODE, FALLBACK_PROBLEM_TITLE,
+    HTTP_ERROR_MESSAGE_PREFIX, HTTP_ERROR_STATUS_SEPARATOR, HTTP_STATUS_CLIENT_ERROR_MAX_EXCLUSIVE,
     HTTP_STATUS_CLIENT_ERROR_MIN, HTTP_STATUS_FORBIDDEN, HTTP_STATUS_SUCCESS_MAX_EXCLUSIVE,
     HTTP_STATUS_SUCCESS_MIN, HTTP_STATUS_UNAUTHORIZED, PROBLEM_CANDIDATE_SEPARATOR,
     PROBLEM_CANDIDATES_PREFIX, PROBLEM_CANDIDATES_SUFFIX, PROBLEM_CODE_DETAIL_SEPARATOR,
@@ -67,6 +68,10 @@ pub struct ApiClient {
     agent: ureq::Agent,
     server_url: Url,
 }
+
+/// Empty JSON object body sent to endpoints that take no request body.
+#[derive(Debug, Serialize)]
+struct EmptyRequestBody {}
 
 /// Request body of `POST /v1/join-tokens` that omits an absent TTL.
 #[derive(Debug, Serialize)]
@@ -162,42 +167,54 @@ impl ApiClient {
     }
 
     /// Lists effective-open changes through `GET /v1/changes`.
-    pub fn list_changes(&self, _token: &str) -> Result<Vec<Change>, ApiError> {
-        todo!()
+    pub fn list_changes(&self, token: &str) -> Result<Vec<Change>, ApiError> {
+        let url = build_endpoint_url(&self.server_url, CHANGES_PATH);
+        let response = send_get_request(&self.agent, &url, token)?;
+        read_json_success(response)
     }
 
     /// Opens a change through `POST /v1/changes`.
     pub fn open_change(
         &self,
-        _token: &str,
-        _request: &ChangeOpenRequest,
+        token: &str,
+        request: &ChangeOpenRequest,
     ) -> Result<Change, ApiError> {
-        todo!()
+        let url = build_endpoint_url(&self.server_url, CHANGES_PATH);
+        let response = send_json_request(&self.agent, &url, token, request)?;
+        read_json_success(response)
     }
 
     /// Reads one change through `GET /v1/changes/{id}`.
-    pub fn get_change(&self, _token: &str, _id: &str) -> Result<Change, ApiError> {
-        todo!()
+    pub fn get_change(&self, token: &str, id: &str) -> Result<Change, ApiError> {
+        let url = build_change_endpoint_url(&self.server_url, CHANGE_PATH, id);
+        let response = send_get_request(&self.agent, &url, token)?;
+        read_json_success(response)
     }
 
     /// Renews a change's lease through `POST /v1/changes/{id}/renew`.
     pub fn renew_change(
         &self,
-        _token: &str,
-        _id: &str,
-        _request: &ChangeRenewRequest,
+        token: &str,
+        id: &str,
+        request: &ChangeRenewRequest,
     ) -> Result<Change, ApiError> {
-        todo!()
+        let url = build_change_endpoint_url(&self.server_url, CHANGE_RENEW_PATH, id);
+        let response = send_json_request(&self.agent, &url, token, request)?;
+        read_json_success(response)
     }
 
     /// Closes a change through `POST /v1/changes/{id}/close`.
-    pub fn close_change(&self, _token: &str, _id: &str) -> Result<Change, ApiError> {
-        todo!()
+    pub fn close_change(&self, token: &str, id: &str) -> Result<Change, ApiError> {
+        let url = build_change_endpoint_url(&self.server_url, CHANGE_CLOSE_PATH, id);
+        let response = send_json_request(&self.agent, &url, token, &EmptyRequestBody {})?;
+        read_json_success(response)
     }
 
     /// Abandons a change through `POST /v1/changes/{id}/abandon`.
-    pub fn abandon_change(&self, _token: &str, _id: &str) -> Result<Change, ApiError> {
-        todo!()
+    pub fn abandon_change(&self, token: &str, id: &str) -> Result<Change, ApiError> {
+        let url = build_change_endpoint_url(&self.server_url, CHANGE_ABANDON_PATH, id);
+        let response = send_json_request(&self.agent, &url, token, &EmptyRequestBody {})?;
+        read_json_success(response)
     }
 }
 
@@ -294,6 +311,11 @@ fn build_endpoint_url(server_url: &Url, endpoint_path: &str) -> Url {
     url.set_query(None);
     url.set_fragment(None);
     url
+}
+
+fn build_change_endpoint_url(server_url: &Url, template: &str, id: &str) -> Url {
+    let endpoint_path = template.replace(CHANGE_ID_PATH_PLACEHOLDER, id);
+    build_endpoint_url(server_url, &endpoint_path)
 }
 
 fn build_query_endpoint_url(
