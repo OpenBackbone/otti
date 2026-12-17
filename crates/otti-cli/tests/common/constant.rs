@@ -54,6 +54,27 @@ pub const HTTP_INTERNAL_ERROR_RESPONSE: &[u8] = include_bytes!("../data/http_int
 pub const HTTP_REDIRECT_RESPONSE_TEMPLATE: &str = include_str!("../data/http_redirect.txt");
 /// Placeholder in the redirect response fixture replaced with a target URL.
 pub const HTTP_REDIRECT_LOCATION_PLACEHOLDER: &str = "{{LOCATION}}";
+/// Label check response fixture with no violations.
+pub const CHECK_RESPONSE_CLEAN_JSON: &str = include_str!("../data/check_response_clean.json");
+/// Label check response fixture with one warning violation.
+pub const CHECK_RESPONSE_WARNINGS_JSON: &str = include_str!("../data/check_response_warnings.json");
+/// Label check response fixture with one error violation.
+pub const CHECK_RESPONSE_ERRORS_JSON: &str = include_str!("../data/check_response_errors.json");
+/// Flat YAML candidate label fixture.
+pub const CHECK_LABELS_FLAT_YAML: &str = include_str!("../data/check_labels_flat.yaml");
+/// Flat JSON candidate label fixture.
+pub const CHECK_LABELS_FLAT_JSON: &str = include_str!("../data/check_labels_flat.json");
+/// Candidate label fixture that is a list instead of a map.
+pub const CHECK_LABELS_NOT_A_MAP_YAML: &str = include_str!("../data/check_labels_not_a_map.yaml");
+/// Malformed YAML candidate label fixture.
+pub const CHECK_LABELS_MALFORMED_YAML: &str = include_str!("../data/check_labels_malformed.yaml");
+/// Raw HTTP response fixture for a clean label check.
+pub const HTTP_CHECK_OK_CLEAN_RESPONSE: &[u8] = include_bytes!("../data/http_check_ok_clean.txt");
+/// Raw HTTP response fixture for a label check with a warning.
+pub const HTTP_CHECK_OK_WARNINGS_RESPONSE: &[u8] =
+    include_bytes!("../data/http_check_ok_warnings.txt");
+/// Raw HTTP response fixture for a label check with an error.
+pub const HTTP_CHECK_OK_ERRORS_RESPONSE: &[u8] = include_bytes!("../data/http_check_ok_errors.txt");
 
 /// Synthetic admin token stored in the token file fixture.
 pub const TEST_ADMIN_TOKEN: &str = "otti_44444444444444444444444444444444_4444444444444444444444444444444444444444444444444444444444444444";
@@ -111,6 +132,16 @@ pub const CLI_IMPACT_COMMAND: &str = "impact";
 pub const CLI_GRAPH_COMMAND: &str = "graph";
 /// The `join-token` subcommand name.
 pub const CLI_JOIN_TOKEN_COMMAND: &str = "join-token";
+/// The `check` subcommand name.
+pub const CLI_CHECK_COMMAND: &str = "check";
+/// Program flag selecting the check host.
+pub const CLI_HOST_FLAG: &str = "--host";
+/// Program flag selecting the check group.
+pub const CLI_GROUP_FLAG: &str = "--group";
+/// Program flag selecting the candidate labels file.
+pub const CLI_LABELS_FLAG: &str = "--labels";
+/// Program flag supplying one candidate label.
+pub const CLI_LABEL_FLAG: &str = "--label";
 
 /// Bind address of the scripted test HTTP server.
 pub const FAKE_SERVER_BIND_ADDRESS: &str = "127.0.0.1:0";
@@ -148,3 +179,37 @@ pub const TEST_URL_USERNAME: &str = "synthetic-user";
 pub const TEST_URL_PASSWORD: &str = "synthetic-password";
 /// Separator marking userinfo in a URL.
 pub const URL_USERINFO_SEPARATOR: &str = "@";
+/// Public ID of the synthetic check host.
+pub const TEST_CHECK_HOST: &str = "host-a";
+/// Group of the synthetic candidate node.
+pub const TEST_CHECK_GROUP: &str = "app";
+/// Candidate dependency label key.
+pub const TEST_LABEL_DEPENDS_ON_KEY: &str = "io.otti.depends_on";
+/// Candidate dependency label value in the flat label fixtures.
+pub const TEST_LABEL_DEPENDS_ON_VALUE: &str = "db";
+/// Candidate route host label key.
+pub const TEST_LABEL_ROUTE_HOST_KEY: &str = "io.otti.route.web.host";
+/// Candidate route host label value in the flat label fixtures.
+pub const TEST_LABEL_ROUTE_HOST_VALUE: &str = "web.example.test";
+/// Candidate route host label key added by a `--label` argument.
+pub const TEST_LABEL_ROUTE_API_HOST_KEY: &str = "io.otti.route.api.host";
+/// Candidate route host label value added by a `--label` argument.
+pub const TEST_LABEL_ROUTE_API_HOST_VALUE: &str = "api.example.test";
+/// Dependency label value that overrides the flat label fixture.
+pub const TEST_LABEL_OVERRIDE_VALUE: &str = "cache";
+/// Label file name used by candidate label loading tests.
+pub const CHECK_LABELS_FILE_NAME: &str = "labels.yaml";
+/// Label file name used by non-map candidate label loading tests.
+pub const CHECK_LABELS_NOT_A_MAP_FILE_NAME: &str = "not-a-map.yaml";
+/// Rule ID of the error violation fixture.
+pub const TEST_RULE_REF_DANGLING: &str = "ref.dangling";
+/// Label key of the error violation fixture.
+pub const TEST_LABEL_DANGLING_KEY: &str = "io.otti.depends_on";
+/// Label value of the error violation fixture.
+pub const TEST_LABEL_DANGLING_VALUE: &str = "missing";
+/// Rule ID of the warning violation fixture.
+pub const TEST_RULE_LABEL_UNKNOWN_KEY: &str = "label.unknown_key";
+/// Label key of the warning violation fixture.
+pub const TEST_LABEL_UNKNOWN_KEY: &str = "io.otti.mystery";
+/// Label value of the warning violation fixture.
+pub const TEST_LABEL_UNKNOWN_VALUE: &str = "unknown";

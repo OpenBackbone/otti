@@ -1,0 +1,17 @@
+HTTP/1.1 200 OK
+Content-Type: application/json
+Content-Length: 199
+Connection: close
+
+{
+  "violations": [
+    {
+      "rule": "ref.dangling",
+      "severity": "error",
+      "node": null,
+      "key": "io.otti.depends_on",
+      "value": "missing",
+      "candidates": []
+    }
+  ]
+}

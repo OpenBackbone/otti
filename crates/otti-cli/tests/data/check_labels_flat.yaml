@@ -1,0 +1,2 @@
+io.otti.depends_on: db
+io.otti.route.web.host: web.example.test

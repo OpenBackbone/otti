@@ -1,0 +1,17 @@
+HTTP/1.1 200 OK
+Content-Type: application/json
+Content-Length: 203
+Connection: close
+
+{
+  "violations": [
+    {
+      "rule": "label.unknown_key",
+      "severity": "warning",
+      "node": null,
+      "key": "io.otti.mystery",
+      "value": "unknown",
+      "candidates": []
+    }
+  ]
+}

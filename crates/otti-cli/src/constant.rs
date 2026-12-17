@@ -96,3 +96,7 @@ pub const EXIT_CODE_SUCCESS: u8 = 0;
 pub const EXIT_CODE_DOMAIN: u8 = 1;
 /// Exit code of a usage, configuration, connection, auth or server failure.
 pub const EXIT_CODE_FAILURE: u8 = 2;
+/// Separator between label key and value in `--label` arguments.
+pub const LABEL_ARGUMENT_SEPARATOR: &str = "=";
+/// Path value that selects standard input for label files.
+pub const STANDARD_INPUT_PATH: &str = "-";

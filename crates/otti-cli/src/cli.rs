@@ -31,6 +31,8 @@ pub enum CommandLineCommand {
     Graph,
     /// Creates a single-use join token.
     JoinToken(JoinTokenOptions),
+    /// Checks candidate labels against the stored graph.
+    Check(CheckOptions),
 }
 
 /// Arguments of the `where` subcommand.
@@ -60,6 +62,26 @@ pub struct JoinTokenOptions {
     /// absent.
     #[arg(long)]
     pub ttl_seconds: Option<u32>,
+    /// Prints the API response as JSON.
+    #[arg(long)]
+    pub json: bool,
+}
+
+/// Options of the `check` subcommand.
+#[derive(Debug, Args)]
+pub struct CheckOptions {
+    /// Public ID of the host the candidate node runs on.
+    #[arg(long)]
+    pub host: String,
+    /// Group of the candidate node, when it has one.
+    #[arg(long)]
+    pub group: Option<String>,
+    /// Path of a flat YAML or JSON map of candidate labels; `-` reads stdin.
+    #[arg(long)]
+    pub labels: Option<PathBuf>,
+    /// Candidate label as `key=value`; may repeat and merges with `--labels`.
+    #[arg(long)]
+    pub label: Vec<String>,
     /// Prints the API response as JSON.
     #[arg(long)]
     pub json: bool,
