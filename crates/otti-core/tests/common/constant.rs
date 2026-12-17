@@ -83,6 +83,9 @@ pub const T_CHANGE_EXPIRED_SECONDS: i64 = T0_SECONDS + CHANGE_SHORT_LEASE_SECOND
 /// Offset before expiry at which a change is still open in boundary tests, in
 /// microseconds.
 pub const EXPIRY_BOUNDARY_BEFORE_MICROSECONDS: i64 = 1;
+/// Offset after expiry at which a change is expired in boundary tests, in
+/// microseconds.
+pub const EXPIRY_BOUNDARY_AFTER_MICROSECONDS: i64 = 1;
 /// ID of the version-4 change used by the expiry backfill test.
 pub const MIGRATION_CHANGE_ID: &str = "change-migrated";
 /// Opened-at timestamp of the version-4 change used by the expiry backfill
@@ -136,6 +139,8 @@ pub const T_HASH_OTHER_NOW_SECONDS: i64 = 1_040;
 pub const T_LATER_SECONDS: i64 = 1_100;
 /// Expiry time of join tokens in the token tests.
 pub const T_JOIN_TOKEN_EXPIRY_SECONDS: i64 = 1_060;
+/// Server time in year 2300, whose unix nanoseconds clamp to `i64::MAX`.
+pub const T_CLAMPED_SECONDS: i64 = 10_413_792_000;
 /// Heartbeat from a superseded instance just after the TTL expires.
 pub const T_AFTER_TTL_SECONDS: i64 = T0_SECONDS + DEFAULT_HEARTBEAT_TTL_SECONDS as i64 + 1;
 

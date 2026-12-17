@@ -16,7 +16,7 @@ use otti_core::constant::{
     IDENTITY_LINK_NAMES_MIGRATION_SQL, IDENTITY_LINK_NAMES_SCHEMA_VERSION, INSERT_META_VALUE_SQL,
     MIGRATIONS_SQL, PRAGMA_USER_VERSION, SCHEMA_VERSION, SELECT_META_VALUE_SQL,
     SELECT_OPEN_CHANGE_NODES_SQL, SELECT_OPEN_CHANGE_OVERRIDES_SQL, SELECT_OPEN_CHANGES_SQL,
-    TABLES, TOKENS_MIGRATION_SQL,
+    TABLES, TOKENS_MIGRATION_SQL, UPDATE_CHANGE_EXPIRY_NANOSECONDS_SQL,
 };
 use otti_core::identifiers::build_node_id;
 use otti_core::revision::compute_change_revision;
@@ -823,6 +823,63 @@ fn migrates_version_4_database_backfills_fractional_change_expiry() {
 }
 
 #[test]
+fn reopening_migrated_database_does_not_backfill_change_expiry() {
+    let (_directory, database) = create_temp_database();
+    let change = {
+        let store = Store::open(&database).unwrap();
+        let now = build_timestamp(T0_SECONDS);
+        seed_store_with_host(&store, now);
+        open_change(
+            &store,
+            &build_request(CHANGE_INTENT, &[HOST_A_DB_PUBLIC_ID], None, None),
+            CHANGE_OWNER_TOKEN_ID,
+            now,
+        )
+        .unwrap()
+    };
+    let connection = rusqlite::Connection::open(&database).unwrap();
+    connection
+        .execute(
+            UPDATE_CHANGE_EXPIRY_NANOSECONDS_SQL,
+            rusqlite::params![change.id, Option::<i64>::None],
+        )
+        .unwrap();
+    drop(connection);
+
+    let store = Store::open(&database).unwrap();
+    drop(store);
+
+    let connection = rusqlite::Connection::open(&database).unwrap();
+    let expires_at_nanoseconds: Option<i64> = connection
+        .query_row(SELECT_CHANGE_EXPIRY_NANOSECONDS_SQL, [change.id], |row| {
+            row.get(0)
+        })
+        .unwrap();
+    assert_eq!(expires_at_nanoseconds, None);
+}
+
+#[test]
+fn list_open_changes_includes_clamped_far_future_expiry() {
+    let store = Store::open_in_memory().unwrap();
+    let now = build_timestamp(T_CLAMPED_SECONDS);
+    seed_store_with_host(&store, now);
+    let change = open_change(
+        &store,
+        &build_request(
+            CHANGE_INTENT,
+            &[HOST_A_DB_PUBLIC_ID],
+            Some(CHANGE_SHORT_LEASE_SECONDS),
+            None,
+        ),
+        CHANGE_OWNER_TOKEN_ID,
+        now,
+    )
+    .unwrap();
+    let open_changes = store.list_open_changes(now).unwrap();
+    assert_eq!(open_changes, vec![change]);
+}
+
+#[test]
 fn list_open_changes_bounds_expiry_at_microsecond_boundary() {
     let store = Store::open_in_memory().unwrap();
     let now = build_timestamp(T0_SECONDS);
@@ -883,19 +940,28 @@ fn open_change_queries_exclude_expired_rows() {
     let expires_at = build_timestamp(T_CHANGE_EXPIRED_SECONDS);
     let before_expiry =
         Timestamp(expires_at.0 - time::Duration::microseconds(EXPIRY_BOUNDARY_BEFORE_MICROSECONDS));
-    for (sql, expected_before, expected_at_expiry) in [
-        (SELECT_OPEN_CHANGES_SQL, 2, 0),
-        (SELECT_OPEN_CHANGE_NODES_SQL, 2, 0),
-        (SELECT_OPEN_CHANGE_OVERRIDES_SQL, 1, 0),
+    let after_expiry =
+        Timestamp(expires_at.0 + time::Duration::microseconds(EXPIRY_BOUNDARY_AFTER_MICROSECONDS));
+    for (sql, expected_open) in [
+        (SELECT_OPEN_CHANGES_SQL, 2),
+        (SELECT_OPEN_CHANGE_NODES_SQL, 2),
+        (SELECT_OPEN_CHANGE_OVERRIDES_SQL, 1),
     ] {
         assert_eq!(
             count_open_query_rows(&connection, sql, before_expiry),
-            expected_before,
+            expected_open,
+            "{sql}"
+        );
+        // `>=` conservatively keeps the exact-boundary row; Rust derives it
+        // closed, and SQL drops rows strictly past expiry.
+        assert_eq!(
+            count_open_query_rows(&connection, sql, expires_at),
+            expected_open,
             "{sql}"
         );
         assert_eq!(
-            count_open_query_rows(&connection, sql, expires_at),
-            expected_at_expiry,
+            count_open_query_rows(&connection, sql, after_expiry),
+            0,
             "{sql}"
         );
     }

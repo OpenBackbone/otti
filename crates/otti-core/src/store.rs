@@ -9,8 +9,8 @@ use otti_api::{
     REPORT_FORMAT, Report, ReportedNode, ReporterId, Timestamp, TokenScope, TokenSummary,
     compute_snapshot_hash,
 };
-use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
-use rusqlite_migration::{M, Migrations};
+use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
+use rusqlite_migration::{HookError, HookResult, M, Migrations};
 use serde::{Deserialize, Serialize};
 use serde_rusqlite::{from_row, from_rows, to_params_named};
 use time::OffsetDateTime;
@@ -592,6 +592,8 @@ fn add_seconds(now: Timestamp, seconds: u32) -> Timestamp {
     Timestamp(now.0 + time::Duration::seconds(i64::from(seconds)))
 }
 
+/// Converts a timestamp to unix nanoseconds, clamped to the 64-bit integer
+/// range.
 fn encode_timestamp_nanoseconds(timestamp: Timestamp) -> i64 {
     let nanoseconds = timestamp.0.unix_timestamp_nanos();
     let clamped = nanoseconds.clamp(i128::from(i64::MIN), i128::from(i64::MAX));
@@ -882,7 +884,6 @@ impl Store {
         connection.pragma_update(None, PRAGMA_JOURNAL_MODE, JOURNAL_MODE_WAL)?;
         connection.pragma_update(None, PRAGMA_FOREIGN_KEYS, FOREIGN_KEYS_ENABLED)?;
         migrations().to_latest(&mut connection)?;
-        backfill_change_expiry_nanoseconds(&mut connection)?;
         Ok(Store {
             connection: Mutex::new(connection),
             config,
@@ -901,7 +902,6 @@ impl Store {
         let mut connection = Connection::open_in_memory()?;
         connection.pragma_update(None, PRAGMA_FOREIGN_KEYS, FOREIGN_KEYS_ENABLED)?;
         migrations().to_latest(&mut connection)?;
-        backfill_change_expiry_nanoseconds(&mut connection)?;
         Ok(Store {
             connection: Mutex::new(connection),
             config,
@@ -1450,22 +1450,19 @@ fn finish_change(
     Ok(change)
 }
 
-/// Backfills unix nanosecond change expiry values missing after the schema
+/// Backfills unix nanosecond change expiry values inside the change expiry
 /// migration.
-fn backfill_change_expiry_nanoseconds(connection: &mut Connection) -> Result<(), StoreError> {
-    let transaction = connection.transaction()?;
-    let pending = select_unmigrated_change_expiries(&transaction)?;
-    for (id, expires_at) in pending {
-        backfill_change_expiry_row(&transaction, &id, &expires_at)?;
+fn backfill_change_expiry_hook(transaction: &Transaction) -> HookResult {
+    for (id, expires_at) in select_unmigrated_change_expiries(transaction)? {
+        backfill_change_expiry_row(transaction, &id, &expires_at)?;
     }
-    transaction.commit()?;
     Ok(())
 }
 
 /// Reads the ID and text expiry of changes that still need a nanosecond expiry.
 fn select_unmigrated_change_expiries(
     connection: &Connection,
-) -> Result<Vec<(String, String)>, StoreError> {
+) -> Result<Vec<(String, String)>, HookError> {
     let mut statement = connection.prepare(SELECT_UNMIGRATED_CHANGE_EXPIRIES_SQL)?;
     let rows = statement.query_map([], |row| {
         Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
@@ -1478,12 +1475,9 @@ fn select_unmigrated_change_expiries(
 }
 
 /// Backfills one change's unix nanosecond expiry from its stored text.
-fn backfill_change_expiry_row(
-    connection: &Connection,
-    id: &str,
-    expires_at: &str,
-) -> Result<(), StoreError> {
-    let expires_at = decode_timestamp(expires_at)?;
+fn backfill_change_expiry_row(connection: &Connection, id: &str, expires_at: &str) -> HookResult {
+    let expires_at = decode_timestamp(expires_at)
+        .map_err(|error| HookError::Hook(format!("change {id}: {error}")))?;
     let nanoseconds = encode_timestamp_nanoseconds(expires_at);
     connection.execute(
         UPDATE_CHANGE_EXPIRY_NANOSECONDS_SQL,
@@ -1499,6 +1493,6 @@ fn migrations() -> Migrations<'static> {
         M::up(TOKENS_MIGRATION_SQL),
         M::up(IDENTITY_LINK_NAMES_MIGRATION_SQL),
         M::up(CHANGES_MIGRATION_SQL),
-        M::up(CHANGE_EXPIRY_MIGRATION_SQL),
+        M::up_with_hook(CHANGE_EXPIRY_MIGRATION_SQL, backfill_change_expiry_hook),
     ])
 }
