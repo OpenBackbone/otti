@@ -1,0 +1,431 @@
+//! Fixed SSH and ADB probes and their output parsers.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::process::{Command, Stdio};
+
+use otti_api::constant::UNINITIALIZED_MACHINE_ID;
+use otti_api::{normalize_mac_address, normalize_smbios_uuid};
+use uuid::Uuid;
+
+use crate::constant::{
+    ADB_COMMAND, ADB_GETPROP_COMMAND, ADB_HOST_PORT_SEPARATOR, ADB_MDNS_SERVICE_TRAILING_DOT,
+    ADB_MDNS_SERVICE_TYPE, ADB_MDNS_SERVICES_ARGUMENTS, ADB_MDNS_SERVICES_FIELD_COUNT,
+    ADB_MDNS_SERVICES_FIELD_SEPARATOR, ADB_MDNS_TARGET_PREFIX, ADB_PORT_MAX, ADB_PORT_MIN,
+    ADB_PROPERTY_BRACKET_CLOSE, ADB_PROPERTY_BRACKET_OPEN, ADB_PROPERTY_KEY_VALUE_SEPARATOR,
+    ADB_PROPERTY_MODEL, ADB_PROPERTY_SERIAL, ADB_SELECT_DEVICE_FLAG, ADB_SHELL_COMMAND,
+    PROBE_COMMAND_FAILED_EMPTY_STDERR_MESSAGE, PROBE_OUTPUT_FIELD_SEPARATOR,
+    SERIAL_PLACEHOLDER_VALUES, SSH_BATCH_MODE_OPTION, SSH_COMMAND, SSH_CONNECT_TIMEOUT_OPTION,
+    SSH_OPTION_FLAG, SSH_OUTPUT_MAC_KEY, SSH_OUTPUT_MACHINE_ID_KEY, SSH_OUTPUT_PRODUCT_SERIAL_KEY,
+    SSH_OUTPUT_PRODUCT_UUID_KEY, SSH_PROBE_SCRIPT, SSH_STRICT_HOST_KEY_CHECKING_OPTION,
+    TARGET_OPTION_PREFIX,
+};
+
+/// Command line passed to the system binary of a probe.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProbeCommand {
+    /// Program name, `ssh` or `adb`.
+    pub program: String,
+    /// Arguments passed to the program.
+    pub arguments: Vec<String>,
+}
+
+/// Captured output of one probe command.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct CommandOutput {
+    /// Whether the process exited successfully.
+    pub success: bool,
+    /// Captured standard output.
+    pub stdout: String,
+    /// Captured standard error.
+    pub stderr: String,
+}
+
+/// Runner seam that executes probe commands without exposing probe logic.
+pub trait CommandRunner: Send + Sync {
+    /// Runs `program` with `arguments` and returns its captured output.
+    fn run(&self, program: &str, arguments: &[String]) -> Result<CommandOutput, ProbeError>;
+}
+
+/// Command runner that executes system binaries with null stdin.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SystemCommandRunner;
+
+impl CommandRunner for SystemCommandRunner {
+    fn run(&self, program: &str, arguments: &[String]) -> Result<CommandOutput, ProbeError> {
+        let output = Command::new(program)
+            .args(arguments)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .output()?;
+        Ok(CommandOutput {
+            success: output.status.success(),
+            stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
+        })
+    }
+}
+
+/// Evidence read from one device by a probe.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProbeObservation {
+    /// Machine ID text read from the device, if any.
+    pub machine_id: Option<String>,
+    /// Normalized SMBIOS system UUID, best effort.
+    pub product_uuid: Option<Uuid>,
+    /// Device serial number, best effort.
+    pub serial: Option<String>,
+    /// Device model, best effort.
+    pub model: Option<String>,
+    /// Normalized non-loopback MAC addresses, sorted and deduplicated.
+    pub mac_addresses: Vec<String>,
+    /// Additional device properties read from the probe.
+    pub properties: BTreeMap<String, String>,
+}
+
+/// Errors validating a probe target or running a probe command.
+#[derive(Debug, thiserror::Error)]
+pub enum ProbeError {
+    /// The SSH destination is empty, unsafe or not one argument.
+    #[error("invalid SSH destination {value:?}")]
+    InvalidSshDestination {
+        /// The rejected destination.
+        value: String,
+    },
+    /// The ADB target is neither `mdns:<instance>` nor `host:port`.
+    #[error("invalid ADB target {value:?}")]
+    InvalidAdbTarget {
+        /// The rejected target.
+        value: String,
+    },
+    /// The ADB mDNS service listing has no entry for the instance.
+    #[error("ADB mDNS instance {instance:?} was not found")]
+    MdnsInstanceNotFound {
+        /// The instance that was not listed.
+        instance: String,
+    },
+    /// A probe command exited unsuccessfully or could not be run.
+    #[error("probe command {program} failed: {message}")]
+    CommandFailed {
+        /// The program that failed.
+        program: String,
+        /// Failure details from the runner or process.
+        message: String,
+    },
+    /// Spawning a probe process failed.
+    #[error("probe I/O error: {0}")]
+    Io(#[from] std::io::Error),
+}
+
+/// Fixed SSH probe using the system `ssh` binary.
+pub struct SshProbe<'a> {
+    runner: &'a dyn CommandRunner,
+}
+
+impl<'a> SshProbe<'a> {
+    /// Builds an SSH probe that runs commands through `runner`.
+    pub fn new(runner: &'a dyn CommandRunner) -> Self {
+        Self { runner }
+    }
+
+    /// Probes `destination` and returns the parsed observation.
+    pub fn probe(&self, destination: &str) -> Result<ProbeObservation, ProbeError> {
+        let command = build_ssh_probe_command(destination)?;
+        let stdout = run_probe_command(self.runner, &command)?;
+        Ok(parse_ssh_probe_output(&stdout))
+    }
+}
+
+/// Fixed ADB probe using the system `adb` binary.
+pub struct AdbProbe<'a> {
+    runner: &'a dyn CommandRunner,
+}
+
+impl<'a> AdbProbe<'a> {
+    /// Builds an ADB probe that runs commands through `runner`.
+    pub fn new(runner: &'a dyn CommandRunner) -> Self {
+        Self { runner }
+    }
+
+    /// Probes `target` and returns the parsed observation.
+    pub fn probe(&self, target: &str) -> Result<ProbeObservation, ProbeError> {
+        validate_adb_target(target)?;
+        let resolved_target = match target.strip_prefix(ADB_MDNS_TARGET_PREFIX) {
+            Some(instance) => resolve_mdns_instance(self.runner, instance)?,
+            None => target.to_owned(),
+        };
+        let command = build_adb_probe_command(&resolved_target)?;
+        let stdout = run_probe_command(self.runner, &command)?;
+        Ok(parse_adb_probe_output(&stdout))
+    }
+}
+
+/// Validates a single SSH destination argument.
+pub fn validate_ssh_destination(destination: &str) -> Result<(), ProbeError> {
+    if destination.is_empty()
+        || destination.trim() != destination
+        || destination.starts_with(TARGET_OPTION_PREFIX)
+        || destination
+            .chars()
+            .any(|character| character.is_whitespace() || character.is_control())
+    {
+        return Err(ProbeError::InvalidSshDestination {
+            value: destination.to_owned(),
+        });
+    }
+    Ok(())
+}
+
+/// Validates an ADB target as `mdns:<instance>` or `host:port`.
+pub fn validate_adb_target(target: &str) -> Result<(), ProbeError> {
+    if let Some(instance) = target.strip_prefix(ADB_MDNS_TARGET_PREFIX) {
+        if is_safe_adb_target_text(instance) {
+            return Ok(());
+        }
+        return Err(ProbeError::InvalidAdbTarget {
+            value: target.to_owned(),
+        });
+    }
+    if is_valid_explicit_adb_target(target) {
+        return Ok(());
+    }
+    Err(ProbeError::InvalidAdbTarget {
+        value: target.to_owned(),
+    })
+}
+
+/// Builds the fixed SSH probe command for a validated destination.
+pub fn build_ssh_probe_command(destination: &str) -> Result<ProbeCommand, ProbeError> {
+    validate_ssh_destination(destination)?;
+    Ok(ProbeCommand {
+        program: SSH_COMMAND.to_owned(),
+        arguments: vec![
+            SSH_OPTION_FLAG.to_owned(),
+            SSH_BATCH_MODE_OPTION.to_owned(),
+            SSH_OPTION_FLAG.to_owned(),
+            SSH_STRICT_HOST_KEY_CHECKING_OPTION.to_owned(),
+            SSH_OPTION_FLAG.to_owned(),
+            SSH_CONNECT_TIMEOUT_OPTION.to_owned(),
+            destination.to_owned(),
+            SSH_PROBE_SCRIPT.to_owned(),
+        ],
+    })
+}
+
+/// Builds the fixed `adb mdns services` listing command.
+pub fn build_adb_mdns_services_command() -> ProbeCommand {
+    ProbeCommand {
+        program: ADB_COMMAND.to_owned(),
+        arguments: ADB_MDNS_SERVICES_ARGUMENTS.map(str::to_owned).to_vec(),
+    }
+}
+
+/// Builds the fixed ADB property read command for a resolved `host:port`.
+pub fn build_adb_probe_command(resolved_target: &str) -> Result<ProbeCommand, ProbeError> {
+    if resolved_target.starts_with(ADB_MDNS_TARGET_PREFIX)
+        || !is_valid_explicit_adb_target(resolved_target)
+    {
+        return Err(ProbeError::InvalidAdbTarget {
+            value: resolved_target.to_owned(),
+        });
+    }
+    Ok(ProbeCommand {
+        program: ADB_COMMAND.to_owned(),
+        arguments: vec![
+            ADB_SELECT_DEVICE_FLAG.to_owned(),
+            resolved_target.to_owned(),
+            ADB_SHELL_COMMAND.to_owned(),
+            ADB_GETPROP_COMMAND.to_owned(),
+        ],
+    })
+}
+
+/// Resolves an ADB mDNS instance to its `host:port` from `adb mdns services`
+/// output.
+pub fn resolve_adb_mdns_target(mdns_services_output: &str, instance: &str) -> Option<String> {
+    for line in mdns_services_output.lines() {
+        let fields: Vec<&str> = line.split(ADB_MDNS_SERVICES_FIELD_SEPARATOR).collect();
+        if fields.len() != ADB_MDNS_SERVICES_FIELD_COUNT {
+            continue;
+        }
+        let service_instance = fields[0];
+        let service_type = fields[1].trim_end_matches(ADB_MDNS_SERVICE_TRAILING_DOT);
+        let target = fields[2];
+        if service_instance != instance || service_type != ADB_MDNS_SERVICE_TYPE {
+            continue;
+        }
+        if !is_valid_explicit_adb_target(target) {
+            continue;
+        }
+        return Some(target.to_owned());
+    }
+    None
+}
+
+/// Parses a machine ID value, rejecting empty and uninitialized text.
+pub fn parse_machine_id(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed.as_bytes() == UNINITIALIZED_MACHINE_ID {
+        return None;
+    }
+    Some(trimmed.to_owned())
+}
+
+/// Parses a best-effort SMBIOS product UUID.
+pub fn parse_product_uuid(raw: &str) -> Option<Uuid> {
+    normalize_smbios_uuid(raw)
+}
+
+/// Parses a best-effort device serial, rejecting empty and placeholder text.
+pub fn parse_serial(raw: &str) -> Option<String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let is_placeholder = SERIAL_PLACEHOLDER_VALUES
+        .iter()
+        .any(|placeholder| trimmed.eq_ignore_ascii_case(placeholder));
+    if is_placeholder {
+        return None;
+    }
+    Some(trimmed.to_owned())
+}
+
+/// Normalizes, sorts and deduplicates non-loopback MAC address lines.
+pub fn parse_mac_address_lines(lines: &str) -> Vec<String> {
+    let addresses: BTreeSet<String> = lines
+        .lines()
+        .filter_map(|line| normalize_mac_address(line.trim()))
+        .collect();
+    addresses.into_iter().collect()
+}
+
+/// Parses the key-value output of the fixed SSH probe script.
+pub fn parse_ssh_probe_output(output: &str) -> ProbeObservation {
+    let mut machine_id = None;
+    let mut product_uuid = None;
+    let mut serial = None;
+    let mut mac_addresses = BTreeSet::new();
+    for line in output.lines() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let Some((key, value)) = trimmed.split_once(PROBE_OUTPUT_FIELD_SEPARATOR) else {
+            continue;
+        };
+        match key.trim() {
+            SSH_OUTPUT_MACHINE_ID_KEY => machine_id = parse_machine_id(value),
+            SSH_OUTPUT_PRODUCT_UUID_KEY => product_uuid = parse_product_uuid(value),
+            SSH_OUTPUT_PRODUCT_SERIAL_KEY => serial = parse_serial(value),
+            SSH_OUTPUT_MAC_KEY => {
+                if let Some(address) = normalize_mac_address(value.trim()) {
+                    mac_addresses.insert(address);
+                }
+            }
+            _ => {}
+        }
+    }
+    ProbeObservation {
+        machine_id,
+        product_uuid,
+        serial,
+        model: None,
+        mac_addresses: mac_addresses.into_iter().collect(),
+        properties: BTreeMap::new(),
+    }
+}
+
+/// Parses `adb shell getprop` output into a property map.
+pub fn parse_adb_getprop_output(output: &str) -> BTreeMap<String, String> {
+    output.lines().filter_map(parse_adb_property_line).collect()
+}
+
+/// Builds an ADB observation from `adb shell getprop` output.
+pub fn parse_adb_probe_output(output: &str) -> ProbeObservation {
+    let properties = parse_adb_getprop_output(output);
+    let serial = properties
+        .get(ADB_PROPERTY_SERIAL)
+        .and_then(|value| parse_serial(value));
+    let model = properties
+        .get(ADB_PROPERTY_MODEL)
+        .map(|value| value.trim().to_owned())
+        .filter(|value| !value.is_empty());
+    ProbeObservation {
+        machine_id: None,
+        product_uuid: None,
+        serial,
+        model,
+        mac_addresses: Vec::new(),
+        properties,
+    }
+}
+
+fn is_safe_adb_target_text(value: &str) -> bool {
+    !value.is_empty()
+        && !value.starts_with(TARGET_OPTION_PREFIX)
+        && !value
+            .chars()
+            .any(|character| character.is_whitespace() || character.is_control())
+}
+
+fn is_valid_explicit_adb_target(target: &str) -> bool {
+    let Some((host, port_text)) = target.rsplit_once(ADB_HOST_PORT_SEPARATOR) else {
+        return false;
+    };
+    if !is_safe_adb_target_text(host) {
+        return false;
+    }
+    if port_text.is_empty() || !port_text.bytes().all(|byte| byte.is_ascii_digit()) {
+        return false;
+    }
+    let Ok(port) = port_text.parse::<u16>() else {
+        return false;
+    };
+    (ADB_PORT_MIN..=ADB_PORT_MAX).contains(&port)
+}
+
+fn resolve_mdns_instance(runner: &dyn CommandRunner, instance: &str) -> Result<String, ProbeError> {
+    let command = build_adb_mdns_services_command();
+    let stdout = run_probe_command(runner, &command)?;
+    resolve_adb_mdns_target(&stdout, instance).ok_or_else(|| ProbeError::MdnsInstanceNotFound {
+        instance: instance.to_owned(),
+    })
+}
+
+fn run_probe_command(
+    runner: &dyn CommandRunner,
+    command: &ProbeCommand,
+) -> Result<String, ProbeError> {
+    let output = runner.run(&command.program, &command.arguments)?;
+    if !output.success {
+        let trimmed_stderr = output.stderr.trim();
+        let message = if trimmed_stderr.is_empty() {
+            PROBE_COMMAND_FAILED_EMPTY_STDERR_MESSAGE.to_owned()
+        } else {
+            trimmed_stderr.to_owned()
+        };
+        return Err(ProbeError::CommandFailed {
+            program: command.program.clone(),
+            message,
+        });
+    }
+    Ok(output.stdout)
+}
+
+fn parse_adb_property_line(line: &str) -> Option<(String, String)> {
+    let trimmed = line.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let after_open = trimmed.strip_prefix(ADB_PROPERTY_BRACKET_OPEN)?;
+    let (key, after_key) = after_open.split_once(ADB_PROPERTY_BRACKET_CLOSE)?;
+    let after_separator = after_key
+        .trim()
+        .strip_prefix(ADB_PROPERTY_KEY_VALUE_SEPARATOR)?;
+    let after_value_open = after_separator
+        .trim()
+        .strip_prefix(ADB_PROPERTY_BRACKET_OPEN)?;
+    let value = after_value_open.strip_suffix(ADB_PROPERTY_BRACKET_CLOSE)?;
+    Some((key.trim().to_owned(), value.trim().to_owned()))
+}

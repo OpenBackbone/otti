@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "instance_id": "6f1c2c1e-0000-4000-8000-000000000001",
+  "sequence": 1,
+  "sent_at": "1970-01-01T00:15:00Z",
+  "ttl_seconds": 120,
+  "identity_weak": false,
+  "subject": {
+    "key": "host-a",
+    "kind": "device",
+    "name": "host-a",
+    "group": null,
+    "liveness": {
+      "running": true,
+      "replicas": 1,
+      "running_replicas": 1
+    },
+    "identity_keys": [
+      {
+        "smbios_uuid": "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+      },
+      {
+        "serial": "SYNTHETIC-SERIAL-0001"
+      },
+      {
+        "mac_address": "02:00:00:aa:bb:01"
+      }
+    ],
+    "starts_after": [],
+    "labels": {
+      "io.otti.role": "synthetic-proxy"
+    },
+    "metadata": {
+      "proxy.transport": "ssh"
+    }
+  },
+  "children": []
+}

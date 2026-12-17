@@ -3,6 +3,8 @@
 //! Shared helpers for the integration tests.
 
 pub mod constant;
+pub mod fake_api;
+pub mod fake_probe;
 pub mod fake_server;
 
 use std::path::{Path, PathBuf};

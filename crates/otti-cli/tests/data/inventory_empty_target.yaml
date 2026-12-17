@@ -1,0 +1,6 @@
+format: 1
+devices:
+  - name: phone-a
+    transport:
+      type: adb
+      target: ""

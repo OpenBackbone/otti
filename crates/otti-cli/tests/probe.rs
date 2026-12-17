@@ -1,0 +1,354 @@
+//! Fixed SSH and ADB probe command construction, validation and parsers.
+
+mod common;
+
+use common::constant::*;
+use common::fake_probe::{FakeCommandResponse, FakeCommandRunner, build_success_output};
+use otti_api::constant::UNINITIALIZED_MACHINE_ID;
+use otti_cli::constant::{
+    ADB_COMMAND, ADB_GETPROP_COMMAND, ADB_MDNS_SERVICES_ARGUMENTS, ADB_MDNS_TARGET_PREFIX,
+    ADB_PROPERTY_MODEL, ADB_PROPERTY_SERIAL, ADB_SELECT_DEVICE_FLAG, ADB_SHELL_COMMAND,
+    SERIAL_PLACEHOLDER_VALUES, SSH_BATCH_MODE_OPTION, SSH_COMMAND, SSH_CONNECT_TIMEOUT_OPTION,
+    SSH_OPTION_FLAG, SSH_PROBE_SCRIPT, SSH_STRICT_HOST_KEY_CHECKING_OPTION,
+};
+use otti_cli::probe::{
+    AdbProbe, ProbeCommand, ProbeError, SshProbe, build_adb_mdns_services_command,
+    build_adb_probe_command, build_ssh_probe_command, parse_adb_getprop_output,
+    parse_adb_probe_output, parse_mac_address_lines, parse_machine_id, parse_product_uuid,
+    parse_serial, parse_ssh_probe_output, resolve_adb_mdns_target, validate_adb_target,
+    validate_ssh_destination,
+};
+use uuid::Uuid;
+
+#[test]
+fn parse_machine_id_accepts_valid_and_rejects_placeholders() {
+    assert_eq!(
+        parse_machine_id(MACHINE_ID_VALID_FIXTURE),
+        Some(TEST_MACHINE_ID.to_owned())
+    );
+    assert_eq!(parse_machine_id(MACHINE_ID_UNINITIALIZED_FIXTURE), None);
+    assert_eq!(parse_machine_id(MACHINE_ID_EMPTY_FIXTURE), None);
+    let uninitialized =
+        std::str::from_utf8(UNINITIALIZED_MACHINE_ID).expect("placeholder is UTF-8");
+    assert_eq!(parse_machine_id(uninitialized), None);
+}
+
+#[test]
+fn parse_product_uuid_accepts_canonical_and_rejects_placeholders() {
+    let expected: Uuid = TEST_PRODUCT_UUID.parse().expect("synthetic UUID");
+    assert_eq!(parse_product_uuid(TEST_PRODUCT_UUID), Some(expected));
+    assert_eq!(parse_product_uuid("Not Settable"), None);
+    assert_eq!(parse_product_uuid(""), None);
+}
+
+#[test]
+fn parse_serial_trims_and_rejects_placeholders() {
+    assert_eq!(
+        parse_serial(" SYNTHETIC-SERIAL-0001 \n").as_deref(),
+        Some(TEST_PRODUCT_SERIAL)
+    );
+    assert_eq!(parse_serial(""), None);
+    assert_eq!(parse_serial("  "), None);
+    for placeholder in SERIAL_PLACEHOLDER_VALUES {
+        assert_eq!(parse_serial(placeholder), None, "{placeholder}");
+        let upper_placeholder = placeholder.to_ascii_uppercase();
+        assert_eq!(parse_serial(&upper_placeholder), None, "{placeholder}");
+    }
+}
+
+#[test]
+fn ssh_probe_script_requires_device_backed_interface() {
+    let device_check_line = SSH_PROBE_SCRIPT
+        .lines()
+        .find(|line| line.contains(SSH_PROBE_DEVICE_CHECK))
+        .expect("SSH probe script checks the interface device entry");
+    assert!(device_check_line.contains("continue"));
+    assert!(SSH_PROBE_SCRIPT.contains("lo"));
+}
+
+#[test]
+fn parse_mac_address_lines_normalizes_sorts_and_deduplicates() {
+    assert_eq!(
+        parse_mac_address_lines(MAC_LINES_FIXTURE),
+        vec![
+            TEST_MAC_ADDRESS_ONE.to_owned(),
+            TEST_MAC_ADDRESS_TWO.to_owned()
+        ]
+    );
+}
+
+#[test]
+fn parse_ssh_probe_output_reads_identity_fields() {
+    let observation = parse_ssh_probe_output(SSH_PROBE_OUTPUT_FIXTURE);
+    assert_eq!(observation.machine_id.as_deref(), Some(TEST_MACHINE_ID));
+    assert_eq!(
+        observation.product_uuid,
+        Some(TEST_PRODUCT_UUID.parse().expect("synthetic UUID"))
+    );
+    assert_eq!(observation.serial.as_deref(), Some(TEST_PRODUCT_SERIAL));
+    assert_eq!(observation.model, None);
+    assert_eq!(
+        observation.mac_addresses,
+        vec![
+            TEST_MAC_ADDRESS_ONE.to_owned(),
+            TEST_MAC_ADDRESS_TWO.to_owned()
+        ]
+    );
+    assert!(observation.properties.is_empty());
+}
+
+#[test]
+fn parse_ssh_probe_output_keeps_best_effort_fields_optional() {
+    let observation = parse_ssh_probe_output(SSH_PROBE_OUTPUT_PLACEHOLDERS_FIXTURE);
+    assert_eq!(observation.machine_id, None);
+    assert_eq!(observation.product_uuid, None);
+    assert_eq!(observation.serial, None);
+    assert_eq!(
+        observation.mac_addresses,
+        vec![TEST_PLACEHOLDER_MAC_ADDRESS.to_owned()]
+    );
+}
+
+#[test]
+fn parse_adb_getprop_output_reads_property_map() {
+    let properties = parse_adb_getprop_output(ADB_GETPROP_FIXTURE);
+    assert_eq!(
+        properties.get(ADB_PROPERTY_SERIAL).map(String::as_str),
+        Some(TEST_ADB_SERIAL)
+    );
+    assert_eq!(
+        properties.get(ADB_PROPERTY_MODEL).map(String::as_str),
+        Some(TEST_ADB_MODEL)
+    );
+    assert_eq!(
+        properties
+            .get(TEST_ADB_DEVICE_PROPERTY_KEY)
+            .map(String::as_str),
+        Some(TEST_ADB_DEVICE_PROPERTY_VALUE)
+    );
+}
+
+#[test]
+fn parse_adb_probe_output_extracts_serial_model_and_properties() {
+    let observation = parse_adb_probe_output(ADB_GETPROP_FIXTURE);
+    assert_eq!(observation.serial.as_deref(), Some(TEST_ADB_SERIAL));
+    assert_eq!(observation.model.as_deref(), Some(TEST_ADB_MODEL));
+    assert_eq!(observation.machine_id, None);
+    assert_eq!(observation.product_uuid, None);
+    assert!(observation.mac_addresses.is_empty());
+    assert_eq!(
+        observation
+            .properties
+            .get(TEST_ADB_DEVICE_PROPERTY_KEY)
+            .map(String::as_str),
+        Some(TEST_ADB_DEVICE_PROPERTY_VALUE)
+    );
+}
+
+#[test]
+fn parse_adb_probe_output_rejects_placeholder_serial() {
+    let observation = parse_adb_probe_output(ADB_GETPROP_PLACEHOLDERS_FIXTURE);
+    assert_eq!(observation.serial, None);
+    assert_eq!(observation.model.as_deref(), Some(TEST_ADB_MODEL));
+}
+
+#[test]
+fn resolve_adb_mdns_target_finds_instance() {
+    assert_eq!(
+        resolve_adb_mdns_target(ADB_MDNS_SERVICES_FIXTURE, TEST_ADB_MDNS_INSTANCE).as_deref(),
+        Some(TEST_ADB_RESOLVED_TARGET)
+    );
+    assert_eq!(
+        resolve_adb_mdns_target(ADB_MDNS_SERVICES_FIXTURE, "adb-missing-instance"),
+        None
+    );
+}
+
+#[test]
+fn validate_ssh_destination_accepts_single_safe_argument() {
+    validate_ssh_destination(TEST_SSH_DESTINATION).expect("host destination");
+    validate_ssh_destination("user@host-a.example.test").expect("user destination");
+}
+
+#[test]
+fn validate_ssh_destination_rejects_unsafe_values() {
+    for destination in ["", "   ", "-oProxyCommand=synthetic", "host a", "host\na"] {
+        let error = validate_ssh_destination(destination).expect_err(destination);
+        assert!(matches!(error, ProbeError::InvalidSshDestination { .. }));
+    }
+}
+
+#[test]
+fn validate_adb_target_accepts_mdns_and_host_port() {
+    let mdns_target = format!("{ADB_MDNS_TARGET_PREFIX}{TEST_ADB_MDNS_INSTANCE}");
+    validate_adb_target(&mdns_target).expect("mdns target");
+    validate_adb_target(TEST_ADB_EXPLICIT_TARGET).expect("host port target");
+}
+
+#[test]
+fn validate_adb_target_rejects_malformed_values() {
+    for target in [
+        "",
+        "mdns:",
+        "host-without-port",
+        "host:not-a-port",
+        "host:0",
+        ":5555",
+        "host:70000",
+        "host:5555 extra",
+    ] {
+        let error = validate_adb_target(target).expect_err(target);
+        assert!(matches!(error, ProbeError::InvalidAdbTarget { .. }));
+    }
+}
+
+#[test]
+fn build_ssh_probe_command_uses_fixed_options_and_script() {
+    let command = build_ssh_probe_command(TEST_SSH_DESTINATION).expect("ssh command");
+    let expected = ProbeCommand {
+        program: SSH_COMMAND.to_owned(),
+        arguments: vec![
+            SSH_OPTION_FLAG.to_owned(),
+            SSH_BATCH_MODE_OPTION.to_owned(),
+            SSH_OPTION_FLAG.to_owned(),
+            SSH_STRICT_HOST_KEY_CHECKING_OPTION.to_owned(),
+            SSH_OPTION_FLAG.to_owned(),
+            SSH_CONNECT_TIMEOUT_OPTION.to_owned(),
+            TEST_SSH_DESTINATION.to_owned(),
+            SSH_PROBE_SCRIPT.to_owned(),
+        ],
+    };
+    assert_eq!(command, expected);
+}
+
+#[test]
+fn build_adb_mdns_services_command_is_fixed() {
+    let expected = ProbeCommand {
+        program: ADB_COMMAND.to_owned(),
+        arguments: ADB_MDNS_SERVICES_ARGUMENTS.map(str::to_owned).to_vec(),
+    };
+    assert_eq!(build_adb_mdns_services_command(), expected);
+}
+
+#[test]
+fn build_adb_probe_command_selects_target_and_reads_getprop() {
+    let command = build_adb_probe_command(TEST_ADB_RESOLVED_TARGET).expect("adb command");
+    let expected = ProbeCommand {
+        program: ADB_COMMAND.to_owned(),
+        arguments: vec![
+            ADB_SELECT_DEVICE_FLAG.to_owned(),
+            TEST_ADB_RESOLVED_TARGET.to_owned(),
+            ADB_SHELL_COMMAND.to_owned(),
+            ADB_GETPROP_COMMAND.to_owned(),
+        ],
+    };
+    assert_eq!(command, expected);
+}
+
+#[test]
+fn ssh_probe_runs_one_fixed_command_through_runner() {
+    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_success_output(
+        SSH_PROBE_OUTPUT_FIXTURE,
+    ))]);
+    let probe = SshProbe::new(&runner);
+    let observation = probe.probe(TEST_SSH_DESTINATION).expect("ssh probe");
+    assert_eq!(observation.machine_id.as_deref(), Some(TEST_MACHINE_ID));
+    let commands = runner.get_commands();
+    assert_eq!(commands.len(), 1);
+    assert_eq!(
+        commands[0],
+        build_ssh_probe_command(TEST_SSH_DESTINATION).expect("ssh command")
+    );
+}
+
+#[test]
+fn adb_probe_resolves_mdns_then_reads_properties() {
+    let runner = FakeCommandRunner::new(vec![
+        FakeCommandResponse::Output(build_success_output(ADB_MDNS_SERVICES_FIXTURE)),
+        FakeCommandResponse::Output(build_success_output(ADB_GETPROP_FIXTURE)),
+    ]);
+    let probe = AdbProbe::new(&runner);
+    let target = format!("{ADB_MDNS_TARGET_PREFIX}{TEST_ADB_MDNS_INSTANCE}");
+    let observation = probe.probe(&target).expect("adb probe");
+    assert_eq!(observation.serial.as_deref(), Some(TEST_ADB_SERIAL));
+    assert_eq!(observation.model.as_deref(), Some(TEST_ADB_MODEL));
+    let commands = runner.get_commands();
+    assert_eq!(commands.len(), 2);
+    assert_eq!(commands[0], build_adb_mdns_services_command());
+    assert_eq!(
+        commands[1],
+        build_adb_probe_command(TEST_ADB_RESOLVED_TARGET).expect("adb command")
+    );
+}
+
+#[test]
+fn adb_probe_uses_explicit_target_without_mdns_lookup() {
+    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_success_output(
+        ADB_GETPROP_FIXTURE,
+    ))]);
+    let probe = AdbProbe::new(&runner);
+    let observation = probe
+        .probe(TEST_ADB_EXPLICIT_TARGET)
+        .expect("explicit adb probe");
+    assert_eq!(observation.serial.as_deref(), Some(TEST_ADB_SERIAL));
+    let commands = runner.get_commands();
+    assert_eq!(commands.len(), 1);
+    assert_eq!(
+        commands[0],
+        build_adb_probe_command(TEST_ADB_EXPLICIT_TARGET).expect("adb command")
+    );
+}
+
+#[test]
+fn adb_probe_rejects_missing_mdns_instance() {
+    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_success_output(
+        ADB_MDNS_SERVICES_FIXTURE,
+    ))]);
+    let probe = AdbProbe::new(&runner);
+    let target = format!("{ADB_MDNS_TARGET_PREFIX}adb-missing-instance");
+    let error = probe.probe(&target).expect_err("missing mDNS instance");
+    assert!(matches!(error, ProbeError::MdnsInstanceNotFound { .. }));
+}
+
+#[test]
+fn ssh_probe_reports_command_failure() {
+    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Failure(
+        ProbeError::CommandFailed {
+            program: SSH_COMMAND.to_owned(),
+            message: "synthetic failure".to_owned(),
+        },
+    )]);
+    let probe = SshProbe::new(&runner);
+    let error = probe
+        .probe(TEST_SSH_DESTINATION)
+        .expect_err("probe failure");
+    assert!(matches!(error, ProbeError::CommandFailed { .. }));
+}
+
+#[test]
+fn resolve_adb_mdns_target_requires_connect_service() {
+    assert_eq!(
+        resolve_adb_mdns_target(ADB_MDNS_SERVICES_PAIRING_FIXTURE, TEST_ADB_MDNS_INSTANCE),
+        None
+    );
+    assert_eq!(
+        resolve_adb_mdns_target(
+            ADB_MDNS_SERVICES_PAIRING_FIXTURE,
+            TEST_ADB_SECOND_MDNS_INSTANCE
+        )
+        .as_deref(),
+        Some(TEST_ADB_SECOND_RESOLVED_TARGET)
+    );
+}
+
+#[test]
+fn resolve_adb_mdns_target_accepts_trailing_dot_service_type() {
+    assert_eq!(
+        resolve_adb_mdns_target(
+            ADB_MDNS_SERVICES_TRAILING_DOT_FIXTURE,
+            TEST_ADB_MDNS_INSTANCE
+        )
+        .as_deref(),
+        Some(TEST_ADB_RESOLVED_TARGET)
+    );
+}

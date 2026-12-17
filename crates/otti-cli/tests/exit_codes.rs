@@ -6,6 +6,7 @@ use std::path::PathBuf;
 
 use common::constant::*;
 use otti_api::Problem;
+use otti_cli::agentless::AgentlessError;
 use otti_cli::api::ApiError;
 use otti_cli::config::TokenError;
 use otti_cli::constant::{EXIT_CODE_DOMAIN, EXIT_CODE_FAILURE, EXIT_CODE_SUCCESS};
@@ -47,5 +48,26 @@ fn unauthorized_problem_has_failure_exit_code() {
     let problem: Problem =
         serde_json::from_str(PROBLEM_UNAUTHORIZED_JSON).expect("problem fixture");
     let error = CliError::Api(ApiError::Problem(Box::new(problem)));
+    assert_eq!(error.get_exit_code(), CommandExitCode::Failure);
+}
+
+#[test]
+fn refresh_failed_error_has_failure_exit_code() {
+    let error = CliError::RefreshFailed { failed: 1 };
+    assert_eq!(error.get_exit_code(), CommandExitCode::Failure);
+}
+
+#[test]
+fn invalid_refresh_selection_error_has_failure_exit_code() {
+    let error = CliError::InvalidRefreshSelection;
+    assert_eq!(error.get_exit_code(), CommandExitCode::Failure);
+}
+
+#[test]
+fn agentless_error_has_failure_exit_code() {
+    let error = CliError::Agentless(AgentlessError::DeviceNotFound {
+        name: TEST_NODE_PUBLIC_ID.to_owned(),
+        path: PathBuf::from(MISSING_TOKEN_FILE_NAME),
+    });
     assert_eq!(error.get_exit_code(), CommandExitCode::Failure);
 }

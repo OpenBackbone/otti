@@ -1,0 +1,14 @@
+format: 1
+devices:
+  - name: host-a
+    kind: machine
+    labels:
+      io.otti.role: synthetic-proxy
+    ttl_seconds: 120
+    transport:
+      type: ssh
+      destination: host-a.example.test
+  - name: phone-a
+    transport:
+      type: adb
+      target: 192.0.2.12:5555

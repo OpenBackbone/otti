@@ -1,0 +1,114 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "InventoryFile",
+  "description": "Inventory YAML exactly as written, before defaults.",
+  "type": "object",
+  "properties": {
+    "devices": {
+      "description": "Devices the proxy probes and reports.",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/InventoryDeviceFile"
+      }
+    },
+    "format": {
+      "description": "Inventory format; must be 1.",
+      "type": "integer",
+      "format": "uint32",
+      "minimum": 0
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "devices"
+  ],
+  "$defs": {
+    "InventoryDeviceFile": {
+      "description": "One inventory device exactly as written, before defaults.",
+      "type": "object",
+      "properties": {
+        "kind": {
+          "description": "Kind of the subject node; defaults to `device`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "labels": {
+          "description": "`io.otti.*` labels of the subject node.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "name": {
+          "description": "Public ID and stable device name in the inventory.",
+          "type": "string"
+        },
+        "transport": {
+          "description": "Transport used to probe the device.",
+          "$ref": "#/$defs/TransportConfig"
+        },
+        "ttl_seconds": {
+          "description": "Liveness TTL of the proxy report, in seconds; defaults to 86400.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "transport"
+      ]
+    },
+    "TransportConfig": {
+      "description": "Kind of transport used to probe an inventory device.",
+      "oneOf": [
+        {
+          "description": "Fixed probe over the system SSH client.",
+          "type": "object",
+          "properties": {
+            "destination": {
+              "description": "Single SSH destination argument, e.g. `user@host`.",
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "ssh"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "destination"
+          ]
+        },
+        {
+          "description": "Fixed probe over the system ADB client.",
+          "type": "object",
+          "properties": {
+            "target": {
+              "description": "ADB target, either `mdns:<instance>` or an explicit `host:port`.",
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "adb"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "target"
+          ]
+        }
+      ]
+    }
+  }
+}

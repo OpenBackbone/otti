@@ -106,6 +106,7 @@ fn run_scripted_check(
     let config = CliConfig {
         server_url: server_url.clone(),
         token_file: token_path,
+        state_dir: temp_dir.path().to_path_buf(),
     };
     let client = ApiClient::new(server_url).expect("build client");
     let mut output = Vec::new();

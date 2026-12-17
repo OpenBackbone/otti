@@ -179,6 +179,165 @@ pub const TEST_URL_USERNAME: &str = "synthetic-user";
 pub const TEST_URL_PASSWORD: &str = "synthetic-password";
 /// Separator marking userinfo in a URL.
 pub const URL_USERINFO_SEPARATOR: &str = "@";
+/// Inventory fixture with only the required fields, so defaults apply.
+pub const INVENTORY_MINIMAL_YAML: &str = include_str!("../data/inventory_minimal.yaml");
+/// Inventory fixture overriding defaults and holding both transports.
+pub const INVENTORY_VALID_YAML: &str = include_str!("../data/inventory_valid.yaml");
+/// Inventory fixture with an unsupported format version.
+pub const INVENTORY_FORMAT_MISMATCH_YAML: &str =
+    include_str!("../data/inventory_format_mismatch.yaml");
+/// Inventory fixture with a field outside the schema, such as a secret.
+pub const INVENTORY_UNKNOWN_FIELD_YAML: &str = include_str!("../data/inventory_unknown_field.yaml");
+/// Inventory fixture with duplicate device names.
+pub const INVENTORY_DUPLICATE_NAME_YAML: &str =
+    include_str!("../data/inventory_duplicate_name.yaml");
+/// Inventory fixture with a whitespace-only device name.
+pub const INVENTORY_EMPTY_NAME_YAML: &str = include_str!("../data/inventory_empty_name.yaml");
+/// Inventory fixture with an invalid label key.
+pub const INVENTORY_BAD_LABEL_KEY_YAML: &str = include_str!("../data/inventory_bad_label_key.yaml");
+/// Inventory fixture with a zero TTL.
+pub const INVENTORY_ZERO_TTL_YAML: &str = include_str!("../data/inventory_zero_ttl.yaml");
+/// Inventory fixture with an empty SSH destination.
+pub const INVENTORY_EMPTY_DESTINATION_YAML: &str =
+    include_str!("../data/inventory_empty_destination.yaml");
+/// Inventory fixture with an empty ADB target.
+pub const INVENTORY_EMPTY_TARGET_YAML: &str = include_str!("../data/inventory_empty_target.yaml");
+/// Inventory fixture whose `devices` field has the wrong type.
+pub const INVENTORY_PARSE_ERROR_YAML: &str = include_str!("../data/inventory_parse_error.yaml");
+/// Synthetic example inventory committed with the crate.
+pub const EXAMPLE_INVENTORY_YAML: &str = include_str!("../../inventory.example.yaml");
+
+/// Path of the committed inventory schema, relative to the crate root.
+pub const INVENTORY_SCHEMA_FILE_PATH: &str =
+    concat!(env!("CARGO_MANIFEST_DIR"), "/inventory.schema.json");
+/// Environment variable that lets the drift test rewrite `inventory.schema.json`.
+pub const INVENTORY_SCHEMA_UPDATE_ENVIRONMENT_VARIABLE: &str = "OTTI_UPDATE_INVENTORY_SCHEMA";
+
+/// TTL configured by the valid inventory fixture, in seconds.
+pub const TEST_INVENTORY_TTL_SECONDS: u32 = 120;
+/// Label key configured by inventory fixtures.
+pub const TEST_INVENTORY_LABEL_KEY: &str = "io.otti.role";
+/// Label value configured by inventory fixtures.
+pub const TEST_INVENTORY_LABEL_VALUE: &str = "synthetic-proxy";
+/// Second ADB device name used by inventory fixtures.
+pub const TEST_ADB_DEVICE_NAME: &str = "phone-a";
+/// Inventory file name used by flow tests.
+pub const TEST_INVENTORY_FILE_NAME: &str = "inventory.yaml";
+
+/// Machine ID fixture with a valid value and trailing newline.
+pub const MACHINE_ID_VALID_FIXTURE: &str = include_str!("../data/machine_id_valid.txt");
+/// Synthetic valid machine ID without the fixture's trailing newline.
+pub const TEST_MACHINE_ID: &str = "0123456789abcdef0123456789abcdef";
+/// Machine ID fixture with systemd's uninitialized placeholder.
+pub const MACHINE_ID_UNINITIALIZED_FIXTURE: &str =
+    include_str!("../data/machine_id_uninitialized.txt");
+/// Machine ID fixture containing only a newline.
+pub const MACHINE_ID_EMPTY_FIXTURE: &str = include_str!("../data/machine_id_empty.txt");
+/// Fixed SSH probe output fixture.
+pub const SSH_PROBE_OUTPUT_FIXTURE: &str = include_str!("../data/ssh_probe_output.txt");
+/// Fixed SSH probe output fixture with placeholders and one MAC address.
+pub const SSH_PROBE_OUTPUT_PLACEHOLDERS_FIXTURE: &str =
+    include_str!("../data/ssh_probe_output_placeholders.txt");
+/// Synthetic SMBIOS product UUID in the SSH probe fixture.
+pub const TEST_PRODUCT_UUID: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+/// Synthetic product serial in the SSH probe fixture.
+pub const TEST_PRODUCT_SERIAL: &str = "SYNTHETIC-SERIAL-0001";
+/// Synthetic MAC address in SSH probe fixtures.
+pub const TEST_MAC_ADDRESS_ONE: &str = "02:00:00:aa:bb:01";
+/// Second synthetic MAC address in the SSH probe fixture.
+pub const TEST_MAC_ADDRESS_TWO: &str = "02:00:00:aa:bb:02";
+/// Synthetic MAC address in the placeholder SSH probe fixture.
+pub const TEST_PLACEHOLDER_MAC_ADDRESS: &str = "02:00:00:cc:dd:01";
+/// SSH destination used by inventory and probe tests.
+pub const TEST_SSH_DESTINATION: &str = "host-a.example.test";
+/// ADB mDNS instance used by inventory and probe tests.
+pub const TEST_ADB_MDNS_INSTANCE: &str = "adb-synthetic-0001";
+/// Explicit ADB target used by inventory and probe tests.
+pub const TEST_ADB_EXPLICIT_TARGET: &str = "192.0.2.12:5555";
+/// Resolved ADB target of the mDNS fixture instance.
+pub const TEST_ADB_RESOLVED_TARGET: &str = "192.0.2.10:5555";
+/// Fixed `adb mdns services` listing fixture.
+pub const ADB_MDNS_SERVICES_FIXTURE: &str = include_str!("../data/adb_mdns_services.txt");
+/// Fixed `adb shell getprop` output fixture.
+pub const ADB_GETPROP_FIXTURE: &str = include_str!("../data/adb_getprop.txt");
+/// Fixed `adb shell getprop` output fixture with a placeholder serial.
+pub const ADB_GETPROP_PLACEHOLDERS_FIXTURE: &str =
+    include_str!("../data/adb_getprop_placeholders.txt");
+/// Synthetic Android serial in the getprop fixture.
+pub const TEST_ADB_SERIAL: &str = "SYNTHETIC-ADB-0001";
+/// Synthetic Android model in the getprop fixture.
+pub const TEST_ADB_MODEL: &str = "Synthetic Phone";
+/// Synthetic Android device property key in the getprop fixture.
+pub const TEST_ADB_DEVICE_PROPERTY_KEY: &str = "ro.product.device";
+/// Synthetic Android device property value in the getprop fixture.
+pub const TEST_ADB_DEVICE_PROPERTY_VALUE: &str = "synthetic-device";
+
+/// Synthetic collect token returned by the join fixture.
+pub const TEST_COLLECT_TOKEN: &str = "otti_66666666666666666666666666666666_6666666666666666666666666666666666666666666666666666666666666666";
+/// Join response fixture.
+pub const JOIN_RESPONSE_JSON: &str = include_str!("../data/join_response.json");
+/// HTTP response fixture for a successful join exchange.
+pub const HTTP_JOIN_OK_RESPONSE: &[u8] = include_bytes!("../data/http_join_ok.txt");
+/// HTTP response fixture for a successful report upload.
+pub const HTTP_REPORT_OK_RESPONSE: &[u8] = include_bytes!("../data/http_report_ok.txt");
+/// Synthetic proxy report fixture.
+pub const PROXY_REPORT_JSON: &str = include_str!("../data/proxy_report.json");
+
+/// Program flag selecting the inventory file.
+pub const CLI_INVENTORY_FLAG: &str = "--inventory";
+/// Program flag selecting all inventory devices.
+pub const CLI_ALL_FLAG: &str = "--all";
+/// Program flag selecting the CLI state directory.
+pub const CLI_STATE_DIR_FLAG: &str = "--state-dir";
+/// The `enroll` subcommand name.
+pub const CLI_ENROLL_COMMAND: &str = "enroll";
+/// The `refresh` subcommand name.
+pub const CLI_REFRESH_COMMAND: &str = "refresh";
+/// Alternate state directory used by parsing tests.
+pub const ALTERNATE_STATE_DIR: &str = "/var/lib/otti-cli-test";
+
+/// Synthetic instance identifier used by proxy report tests.
+pub const TEST_REPORT_INSTANCE_ID: &str = "6f1c2c1e-0000-4000-8000-000000000001";
+/// Synthetic report timestamp used by proxy report tests.
+pub const TEST_REPORT_SENT_AT: &str = "1970-01-01T00:15:00Z";
+
+/// Raw MAC address line fixture with duplicates, uppercase and invalid lines.
+pub const MAC_LINES_FIXTURE: &str = include_str!("../data/mac_lines.txt");
+
+/// Invalid label key used by inventory fixtures.
+pub const TEST_INVALID_LABEL_KEY: &str = "synthetic.label";
+/// State directory name used by flow tests under a temporary directory.
+pub const TEST_STATE_DIRECTORY_NAME: &str = "state";
+/// Synthetic probe failure message used by flow tests.
+pub const TEST_PROBE_FAILURE_MESSAGE: &str = "synthetic failure";
+
+/// Inventory fixture with an unsafe device name.
+pub const INVENTORY_INVALID_DEVICE_NAME_YAML: &str =
+    include_str!("../data/inventory_invalid_device_name.yaml");
+/// Unsafe device name in the invalid-name fixture.
+pub const TEST_INVALID_DEVICE_NAME: &str = "a/b";
+/// Fixed `adb mdns services` fixture with a pairing service for the first
+/// instance.
+pub const ADB_MDNS_SERVICES_PAIRING_FIXTURE: &str =
+    include_str!("../data/adb_mdns_services_pairing.txt");
+/// Resolved ADB target of the second mDNS fixture instance.
+pub const TEST_ADB_SECOND_RESOLVED_TARGET: &str = "192.0.2.11:5555";
+/// Second ADB mDNS instance in the fixtures.
+pub const TEST_ADB_SECOND_MDNS_INSTANCE: &str = "adb-synthetic-0002";
+/// Permission mode of an existing state directory used by regression tests.
+pub const EXISTING_STATE_DIRECTORY_MODE: u32 = 0o755;
+
+/// Fixed `adb mdns services` fixture with a trailing-dot connect service type.
+pub const ADB_MDNS_SERVICES_TRAILING_DOT_FIXTURE: &str =
+    include_str!("../data/adb_mdns_services_trailing_dot.txt");
+
+/// Sysfs device-entry expression the fixed SSH probe script must check.
+pub const SSH_PROBE_DEVICE_CHECK: &str = "${address_file%/address}/device";
+/// Existing state directory name used by permission regression tests.
+pub const TEST_EXISTING_STATE_DIRECTORY_NAME: &str = "existing-state";
+/// Permission mode of a permissive token file used by security tests.
+pub const PERMISSIVE_FILE_MODE: u32 = 0o644;
+
 /// Group of the synthetic candidate node.
 pub const TEST_CHECK_GROUP: &str = "app";
 /// Candidate dependency label key.

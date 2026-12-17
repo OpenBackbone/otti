@@ -4,12 +4,13 @@ use std::time::Duration;
 
 use otti_api::constant::{
     AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, CHECK_PATH, GRAPH_PATH,
-    IMPACT_PATH, IMPACT_ROOT_PARAMETER, JOIN_TOKENS_PATH, NODES_PATH, NODES_QUERY_PARAMETER,
-    PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS, PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND, PROBLEM_TYPE_DEFAULT,
+    IMPACT_PATH, IMPACT_ROOT_PARAMETER, JOIN_PATH, JOIN_TOKENS_PATH, NODES_PATH,
+    NODES_QUERY_PARAMETER, PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS, PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND,
+    PROBLEM_TYPE_DEFAULT, REPORTS_PATH,
 };
 use otti_api::{
-    Impact, JoinTokenCreateRequest, LabelCheckRequest, LabelCheckResponse, NodeLookup, Problem,
-    TokenCreateResponse,
+    Impact, JoinRequest, JoinResponse, JoinTokenCreateRequest, LabelCheckRequest,
+    LabelCheckResponse, NodeLookup, Problem, Report, TokenCreateResponse,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -122,6 +123,25 @@ impl ApiClient {
         };
         let response = send_json_request(&self.agent, &url, token, &body)?;
         read_json_success(response)
+    }
+
+    /// Exchanges a single-use join token for a collect token through
+    /// `POST /v1/join`.
+    pub fn exchange_join_token(
+        &self,
+        join_token: &str,
+        request: &JoinRequest,
+    ) -> Result<JoinResponse, ApiError> {
+        let url = build_endpoint_url(&self.server_url, JOIN_PATH);
+        let response = send_json_request(&self.agent, &url, join_token, request)?;
+        read_json_success(response)
+    }
+
+    /// Uploads a full proxy report through `POST /v1/reports`.
+    pub fn put_report(&self, collect_token: &str, report: &Report) -> Result<(), ApiError> {
+        let url = build_endpoint_url(&self.server_url, REPORTS_PATH);
+        let response = send_json_request(&self.agent, &url, collect_token, report)?;
+        read_empty_success(response)
     }
 
     /// Checks candidate labels through `POST /v1/check`.
@@ -307,4 +327,13 @@ fn read_json_success<Response: DeserializeOwned>(
         return Err(classify_http_error(status, &body));
     }
     parse_json_response(&body)
+}
+
+fn read_empty_success(mut response: ureq::http::Response<ureq::Body>) -> Result<(), ApiError> {
+    let status = response.status().as_u16();
+    let body = read_response_body(&mut response)?;
+    if !is_success_status(status) {
+        return Err(classify_http_error(status, &body));
+    }
+    Ok(())
 }

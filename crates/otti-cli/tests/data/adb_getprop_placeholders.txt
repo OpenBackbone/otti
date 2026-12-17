@@ -1,0 +1,2 @@
+[ro.product.model]: [Synthetic Phone]
+[ro.serialno]: [unknown]

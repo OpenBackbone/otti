@@ -1,7 +1,9 @@
 //! CLI errors and process exit codes.
 
-use crate::api::{ApiError, ProblemClass, classify_problem};
 use std::path::PathBuf;
+
+use crate::agentless::AgentlessError;
+use crate::api::{ApiError, ProblemClass, classify_problem};
 
 use crate::config::{ConfigError, TokenError};
 use crate::constant::{EXIT_CODE_DOMAIN, EXIT_CODE_FAILURE, EXIT_CODE_SUCCESS};
@@ -40,12 +42,24 @@ pub enum CliError {
     /// An API request failed or the server reported a problem.
     #[error(transparent)]
     Api(#[from] ApiError),
+    /// An agentless enrollment or refresh flow failed.
+    #[error(transparent)]
+    Agentless(#[from] AgentlessError),
     /// The node lookup matched no node.
     #[error("no node matches query {query:?}")]
     NoMatch {
         /// Query that matched nothing.
         query: String,
     },
+    /// One or more devices failed during an all-device refresh.
+    #[error("{failed} device(s) failed to refresh")]
+    RefreshFailed {
+        /// Number of devices that failed.
+        failed: usize,
+    },
+    /// Neither exactly one device name nor `--all` was selected for refresh.
+    #[error("refresh requires exactly one device name or --all")]
+    InvalidRefreshSelection,
     /// The label check found at least one error-severity violation.
     #[error("label check found error-severity violations")]
     CheckFailed,

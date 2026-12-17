@@ -1,0 +1,4 @@
+machine_id=uninitialized
+product_uuid=Not Settable
+product_serial=unknown
+mac=02:00:00:cc:dd:01

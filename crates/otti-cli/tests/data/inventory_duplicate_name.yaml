@@ -1,0 +1,10 @@
+format: 1
+devices:
+  - name: host-a
+    transport:
+      type: ssh
+      destination: host-a.example.test
+  - name: host-a
+    transport:
+      type: adb
+      target: 192.0.2.12:5555
