@@ -40,6 +40,8 @@ pub enum CommandLineCommand {
     Refresh(RefreshOptions),
     /// Checks candidate labels against the stored graph.
     Check(CheckOptions),
+    /// Manages coordination changes over node blast radii.
+    Change(ChangeOptions),
 }
 
 /// Arguments of the `where` subcommand.
@@ -119,6 +121,105 @@ pub struct CheckOptions {
     #[arg(long)]
     pub label: Vec<String>,
     /// Prints the API response as JSON.
+    #[arg(long)]
+    pub json: bool,
+}
+
+/// Arguments of the `change` subcommand.
+#[derive(Debug, Args)]
+pub struct ChangeOptions {
+    /// Operation to perform on coordination changes.
+    #[command(subcommand)]
+    pub action: ChangeCommand,
+}
+
+/// Operation selected for the `change` subcommand.
+#[derive(Debug, Subcommand)]
+pub enum ChangeCommand {
+    /// Opens a coordination change over the touched nodes.
+    Open(ChangeOpenOptions),
+    /// Lists effective-open coordination changes.
+    List(ChangeListOptions),
+    /// Shows one coordination change.
+    Show(ChangeShowOptions),
+    /// Renews a coordination change's lease.
+    Renew(ChangeRenewOptions),
+    /// Closes a coordination change.
+    Close(ChangeCloseOptions),
+    /// Abandons a coordination change.
+    Abandon(ChangeAbandonOptions),
+}
+
+/// Options of the `change open` subcommand.
+#[derive(Debug, Args)]
+pub struct ChangeOpenOptions {
+    /// What the change intends to do.
+    #[arg(long)]
+    pub intent: String,
+    /// Who is making the change.
+    #[arg(long)]
+    pub actor: String,
+    /// Public ID, alias or internal node ID the change touches; may repeat.
+    #[arg(long, required = true)]
+    pub touch: Vec<String>,
+    /// Lease length in seconds; the server default applies when absent.
+    #[arg(long)]
+    pub lease_seconds: Option<u32>,
+    /// Reason for overriding overlapping open changes.
+    #[arg(long)]
+    pub override_reason: Option<String>,
+    /// Prints the change as JSON.
+    #[arg(long)]
+    pub json: bool,
+}
+
+/// Options of the `change list` subcommand.
+#[derive(Debug, Args)]
+pub struct ChangeListOptions {
+    /// Prints the changes as JSON.
+    #[arg(long)]
+    pub json: bool,
+}
+
+/// Arguments of the `change show` subcommand.
+#[derive(Debug, Args)]
+pub struct ChangeShowOptions {
+    /// Change ID to show.
+    pub id: String,
+    /// Prints the change as JSON.
+    #[arg(long)]
+    pub json: bool,
+}
+
+/// Arguments of the `change renew` subcommand.
+#[derive(Debug, Args)]
+pub struct ChangeRenewOptions {
+    /// Change ID to renew.
+    pub id: String,
+    /// New lease length in seconds; the stored lease applies when absent.
+    #[arg(long)]
+    pub lease_seconds: Option<u32>,
+    /// Prints the renewed change as JSON.
+    #[arg(long)]
+    pub json: bool,
+}
+
+/// Arguments of the `change close` subcommand.
+#[derive(Debug, Args)]
+pub struct ChangeCloseOptions {
+    /// Change ID to close.
+    pub id: String,
+    /// Prints the closed change as JSON.
+    #[arg(long)]
+    pub json: bool,
+}
+
+/// Arguments of the `change abandon` subcommand.
+#[derive(Debug, Args)]
+pub struct ChangeAbandonOptions {
+    /// Change ID to abandon.
+    pub id: String,
+    /// Prints the abandoned change as JSON.
     #[arg(long)]
     pub json: bool,
 }

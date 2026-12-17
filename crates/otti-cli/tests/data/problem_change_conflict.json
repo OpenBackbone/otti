@@ -1,0 +1,11 @@
+{
+  "type": "about:blank",
+  "title": "Change conflicts with open changes",
+  "status": 409,
+  "detail": "the change overlaps open changes; set override_reason to override",
+  "code": "change_conflict",
+  "conflicts": [
+    "chg-0001",
+    "chg-0002"
+  ]
+}

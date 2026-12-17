@@ -372,3 +372,140 @@ pub const TEST_RULE_LABEL_UNKNOWN_KEY: &str = "label.unknown_key";
 pub const TEST_LABEL_UNKNOWN_KEY: &str = "io.otti.mystery";
 /// Label value of the warning violation fixture.
 pub const TEST_LABEL_UNKNOWN_VALUE: &str = "unknown";
+
+/// Change fixture in the open state with overrides.
+pub const CHANGE_OPEN_JSON: &str = include_str!("../data/change_open.json");
+/// Change fixture after a lease renewal.
+pub const CHANGE_RENEWED_JSON: &str = include_str!("../data/change_renewed.json");
+/// Change fixture in the closed state.
+pub const CHANGE_CLOSED_JSON: &str = include_str!("../data/change_closed.json");
+/// Change fixture in the abandoned state.
+pub const CHANGE_ABANDONED_JSON: &str = include_str!("../data/change_abandoned.json");
+/// List response fixture with an open and a closed change.
+pub const CHANGES_LIST_JSON: &str = include_str!("../data/changes_list.json");
+/// Raw HTTP response fixture for an opened change.
+pub const HTTP_CHANGE_OPEN_CREATED_RESPONSE: &[u8] =
+    include_bytes!("../data/http_change_open_created.txt");
+/// Raw HTTP response fixture for a change list.
+pub const HTTP_CHANGES_LIST_OK_RESPONSE: &[u8] = include_bytes!("../data/http_changes_list_ok.txt");
+/// Raw HTTP response fixture for showing one change.
+pub const HTTP_CHANGE_SHOW_OK_RESPONSE: &[u8] = include_bytes!("../data/http_change_show_ok.txt");
+/// Raw HTTP response fixture for a renewed change.
+pub const HTTP_CHANGE_RENEW_OK_RESPONSE: &[u8] = include_bytes!("../data/http_change_renew_ok.txt");
+/// Raw HTTP response fixture for a closed change.
+pub const HTTP_CHANGE_CLOSED_OK_RESPONSE: &[u8] =
+    include_bytes!("../data/http_change_closed_ok.txt");
+/// Raw HTTP response fixture for an abandoned change.
+pub const HTTP_CHANGE_ABANDONED_OK_RESPONSE: &[u8] =
+    include_bytes!("../data/http_change_abandoned_ok.txt");
+/// Change conflict RFC 9457 problem fixture.
+pub const PROBLEM_CHANGE_CONFLICT_JSON: &str = include_str!("../data/problem_change_conflict.json");
+/// Ambiguous change touch RFC 9457 problem fixture.
+pub const PROBLEM_CHANGE_TOUCH_AMBIGUOUS_JSON: &str =
+    include_str!("../data/problem_change_touch_ambiguous.json");
+/// Change not found RFC 9457 problem fixture.
+pub const PROBLEM_CHANGE_NOT_FOUND_JSON: &str =
+    include_str!("../data/problem_change_not_found.json");
+/// Change touch not found RFC 9457 problem fixture.
+pub const PROBLEM_CHANGE_TOUCH_NOT_FOUND_JSON: &str =
+    include_str!("../data/problem_change_touch_not_found.json");
+/// Change not open RFC 9457 problem fixture.
+pub const PROBLEM_CHANGE_NOT_OPEN_JSON: &str = include_str!("../data/problem_change_not_open.json");
+/// Invalid change lease RFC 9457 problem fixture.
+pub const PROBLEM_CHANGE_INVALID_LEASE_JSON: &str =
+    include_str!("../data/problem_change_invalid_lease.json");
+/// Forbidden change request RFC 9457 problem fixture.
+pub const PROBLEM_CHANGE_FORBIDDEN_JSON: &str =
+    include_str!("../data/problem_change_forbidden.json");
+/// Raw HTTP response fixture for a change conflict.
+pub const HTTP_CHANGE_CONFLICT_RESPONSE: &[u8] = include_bytes!("../data/http_change_conflict.txt");
+/// Raw HTTP response fixture for an ambiguous change touch.
+pub const HTTP_CHANGE_TOUCH_AMBIGUOUS_RESPONSE: &[u8] =
+    include_bytes!("../data/http_change_touch_ambiguous.txt");
+/// Raw HTTP response fixture for a missing change.
+pub const HTTP_CHANGE_NOT_FOUND_RESPONSE: &[u8] =
+    include_bytes!("../data/http_change_not_found.txt");
+/// Raw HTTP response fixture for a missing change touch.
+pub const HTTP_CHANGE_TOUCH_NOT_FOUND_RESPONSE: &[u8] =
+    include_bytes!("../data/http_change_touch_not_found.txt");
+/// Raw HTTP response fixture for a change that is not open.
+pub const HTTP_CHANGE_NOT_OPEN_RESPONSE: &[u8] = include_bytes!("../data/http_change_not_open.txt");
+/// Raw HTTP response fixture for an invalid change lease.
+pub const HTTP_CHANGE_INVALID_LEASE_RESPONSE: &[u8] =
+    include_bytes!("../data/http_change_invalid_lease.txt");
+/// Raw HTTP response fixture for a forbidden change request.
+pub const HTTP_CHANGE_FORBIDDEN_RESPONSE: &[u8] =
+    include_bytes!("../data/http_change_forbidden.txt");
+
+/// ID of the open change fixture.
+pub const TEST_CHANGE_ID: &str = "chg-0001";
+/// Intent of the open change fixture.
+pub const TEST_CHANGE_INTENT: &str = "deploy database update";
+/// Actor of the open change fixture.
+pub const TEST_CHANGE_ACTOR: &str = "agent-a";
+/// Touch text of the open change fixture.
+pub const TEST_CHANGE_TOUCH_TEXT: &str = "host-a/app/db";
+/// Resolved node ID of the open change fixture touch.
+pub const TEST_CHANGE_TOUCH_NODE_ID: &str = "node-2";
+/// Owner token ID of the open change fixture.
+pub const TEST_CHANGE_OWNER_TOKEN_ID: &str = "0123456789abcdef0123456789abcdef";
+/// Opened-at timestamp of the change fixtures.
+pub const TEST_CHANGE_OPENED_AT: &str = "2026-01-01T00:00:00Z";
+/// Expires-at timestamp of the open change fixture.
+pub const TEST_CHANGE_EXPIRES_AT: &str = "2026-01-01T00:05:00Z";
+/// Expires-at timestamp of the renewed change fixture.
+pub const TEST_CHANGE_RENEWED_EXPIRES_AT: &str = "2026-01-01T00:10:00Z";
+/// Lease length of the open change fixture, in seconds.
+pub const TEST_CHANGE_LEASE_SECONDS: u32 = 300;
+/// Lease length of the renewed change fixture, in seconds.
+pub const TEST_CHANGE_RENEWED_LEASE_SECONDS: u32 = 600;
+/// Overridden change ID in the open change fixture.
+pub const TEST_CHANGE_OVERRIDDEN_ID: &str = "chg-0000";
+/// Override reason in the open change fixture.
+pub const TEST_CHANGE_OVERRIDE_REASON: &str = "approved maintenance window";
+/// ID of the closed change fixture.
+pub const TEST_CHANGE_CLOSED_ID: &str = "chg-0002";
+/// Intent of the closed change fixture.
+pub const TEST_CHANGE_CLOSED_INTENT: &str = "restart web";
+/// Actor of the closed change fixture.
+pub const TEST_CHANGE_CLOSED_ACTOR: &str = "agent-b";
+/// Touch text of the closed change fixture.
+pub const TEST_CHANGE_CLOSED_TOUCH_TEXT: &str = "web";
+/// Resolved node ID of the closed change fixture touch.
+pub const TEST_CHANGE_CLOSED_TOUCH_NODE_ID: &str = "node-3";
+/// Opened-at timestamp of the closed change fixture.
+pub const TEST_CHANGE_CLOSED_OPENED_AT: &str = "2026-01-01T01:00:00Z";
+/// Expires-at timestamp of the closed change fixture.
+pub const TEST_CHANGE_CLOSED_EXPIRES_AT: &str = "2026-01-01T01:05:00Z";
+/// Closed-at timestamp of the closed change fixture.
+pub const TEST_CHANGE_CLOSED_AT: &str = "2026-01-01T01:02:00Z";
+/// Change ID that does not exist in problem fixtures.
+pub const MISSING_CHANGE_ID: &str = "chg-missing";
+
+/// Program flag selecting the change intent.
+pub const CLI_INTENT_FLAG: &str = "--intent";
+/// Program flag selecting the change actor.
+pub const CLI_ACTOR_FLAG: &str = "--actor";
+/// Program flag selecting one change touch.
+pub const CLI_TOUCH_FLAG: &str = "--touch";
+/// Program flag selecting the change lease length.
+pub const CLI_LEASE_SECONDS_FLAG: &str = "--lease-seconds";
+/// Program flag selecting the change override reason.
+pub const CLI_OVERRIDE_REASON_FLAG: &str = "--override-reason";
+/// The `change` subcommand name.
+pub const CLI_CHANGE_COMMAND: &str = "change";
+/// The `change open` subcommand name.
+pub const CLI_CHANGE_OPEN_COMMAND: &str = "open";
+/// The `change list` subcommand name.
+pub const CLI_CHANGE_LIST_COMMAND: &str = "list";
+/// The `change show` subcommand name.
+pub const CLI_CHANGE_SHOW_COMMAND: &str = "show";
+/// The `change renew` subcommand name.
+pub const CLI_CHANGE_RENEW_COMMAND: &str = "renew";
+/// The `change close` subcommand name.
+pub const CLI_CHANGE_CLOSE_COMMAND: &str = "close";
+/// The `change abandon` subcommand name.
+pub const CLI_CHANGE_ABANDON_COMMAND: &str = "abandon";
+
+/// Suffix of an HTTP/1.1 request line after the request target.
+pub const HTTP_REQUEST_LINE_VERSION_SUFFIX: &str = " HTTP/1.1";

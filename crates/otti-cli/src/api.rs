@@ -5,12 +5,15 @@ use std::time::Duration;
 use otti_api::constant::{
     AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, CHECK_PATH, GRAPH_PATH,
     IMPACT_PATH, IMPACT_ROOT_PARAMETER, JOIN_PATH, JOIN_TOKENS_PATH, NODES_PATH,
-    NODES_QUERY_PARAMETER, PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS, PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND,
-    PROBLEM_TYPE_DEFAULT, REPORTS_PATH,
+    NODES_QUERY_PARAMETER, PROBLEM_CODE_CHANGE_CONFLICT, PROBLEM_CODE_CHANGE_NOT_FOUND,
+    PROBLEM_CODE_CHANGE_NOT_OPEN, PROBLEM_CODE_CHANGE_TOUCH_AMBIGUOUS,
+    PROBLEM_CODE_CHANGE_TOUCH_NOT_FOUND, PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS,
+    PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND, PROBLEM_TYPE_DEFAULT, REPORTS_PATH,
 };
 use otti_api::{
-    Impact, JoinRequest, JoinResponse, JoinTokenCreateRequest, LabelCheckRequest,
-    LabelCheckResponse, NodeLookup, Problem, Report, TokenCreateResponse,
+    Change, ChangeOpenRequest, ChangeRenewRequest, Impact, JoinRequest, JoinResponse,
+    JoinTokenCreateRequest, LabelCheckRequest, LabelCheckResponse, NodeLookup, Problem, Report,
+    TokenCreateResponse,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -26,6 +29,7 @@ use crate::constant::{
     HTTP_STATUS_CLIENT_ERROR_MIN, HTTP_STATUS_FORBIDDEN, HTTP_STATUS_SUCCESS_MAX_EXCLUSIVE,
     HTTP_STATUS_SUCCESS_MIN, HTTP_STATUS_UNAUTHORIZED, PROBLEM_CANDIDATE_SEPARATOR,
     PROBLEM_CANDIDATES_PREFIX, PROBLEM_CANDIDATES_SUFFIX, PROBLEM_CODE_DETAIL_SEPARATOR,
+    PROBLEM_CONFLICTS_PREFIX, PROBLEM_CONFLICTS_SEPARATOR, PROBLEM_CONFLICTS_SUFFIX,
     URL_PATH_SEPARATOR,
 };
 
@@ -38,6 +42,8 @@ pub enum ProblemClass {
     Authentication,
     /// A domain outcome such as no match or ambiguity.
     Domain,
+    /// A change overlaps open changes and needs an explicit override.
+    Conflict,
     /// A server-side or unexpected failure.
     Server,
 }
@@ -154,6 +160,45 @@ impl ApiClient {
         let response = send_json_request(&self.agent, &url, token, request)?;
         read_json_success(response)
     }
+
+    /// Lists effective-open changes through `GET /v1/changes`.
+    pub fn list_changes(&self, _token: &str) -> Result<Vec<Change>, ApiError> {
+        todo!()
+    }
+
+    /// Opens a change through `POST /v1/changes`.
+    pub fn open_change(
+        &self,
+        _token: &str,
+        _request: &ChangeOpenRequest,
+    ) -> Result<Change, ApiError> {
+        todo!()
+    }
+
+    /// Reads one change through `GET /v1/changes/{id}`.
+    pub fn get_change(&self, _token: &str, _id: &str) -> Result<Change, ApiError> {
+        todo!()
+    }
+
+    /// Renews a change's lease through `POST /v1/changes/{id}/renew`.
+    pub fn renew_change(
+        &self,
+        _token: &str,
+        _id: &str,
+        _request: &ChangeRenewRequest,
+    ) -> Result<Change, ApiError> {
+        todo!()
+    }
+
+    /// Closes a change through `POST /v1/changes/{id}/close`.
+    pub fn close_change(&self, _token: &str, _id: &str) -> Result<Change, ApiError> {
+        todo!()
+    }
+
+    /// Abandons a change through `POST /v1/changes/{id}/abandon`.
+    pub fn abandon_change(&self, _token: &str, _id: &str) -> Result<Change, ApiError> {
+        todo!()
+    }
 }
 
 /// Parses an RFC 9457 problem body, or returns `None` when it is not one.
@@ -172,9 +217,13 @@ pub fn parse_json_response<Response: DeserializeOwned>(body: &str) -> Result<Res
 /// Classifies an RFC 9457 problem into the CLI outcome category.
 pub fn classify_problem(problem: &Problem) -> ProblemClass {
     match problem.code.as_str() {
-        PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND | PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS => {
-            ProblemClass::Domain
-        }
+        PROBLEM_CODE_CHANGE_CONFLICT => ProblemClass::Conflict,
+        PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND
+        | PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS
+        | PROBLEM_CODE_CHANGE_NOT_FOUND
+        | PROBLEM_CODE_CHANGE_TOUCH_NOT_FOUND
+        | PROBLEM_CODE_CHANGE_TOUCH_AMBIGUOUS
+        | PROBLEM_CODE_CHANGE_NOT_OPEN => ProblemClass::Domain,
         _ => classify_problem_status(problem.status),
     }
 }
@@ -226,6 +275,11 @@ fn format_problem(problem: &Problem) -> String {
         message.push_str(PROBLEM_CANDIDATES_PREFIX);
         message.push_str(&problem.candidates.join(PROBLEM_CANDIDATE_SEPARATOR));
         message.push_str(PROBLEM_CANDIDATES_SUFFIX);
+    }
+    if !problem.conflicts.is_empty() {
+        message.push_str(PROBLEM_CONFLICTS_PREFIX);
+        message.push_str(&problem.conflicts.join(PROBLEM_CONFLICTS_SEPARATOR));
+        message.push_str(PROBLEM_CONFLICTS_SUFFIX);
     }
     message
 }

@@ -1,0 +1,12 @@
+HTTP/1.1 404 Not Found
+Content-Type: application/problem+json
+Content-Length: 164
+Connection: close
+
+{
+  "type": "about:blank",
+  "title": "Change touch not found",
+  "status": 404,
+  "detail": "a change touch matches no node",
+  "code": "change_touch_not_found"
+}

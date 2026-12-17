@@ -1,0 +1,19 @@
+{
+  "id": "chg-0002",
+  "intent": "restart web",
+  "actor": "agent-b",
+  "state": "closed",
+  "touches": [
+    {
+      "text": "web",
+      "node": "node-3"
+    }
+  ],
+  "owner_token_id": "fedcba9876543210fedcba9876543210",
+  "opened_at": "2026-01-01T01:00:00Z",
+  "expires_at": "2026-01-01T01:05:00Z",
+  "lease_seconds": 300,
+  "closed_at": "2026-01-01T01:02:00Z",
+  "override_reason": null,
+  "overrides": []
+}

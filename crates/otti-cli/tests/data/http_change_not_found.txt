@@ -1,0 +1,12 @@
+HTTP/1.1 404 Not Found
+Content-Type: application/problem+json
+Content-Length: 146
+Connection: close
+
+{
+  "type": "about:blank",
+  "title": "Change not found",
+  "status": 404,
+  "detail": "no change matches the ID",
+  "code": "change_not_found"
+}

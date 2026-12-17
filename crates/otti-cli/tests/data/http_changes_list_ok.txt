@@ -1,0 +1,47 @@
+HTTP/1.1 200 OK
+Content-Type: application/json
+Content-Length: 955
+Connection: close
+
+[
+  {
+    "id": "chg-0001",
+    "intent": "deploy database update",
+    "actor": "agent-a",
+    "state": "open",
+    "touches": [
+      {
+        "text": "host-a/app/db",
+        "node": "node-2"
+      }
+    ],
+    "owner_token_id": "0123456789abcdef0123456789abcdef",
+    "opened_at": "2026-01-01T00:00:00Z",
+    "expires_at": "2026-01-01T00:05:00Z",
+    "lease_seconds": 300,
+    "closed_at": null,
+    "override_reason": "approved maintenance window",
+    "overrides": [
+      "chg-0000"
+    ]
+  },
+  {
+    "id": "chg-0002",
+    "intent": "restart web",
+    "actor": "agent-b",
+    "state": "closed",
+    "touches": [
+      {
+        "text": "web",
+        "node": "node-3"
+      }
+    ],
+    "owner_token_id": "fedcba9876543210fedcba9876543210",
+    "opened_at": "2026-01-01T01:00:00Z",
+    "expires_at": "2026-01-01T01:05:00Z",
+    "lease_seconds": 300,
+    "closed_at": "2026-01-01T01:02:00Z",
+    "override_reason": null,
+    "overrides": []
+  }
+]

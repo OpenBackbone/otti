@@ -5,6 +5,7 @@
 
 pub mod agentless;
 pub mod api;
+pub mod change;
 pub mod check;
 pub mod cli;
 pub mod command;
@@ -25,13 +26,19 @@ pub use api::{
     ApiClient, ApiError, ProblemClass, classify_http_error, classify_problem, parse_json_response,
     parse_problem,
 };
+pub use change::{
+    build_change_open_request, build_change_renew_request, format_change, format_change_list,
+    run_change,
+};
 pub use check::{
     format_label_check, get_check_exit_code, load_candidate_labels, parse_label_argument,
     parse_labels_map, run_check,
 };
 pub use cli::{
-    CheckOptions, CommandLine, CommandLineCommand, EnrollOptions, ImpactOptions, JoinTokenOptions,
-    RefreshOptions, WhereOptions,
+    ChangeAbandonOptions, ChangeCloseOptions, ChangeCommand, ChangeListOptions, ChangeOpenOptions,
+    ChangeOptions, ChangeRenewOptions, ChangeShowOptions, CheckOptions, CommandLine,
+    CommandLineCommand, EnrollOptions, ImpactOptions, JoinTokenOptions, RefreshOptions,
+    WhereOptions,
 };
 pub use command::{run_command_line, run_graph, run_impact, run_join_token, run_where};
 pub use config::{
