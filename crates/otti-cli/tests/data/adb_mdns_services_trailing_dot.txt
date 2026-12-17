@@ -1,0 +1,2 @@
+List of discovered mdns services
+adb-synthetic-0001	_adb-tls-connect._tcp.	192.0.2.10:5555

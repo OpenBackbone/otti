@@ -142,6 +142,8 @@ pub const SSH_OPTION_FLAG: &str = "-o";
 pub const SSH_BATCH_MODE_OPTION: &str = "BatchMode=yes";
 /// SSH option requiring a known host key.
 pub const SSH_STRICT_HOST_KEY_CHECKING_OPTION: &str = "StrictHostKeyChecking=yes";
+/// SSH option bounding the connection attempt.
+pub const SSH_CONNECT_TIMEOUT_OPTION: &str = "ConnectTimeout=10";
 /// Fixed remote probe script passed to the SSH command.
 pub const SSH_PROBE_SCRIPT: &str = include_str!("../probes/ssh_probe.sh");
 /// Prefix of a machine-id field in SSH probe output.
@@ -159,6 +161,12 @@ pub const PROBE_OUTPUT_FIELD_SEPARATOR: char = '=';
 pub const ADB_COMMAND: &str = "adb";
 /// Arguments listing Android ADB mDNS services.
 pub const ADB_MDNS_SERVICES_ARGUMENTS: [&str; 2] = ["mdns", "services"];
+/// Separator between fields of one `adb mdns services` line.
+pub const ADB_MDNS_SERVICES_FIELD_SEPARATOR: char = '\t';
+/// Number of fields in one `adb mdns services` line.
+pub const ADB_MDNS_SERVICES_FIELD_COUNT: usize = 3;
+/// Trailing dot Bonjour may append to an ADB mDNS service type.
+pub const ADB_MDNS_SERVICE_TRAILING_DOT: char = '.';
 /// Prefix of an ADB mDNS target.
 pub const ADB_MDNS_TARGET_PREFIX: &str = "mdns:";
 /// Flag selecting one ADB device target.
@@ -177,14 +185,10 @@ pub const ADB_HOST_PORT_SEPARATOR: char = ':';
 pub const ADB_PORT_MIN: u16 = 1;
 /// Maximum valid TCP port of an ADB target.
 pub const ADB_PORT_MAX: u16 = 65535;
-/// Opening bracket of an ADB `getprop` property key.
-pub const ADB_PROPERTY_KEY_OPEN: char = '[';
-/// Closing bracket of an ADB `getprop` property key.
-pub const ADB_PROPERTY_KEY_CLOSE: char = ']';
-/// Opening bracket of an ADB `getprop` property value.
-pub const ADB_PROPERTY_VALUE_OPEN: char = '[';
-/// Closing bracket of an ADB `getprop` property value.
-pub const ADB_PROPERTY_VALUE_CLOSE: char = ']';
+/// Opening bracket of an ADB `getprop` property key or value.
+pub const ADB_PROPERTY_BRACKET_OPEN: char = '[';
+/// Closing bracket of an ADB `getprop` property key or value.
+pub const ADB_PROPERTY_BRACKET_CLOSE: char = ']';
 /// Separator between an ADB `getprop` property key and its value.
 pub const ADB_PROPERTY_KEY_VALUE_SEPARATOR: char = ':';
 /// Serial placeholder values that never identify a device.
@@ -207,10 +211,9 @@ pub const LOWERCASE_HEX_FIRST_BYTE: u8 = b'a';
 /// Last lowercase hex letter byte.
 pub const LOWERCASE_HEX_LAST_BYTE: u8 = b'f';
 
-/// ADB target prefix character that starts an unsafe option argument.
+/// SSH destination or ADB target prefix that starts an unsafe option
+/// argument.
 pub const TARGET_OPTION_PREFIX: &str = "-";
-/// Separator between an ADB mDNS instance name and its service suffix.
-pub const ADB_MDNS_INSTANCE_SERVICE_SEPARATOR: char = '.';
 /// Failure message used when a probe command exits without stderr.
 pub const PROBE_COMMAND_FAILED_EMPTY_STDERR_MESSAGE: &str = "command exited unsuccessfully";
 

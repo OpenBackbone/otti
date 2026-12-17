@@ -8,7 +8,7 @@ use std::path::Path;
 
 use common::constant::*;
 use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, NODE_KIND_DEVICE, REPORT_FORMAT};
-use otti_api::{IdentityKey, ReporterId, Timestamp, derive_node_identity};
+use otti_api::{IdentityKey, Report, Timestamp, derive_node_identity};
 use otti_cli::constant::{
     PERMISSION_BITS_MASK, PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE, PROXY_DIRECTORY_NAME,
     PROXY_IDENTITY_FILE_SUFFIX, PROXY_REPORT_SEQUENCE, PROXY_TOKEN_FILE_SUFFIX,
@@ -295,17 +295,20 @@ fn adb_proxy_report_marks_transport_metadata() {
 }
 
 #[test]
-fn report_fixture_matches_proxy_report_shape() {
-    let report: otti_api::Report =
-        serde_json::from_str(PROXY_REPORT_JSON).expect("proxy report fixture");
-    assert_eq!(report.format, REPORT_FORMAT);
-    assert_eq!(report.sequence, PROXY_REPORT_SEQUENCE);
-    assert_eq!(
-        report.subject.metadata.get(PROXY_TRANSPORT_METADATA_KEY),
-        Some(&serde_json::Value::String(TRANSPORT_NAME_SSH.to_owned()))
+fn report_fixture_matches_built_proxy_report() {
+    let device = build_device(TransportConfig::Ssh {
+        destination: TEST_SSH_DESTINATION.to_owned(),
+    });
+    let identity = build_identity(false);
+    let instance_id: Uuid = TEST_REPORT_INSTANCE_ID
+        .parse()
+        .expect("synthetic instance ID");
+    let sent_at = Timestamp(
+        OffsetDateTime::parse(TEST_REPORT_SENT_AT, &Rfc3339).expect("synthetic timestamp"),
     );
-    let reporter = ReporterId(TEST_MACHINE_ID.to_owned());
-    assert_eq!(reporter.0, TEST_MACHINE_ID);
+    let report = build_proxy_report(&device, &identity, instance_id, sent_at);
+    let expected: Report = serde_json::from_str(PROXY_REPORT_JSON).expect("proxy report fixture");
+    assert_eq!(report, expected);
 }
 
 #[test]

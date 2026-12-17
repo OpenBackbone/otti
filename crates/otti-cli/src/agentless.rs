@@ -195,23 +195,7 @@ pub fn refresh_device(
 ) -> Result<RefreshSummary, AgentlessError> {
     let inventory = load_inventory(inventory_path)?;
     let device = find_device(&inventory, device_name, inventory_path)?;
-    let state = ProxyState::open(state_dir)?;
-    let collect_token = state.load_collect_token(device_name)?;
-    let Some(collect_token) = collect_token else {
-        return Err(AgentlessError::MissingCollectToken {
-            name: device_name.to_owned(),
-            path: state.get_token_path(device_name),
-        });
-    };
-    let observation = probe_device(device, runner)?;
-    let identity = derive_proxy_reporter_identity(&observation, &state, device_name)?;
-    let report = build_current_report(device, &identity);
-    api.put_report(&collect_token, &report)?;
-    Ok(RefreshSummary {
-        name: device.name.clone(),
-        reporter_id: identity.reporter_id,
-        identity_weak: identity.identity_weak,
-    })
+    refresh_inventory_device(device, state_dir, api, runner)
 }
 
 /// Refreshes every inventory device and collects per-device failures.
@@ -225,7 +209,7 @@ pub fn refresh_all_devices(
     let mut refreshed = Vec::new();
     let mut failed = Vec::new();
     for device in &inventory.devices {
-        match refresh_device(inventory_path, &device.name, state_dir, api, runner) {
+        match refresh_inventory_device(device, state_dir, api, runner) {
             Ok(summary) => refreshed.push(summary),
             Err(error) => failed.push(RefreshFailure {
                 name: device.name.clone(),
@@ -334,6 +318,31 @@ pub fn run_refresh(
         }
         _ => Err(CliError::InvalidRefreshSelection),
     }
+}
+
+fn refresh_inventory_device(
+    device: &InventoryDevice,
+    state_dir: &Path,
+    api: &dyn ProxyApi,
+    runner: &dyn CommandRunner,
+) -> Result<RefreshSummary, AgentlessError> {
+    let state = ProxyState::open(state_dir)?;
+    let collect_token = state.load_collect_token(&device.name)?;
+    let Some(collect_token) = collect_token else {
+        return Err(AgentlessError::MissingCollectToken {
+            name: device.name.clone(),
+            path: state.get_token_path(&device.name),
+        });
+    };
+    let observation = probe_device(device, runner)?;
+    let identity = derive_proxy_reporter_identity(&observation, &state, &device.name)?;
+    let report = build_current_report(device, &identity);
+    api.put_report(&collect_token, &report)?;
+    Ok(RefreshSummary {
+        name: device.name.clone(),
+        reporter_id: identity.reporter_id,
+        identity_weak: identity.identity_weak,
+    })
 }
 
 fn find_device<'a>(

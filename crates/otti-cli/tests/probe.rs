@@ -8,8 +8,8 @@ use otti_api::constant::UNINITIALIZED_MACHINE_ID;
 use otti_cli::constant::{
     ADB_COMMAND, ADB_GETPROP_COMMAND, ADB_MDNS_SERVICES_ARGUMENTS, ADB_MDNS_TARGET_PREFIX,
     ADB_PROPERTY_MODEL, ADB_PROPERTY_SERIAL, ADB_SELECT_DEVICE_FLAG, ADB_SHELL_COMMAND,
-    SSH_BATCH_MODE_OPTION, SSH_COMMAND, SSH_OPTION_FLAG, SSH_PROBE_SCRIPT,
-    SSH_STRICT_HOST_KEY_CHECKING_OPTION,
+    SSH_BATCH_MODE_OPTION, SSH_COMMAND, SSH_CONNECT_TIMEOUT_OPTION, SSH_OPTION_FLAG,
+    SSH_PROBE_SCRIPT, SSH_STRICT_HOST_KEY_CHECKING_OPTION,
 };
 use otti_cli::probe::{
     AdbProbe, ProbeCommand, ProbeError, SshProbe, build_adb_mdns_services_command,
@@ -198,6 +198,8 @@ fn build_ssh_probe_command_uses_fixed_options_and_script() {
             SSH_BATCH_MODE_OPTION.to_owned(),
             SSH_OPTION_FLAG.to_owned(),
             SSH_STRICT_HOST_KEY_CHECKING_OPTION.to_owned(),
+            SSH_OPTION_FLAG.to_owned(),
+            SSH_CONNECT_TIMEOUT_OPTION.to_owned(),
             TEST_SSH_DESTINATION.to_owned(),
             SSH_PROBE_SCRIPT.to_owned(),
         ],
@@ -322,5 +324,17 @@ fn resolve_adb_mdns_target_requires_connect_service() {
         )
         .as_deref(),
         Some(TEST_ADB_SECOND_RESOLVED_TARGET)
+    );
+}
+
+#[test]
+fn resolve_adb_mdns_target_accepts_trailing_dot_service_type() {
+    assert_eq!(
+        resolve_adb_mdns_target(
+            ADB_MDNS_SERVICES_TRAILING_DOT_FIXTURE,
+            TEST_ADB_MDNS_INSTANCE
+        )
+        .as_deref(),
+        Some(TEST_ADB_RESOLVED_TARGET)
     );
 }

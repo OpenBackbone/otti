@@ -295,3 +295,7 @@ pub const TEST_ADB_SECOND_RESOLVED_TARGET: &str = "192.0.2.11:5555";
 pub const TEST_ADB_SECOND_MDNS_INSTANCE: &str = "adb-synthetic-0002";
 /// Permission mode of an existing state directory used by regression tests.
 pub const EXISTING_STATE_DIRECTORY_MODE: u32 = 0o755;
+
+/// Fixed `adb mdns services` fixture with a trailing-dot connect service type.
+pub const ADB_MDNS_SERVICES_TRAILING_DOT_FIXTURE: &str =
+    include_str!("../data/adb_mdns_services_trailing_dot.txt");

@@ -8,12 +8,13 @@ use otti_api::{normalize_mac_address, normalize_smbios_uuid};
 use uuid::Uuid;
 
 use crate::constant::{
-    ADB_COMMAND, ADB_GETPROP_COMMAND, ADB_HOST_PORT_SEPARATOR, ADB_MDNS_INSTANCE_SERVICE_SEPARATOR,
-    ADB_MDNS_SERVICE_TYPE, ADB_MDNS_SERVICES_ARGUMENTS, ADB_MDNS_TARGET_PREFIX, ADB_PORT_MAX,
-    ADB_PORT_MIN, ADB_PROPERTY_KEY_CLOSE, ADB_PROPERTY_KEY_OPEN, ADB_PROPERTY_KEY_VALUE_SEPARATOR,
-    ADB_PROPERTY_MODEL, ADB_PROPERTY_SERIAL, ADB_PROPERTY_VALUE_CLOSE, ADB_PROPERTY_VALUE_OPEN,
-    ADB_SELECT_DEVICE_FLAG, ADB_SHELL_COMMAND, PROBE_COMMAND_FAILED_EMPTY_STDERR_MESSAGE,
-    PROBE_OUTPUT_FIELD_SEPARATOR, SERIAL_PLACEHOLDER_VALUES, SSH_BATCH_MODE_OPTION, SSH_COMMAND,
+    ADB_COMMAND, ADB_GETPROP_COMMAND, ADB_HOST_PORT_SEPARATOR, ADB_MDNS_SERVICE_TRAILING_DOT,
+    ADB_MDNS_SERVICE_TYPE, ADB_MDNS_SERVICES_ARGUMENTS, ADB_MDNS_SERVICES_FIELD_COUNT,
+    ADB_MDNS_SERVICES_FIELD_SEPARATOR, ADB_MDNS_TARGET_PREFIX, ADB_PORT_MAX, ADB_PORT_MIN,
+    ADB_PROPERTY_BRACKET_CLOSE, ADB_PROPERTY_BRACKET_OPEN, ADB_PROPERTY_KEY_VALUE_SEPARATOR,
+    ADB_PROPERTY_MODEL, ADB_PROPERTY_SERIAL, ADB_SELECT_DEVICE_FLAG, ADB_SHELL_COMMAND,
+    PROBE_COMMAND_FAILED_EMPTY_STDERR_MESSAGE, PROBE_OUTPUT_FIELD_SEPARATOR,
+    SERIAL_PLACEHOLDER_VALUES, SSH_BATCH_MODE_OPTION, SSH_COMMAND, SSH_CONNECT_TIMEOUT_OPTION,
     SSH_OPTION_FLAG, SSH_OUTPUT_MAC_KEY, SSH_OUTPUT_MACHINE_ID_KEY, SSH_OUTPUT_PRODUCT_SERIAL_KEY,
     SSH_OUTPUT_PRODUCT_UUID_KEY, SSH_PROBE_SCRIPT, SSH_STRICT_HOST_KEY_CHECKING_OPTION,
     TARGET_OPTION_PREFIX,
@@ -178,7 +179,7 @@ pub fn validate_ssh_destination(destination: &str) -> Result<(), ProbeError> {
 /// Validates an ADB target as `mdns:<instance>` or `host:port`.
 pub fn validate_adb_target(target: &str) -> Result<(), ProbeError> {
     if let Some(instance) = target.strip_prefix(ADB_MDNS_TARGET_PREFIX) {
-        if is_safe_adb_mdns_instance(instance) {
+        if is_safe_adb_target_text(instance) {
             return Ok(());
         }
         return Err(ProbeError::InvalidAdbTarget {
@@ -203,6 +204,8 @@ pub fn build_ssh_probe_command(destination: &str) -> Result<ProbeCommand, ProbeE
             SSH_BATCH_MODE_OPTION.to_owned(),
             SSH_OPTION_FLAG.to_owned(),
             SSH_STRICT_HOST_KEY_CHECKING_OPTION.to_owned(),
+            SSH_OPTION_FLAG.to_owned(),
+            SSH_CONNECT_TIMEOUT_OPTION.to_owned(),
             destination.to_owned(),
             SSH_PROBE_SCRIPT.to_owned(),
         ],
@@ -241,14 +244,14 @@ pub fn build_adb_probe_command(resolved_target: &str) -> Result<ProbeCommand, Pr
 /// output.
 pub fn resolve_adb_mdns_target(mdns_services_output: &str, instance: &str) -> Option<String> {
     for line in mdns_services_output.lines() {
-        let mut fields = line.split_whitespace();
-        let Some(service_name) = fields.next() else {
+        let fields: Vec<&str> = line.split(ADB_MDNS_SERVICES_FIELD_SEPARATOR).collect();
+        if fields.len() != ADB_MDNS_SERVICES_FIELD_COUNT {
             continue;
-        };
-        let Some(target) = fields.last() else {
-            continue;
-        };
-        if !is_matching_adb_mdns_service(service_name, instance) {
+        }
+        let service_instance = fields[0];
+        let service_type = fields[1].trim_end_matches(ADB_MDNS_SERVICE_TRAILING_DOT);
+        let target = fields[2];
+        if service_instance != instance || service_type != ADB_MDNS_SERVICE_TYPE {
             continue;
         }
         if !is_valid_explicit_adb_target(target) {
@@ -358,24 +361,6 @@ pub fn parse_adb_probe_output(output: &str) -> ProbeObservation {
     }
 }
 
-fn is_matching_adb_mdns_service(service_name: &str, instance: &str) -> bool {
-    let normalized_name = service_name.trim_end_matches(ADB_MDNS_INSTANCE_SERVICE_SEPARATOR);
-    let Some((service_instance, service_type)) =
-        normalized_name.split_once(ADB_MDNS_INSTANCE_SERVICE_SEPARATOR)
-    else {
-        return false;
-    };
-    service_instance == instance && service_type == ADB_MDNS_SERVICE_TYPE
-}
-
-fn is_safe_adb_mdns_instance(instance: &str) -> bool {
-    !instance.is_empty()
-        && !instance.starts_with(TARGET_OPTION_PREFIX)
-        && !instance
-            .chars()
-            .any(|character| character.is_whitespace() || character.is_control())
-}
-
 fn is_safe_adb_target_text(value: &str) -> bool {
     !value.is_empty()
         && !value.starts_with(TARGET_OPTION_PREFIX)
@@ -433,14 +418,14 @@ fn parse_adb_property_line(line: &str) -> Option<(String, String)> {
     if trimmed.is_empty() {
         return None;
     }
-    let after_open = trimmed.strip_prefix(ADB_PROPERTY_KEY_OPEN)?;
-    let (key, after_key) = after_open.split_once(ADB_PROPERTY_KEY_CLOSE)?;
+    let after_open = trimmed.strip_prefix(ADB_PROPERTY_BRACKET_OPEN)?;
+    let (key, after_key) = after_open.split_once(ADB_PROPERTY_BRACKET_CLOSE)?;
     let after_separator = after_key
         .trim()
         .strip_prefix(ADB_PROPERTY_KEY_VALUE_SEPARATOR)?;
     let after_value_open = after_separator
         .trim()
-        .strip_prefix(ADB_PROPERTY_VALUE_OPEN)?;
-    let value = after_value_open.strip_suffix(ADB_PROPERTY_VALUE_CLOSE)?;
+        .strip_prefix(ADB_PROPERTY_BRACKET_OPEN)?;
+    let value = after_value_open.strip_suffix(ADB_PROPERTY_BRACKET_CLOSE)?;
     Some((key.trim().to_owned(), value.trim().to_owned()))
 }
