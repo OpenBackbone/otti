@@ -8,11 +8,11 @@ use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, UNINITIALIZED_MACHINE_ID};
 use otti_api::{IdentityKey, derive_node_identity, normalize_mac_address, normalize_smbios_uuid};
 
 use crate::constant::{
-    IDENTITY_FILE_NAME, IFCONFIG_ETHER_KEYWORD, IFCONFIG_HEADER_FIELD_SEPARATOR,
-    IFCONFIG_LOOPBACK_FLAG, IFCONFIG_LOOPBACK_PREFIX, IOREG_KEY_VALUE_SEPARATOR,
-    IOREG_PLATFORM_UUID_KEY, IOREG_QUOTE, LINUX_LOOPBACK_INTERFACE_NAME,
-    LINUX_SYSFS_ADDRESS_FILE_NAME, LOWERCASE_HEX_FIRST_BYTE, LOWERCASE_HEX_LAST_BYTE,
-    TEXT_INDENT_SPACE, TEXT_INDENT_TAB, WEAK_IDENTITY_BYTES,
+    IDENTITY_FILE_NAME, IFCONFIG_ETHER_KEYWORD, IFCONFIG_ETHERNET_INTERFACE_PREFIX,
+    IFCONFIG_HEADER_FIELD_SEPARATOR, IFCONFIG_LOOPBACK_FLAG, IFCONFIG_LOOPBACK_PREFIX,
+    IOREG_KEY_VALUE_SEPARATOR, IOREG_PLATFORM_UUID_KEY, IOREG_QUOTE, LINUX_LOOPBACK_INTERFACE_NAME,
+    LINUX_SYSFS_ADDRESS_FILE_NAME, LINUX_SYSFS_DEVICE_ENTRY_NAME, LOWERCASE_HEX_FIRST_BYTE,
+    LOWERCASE_HEX_LAST_BYTE, TEXT_INDENT_SPACE, TEXT_INDENT_TAB, WEAK_IDENTITY_BYTES,
 };
 use crate::state::{create_private_directory, write_private_file};
 
@@ -85,10 +85,11 @@ pub fn parse_smbios_identity_key(raw: &str) -> Option<IdentityKey> {
 }
 
 /// Extracts normalized, deduplicated, sorted non-loopback MAC addresses from
-/// `ifconfig -a` output.
+/// Ethernet interfaces in `ifconfig -a` output.
 pub fn parse_ifconfig_mac_addresses(output: &str) -> Vec<String> {
     let mut addresses = BTreeSet::new();
     let mut is_loopback = false;
+    let mut is_ethernet_interface = false;
     for line in output.lines() {
         let trimmed = line.trim();
         if trimmed.is_empty() {
@@ -97,9 +98,11 @@ pub fn parse_ifconfig_mac_addresses(output: &str) -> Vec<String> {
         let is_header = !line.starts_with(TEXT_INDENT_SPACE) && !line.starts_with(TEXT_INDENT_TAB);
         if is_header {
             is_loopback = is_ifconfig_loopback_header(trimmed);
+            is_ethernet_interface =
+                is_macos_ethernet_interface(get_ifconfig_interface_name(trimmed));
             continue;
         }
-        if is_loopback {
+        if is_loopback || !is_ethernet_interface {
             continue;
         }
         let Some(rest) = trimmed.strip_prefix(IFCONFIG_ETHER_KEYWORD) else {
@@ -115,8 +118,8 @@ pub fn parse_ifconfig_mac_addresses(output: &str) -> Vec<String> {
     addresses.into_iter().collect()
 }
 
-/// Reads normalized, deduplicated, sorted non-loopback MAC addresses from a
-/// Linux sysfs network interface directory.
+/// Reads normalized, deduplicated, sorted non-loopback MAC addresses from
+/// device-backed interfaces in a Linux sysfs network interface directory.
 pub fn parse_linux_mac_addresses(
     sysfs_network_directory: &Path,
 ) -> Result<Vec<String>, IdentityError> {
@@ -137,7 +140,37 @@ pub fn parse_linux_mac_addresses(
         if interface_name == LINUX_LOOPBACK_INTERFACE_NAME {
             continue;
         }
-        let address_path = entry.path().join(LINUX_SYSFS_ADDRESS_FILE_NAME);
+        let interface_path = entry.path();
+        match fs::metadata(&interface_path) {
+            Ok(metadata) if metadata.is_dir() => {}
+            Ok(_) => continue,
+            Err(source)
+                if matches!(
+                    source.kind(),
+                    std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+                ) =>
+            {
+                continue;
+            }
+            Err(source) => {
+                return Err(IdentityError::Io {
+                    path: interface_path,
+                    source,
+                });
+            }
+        }
+        let device_path = interface_path.join(LINUX_SYSFS_DEVICE_ENTRY_NAME);
+        match fs::symlink_metadata(&device_path) {
+            Ok(_) => {}
+            Err(source) if source.kind() == std::io::ErrorKind::NotFound => continue,
+            Err(source) => {
+                return Err(IdentityError::Io {
+                    path: device_path,
+                    source,
+                });
+            }
+        }
+        let address_path = interface_path.join(LINUX_SYSFS_ADDRESS_FILE_NAME);
         let contents = match fs::read_to_string(&address_path) {
             Ok(contents) => contents,
             Err(source) if source.kind() == std::io::ErrorKind::NotFound => continue,
@@ -274,12 +307,23 @@ pub fn resolve_agent_identity(state_dir: &Path) -> Result<AgentIdentity, Identit
     })
 }
 
-fn is_ifconfig_loopback_header(header: &str) -> bool {
-    let interface_name = header
+fn get_ifconfig_interface_name(header: &str) -> &str {
+    header
         .split(IFCONFIG_HEADER_FIELD_SEPARATOR)
         .next()
-        .unwrap_or_default();
-    interface_name.starts_with(IFCONFIG_LOOPBACK_PREFIX) || header.contains(IFCONFIG_LOOPBACK_FLAG)
+        .unwrap_or_default()
+}
+
+fn is_ifconfig_loopback_header(header: &str) -> bool {
+    get_ifconfig_interface_name(header).starts_with(IFCONFIG_LOOPBACK_PREFIX)
+        || header.contains(IFCONFIG_LOOPBACK_FLAG)
+}
+
+fn is_macos_ethernet_interface(interface_name: &str) -> bool {
+    let Some(suffix) = interface_name.strip_prefix(IFCONFIG_ETHERNET_INTERFACE_PREFIX) else {
+        return false;
+    };
+    !suffix.is_empty() && suffix.bytes().all(|byte| byte.is_ascii_digit())
 }
 
 fn is_valid_persisted_identity(value: &str) -> bool {

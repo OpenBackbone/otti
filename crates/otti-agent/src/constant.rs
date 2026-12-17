@@ -51,6 +51,8 @@ pub const LINUX_SMBIOS_UUID_PATH: &str = "/sys/class/dmi/id/product_uuid";
 pub const LINUX_SYSFS_NETWORK_DIRECTORY: &str = "/sys/class/net";
 /// File name of a network interface's MAC address inside its sysfs directory.
 pub const LINUX_SYSFS_ADDRESS_FILE_NAME: &str = "address";
+/// Name of the sysfs entry marking a network interface as device-backed.
+pub const LINUX_SYSFS_DEVICE_ENTRY_NAME: &str = "device";
 /// Name of the Linux loopback network interface.
 pub const LINUX_LOOPBACK_INTERFACE_NAME: &str = "lo";
 
@@ -75,6 +77,8 @@ pub const IFCONFIG_ETHER_KEYWORD: &str = "ether";
 pub const IFCONFIG_LOOPBACK_FLAG: &str = "LOOPBACK";
 /// Prefix of a macOS loopback interface name.
 pub const IFCONFIG_LOOPBACK_PREFIX: &str = "lo";
+/// Prefix of a macOS Ethernet interface name.
+pub const IFCONFIG_ETHERNET_INTERFACE_PREFIX: &str = "en";
 /// Separator between an interface name and its flags in `ifconfig` output.
 pub const IFCONFIG_HEADER_FIELD_SEPARATOR: char = ':';
 /// Leading space of an indented `ifconfig` output line.

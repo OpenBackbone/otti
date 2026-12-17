@@ -2,11 +2,14 @@
 
 mod common;
 
+use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use common::constant::*;
-use otti_agent::constant::{IDENTITY_FILE_NAME, PERMISSION_BITS_MASK, PRIVATE_FILE_MODE};
+use otti_agent::constant::{
+    IDENTITY_FILE_NAME, LINUX_SYSFS_ADDRESS_FILE_NAME, PERMISSION_BITS_MASK, PRIVATE_FILE_MODE,
+};
 use otti_agent::identity::{
     build_identity_keys, load_or_create_weak_identity, parse_ifconfig_mac_addresses,
     parse_ioreg_platform_uuid, parse_linux_mac_addresses, parse_machine_id,
@@ -65,6 +68,9 @@ fn ifconfig_addresses_are_filtered_normalized_and_sorted() {
     let addresses = parse_ifconfig_mac_addresses(IFCONFIG_FIXTURE);
     assert_eq!(addresses, EXPECTED_MAC_ADDRESSES);
     assert!(!addresses.contains(&TEST_LOOPBACK_MAC_ADDRESS.to_owned()));
+    for virtual_address in IFCONFIG_VIRTUAL_MAC_ADDRESSES {
+        assert!(!addresses.contains(&virtual_address.to_owned()));
+    }
 }
 
 #[test]
@@ -73,6 +79,59 @@ fn linux_sysfs_addresses_are_filtered_normalized_and_sorted() {
         .expect("parse sysfs fixture");
     assert_eq!(addresses, EXPECTED_MAC_ADDRESSES);
     assert!(!addresses.contains(&TEST_LOOPBACK_MAC_ADDRESS.to_owned()));
+    for virtual_address in LINUX_SYSFS_VIRTUAL_MAC_ADDRESSES {
+        assert!(!addresses.contains(&virtual_address.to_owned()));
+    }
+}
+
+#[test]
+fn linux_sysfs_regular_files_are_ignored() {
+    let sysfs_directory = Path::new(LINUX_SYSFS_FIXTURE_DIRECTORY);
+    assert!(
+        sysfs_directory
+            .join(LINUX_SYSFS_BONDING_MASTERS_FILE_NAME)
+            .is_file()
+    );
+    let addresses =
+        parse_linux_mac_addresses(sysfs_directory).expect("parse sysfs fixture with regular file");
+    assert_eq!(addresses, EXPECTED_MAC_ADDRESSES);
+}
+
+#[test]
+fn linux_sysfs_virtual_interface_changes_leave_identity_keys_unchanged() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let sysfs_directory = directory.path().join("net");
+    copy_directory(Path::new(LINUX_SYSFS_FIXTURE_DIRECTORY), &sysfs_directory);
+
+    let smbios = parse_smbios_identity_key(PRODUCT_UUID_FIXTURE);
+    let baseline_addresses =
+        parse_linux_mac_addresses(&sysfs_directory).expect("parse copied sysfs fixture");
+    assert_eq!(baseline_addresses, EXPECTED_MAC_ADDRESSES);
+    let baseline_keys = build_identity_keys(smbios.clone(), &baseline_addresses);
+
+    let virtual_directory = sysfs_directory.join(TEST_TEMP_VIRTUAL_INTERFACE_NAME);
+    fs::create_dir_all(&virtual_directory).expect("create virtual interface directory");
+    fs::write(
+        virtual_directory.join(LINUX_SYSFS_ADDRESS_FILE_NAME),
+        format!("{TEST_TEMP_VIRTUAL_INTERFACE_MAC_ADDRESS}\n"),
+    )
+    .expect("write virtual interface address");
+    let addresses_with_virtual =
+        parse_linux_mac_addresses(&sysfs_directory).expect("parse sysfs with virtual interface");
+    assert_eq!(addresses_with_virtual, baseline_addresses);
+    assert_eq!(
+        build_identity_keys(smbios.clone(), &addresses_with_virtual),
+        baseline_keys
+    );
+
+    fs::remove_dir_all(&virtual_directory).expect("remove virtual interface directory");
+    let addresses_after_removal =
+        parse_linux_mac_addresses(&sysfs_directory).expect("parse sysfs after removal");
+    assert_eq!(addresses_after_removal, baseline_addresses);
+    assert_eq!(
+        build_identity_keys(smbios, &addresses_after_removal),
+        baseline_keys
+    );
 }
 
 #[test]
@@ -122,4 +181,17 @@ fn weak_identity_is_persisted_with_private_permissions() {
         .mode()
         & PERMISSION_BITS_MASK;
     assert_eq!(mode, PRIVATE_FILE_MODE);
+}
+
+fn copy_directory(source: &Path, destination: &Path) {
+    fs::create_dir_all(destination).expect("create destination directory");
+    for entry in fs::read_dir(source).expect("read source directory") {
+        let entry = entry.expect("read directory entry");
+        let destination_path = destination.join(entry.file_name());
+        if entry.file_type().expect("read entry type").is_dir() {
+            copy_directory(&entry.path(), &destination_path);
+        } else {
+            fs::copy(entry.path(), destination_path).expect("copy fixture file");
+        }
+    }
 }
