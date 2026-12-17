@@ -69,6 +69,9 @@ pub enum CliError {
     /// The command input was malformed or incomplete.
     #[error("{0}")]
     Usage(String),
+    /// Formatting a timestamp for output failed.
+    #[error("failed to format timestamp: {0}")]
+    TimestampFormat(String),
     /// Reading a candidate labels file failed.
     #[error("cannot read labels file {path}: {source}")]
     LabelsFile {

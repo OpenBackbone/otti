@@ -20,6 +20,7 @@ use crate::constant::{
     OUTPUT_CHANGE_OVERRIDE_LABEL, OUTPUT_CHANGE_OVERRIDE_REASON_LABEL,
     OUTPUT_CHANGE_STATE_ABANDONED, OUTPUT_CHANGE_STATE_CLOSED, OUTPUT_CHANGE_STATE_LABEL,
     OUTPUT_CHANGE_STATE_OPEN, OUTPUT_CHANGE_TOUCH_LABEL, OUTPUT_PATH_SEPARATOR,
+    PATH_CURRENT_DIRECTORY, PATH_PARENT_DIRECTORY, USAGE_INVALID_CHANGE_ID_PREFIX,
 };
 use crate::error::CliError;
 use crate::output::format_pretty_json;
@@ -31,6 +32,7 @@ pub fn run_change(
     client: &ApiClient,
     output: &mut dyn Write,
 ) -> Result<(), CliError> {
+    validate_change_options(options)?;
     let token = load_token(&config.token_file)?;
     let text = match &options.action {
         ChangeCommand::Open(open_options) => run_change_open(open_options, &token, client)?,
@@ -226,9 +228,34 @@ fn format_change_state(state: ChangeState) -> &'static str {
     }
 }
 
+fn validate_change_options(options: &ChangeOptions) -> Result<(), CliError> {
+    let change_id = match &options.action {
+        ChangeCommand::Show(show_options) => show_options.id.as_str(),
+        ChangeCommand::Renew(renew_options) => renew_options.id.as_str(),
+        ChangeCommand::Close(close_options) => close_options.id.as_str(),
+        ChangeCommand::Abandon(abandon_options) => abandon_options.id.as_str(),
+        ChangeCommand::Open(_) | ChangeCommand::List(_) => return Ok(()),
+    };
+    validate_change_id(change_id)
+}
+
+fn validate_change_id(change_id: &str) -> Result<(), CliError> {
+    let is_invalid = change_id.is_empty()
+        || change_id == PATH_CURRENT_DIRECTORY
+        || change_id == PATH_PARENT_DIRECTORY;
+    if !is_invalid {
+        return Ok(());
+    }
+    Err(CliError::Usage(build_invalid_change_id_message(change_id)))
+}
+
+fn build_invalid_change_id_message(change_id: &str) -> String {
+    [USAGE_INVALID_CHANGE_ID_PREFIX, change_id].concat()
+}
+
 fn format_timestamp(timestamp: &Timestamp) -> Result<String, CliError> {
     timestamp
         .0
         .format(&Rfc3339)
-        .map_err(|error| CliError::Io(std::io::Error::other(error)))
+        .map_err(|error| CliError::TimestampFormat(error.to_string()))
 }

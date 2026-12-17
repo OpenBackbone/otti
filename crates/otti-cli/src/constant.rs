@@ -263,12 +263,14 @@ pub const USAGE_INVALID_LABEL_ARGUMENT_PREFIX: &str = "invalid label argument: "
 pub const USAGE_INVALID_LABELS_MAP_PREFIX: &str = "invalid labels map: ";
 /// Usage error for a `check` invocation without labels input.
 pub const USAGE_MISSING_LABELS_INPUT: &str = "check requires --labels or at least one --label";
+/// Prefix of a usage error for an unusable change ID.
+pub const USAGE_INVALID_CHANGE_ID_PREFIX: &str = "invalid change ID: ";
 /// Human-readable output label of an error-severity violation.
 pub const OUTPUT_SEVERITY_ERROR: &str = "error";
 /// Human-readable output label of a warning-severity violation.
 pub const OUTPUT_SEVERITY_WARNING: &str = "warning";
 
-/// Separator between the fields of one human-readable change block.
+/// Separates a field label from its value in human-readable change output.
 pub const OUTPUT_CHANGE_FIELD_LABEL_SEPARATOR: &str = ": ";
 /// Separator between human-readable change blocks.
 pub const OUTPUT_CHANGE_BLOCK_SEPARATOR: &str = "\n\n";
@@ -308,8 +310,9 @@ pub const PROBLEM_CONFLICTS_SUFFIX: &str = ")";
 
 /// Placeholder of a change ID in change endpoint path templates.
 pub const CHANGE_ID_PATH_PLACEHOLDER: &str = "{id}";
-/// Empty JSON object sent when an endpoint takes no request body.
-pub const EMPTY_REQUEST_BODY: &str = "{}";
+
+/// Error message when a server URL cannot carry path segments.
+pub const SERVER_URL_CANNOT_BE_BASE_MESSAGE: &str = "server URL cannot be a base";
 
 /// Exit code of a change conflict outcome.
 pub const EXIT_CODE_CONFLICT: u8 = 3;

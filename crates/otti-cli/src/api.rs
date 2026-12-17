@@ -31,7 +31,7 @@ use crate::constant::{
     HTTP_STATUS_SUCCESS_MIN, HTTP_STATUS_UNAUTHORIZED, PROBLEM_CANDIDATE_SEPARATOR,
     PROBLEM_CANDIDATES_PREFIX, PROBLEM_CANDIDATES_SUFFIX, PROBLEM_CODE_DETAIL_SEPARATOR,
     PROBLEM_CONFLICTS_PREFIX, PROBLEM_CONFLICTS_SEPARATOR, PROBLEM_CONFLICTS_SUFFIX,
-    URL_PATH_SEPARATOR,
+    SERVER_URL_CANNOT_BE_BASE_MESSAGE, URL_PATH_SEPARATOR,
 };
 
 /// Classification of an API problem that decides the CLI outcome.
@@ -314,8 +314,26 @@ fn build_endpoint_url(server_url: &Url, endpoint_path: &str) -> Url {
 }
 
 fn build_change_endpoint_url(server_url: &Url, template: &str, id: &str) -> Url {
-    let endpoint_path = template.replace(CHANGE_ID_PATH_PLACEHOLDER, id);
-    build_endpoint_url(server_url, &endpoint_path)
+    let mut url = server_url.clone();
+    url.set_query(None);
+    url.set_fragment(None);
+    {
+        let mut segments = url
+            .path_segments_mut()
+            .expect(SERVER_URL_CANNOT_BE_BASE_MESSAGE);
+        segments.pop_if_empty();
+        for segment in template.split(URL_PATH_SEPARATOR) {
+            if segment.is_empty() {
+                continue;
+            }
+            let path_segment = match segment == CHANGE_ID_PATH_PLACEHOLDER {
+                true => id,
+                false => segment,
+            };
+            segments.push(path_segment);
+        }
+    }
+    url
 }
 
 fn build_query_endpoint_url(

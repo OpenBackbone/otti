@@ -27,13 +27,14 @@ use otti_cli::cli::{
 };
 use otti_cli::config::CliConfig;
 use otti_cli::constant::{
-    AUTHORIZATION_HEADER_NAME, CHANGE_ID_PATH_PLACEHOLDER, CLI_PROGRAM_NAME, EMPTY_REQUEST_BODY,
-    EXIT_CODE_CONFLICT, LINE_TERMINATOR, OUTPUT_CHANGE_ACTOR_LABEL, OUTPUT_CHANGE_BLOCK_SEPARATOR,
+    AUTHORIZATION_HEADER_NAME, CHANGE_ID_PATH_PLACEHOLDER, CLI_PROGRAM_NAME, EXIT_CODE_CONFLICT,
+    EXIT_CODE_FAILURE, LINE_TERMINATOR, OUTPUT_CHANGE_ACTOR_LABEL, OUTPUT_CHANGE_BLOCK_SEPARATOR,
     OUTPUT_CHANGE_CLOSED_LABEL, OUTPUT_CHANGE_EXPIRES_LABEL, OUTPUT_CHANGE_FIELD_LABEL_SEPARATOR,
     OUTPUT_CHANGE_ID_LABEL, OUTPUT_CHANGE_INTENT_LABEL, OUTPUT_CHANGE_OPENED_LABEL,
     OUTPUT_CHANGE_OVERRIDE_LABEL, OUTPUT_CHANGE_OVERRIDE_REASON_LABEL, OUTPUT_CHANGE_STATE_CLOSED,
     OUTPUT_CHANGE_STATE_LABEL, OUTPUT_CHANGE_STATE_OPEN, OUTPUT_CHANGE_TOUCH_LABEL,
-    OUTPUT_PATH_SEPARATOR, PROBLEM_CONFLICTS_PREFIX,
+    OUTPUT_PATH_SEPARATOR, PATH_PARENT_DIRECTORY, PROBLEM_CONFLICTS_PREFIX,
+    USAGE_INVALID_CHANGE_ID_PREFIX,
 };
 use otti_cli::error::{CliError, CommandExitCode};
 
@@ -95,6 +96,25 @@ fn build_test_abandon_options(json: bool) -> ChangeAbandonOptions {
 
 fn build_test_list_options(json: bool) -> ChangeListOptions {
     ChangeListOptions { json }
+}
+
+fn build_id_change_actions(id: &str) -> [ChangeCommand; 4] {
+    [
+        ChangeCommand::Show(build_test_show_options(id, false)),
+        ChangeCommand::Renew(ChangeRenewOptions {
+            id: id.to_owned(),
+            lease_seconds: None,
+            json: false,
+        }),
+        ChangeCommand::Close(ChangeCloseOptions {
+            id: id.to_owned(),
+            json: false,
+        }),
+        ChangeCommand::Abandon(ChangeAbandonOptions {
+            id: id.to_owned(),
+            json: false,
+        }),
+    ]
 }
 
 fn assert_bodyless_request(raw_request: &str) {
@@ -584,6 +604,133 @@ fn api_client_renew_change_without_lease_sends_null_lease() {
     let actual_request: ChangeRenewRequest =
         serde_json::from_value(body).expect("renew request JSON");
     assert_eq!(actual_request, request);
+}
+
+#[test]
+fn api_client_encodes_change_ids_as_one_path_segment() {
+    for (id, encoded_id) in ENCODED_CHANGE_ID_CASES {
+        let server = ScriptedHttpServer::start(vec![HTTP_CHANGE_SHOW_OK_RESPONSE.to_vec()]);
+        let client = ApiClient::new(server.get_url()).expect("build client");
+        let change = client.get_change(TEST_ADMIN_TOKEN, id).expect("get change");
+        assert_eq!(change, parse_change(CHANGE_OPEN_JSON));
+
+        let requests = server.get_requests();
+        assert_eq!(requests.len(), 1);
+        let expected_path = build_expected_change_uri(CHANGE_PATH, encoded_id);
+        assert_request_line(&requests[0], HTTP_GET_METHOD_PREFIX, &expected_path);
+        assert_bearer_authorization(&requests[0]);
+    }
+}
+
+#[test]
+fn api_client_change_preserves_server_base_path() {
+    let server = ScriptedHttpServer::start(vec![HTTP_CHANGE_SHOW_OK_RESPONSE.to_vec()]);
+    let mut server_url = server.get_url();
+    server_url.set_path(TEST_SERVER_BASE_PATH);
+    let client = ApiClient::new(server_url).expect("build client");
+    client
+        .get_change(TEST_ADMIN_TOKEN, CHANGE_ID_WITH_SLASH)
+        .expect("get change");
+
+    let requests = server.get_requests();
+    assert_eq!(requests.len(), 1);
+    let expected_path = [
+        TEST_SERVER_BASE_PATH,
+        build_expected_change_uri(CHANGE_PATH, ENCODED_CHANGE_ID_WITH_SLASH).as_str(),
+    ]
+    .concat();
+    assert_request_line(&requests[0], HTTP_GET_METHOD_PREFIX, &expected_path);
+}
+
+#[test]
+fn api_client_close_change_encodes_nested_traversal_id() {
+    let server = ScriptedHttpServer::start(vec![HTTP_CHANGE_CLOSED_OK_RESPONSE.to_vec()]);
+    let client = ApiClient::new(server.get_url()).expect("build client");
+    let change = client
+        .close_change(TEST_ADMIN_TOKEN, CHANGE_ID_WITH_NESTED_TRAVERSAL)
+        .expect("close change");
+    assert_eq!(change, parse_change(CHANGE_CLOSED_JSON));
+
+    let requests = server.get_requests();
+    assert_eq!(requests.len(), 1);
+    let expected_path =
+        build_expected_change_uri(CHANGE_CLOSE_PATH, ENCODED_CHANGE_ID_WITH_NESTED_TRAVERSAL);
+    assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, &expected_path);
+    assert_bearer_authorization(&requests[0]);
+}
+
+#[test]
+fn run_change_show_encodes_id_with_slash() {
+    let options = build_change_options(ChangeCommand::Show(build_test_show_options(
+        CHANGE_ID_WITH_SLASH,
+        false,
+    )));
+    let (result, output, requests) = run_scripted_change(HTTP_CHANGE_SHOW_OK_RESPONSE, options);
+    result.expect("show change");
+    assert_eq!(output, build_open_human_output());
+    assert_eq!(requests.len(), 1);
+    let expected_path = build_expected_change_uri(CHANGE_PATH, ENCODED_CHANGE_ID_WITH_SLASH);
+    assert_request_line(&requests[0], HTTP_GET_METHOD_PREFIX, &expected_path);
+}
+
+#[test]
+fn run_change_close_encodes_nested_traversal_id() {
+    let options = build_change_options(ChangeCommand::Close(ChangeCloseOptions {
+        id: CHANGE_ID_WITH_NESTED_TRAVERSAL.to_owned(),
+        json: false,
+    }));
+    let (result, _output, requests) = run_scripted_change(HTTP_CHANGE_CLOSED_OK_RESPONSE, options);
+    result.expect("close change");
+    assert_eq!(requests.len(), 1);
+    let expected_path =
+        build_expected_change_uri(CHANGE_CLOSE_PATH, ENCODED_CHANGE_ID_WITH_NESTED_TRAVERSAL);
+    assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, &expected_path);
+}
+
+#[test]
+fn run_change_rejects_invalid_change_ids_before_request() {
+    for id in INVALID_CHANGE_IDS {
+        for action in build_id_change_actions(id) {
+            let options = build_change_options(action);
+            let (result, output, requests) =
+                run_scripted_change(HTTP_CHANGE_SHOW_OK_RESPONSE, options);
+            let error = result.expect_err("invalid change ID");
+            assert_eq!(error.get_exit_code(), CommandExitCode::Failure);
+            let CliError::Usage(message) = &error else {
+                panic!("expected usage error");
+            };
+            assert_eq!(message, &[USAGE_INVALID_CHANGE_ID_PREFIX, id].concat());
+            assert!(output.is_empty());
+            assert!(requests.is_empty());
+        }
+    }
+}
+
+#[test]
+fn change_show_invalid_id_binary_exits_with_usage_error() {
+    let server = ScriptedHttpServer::start(vec![HTTP_CHANGE_SHOW_OK_RESPONSE.to_vec()]);
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let token_path = write_test_token_file(temp_dir.path());
+    let server_url = server.get_url().to_string();
+    let token_file = token_path.to_string_lossy().into_owned();
+    let output = Command::new(env!("CARGO_BIN_EXE_otti"))
+        .args([
+            CLI_SERVER_FLAG,
+            server_url.as_str(),
+            CLI_TOKEN_FILE_FLAG,
+            token_file.as_str(),
+            CLI_CHANGE_COMMAND,
+            CLI_CHANGE_SHOW_COMMAND,
+            PATH_PARENT_DIRECTORY,
+        ])
+        .output()
+        .expect("run otti");
+    assert_eq!(output.status.code(), Some(i32::from(EXIT_CODE_FAILURE)));
+    assert!(output.stdout.is_empty());
+    let stderr = String::from_utf8(output.stderr).expect("stderr is UTF-8");
+    assert!(stderr.contains(USAGE_INVALID_CHANGE_ID_PREFIX));
+    assert!(stderr.contains(PATH_PARENT_DIRECTORY));
+    assert!(server.get_requests().is_empty());
 }
 
 #[test]

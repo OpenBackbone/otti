@@ -2,6 +2,8 @@
 
 //! Constants used only by the integration tests.
 
+use otti_cli::constant::{PATH_CURRENT_DIRECTORY, PATH_PARENT_DIRECTORY};
+
 /// Node lookup response fixture with one matching node.
 pub const NODE_LOOKUP_JSON: &str = include_str!("../data/node_lookup.json");
 /// Impact response fixture with one affected node.
@@ -481,6 +483,47 @@ pub const TEST_CHANGE_CLOSED_EXPIRES_AT: &str = "2026-01-01T01:05:00Z";
 pub const TEST_CHANGE_CLOSED_AT: &str = "2026-01-01T01:02:00Z";
 /// Change ID that does not exist in problem fixtures.
 pub const MISSING_CHANGE_ID: &str = "chg-missing";
+/// Synthetic timestamp formatting error text used by exit code tests.
+pub const TEST_TIMESTAMP_FORMAT_ERROR: &str = "synthetic timestamp format error";
+/// Empty JSON object sent when an endpoint takes no request body.
+pub const EMPTY_REQUEST_BODY: &str = "{}";
+/// Change ID that is empty.
+pub const EMPTY_CHANGE_ID: &str = "";
+/// Change IDs that name no single path segment and must be rejected.
+pub const INVALID_CHANGE_IDS: [&str; 3] = [
+    EMPTY_CHANGE_ID,
+    PATH_CURRENT_DIRECTORY,
+    PATH_PARENT_DIRECTORY,
+];
+/// Change ID containing a slash.
+pub const CHANGE_ID_WITH_SLASH: &str = "chg/one";
+/// Slash-containing change ID percent-encoded as one path segment.
+pub const ENCODED_CHANGE_ID_WITH_SLASH: &str = "chg%2Fone";
+/// Change ID attempting to reach another endpoint through dot segments.
+pub const CHANGE_ID_WITH_TRAVERSAL: &str = "../graph";
+/// Traversal change ID percent-encoded as one path segment.
+pub const ENCODED_CHANGE_ID_WITH_TRAVERSAL: &str = "..%2Fgraph";
+/// Change ID trying to escape a nested change endpoint path.
+pub const CHANGE_ID_WITH_NESTED_TRAVERSAL: &str = "abc/../../join-tokens";
+/// Nested traversal change ID percent-encoded as one path segment.
+pub const ENCODED_CHANGE_ID_WITH_NESTED_TRAVERSAL: &str = "abc%2F..%2F..%2Fjoin-tokens";
+/// Change ID containing query and fragment delimiters.
+pub const CHANGE_ID_WITH_QUERY_AND_FRAGMENT: &str = "chg?x#y";
+/// Query-and-fragment change ID percent-encoded as one path segment.
+pub const ENCODED_CHANGE_ID_WITH_QUERY_AND_FRAGMENT: &str = "chg%3Fx%23y";
+/// Raw and expected percent-encoded change ID path segments.
+pub const ENCODED_CHANGE_ID_CASES: [(&str, &str); 4] = [
+    (CHANGE_ID_WITH_SLASH, ENCODED_CHANGE_ID_WITH_SLASH),
+    (CHANGE_ID_WITH_TRAVERSAL, ENCODED_CHANGE_ID_WITH_TRAVERSAL),
+    (
+        CHANGE_ID_WITH_NESTED_TRAVERSAL,
+        ENCODED_CHANGE_ID_WITH_NESTED_TRAVERSAL,
+    ),
+    (
+        CHANGE_ID_WITH_QUERY_AND_FRAGMENT,
+        ENCODED_CHANGE_ID_WITH_QUERY_AND_FRAGMENT,
+    ),
+];
 
 /// Program flag selecting the change intent.
 pub const CLI_INTENT_FLAG: &str = "--intent";
