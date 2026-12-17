@@ -485,6 +485,8 @@ pub const TEST_CHANGE_CLOSED_AT: &str = "2026-01-01T01:02:00Z";
 pub const MISSING_CHANGE_ID: &str = "chg-missing";
 /// Synthetic timestamp formatting error text used by exit code tests.
 pub const TEST_TIMESTAMP_FORMAT_ERROR: &str = "synthetic timestamp format error";
+/// JSON key of a change lease length in seconds.
+pub const CHANGE_LEASE_SECONDS_KEY: &str = "lease_seconds";
 /// Empty JSON object sent when an endpoint takes no request body.
 pub const EMPTY_REQUEST_BODY: &str = "{}";
 /// Change ID that is empty.

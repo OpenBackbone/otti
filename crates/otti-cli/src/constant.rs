@@ -98,6 +98,8 @@ pub const EXIT_CODE_SUCCESS: u8 = 0;
 pub const EXIT_CODE_DOMAIN: u8 = 1;
 /// Exit code of a usage, configuration, connection, auth or server failure.
 pub const EXIT_CODE_FAILURE: u8 = 2;
+/// Exit code of a change conflict outcome.
+pub const EXIT_CODE_CONFLICT: u8 = 3;
 
 /// Environment variable holding the default CLI state directory.
 pub const ENV_STATE_DIR: &str = "OTTI_STATE_DIR";
@@ -301,7 +303,7 @@ pub const OUTPUT_CHANGE_STATE_CLOSED: &str = "closed";
 /// Human-readable label of the abandoned change state.
 pub const OUTPUT_CHANGE_STATE_ABANDONED: &str = "abandoned";
 
-/// Separator between change IDs and a conflicting problem message.
+/// Prefix of the conflict ID list appended to a problem message.
 pub const PROBLEM_CONFLICTS_PREFIX: &str = " (conflicts: ";
 /// Separator between conflict IDs in an error message.
 pub const PROBLEM_CONFLICTS_SEPARATOR: &str = ", ";
@@ -313,6 +315,3 @@ pub const CHANGE_ID_PATH_PLACEHOLDER: &str = "{id}";
 
 /// Error message when a server URL cannot carry path segments.
 pub const SERVER_URL_CANNOT_BE_BASE_MESSAGE: &str = "server URL cannot be a base";
-
-/// Exit code of a change conflict outcome.
-pub const EXIT_CODE_CONFLICT: u8 = 3;

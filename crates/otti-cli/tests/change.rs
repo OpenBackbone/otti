@@ -117,11 +117,11 @@ fn build_id_change_actions(id: &str) -> [ChangeCommand; 4] {
     ]
 }
 
-fn assert_bodyless_request(raw_request: &str) {
-    let body = parse_request_body(raw_request);
-    assert!(
-        body.is_empty() || body == EMPTY_REQUEST_BODY,
-        "close and abandon requests must not carry a request body"
+fn assert_empty_object_request(raw_request: &str) {
+    assert_eq!(
+        parse_request_body(raw_request),
+        EMPTY_REQUEST_BODY,
+        "close and abandon requests must send an empty JSON object"
     );
 }
 
@@ -597,9 +597,9 @@ fn api_client_renew_change_without_lease_sends_null_lease() {
     let body: serde_json::Value =
         serde_json::from_str(parse_request_body(&requests[0])).expect("renew request JSON");
     assert!(
-        body.get("lease_seconds")
-            .is_none_or(serde_json::Value::is_null),
-        "renew without lease must omit or null the lease"
+        body.get(CHANGE_LEASE_SECONDS_KEY)
+            .is_some_and(serde_json::Value::is_null),
+        "renew without lease must send null lease_seconds"
     );
     let actual_request: ChangeRenewRequest =
         serde_json::from_value(body).expect("renew request JSON");
@@ -747,7 +747,7 @@ fn api_client_close_change_posts_and_parses() {
     let expected_path = build_expected_change_uri(CHANGE_CLOSE_PATH, TEST_CHANGE_ID);
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, &expected_path);
     assert_bearer_authorization(&requests[0]);
-    assert_bodyless_request(&requests[0]);
+    assert_empty_object_request(&requests[0]);
 }
 
 #[test]
@@ -764,7 +764,7 @@ fn api_client_abandon_change_posts_and_parses() {
     let expected_path = build_expected_change_uri(CHANGE_ABANDON_PATH, TEST_CHANGE_ID);
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, &expected_path);
     assert_bearer_authorization(&requests[0]);
-    assert_bodyless_request(&requests[0]);
+    assert_empty_object_request(&requests[0]);
 }
 
 #[test]
@@ -945,8 +945,9 @@ fn run_change_renew_without_lease_sends_null_lease() {
     let body: serde_json::Value =
         serde_json::from_str(parse_request_body(&requests[0])).expect("renew request JSON");
     assert!(
-        body.get("lease_seconds")
-            .is_none_or(serde_json::Value::is_null)
+        body.get(CHANGE_LEASE_SECONDS_KEY)
+            .is_some_and(serde_json::Value::is_null),
+        "renew without lease must send null lease_seconds"
     );
 }
 
@@ -959,7 +960,7 @@ fn run_change_close_human_writes_closed_change() {
     assert_eq!(requests.len(), 1);
     let expected_path = build_expected_change_uri(CHANGE_CLOSE_PATH, TEST_CHANGE_ID);
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, &expected_path);
-    assert_bodyless_request(&requests[0]);
+    assert_empty_object_request(&requests[0]);
 }
 
 #[test]
@@ -975,7 +976,7 @@ fn run_change_abandon_json_writes_abandoned_change() {
     assert_eq!(requests.len(), 1);
     let expected_path = build_expected_change_uri(CHANGE_ABANDON_PATH, TEST_CHANGE_ID);
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, &expected_path);
-    assert_bodyless_request(&requests[0]);
+    assert_empty_object_request(&requests[0]);
 }
 
 #[test]
