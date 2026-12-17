@@ -9,7 +9,6 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration as StdDuration, Instant as StdInstant};
 
-use bollard::ClientVersion;
 use bollard::models::{ContainerSummary, EventMessage, EventMessageTypeEnum};
 use bollard::query_parameters::{
     EventsOptions, EventsOptionsBuilder, ListContainersOptionsBuilder,
@@ -26,13 +25,13 @@ use crate::constant::{
     COLLECTOR_ERROR_LOG_PREFIX, COMPOSE_DEPENDS_ON_ENTRY_SEPARATOR,
     COMPOSE_DEPENDS_ON_FIELD_SEPARATOR, COMPOSE_DEPENDS_ON_LABEL, COMPOSE_ONE_OFF_LABEL,
     COMPOSE_ONE_OFF_TRUE_VALUE, COMPOSE_PROJECT_LABEL, COMPOSE_SERVICE_LABEL, CONTAINER_KEY_PREFIX,
-    CONTAINER_KEY_SEPARATOR, DOCKER_CONNECT_ERROR_PREFIX, DOCKER_CONTAINER_STATE_RUNNING,
-    DOCKER_EVENT_ACTION_DETAIL_SEPARATOR, DOCKER_EVENT_ERROR_PREFIX,
-    DOCKER_EVENT_FAILURE_LOG_INTERVAL_SECONDS, DOCKER_EVENT_FILTER_TYPE_KEY,
-    DOCKER_EVENT_RECONNECT_BACKOFF_MULTIPLIER, DOCKER_EVENT_RECONNECT_DELAY_SECONDS,
-    DOCKER_EVENT_RECONNECT_MAX_DELAY_SECONDS, DOCKER_EVENT_TYPE_CONTAINER,
-    DOCKER_IMAGE_METADATA_KEY, DOCKER_LIST_ERROR_PREFIX, DOCKER_REQUEST_TIMEOUT_SECONDS,
-    DOCKER_RESYNC_EVENT_ACTIONS, DOCKER_RUNTIME_START_ERROR_PREFIX,
+    CONTAINER_KEY_SEPARATOR, DOCKER_API_VERSION, DOCKER_CONNECT_ERROR_PREFIX,
+    DOCKER_CONTAINER_STATE_RUNNING, DOCKER_EVENT_ACTION_DETAIL_SEPARATOR,
+    DOCKER_EVENT_ERROR_PREFIX, DOCKER_EVENT_FAILURE_LOG_INTERVAL_SECONDS,
+    DOCKER_EVENT_FILTER_TYPE_KEY, DOCKER_EVENT_RECONNECT_BACKOFF_MULTIPLIER,
+    DOCKER_EVENT_RECONNECT_DELAY_SECONDS, DOCKER_EVENT_RECONNECT_MAX_DELAY_SECONDS,
+    DOCKER_EVENT_TYPE_CONTAINER, DOCKER_IMAGE_METADATA_KEY, DOCKER_LIST_ERROR_PREFIX,
+    DOCKER_REQUEST_TIMEOUT_SECONDS, DOCKER_RESYNC_EVENT_ACTIONS, DOCKER_RUNTIME_START_ERROR_PREFIX,
     DOCKER_SOCKET_PATH_UTF8_MESSAGE, DOCKER_WORKER_START_ERROR_PREFIX,
     DOCKER_WORKER_STOPPED_MESSAGE, DOCKER_WORKER_THREAD_NAME,
 };
@@ -142,13 +141,10 @@ impl BollardDockerSource {
             Some(worker) => worker.id == failed_worker_id,
             None => false,
         };
-        let should_spawn = if is_failed_worker {
+        if is_failed_worker {
             reap_docker_worker(&mut slot);
-            true
-        } else {
-            slot.worker.is_none()
-        };
-        if should_spawn {
+        }
+        if slot.worker.is_none() {
             spawn_docker_worker_into(&mut slot, &self.spawner);
         }
         match &slot.worker {
@@ -286,16 +282,6 @@ fn run_docker_worker(socket: PathBuf, receiver: Receiver<DockerListRequest>) {
         let _ = request.reply.send(result);
     }
 }
-
-/// Docker Engine API version used for every bollard request.
-///
-/// Pinned within the range common daemons accept instead of bollard's default
-/// 1.57, which is newer than the Engine 29.1 maximum of 1.52; 1.44 is the
-/// Docker 25+ floor and is accepted by the Engine 29.1 range of 1.44 to 1.52.
-const DOCKER_API_VERSION: ClientVersion = ClientVersion {
-    major_version: 1,
-    minor_version: 44,
-};
 
 /// Connects bollard to the local Docker daemon Unix socket at `socket`.
 fn connect_bollard_docker(socket: &Path) -> Result<bollard::Docker, CollectError> {
@@ -751,9 +737,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn pinned_docker_api_version_is_within_daemon_range() {
-        assert_eq!(DOCKER_API_VERSION.major_version, 1);
-        assert_eq!(DOCKER_API_VERSION.minor_version, 44);
+    fn connect_bollard_docker_pins_configured_api_version() {
+        let directory = tempfile::tempdir().expect("temp dir");
+        let docker = connect_bollard_docker(directory.path()).expect("construct Docker client");
+        let debug = format!("{docker:?}");
+        assert!(debug.contains(&format!("{DOCKER_API_VERSION:?}")));
     }
 
     #[test]

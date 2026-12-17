@@ -95,20 +95,19 @@ impl ChangedBlockingCollector {
 impl Collector for ChangedBlockingCollector {
     fn collect_nodes(&self) -> Result<Vec<Box<dyn ObservedNode>>, CollectError> {
         let call = self.calls.fetch_add(1, Ordering::SeqCst);
-        let label_value = if call == 0 {
-            TEST_RESCAN_INITIAL_LABEL_VALUE
-        } else {
-            self.gate.wait_until_released();
-            TEST_RESCAN_CHANGED_LABEL_VALUE
+        let label_value = match call {
+            0 => TEST_RESCAN_INITIAL_LABEL_VALUE,
+            _ => {
+                self.gate.wait_until_released();
+                self.completion.mark_finished();
+                TEST_RESCAN_CHANGED_LABEL_VALUE
+            }
         };
         let labels = BTreeMap::from([(TEST_LABEL_KEY.to_owned(), label_value.to_owned())]);
         let node = NativeServiceNode {
             name: TEST_NATIVE_SERVICE_NAME.to_owned(),
             labels,
         };
-        if call > 0 {
-            self.completion.mark_finished();
-        }
         Ok(vec![Box::new(node)])
     }
 }

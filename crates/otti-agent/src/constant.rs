@@ -1,5 +1,6 @@
 //! Constants of the crate.
 
+use bollard::ClientVersion;
 use otti_api::Liveness;
 
 /// Format version of the agent YAML configuration file.
@@ -208,10 +209,17 @@ pub const DOCKER_RESYNC_EVENT_ACTIONS: [&str; 10] = [
     "create", "start", "stop", "die", "destroy", "rename", "update", "pause", "unpause", "restart",
 ];
 
+/// Major version number of the Docker Engine API used by the agent.
+const DOCKER_API_MAJOR_VERSION: usize = 1;
+/// Minor version number of the Docker Engine API used by the agent.
+const DOCKER_API_MINOR_VERSION: usize = 44;
+/// Docker Engine API version used for every bollard request.
+pub const DOCKER_API_VERSION: ClientVersion = ClientVersion {
+    major_version: DOCKER_API_MAJOR_VERSION,
+    minor_version: DOCKER_API_MINOR_VERSION,
+};
+
 /// Timeout of Docker daemon requests over the local socket, in seconds.
-///
-/// Bounds detached blocking Docker work below the 10s HTTP global timeout and
-/// the service stop margin, so a stalled socket cannot delay process exit.
 pub const DOCKER_REQUEST_TIMEOUT_SECONDS: u64 = 10;
 /// Name of the worker thread that owns the Docker client runtime.
 pub const DOCKER_WORKER_THREAD_NAME: &str = "otti-docker-collector";
