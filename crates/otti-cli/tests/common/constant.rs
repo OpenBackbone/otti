@@ -179,8 +179,6 @@ pub const TEST_URL_USERNAME: &str = "synthetic-user";
 pub const TEST_URL_PASSWORD: &str = "synthetic-password";
 /// Separator marking userinfo in a URL.
 pub const URL_USERINFO_SEPARATOR: &str = "@";
-/// Public ID of the synthetic check host.
-pub const TEST_CHECK_HOST: &str = "host-a";
 /// Group of the synthetic candidate node.
 pub const TEST_CHECK_GROUP: &str = "app";
 /// Candidate dependency label key.
@@ -201,10 +199,12 @@ pub const TEST_LABEL_OVERRIDE_VALUE: &str = "cache";
 pub const CHECK_LABELS_FILE_NAME: &str = "labels.yaml";
 /// Label file name used by non-map candidate label loading tests.
 pub const CHECK_LABELS_NOT_A_MAP_FILE_NAME: &str = "not-a-map.yaml";
+/// Label file name used by malformed candidate label loading tests.
+pub const CHECK_LABELS_MALFORMED_FILE_NAME: &str = "malformed-labels.yaml";
+/// Label file name used by missing candidate label loading tests.
+pub const CHECK_LABELS_MISSING_FILE_NAME: &str = "missing-labels.yaml";
 /// Rule ID of the error violation fixture.
 pub const TEST_RULE_REF_DANGLING: &str = "ref.dangling";
-/// Label key of the error violation fixture.
-pub const TEST_LABEL_DANGLING_KEY: &str = "io.otti.depends_on";
 /// Label value of the error violation fixture.
 pub const TEST_LABEL_DANGLING_VALUE: &str = "missing";
 /// Rule ID of the warning violation fixture.

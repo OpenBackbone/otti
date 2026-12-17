@@ -45,7 +45,7 @@ fn build_expected_flat_labels() -> BTreeMap<String, String> {
 
 fn build_check_options(labels: Option<PathBuf>, label: Vec<String>, json: bool) -> CheckOptions {
     CheckOptions {
-        host: TEST_CHECK_HOST.to_owned(),
+        host: TEST_NODE_PUBLIC_ID.to_owned(),
         group: Some(TEST_CHECK_GROUP.to_owned()),
         labels,
         label,
@@ -66,7 +66,7 @@ fn write_labels_fixture(directory: &Path, file_name: &str, content: &str) -> Pat
 fn build_test_label_check_request() -> LabelCheckRequest {
     LabelCheckRequest {
         labels: build_expected_flat_labels(),
-        host: TEST_CHECK_HOST.to_owned(),
+        host: TEST_NODE_PUBLIC_ID.to_owned(),
         group: Some(TEST_CHECK_GROUP.to_owned()),
     }
 }
@@ -127,7 +127,7 @@ fn check_parses_host_group_labels_label_arguments_and_json() {
         CLI_PROGRAM_NAME,
         CLI_CHECK_COMMAND,
         CLI_HOST_FLAG,
-        TEST_CHECK_HOST,
+        TEST_NODE_PUBLIC_ID,
         CLI_GROUP_FLAG,
         TEST_CHECK_GROUP,
         CLI_LABELS_FLAG,
@@ -139,7 +139,7 @@ fn check_parses_host_group_labels_label_arguments_and_json() {
     let CommandLineCommand::Check(options) = command_line.command else {
         panic!("expected check subcommand");
     };
-    assert_eq!(options.host, TEST_CHECK_HOST);
+    assert_eq!(options.host, TEST_NODE_PUBLIC_ID);
     assert_eq!(options.group.as_deref(), Some(TEST_CHECK_GROUP));
     assert_eq!(options.labels, Some(PathBuf::from(CHECK_LABELS_FILE_NAME)));
     assert_eq!(options.label, vec![label_argument]);
@@ -152,12 +152,12 @@ fn check_defaults_group_labels_and_human_output() {
         CLI_PROGRAM_NAME,
         CLI_CHECK_COMMAND,
         CLI_HOST_FLAG,
-        TEST_CHECK_HOST,
+        TEST_NODE_PUBLIC_ID,
     ]);
     let CommandLineCommand::Check(options) = command_line.command else {
         panic!("expected check subcommand");
     };
-    assert_eq!(options.host, TEST_CHECK_HOST);
+    assert_eq!(options.host, TEST_NODE_PUBLIC_ID);
     assert_eq!(options.group, None);
     assert_eq!(options.labels, None);
     assert!(options.label.is_empty());
@@ -178,7 +178,7 @@ fn check_keeps_repeated_label_arguments_in_order() {
         CLI_PROGRAM_NAME,
         CLI_CHECK_COMMAND,
         CLI_HOST_FLAG,
-        TEST_CHECK_HOST,
+        TEST_NODE_PUBLIC_ID,
         CLI_LABEL_FLAG,
         first.as_str(),
         CLI_LABEL_FLAG,
@@ -224,12 +224,16 @@ fn parse_labels_map_reads_yaml_and_json_maps() {
 
 #[test]
 fn parse_labels_map_rejects_non_map_yaml() {
-    assert!(parse_labels_map(CHECK_LABELS_NOT_A_MAP_YAML).is_err());
+    let error = parse_labels_map(CHECK_LABELS_NOT_A_MAP_YAML).expect_err("non-map labels YAML");
+    assert!(matches!(error, CliError::Usage(_)));
+    assert_eq!(error.get_exit_code(), CommandExitCode::Failure);
 }
 
 #[test]
 fn parse_labels_map_rejects_malformed_yaml() {
-    assert!(parse_labels_map(CHECK_LABELS_MALFORMED_YAML).is_err());
+    let error = parse_labels_map(CHECK_LABELS_MALFORMED_YAML).expect_err("malformed labels YAML");
+    assert!(matches!(error, CliError::Usage(_)));
+    assert_eq!(error.get_exit_code(), CommandExitCode::Failure);
 }
 
 #[test]
@@ -307,7 +311,37 @@ fn load_candidate_labels_rejects_non_map_file() {
         CHECK_LABELS_NOT_A_MAP_YAML,
     );
     let options = build_check_options(Some(labels_path), Vec::new(), false);
-    assert!(load_candidate_labels(&options).is_err());
+    let error = load_candidate_labels(&options).expect_err("non-map labels file");
+    assert!(matches!(error, CliError::Usage(_)));
+    assert_eq!(error.get_exit_code(), CommandExitCode::Failure);
+}
+
+#[test]
+fn load_candidate_labels_rejects_malformed_labels_file() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let labels_path = write_labels_fixture(
+        temp_dir.path(),
+        CHECK_LABELS_MALFORMED_FILE_NAME,
+        CHECK_LABELS_MALFORMED_YAML,
+    );
+    let options = build_check_options(Some(labels_path), Vec::new(), false);
+    let error = load_candidate_labels(&options).expect_err("malformed labels file");
+    assert!(matches!(error, CliError::Usage(_)));
+    assert_eq!(error.get_exit_code(), CommandExitCode::Failure);
+}
+
+#[test]
+fn load_candidate_labels_reports_missing_labels_file_path() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let labels_path = temp_dir.path().join(CHECK_LABELS_MISSING_FILE_NAME);
+    let options = build_check_options(Some(labels_path.clone()), Vec::new(), false);
+    let error = load_candidate_labels(&options).expect_err("missing labels file");
+    assert_eq!(error.get_exit_code(), CommandExitCode::Failure);
+    assert!(error.to_string().contains(CHECK_LABELS_MISSING_FILE_NAME));
+    assert!(matches!(
+        &error,
+        CliError::LabelsFile { path, .. } if path == &labels_path
+    ));
 }
 
 #[test]
@@ -325,7 +359,7 @@ fn format_label_check_human_lists_violations() {
     let response = parse_check_response(CHECK_RESPONSE_ERRORS_JSON);
     let output = format_label_check(&response, false).expect("format human output");
     assert!(output.contains(TEST_RULE_REF_DANGLING));
-    assert!(output.contains(TEST_LABEL_DANGLING_KEY));
+    assert!(output.contains(TEST_LABEL_DEPENDS_ON_KEY));
     assert!(output.contains(TEST_LABEL_DANGLING_VALUE));
 }
 
@@ -433,7 +467,7 @@ fn run_check_error_violation_returns_failure() {
     let options = build_check_options(
         None,
         vec![build_label_argument(
-            TEST_LABEL_DANGLING_KEY,
+            TEST_LABEL_DEPENDS_ON_KEY,
             TEST_LABEL_DANGLING_VALUE,
         )],
         false,
@@ -443,7 +477,7 @@ fn run_check_error_violation_returns_failure() {
     assert!(matches!(error, CliError::CheckFailed));
     assert_eq!(error.get_exit_code(), CommandExitCode::Domain);
     assert!(output.contains(TEST_RULE_REF_DANGLING));
-    assert!(output.contains(TEST_LABEL_DANGLING_KEY));
+    assert!(output.contains(TEST_LABEL_DEPENDS_ON_KEY));
     assert!(output.contains(TEST_LABEL_DANGLING_VALUE));
     assert_eq!(requests.len(), 1);
     assert!(requests[0].contains(CHECK_PATH));
@@ -464,7 +498,7 @@ fn check_binary_reads_stdin_labels_and_exits_one_without_stderr() {
             token_file.as_str(),
             CLI_CHECK_COMMAND,
             CLI_HOST_FLAG,
-            TEST_CHECK_HOST,
+            TEST_NODE_PUBLIC_ID,
             CLI_LABELS_FLAG,
             STANDARD_INPUT_PATH,
             CLI_JSON_FLAG,
@@ -497,7 +531,7 @@ fn check_binary_reads_stdin_labels_and_exits_one_without_stderr() {
         actual_request,
         LabelCheckRequest {
             labels: build_expected_flat_labels(),
-            host: TEST_CHECK_HOST.to_owned(),
+            host: TEST_NODE_PUBLIC_ID.to_owned(),
             group: None,
         }
     );

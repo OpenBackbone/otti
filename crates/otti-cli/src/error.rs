@@ -1,6 +1,8 @@
 //! CLI errors and process exit codes.
 
 use crate::api::{ApiError, ProblemClass, classify_problem};
+use std::path::PathBuf;
+
 use crate::config::{ConfigError, TokenError};
 use crate::constant::{EXIT_CODE_DOMAIN, EXIT_CODE_FAILURE, EXIT_CODE_SUCCESS};
 
@@ -50,7 +52,16 @@ pub enum CliError {
     /// The command input was malformed or incomplete.
     #[error("{0}")]
     Usage(String),
-    /// Writing command output failed.
+    /// Reading a candidate labels file failed.
+    #[error("cannot read labels file {path}: {source}")]
+    LabelsFile {
+        /// Path of the unreadable labels file.
+        path: PathBuf,
+        /// The underlying I/O error.
+        #[source]
+        source: std::io::Error,
+    },
+    /// Writing command output or serializing output failed.
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
 }

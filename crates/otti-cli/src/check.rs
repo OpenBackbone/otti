@@ -115,9 +115,20 @@ fn load_labels_file_option(path: Option<&Path>) -> Result<BTreeMap<String, Strin
 
 fn read_labels_file_text(path: &Path) -> Result<String, CliError> {
     if path == Path::new(STANDARD_INPUT_PATH) {
-        return std::io::read_to_string(std::io::stdin().lock()).map_err(CliError::from);
+        return read_standard_input().map_err(|source| build_labels_file_error(path, source));
     }
-    std::fs::read_to_string(path).map_err(CliError::from)
+    std::fs::read_to_string(path).map_err(|source| build_labels_file_error(path, source))
+}
+
+fn read_standard_input() -> std::io::Result<String> {
+    std::io::read_to_string(std::io::stdin().lock())
+}
+
+fn build_labels_file_error(path: &Path, source: std::io::Error) -> CliError {
+    CliError::LabelsFile {
+        path: path.to_path_buf(),
+        source,
+    }
 }
 
 fn format_violation(violation: &Violation) -> String {
