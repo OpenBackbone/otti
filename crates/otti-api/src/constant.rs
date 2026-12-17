@@ -179,6 +179,16 @@ pub const IDENTITY_LINKS_PATH: &str = "/v1/identity-links";
 pub const IDENTITY_LINK_DELETE_PATH: &str = "/v1/identity-links/{subject_reporter}";
 /// Path of the conflict resolution endpoint in the `/v1` API.
 pub const CONFLICT_RESOLVE_PATH: &str = "/v1/conflicts/resolve";
+/// Path of the coordination change collection endpoint in the `/v1` API.
+pub const CHANGES_PATH: &str = "/v1/changes";
+/// Path template of one coordination change endpoint in the `/v1` API.
+pub const CHANGE_PATH: &str = "/v1/changes/{id}";
+/// Path template of the change lease renewal endpoint in the `/v1` API.
+pub const CHANGE_RENEW_PATH: &str = "/v1/changes/{id}/renew";
+/// Path template of the change close endpoint in the `/v1` API.
+pub const CHANGE_CLOSE_PATH: &str = "/v1/changes/{id}/close";
+/// Path template of the change abandon endpoint in the `/v1` API.
+pub const CHANGE_ABANDON_PATH: &str = "/v1/changes/{id}/abandon";
 /// Query parameter naming the public ID or alias to look up.
 pub const NODES_QUERY_PARAMETER: &str = "query";
 /// Query parameter naming the impact root public ID or alias.
@@ -229,5 +239,17 @@ pub const PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND: &str = "impact_root_not_found";
 pub const PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS: &str = "impact_root_ambiguous";
 /// Stable `code` of the `409 unknown_instance` problem.
 pub const PROBLEM_CODE_UNKNOWN_INSTANCE: &str = "unknown_instance";
+/// Stable `code` of the `404 change_not_found` problem.
+pub const PROBLEM_CODE_CHANGE_NOT_FOUND: &str = "change_not_found";
+/// Stable `code` of the `404 change_touch_not_found` problem.
+pub const PROBLEM_CODE_CHANGE_TOUCH_NOT_FOUND: &str = "change_touch_not_found";
+/// Stable `code` of the `409 change_touch_ambiguous` problem.
+pub const PROBLEM_CODE_CHANGE_TOUCH_AMBIGUOUS: &str = "change_touch_ambiguous";
+/// Stable `code` of the `409 change_conflict` problem.
+pub const PROBLEM_CODE_CHANGE_CONFLICT: &str = "change_conflict";
+/// Stable `code` of the `409 change_not_open` problem.
+pub const PROBLEM_CODE_CHANGE_NOT_OPEN: &str = "change_not_open";
+/// Stable `code` of the `400 change_invalid_lease` problem.
+pub const PROBLEM_CODE_CHANGE_INVALID_LEASE: &str = "change_invalid_lease";
 /// Stable `code` of the `500 internal_error` problem.
 pub const PROBLEM_CODE_INTERNAL: &str = "internal_error";

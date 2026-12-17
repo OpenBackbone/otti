@@ -11,6 +11,8 @@ pub const TOKENS_MIGRATION_SQL: &str = include_str!("../migrations/0002_tokens.s
 /// The identity link column rename migration, embedded in the binary.
 pub const IDENTITY_LINK_NAMES_MIGRATION_SQL: &str =
     include_str!("../migrations/0003_identity_link_names.sql");
+/// The coordination changes schema migration, embedded in the binary.
+pub const CHANGES_MIGRATION_SQL: &str = include_str!("../migrations/0004_changes.sql");
 
 /// Schema version stored in SQLite's `user_version` after the initial
 /// migration.
@@ -18,25 +20,35 @@ pub const INITIAL_SCHEMA_VERSION: i32 = 1;
 /// Schema version stored in SQLite's `user_version` after the tokens
 /// migration.
 pub const TOKENS_SCHEMA_VERSION: i32 = 2;
+/// Schema version stored in SQLite's `user_version` after the identity link
+/// column rename.
+pub const IDENTITY_LINK_NAMES_SCHEMA_VERSION: i32 = 3;
 /// Schema version stored in SQLite's `user_version` after all migrations.
-pub const SCHEMA_VERSION: i32 = 3;
+pub const SCHEMA_VERSION: i32 = 4;
 
 /// Default heartbeat TTL; a superseded heartbeat within this window of its last
 /// seen time raises a conflict.
 pub const DEFAULT_HEARTBEAT_TTL_SECONDS: u32 = 45;
+/// Default lease length of a coordination change, in seconds.
+pub const DEFAULT_CHANGE_LEASE_SECONDS: u32 = 3_600;
+/// Largest lease length a coordination change may request, in seconds.
+pub const DEFAULT_MAX_CHANGE_LEASE_SECONDS: u32 = 86_400;
 
 /// Suffixes SQLite appends to a database file: the database itself, the WAL
 /// journal and the shared-memory index.
 pub const SQLITE_FILE_SUFFIXES: [&str; 3] = ["", "-wal", "-shm"];
 
 /// Tables created by the schema migrations, in creation order.
-pub const TABLES: [&str; 6] = [
+pub const TABLES: [&str; 9] = [
     "reporters",
     "reports",
     "leases",
     "identity_links",
     "meta",
     "tokens",
+    "changes",
+    "change_nodes",
+    "change_overrides",
 ];
 
 /// Upserts the reporter row with its identity hash and display name.
@@ -81,6 +93,33 @@ pub const COUNT_UNREVOKED_ADMIN_TOKENS_SQL: &str =
 pub const SELECT_META_VALUE_SQL: &str = include_str!("../sql/select_meta_value.sql");
 /// Inserts one meta key/value pair.
 pub const INSERT_META_VALUE_SQL: &str = include_str!("../sql/insert_meta_value.sql");
+/// Inserts one coordination change row.
+pub const INSERT_CHANGE_SQL: &str = include_str!("../sql/insert_change.sql");
+/// Inserts one node a change touches.
+pub const INSERT_CHANGE_NODE_SQL: &str = include_str!("../sql/insert_change_node.sql");
+/// Inserts one open change a change overrode.
+pub const INSERT_CHANGE_OVERRIDE_SQL: &str = include_str!("../sql/insert_change_override.sql");
+/// Reads one change row by ID, whatever its state.
+pub const SELECT_CHANGE_SQL: &str = include_str!("../sql/select_change.sql");
+/// Reads every stored open change ordered by ID.
+pub const SELECT_OPEN_CHANGES_SQL: &str = include_str!("../sql/select_open_changes.sql");
+/// Reads the stored touches of one change ordered by touch text.
+pub const SELECT_CHANGE_NODES_SQL: &str = include_str!("../sql/select_change_nodes.sql");
+/// Reads the stored overrides of one change ordered by overridden change.
+pub const SELECT_CHANGE_OVERRIDES_SQL: &str = include_str!("../sql/select_change_overrides.sql");
+/// Reads the stored touches of every stored open change ordered by change and
+/// touch text.
+pub const SELECT_OPEN_CHANGE_NODES_SQL: &str = include_str!("../sql/select_open_change_nodes.sql");
+/// Reads the stored overrides of every stored open change ordered by change
+/// and overridden change.
+pub const SELECT_OPEN_CHANGE_OVERRIDES_SQL: &str =
+    include_str!("../sql/select_open_change_overrides.sql");
+/// Updates a change's lease length and expiry time.
+pub const UPDATE_CHANGE_LEASE_SQL: &str = include_str!("../sql/update_change_lease.sql");
+/// Marks a change closed at a server time.
+pub const UPDATE_CHANGE_CLOSED_SQL: &str = include_str!("../sql/update_change_closed.sql");
+/// Marks a change abandoned at a server time.
+pub const UPDATE_CHANGE_ABANDONED_SQL: &str = include_str!("../sql/update_change_abandoned.sql");
 
 /// Meta key recording the ID of the bootstrap admin token.
 pub const META_KEY_BOOTSTRAP_ADMIN_TOKEN_ID: &str = "bootstrap_admin_token_id";

@@ -6,6 +6,7 @@
 pub mod auth;
 pub mod blocking;
 pub mod bootstrap;
+pub mod change_routes;
 pub mod cli;
 pub mod config;
 pub mod constant;

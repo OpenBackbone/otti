@@ -7,6 +7,7 @@ use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use otti_api::constant::API_VERSION;
 use otti_api::{
+    Change, ChangeOpenRequest, ChangeRenewRequest, ChangeState, ChangeTouch,
     ConflictResolveRequest, Edge, EdgeKind, Graph, Heartbeat, HeartbeatReply, IdentityKey,
     IdentityLinkRequest, Impact, ImpactEntry, JoinRequest, JoinResponse, JoinTokenCreateRequest,
     LabelCheckRequest, LabelCheckResponse, Leaving, Liveness, Meta, Node, NodeLookup, NodeState,
@@ -18,6 +19,11 @@ use utoipa::openapi::OpenApi;
 use utoipa_axum::router::OpenApiRouter;
 use utoipa_axum::routes;
 
+use crate::change_routes::{
+    __path_abandon_change, __path_close_change, __path_get_change, __path_list_changes,
+    __path_open_change, __path_renew_change, abandon_change, close_change, get_change,
+    list_changes, open_change, renew_change,
+};
 use crate::constant::{OPENAPI_DESCRIPTION, OPENAPI_TITLE};
 use crate::error::ServerError;
 use crate::identity_routes::{
@@ -65,6 +71,11 @@ use crate::token_routes::{
         LabelCheckResponse,
         IdentityLinkRequest,
         ConflictResolveRequest,
+        Change,
+        ChangeState,
+        ChangeTouch,
+        ChangeOpenRequest,
+        ChangeRenewRequest,
         TokenScope,
         TokenSummary,
         TokenCreateRequest,
@@ -95,6 +106,11 @@ pub fn build_openapi_router() -> OpenApiRouter<AppState> {
         .routes(routes!(create_identity_link))
         .routes(routes!(delete_identity_link))
         .routes(routes!(resolve_conflict))
+        .routes(routes!(list_changes, open_change))
+        .routes(routes!(get_change))
+        .routes(routes!(renew_change))
+        .routes(routes!(close_change))
+        .routes(routes!(abandon_change))
         .routes(routes!(join))
         .routes(routes!(create_join_token))
         .routes(routes!(list_tokens))

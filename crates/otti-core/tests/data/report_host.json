@@ -1,0 +1,54 @@
+{
+  "format": 1,
+  "instance_id": "6f1c2c1e-0000-4000-8000-000000000002",
+  "sequence": 1,
+  "sent_at": "1970-01-01T00:16:00Z",
+  "ttl_seconds": null,
+  "identity_weak": false,
+  "subject": {
+    "key": "host-a",
+    "kind": "machine",
+    "name": "host-a",
+    "group": null,
+    "liveness": {"running": true, "replicas": 1, "running_replicas": 1},
+    "identity_keys": [{"mac_address": "02:00:00:00:00:02"}],
+    "starts_after": [],
+    "labels": {},
+    "metadata": {}
+  },
+  "children": [
+    {
+      "key": "container:app/db",
+      "kind": "container",
+      "name": "db",
+      "group": "app",
+      "liveness": {"running": true, "replicas": 1, "running_replicas": 1},
+      "identity_keys": [],
+      "starts_after": [],
+      "labels": {},
+      "metadata": {}
+    },
+    {
+      "key": "container:app/web",
+      "kind": "container",
+      "name": "web",
+      "group": "app",
+      "liveness": {"running": true, "replicas": 1, "running_replicas": 1},
+      "identity_keys": [],
+      "starts_after": [],
+      "labels": {"io.otti.depends_on": "db"},
+      "metadata": {}
+    },
+    {
+      "key": "vm:vm-a1",
+      "kind": "vm",
+      "name": "vm-a1",
+      "group": null,
+      "liveness": {"running": true, "replicas": 1, "running_replicas": 1},
+      "identity_keys": [],
+      "starts_after": [],
+      "labels": {},
+      "metadata": {}
+    }
+  ]
+}

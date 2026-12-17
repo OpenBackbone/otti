@@ -8,6 +8,8 @@ pub const DB_FILE_NAME: &str = "otti-store.sqlite";
 
 /// Sample report fixture shared by the integration tests.
 pub const REPORT_JSON: &str = include_str!("../data/report.json");
+/// Report fixture of host-a with a database, a web service and a VM child.
+pub const REPORT_HOST_JSON: &str = include_str!("../data/report_host.json");
 /// Report whose subject carries metadata above the default limit.
 pub const OVERSIZED_METADATA_REPORT_JSON: &str =
     include_str!("../data/report_oversized_metadata.json");
@@ -35,6 +37,46 @@ pub const HOST_RENAMED: &str = "host-renamed";
 pub const VM_A1: &str = "vm-a1";
 /// Replacement child key of the VM child fixture.
 pub const VM_A2: &str = "vm-a2";
+
+/// Child key of the database container.
+pub const HOST_A_DB_KEY: &str = "container:app/db";
+/// Child key of the web container.
+pub const HOST_A_WEB_KEY: &str = "container:app/web";
+/// Public ID of the database container.
+pub const HOST_A_DB_PUBLIC_ID: &str = "host-a/app/db";
+/// Public ID of the web container.
+pub const HOST_A_WEB_PUBLIC_ID: &str = "host-a/app/web";
+/// Public ID of the host's VM child.
+pub const HOST_A_VM_PUBLIC_ID: &str = "host-a/default/vm-a1";
+/// Subject name shared by the duplicate-name change tests.
+pub const DUPLICATE_NAME: &str = "host-dup";
+/// Second reporter of the duplicate-name change tests.
+pub const HOST_B: &str = "host-b";
+/// Touch text that matches no node.
+pub const MISSING_TOUCH: &str = "host-missing";
+
+/// Intent of the coordination change tests.
+pub const CHANGE_INTENT: &str = "upgrade database";
+/// Second intent of the coordination change tests.
+pub const CHANGE_INTENT_OTHER: &str = "restart web";
+/// Actor of the coordination change tests.
+pub const CHANGE_ACTOR: &str = "test-operator";
+/// Whitespace-only text rejected as an empty change intent or actor.
+pub const CHANGE_BLANK_TEXT: &str = "   ";
+/// Reason given when overriding an open change.
+pub const CHANGE_OVERRIDE_REASON: &str = "planned maintenance";
+/// Token ID that owns changes in store tests.
+pub const CHANGE_OWNER_TOKEN_ID: &str = "owner-token";
+/// Token ID of another owner in change tests.
+pub const CHANGE_OTHER_TOKEN_ID: &str = "other-owner-token";
+/// Custom lease length used by change tests, in seconds.
+pub const CHANGE_CUSTOM_LEASE_SECONDS: u32 = 120;
+/// Short lease length used by change expiry tests, in seconds.
+pub const CHANGE_SHORT_LEASE_SECONDS: u32 = 60;
+/// Renewed lease length used by change tests, in seconds.
+pub const CHANGE_RENEWED_LEASE_SECONDS: u32 = 300;
+/// Seconds after `T0_SECONDS` when the short change lease has expired.
+pub const T_CHANGE_EXPIRED_SECONDS: i64 = T0_SECONDS + CHANGE_SHORT_LEASE_SECONDS as i64;
 
 /// Snapshot hash that does not match any stored report.
 pub const HASH_A: &str = "hash-a";

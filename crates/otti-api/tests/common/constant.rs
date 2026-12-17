@@ -10,6 +10,39 @@ pub const REPORT_GRANDCHILD_JSON: &str = include_str!("../data/report_grandchild
 pub const REPORT_UNKNOWN_FIELD_JSON: &str = include_str!("../data/report_unknown_field.json");
 /// `node_router.json`: a node whose kind is not one of the well-known ones.
 pub const NODE_ROUTER_JSON: &str = include_str!("../data/node_router.json");
+/// `change_open.json`: a change open request with every field set.
+pub const CHANGE_OPEN_JSON: &str = include_str!("../data/change_open.json");
+/// `change_open_unknown_field.json`: a change open request with an unknown field.
+pub const CHANGE_OPEN_UNKNOWN_FIELD_JSON: &str =
+    include_str!("../data/change_open_unknown_field.json");
+/// `change_renew.json`: a change renewal request with an explicit lease.
+pub const CHANGE_RENEW_JSON: &str = include_str!("../data/change_renew.json");
+/// `change_renew_unknown_field.json`: a renewal request with an unknown field.
+pub const CHANGE_RENEW_UNKNOWN_FIELD_JSON: &str =
+    include_str!("../data/change_renew_unknown_field.json");
+/// `problem_legacy.json`: a problem body written before `conflicts` existed.
+pub const PROBLEM_LEGACY_JSON: &str = include_str!("../data/problem_legacy.json");
+
+/// Intent of the change wire tests.
+pub const CHANGE_INTENT: &str = "upgrade database";
+/// Actor of the change wire tests.
+pub const CHANGE_ACTOR: &str = "test-operator";
+/// First touch of the change wire tests.
+pub const CHANGE_TOUCH: &str = "host-a/app/db";
+/// Second touch of the change wire tests.
+pub const CHANGE_SECOND_TOUCH: &str = "host-b/default/vm-a1";
+/// Lease length in the change open fixture, in seconds.
+pub const CHANGE_LEASE_SECONDS: u32 = 120;
+/// Override reason in the change open fixture.
+pub const CHANGE_OVERRIDE_REASON: &str = "planned maintenance";
+/// Lease length in the change renew fixture, in seconds.
+pub const CHANGE_RENEW_LEASE_SECONDS: u32 = 300;
+/// Change ID used when constructing a change.
+pub const CHANGE_ID: &str = "change-1";
+/// Token ID that owns the constructed change.
+pub const CHANGE_OWNER_TOKEN_ID: &str = "owner-token";
+/// Internal node ID of the constructed change touch.
+pub const CHANGE_NODE_ID: &str = "reporter-a#container:app/db";
 /// Kind a collector may send that the API does not name; the wire stays a string.
 pub const NODE_KIND_ROUTER: &str = "router";
 

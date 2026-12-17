@@ -5,10 +5,11 @@ use std::sync::{Mutex, MutexGuard};
 
 use otti_api::constant::{TOKEN_FIELD_SEPARATOR, TOKEN_PREFIX};
 use otti_api::{
-    Heartbeat, HeartbeatReply, REPORT_FORMAT, Report, ReportedNode, ReporterId, Timestamp,
-    TokenScope, TokenSummary, compute_snapshot_hash,
+    Change, ChangeOpenRequest, ChangeState, ChangeTouch, Heartbeat, HeartbeatReply, NodeId,
+    REPORT_FORMAT, Report, ReportedNode, ReporterId, Timestamp, TokenScope, TokenSummary,
+    compute_snapshot_hash,
 };
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use rusqlite_migration::{M, Migrations};
 use serde::{Deserialize, Serialize};
 use serde_rusqlite::{from_row, from_rows, to_params_named};
@@ -16,25 +17,34 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
 
+use crate::change::{ChangeError, derive_change_state, resolve_touch_node};
 use crate::config::Config;
 use crate::constant::{
-    COUNT_UNREVOKED_ADMIN_TOKENS_SQL, DEFAULT_SERVER_EPOCH, DELETE_IDENTITY_LINK_SQL,
-    FOREIGN_KEYS_ENABLED, IDENTITY_LINK_NAMES_MIGRATION_SQL, INSERT_META_VALUE_SQL,
+    CHANGES_MIGRATION_SQL, COUNT_UNREVOKED_ADMIN_TOKENS_SQL, DEFAULT_SERVER_EPOCH,
+    DELETE_IDENTITY_LINK_SQL, FOREIGN_KEYS_ENABLED, IDENTITY_LINK_NAMES_MIGRATION_SQL,
+    INSERT_CHANGE_NODE_SQL, INSERT_CHANGE_OVERRIDE_SQL, INSERT_CHANGE_SQL, INSERT_META_VALUE_SQL,
     INSERT_TOKEN_SQL, JOURNAL_MODE_WAL, MARK_JOIN_TOKEN_CONSUMED_SQL,
     META_KEY_BOOTSTRAP_ADMIN_TOKEN_ID, MIGRATIONS_SQL, PRAGMA_FOREIGN_KEYS, PRAGMA_JOURNAL_MODE,
     REPORT_COLUMN_BODY, REPORT_COLUMN_HASH, REPORT_COLUMN_RECEIVED_AT, REPORT_COLUMN_REPORTER,
-    REVOKE_COLLECT_TOKENS_FOR_REPORTER_SQL, REVOKE_TOKEN_SQL, SELECT_IDENTITY_LINKS_SQL,
-    SELECT_LEASE_SQL, SELECT_LEASES_SQL, SELECT_META_VALUE_SQL, SELECT_REPORT_HASH_COLUMN,
+    REVOKE_COLLECT_TOKENS_FOR_REPORTER_SQL, REVOKE_TOKEN_SQL, SELECT_CHANGE_NODES_SQL,
+    SELECT_CHANGE_OVERRIDES_SQL, SELECT_CHANGE_SQL, SELECT_IDENTITY_LINKS_SQL, SELECT_LEASE_SQL,
+    SELECT_LEASES_SQL, SELECT_META_VALUE_SQL, SELECT_OPEN_CHANGE_NODES_SQL,
+    SELECT_OPEN_CHANGE_OVERRIDES_SQL, SELECT_OPEN_CHANGES_SQL, SELECT_REPORT_HASH_COLUMN,
     SELECT_REPORT_HASH_SQL, SELECT_REPORTS_SQL, SELECT_TOKEN_SQL, SELECT_TOKENS_SQL,
-    TOKENS_MIGRATION_SQL, UPSERT_IDENTITY_LINK_SQL, UPSERT_LEASE_SQL, UPSERT_REPORT_SQL,
+    TOKENS_MIGRATION_SQL, UPDATE_CHANGE_ABANDONED_SQL, UPDATE_CHANGE_CLOSED_SQL,
+    UPDATE_CHANGE_LEASE_SQL, UPSERT_IDENTITY_LINK_SQL, UPSERT_LEASE_SQL, UPSERT_REPORT_SQL,
     UPSERT_REPORTER_SQL, VACUUM_INTO_SQL,
 };
+use crate::graph;
+use crate::model::Model;
+use crate::query;
 use crate::token::{
     compare_secret_hashes, generate_token_id, generate_token_secret, hash_token_secret,
     parse_presented_token,
 };
 
 /// The store's SQLite connection behind a mutex and its core configuration.
+/// One server process owns a database; concurrent requests share this lock.
 pub struct Store {
     connection: Mutex<rusqlite::Connection>,
     config: Config,
@@ -264,6 +274,9 @@ pub enum StoreError {
     /// A presented or stored token was rejected.
     #[error(transparent)]
     TokenRejected(#[from] TokenRejection),
+    /// A coordination change operation failed.
+    #[error(transparent)]
+    Change(#[from] ChangeError),
     /// Revoking the only unrevoked admin token was refused.
     #[error("cannot revoke the last unrevoked admin token")]
     LastAdminToken,
@@ -289,6 +302,36 @@ struct LeaseRow {
     last_sent_at: Timestamp,
     state_flag: LeaseFlag,
     server_epoch: i64,
+}
+
+/// A full `changes` row including its stored lifecycle state.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct ChangeRow {
+    id: String,
+    intent: String,
+    actor: String,
+    owner_token_id: String,
+    state: ChangeState,
+    opened_at: Timestamp,
+    expires_at: Timestamp,
+    lease_seconds: u32,
+    closed_at: Option<Timestamp>,
+    override_reason: Option<String>,
+}
+
+/// One stored `change_nodes` row.
+#[derive(Debug, Clone, Deserialize)]
+struct ChangeNodeRow {
+    change_id: String,
+    node_id: String,
+    touch_text: String,
+}
+
+/// One stored `change_overrides` row.
+#[derive(Debug, Clone, Deserialize)]
+struct ChangeOverrideRow {
+    change_id: String,
+    overridden_change_id: String,
 }
 
 fn check_metadata_size(node: &ReportedNode, max_metadata_bytes: u32) -> Result<(), StoreError> {
@@ -535,6 +578,274 @@ fn load_links(connection: &Connection) -> Result<Vec<IdentityLink>, StoreError> 
     Ok(links)
 }
 
+fn load_inputs(connection: &Connection) -> Result<Inputs, StoreError> {
+    Ok(Inputs {
+        reports: load_reports(connection)?,
+        leases: load_leases(connection),
+        links: load_links(connection)?,
+    })
+}
+
+fn add_seconds(now: Timestamp, seconds: u32) -> Timestamp {
+    Timestamp(now.0 + time::Duration::seconds(i64::from(seconds)))
+}
+
+fn select_change_row(connection: &Connection, id: &str) -> Result<Option<ChangeRow>, StoreError> {
+    let mut statement = connection.prepare(SELECT_CHANGE_SQL)?;
+    let mut rows = statement.query(params![id])?;
+    let Some(row) = rows.next()? else {
+        return Ok(None);
+    };
+    let change = from_row::<ChangeRow>(row).map_err(serde_deserialization_error)?;
+    Ok(Some(change))
+}
+
+fn select_existing_change(connection: &Connection, id: &str) -> Result<ChangeRow, StoreError> {
+    select_change_row(connection, id)?
+        .ok_or_else(|| ChangeError::NotFound { id: id.to_owned() }.into())
+}
+
+fn select_open_change_rows(connection: &Connection) -> Result<Vec<ChangeRow>, StoreError> {
+    let mut statement = connection.prepare(SELECT_OPEN_CHANGES_SQL)?;
+    let rows = statement.query([])?;
+    let mut changes = Vec::new();
+    for row in from_rows::<ChangeRow>(rows) {
+        changes.push(row.map_err(serde_deserialization_error)?);
+    }
+    Ok(changes)
+}
+
+fn load_change_nodes(
+    connection: &Connection,
+    change_id: &str,
+) -> Result<Vec<ChangeNodeRow>, StoreError> {
+    let mut statement = connection.prepare(SELECT_CHANGE_NODES_SQL)?;
+    let rows = statement.query(params![change_id])?;
+    let mut nodes = Vec::new();
+    for row in from_rows::<ChangeNodeRow>(rows) {
+        nodes.push(row.map_err(serde_deserialization_error)?);
+    }
+    Ok(nodes)
+}
+
+fn load_change_overrides(
+    connection: &Connection,
+    change_id: &str,
+) -> Result<Vec<ChangeOverrideRow>, StoreError> {
+    let mut statement = connection.prepare(SELECT_CHANGE_OVERRIDES_SQL)?;
+    let rows = statement.query(params![change_id])?;
+    let mut overrides = Vec::new();
+    for row in from_rows::<ChangeOverrideRow>(rows) {
+        overrides.push(row.map_err(serde_deserialization_error)?);
+    }
+    Ok(overrides)
+}
+
+fn load_open_change_nodes(connection: &Connection) -> Result<Vec<ChangeNodeRow>, StoreError> {
+    let mut statement = connection.prepare(SELECT_OPEN_CHANGE_NODES_SQL)?;
+    let rows = statement.query([])?;
+    let mut nodes = Vec::new();
+    for row in from_rows::<ChangeNodeRow>(rows) {
+        nodes.push(row.map_err(serde_deserialization_error)?);
+    }
+    Ok(nodes)
+}
+
+fn load_open_change_overrides(
+    connection: &Connection,
+) -> Result<Vec<ChangeOverrideRow>, StoreError> {
+    let mut statement = connection.prepare(SELECT_OPEN_CHANGE_OVERRIDES_SQL)?;
+    let rows = statement.query([])?;
+    let mut overrides = Vec::new();
+    for row in from_rows::<ChangeOverrideRow>(rows) {
+        overrides.push(row.map_err(serde_deserialization_error)?);
+    }
+    Ok(overrides)
+}
+
+fn collect_change_touches(nodes: &[ChangeNodeRow], change_id: &str) -> Vec<ChangeTouch> {
+    nodes
+        .iter()
+        .filter(|row| row.change_id == change_id)
+        .map(|row| ChangeTouch {
+            text: row.touch_text.clone(),
+            node: NodeId(row.node_id.clone()),
+        })
+        .collect()
+}
+
+fn collect_change_overrides(overrides: &[ChangeOverrideRow], change_id: &str) -> Vec<String> {
+    overrides
+        .iter()
+        .filter(|row| row.change_id == change_id)
+        .map(|row| row.overridden_change_id.clone())
+        .collect()
+}
+
+fn build_change(
+    row: ChangeRow,
+    touches: Vec<ChangeTouch>,
+    overrides: Vec<String>,
+    now: Timestamp,
+) -> Change {
+    let state = derive_change_state(row.state, row.expires_at, now);
+    Change {
+        id: row.id,
+        intent: row.intent,
+        actor: row.actor,
+        state,
+        touches,
+        owner_token_id: row.owner_token_id,
+        opened_at: row.opened_at,
+        expires_at: row.expires_at,
+        lease_seconds: row.lease_seconds,
+        closed_at: row.closed_at,
+        override_reason: row.override_reason,
+        overrides,
+    }
+}
+
+fn assemble_change(
+    connection: &Connection,
+    row: ChangeRow,
+    now: Timestamp,
+) -> Result<Change, StoreError> {
+    let nodes = load_change_nodes(connection, &row.id)?;
+    let overrides = load_change_overrides(connection, &row.id)?;
+    let touches = collect_change_touches(&nodes, &row.id);
+    let change_overrides = collect_change_overrides(&overrides, &row.id);
+    Ok(build_change(row, touches, change_overrides, now))
+}
+
+fn load_effective_open_changes(
+    connection: &Connection,
+    now: Timestamp,
+) -> Result<Vec<Change>, StoreError> {
+    let rows = select_open_change_rows(connection)?;
+    let nodes = load_open_change_nodes(connection)?;
+    let overrides = load_open_change_overrides(connection)?;
+    let open_rows = rows
+        .into_iter()
+        .filter(|row| derive_change_state(row.state, row.expires_at, now) == ChangeState::Open);
+    let mut changes = Vec::new();
+    for row in open_rows {
+        let touches = collect_change_touches(&nodes, &row.id);
+        let change_overrides = collect_change_overrides(&overrides, &row.id);
+        changes.push(build_change(row, touches, change_overrides, now));
+    }
+    Ok(changes)
+}
+
+fn resolve_change_touches(
+    model: &Model,
+    touch_texts: &[String],
+) -> Result<Vec<ChangeTouch>, ChangeError> {
+    let mut touches = Vec::with_capacity(touch_texts.len());
+    for touch_text in touch_texts {
+        let node = resolve_touch_node(model, touch_text)?;
+        touches.push(ChangeTouch {
+            text: touch_text.clone(),
+            node,
+        });
+    }
+    touches.sort_by(|left, right| left.text.cmp(&right.text));
+    touches.dedup_by(|left, right| left.text == right.text);
+    Ok(touches)
+}
+
+fn find_conflicting_change_ids(
+    model: &Model,
+    new_touches: &[ChangeTouch],
+    open_changes: &[Change],
+) -> Vec<String> {
+    let new_roots: Vec<NodeId> = new_touches.iter().map(|touch| touch.node.clone()).collect();
+    let new_blast_radius = query::compute_blast_radius(model, &new_roots);
+    let mut conflicts = Vec::new();
+    for change in open_changes {
+        let roots: Vec<NodeId> = change
+            .touches
+            .iter()
+            .map(|touch| touch.node.clone())
+            .collect();
+        let blast_radius = query::compute_blast_radius(model, &roots);
+        if !new_blast_radius.is_disjoint(&blast_radius) {
+            conflicts.push(change.id.clone());
+        }
+    }
+    conflicts.sort();
+    conflicts
+}
+
+fn validate_change_request(request: &ChangeOpenRequest) -> Result<(), ChangeError> {
+    if request.touches.is_empty() {
+        return Err(ChangeError::EmptyTouches);
+    }
+    if request.intent.trim().is_empty() {
+        return Err(ChangeError::EmptyIntent);
+    }
+    if request.actor.trim().is_empty() {
+        return Err(ChangeError::EmptyActor);
+    }
+    Ok(())
+}
+
+fn validate_change_lease(lease_seconds: u32, max_lease_seconds: u32) -> Result<(), ChangeError> {
+    if lease_seconds == 0 || lease_seconds > max_lease_seconds {
+        return Err(ChangeError::InvalidLease { max_lease_seconds });
+    }
+    Ok(())
+}
+
+fn ensure_change_open_and_owned(
+    row: &ChangeRow,
+    caller_token_id: &str,
+    is_admin: bool,
+    now: Timestamp,
+) -> Result<(), ChangeError> {
+    if !is_admin && row.owner_token_id != caller_token_id {
+        return Err(ChangeError::Forbidden { id: row.id.clone() });
+    }
+    let state = derive_change_state(row.state, row.expires_at, now);
+    if state != ChangeState::Open {
+        return Err(ChangeError::NotOpen { id: row.id.clone() });
+    }
+    Ok(())
+}
+
+fn insert_change_row(connection: &Connection, row: &ChangeRow) -> Result<(), StoreError> {
+    let named = to_params_named(row).map_err(serde_serialization_error)?;
+    connection.execute(INSERT_CHANGE_SQL, named.to_slice().as_slice())?;
+    Ok(())
+}
+
+fn insert_change_touches(
+    connection: &Connection,
+    change_id: &str,
+    touches: &[ChangeTouch],
+) -> Result<(), StoreError> {
+    for touch in touches {
+        connection.execute(
+            INSERT_CHANGE_NODE_SQL,
+            params![change_id, touch.node.0.as_str(), touch.text.as_str()],
+        )?;
+    }
+    Ok(())
+}
+
+fn insert_change_overrides(
+    connection: &Connection,
+    change_id: &str,
+    overrides: &[String],
+) -> Result<(), StoreError> {
+    for override_id in overrides {
+        connection.execute(
+            INSERT_CHANGE_OVERRIDE_SQL,
+            params![change_id, override_id.as_str()],
+        )?;
+    }
+    Ok(())
+}
+
 impl Store {
     /// Opens or creates the database at `path` with the default core
     /// configuration, WAL, foreign keys and the latest schema.
@@ -738,15 +1049,9 @@ impl Store {
     pub fn load(&self) -> Result<Inputs, StoreError> {
         let mut connection = lock_connection(&self.connection)?;
         let transaction = connection.transaction()?;
-        let reports = load_reports(&transaction)?;
-        let leases = load_leases(&transaction);
-        let links = load_links(&transaction)?;
+        let inputs = load_inputs(&transaction)?;
         transaction.commit()?;
-        Ok(Inputs {
-            reports,
-            leases,
-            links,
-        })
+        Ok(inputs)
     }
 
     /// Writes a consistent copy of the database to `path` without overwriting
@@ -961,6 +1266,155 @@ impl Store {
             .optional()?;
         Ok(id)
     }
+
+    /// Opens a coordination change atomically with the store's core
+    /// configuration, resolving its touches, refusing overlaps with
+    /// effective-open changes and recording any overrides.
+    pub fn open_change(
+        &self,
+        request: &ChangeOpenRequest,
+        owner_token_id: &str,
+        now: Timestamp,
+        server_boot: Timestamp,
+    ) -> Result<Change, StoreError> {
+        validate_change_request(request)?;
+        let lease_seconds = request
+            .lease_seconds
+            .unwrap_or(self.config.change_lease_seconds);
+        validate_change_lease(lease_seconds, self.config.max_change_lease_seconds)?;
+        let mut connection = lock_connection(&self.connection)?;
+        let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let inputs = load_inputs(&transaction)?;
+        let model = graph::build_model(&inputs, now, server_boot, &self.config);
+        let touches = resolve_change_touches(&model, &request.touches)?;
+        let open_changes = load_effective_open_changes(&transaction, now)?;
+        let conflicts = find_conflicting_change_ids(&model, &touches, &open_changes);
+        if !conflicts.is_empty() && request.override_reason.is_none() {
+            return Err(ChangeError::Conflict { conflicts }.into());
+        }
+        let row = ChangeRow {
+            id: Uuid::new_v4().to_string(),
+            intent: request.intent.clone(),
+            actor: request.actor.clone(),
+            owner_token_id: owner_token_id.to_owned(),
+            state: ChangeState::Open,
+            opened_at: now,
+            expires_at: add_seconds(now, lease_seconds),
+            lease_seconds,
+            closed_at: None,
+            override_reason: request.override_reason.clone(),
+        };
+        insert_change_row(&transaction, &row)?;
+        insert_change_touches(&transaction, &row.id, &touches)?;
+        insert_change_overrides(&transaction, &row.id, &conflicts)?;
+        let change = build_change(row, touches, conflicts, now);
+        transaction.commit()?;
+        Ok(change)
+    }
+
+    /// Lists the changes that are effectively open at `now`, ordered by ID.
+    pub fn list_open_changes(&self, now: Timestamp) -> Result<Vec<Change>, StoreError> {
+        let connection = lock_connection(&self.connection)?;
+        load_effective_open_changes(&connection, now)
+    }
+
+    /// Reads one change by ID, deriving an expired open lease as abandoned.
+    pub fn get_change(&self, id: &str, now: Timestamp) -> Result<Change, StoreError> {
+        let connection = lock_connection(&self.connection)?;
+        let row = select_existing_change(&connection, id)?;
+        assemble_change(&connection, row, now)
+    }
+
+    /// Renews an open change's lease for its owner token or an admin.
+    pub fn renew_change(
+        &self,
+        id: &str,
+        caller_token_id: &str,
+        is_admin: bool,
+        lease_seconds: Option<u32>,
+        now: Timestamp,
+    ) -> Result<Change, StoreError> {
+        let max_lease_seconds = self.config.max_change_lease_seconds;
+        let mut connection = lock_connection(&self.connection)?;
+        let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+        let mut row = select_existing_change(&transaction, id)?;
+        ensure_change_open_and_owned(&row, caller_token_id, is_admin, now)?;
+        let lease_seconds = lease_seconds.unwrap_or(row.lease_seconds);
+        validate_change_lease(lease_seconds, max_lease_seconds)?;
+        let expires_at = add_seconds(now, lease_seconds);
+        let expires_at_text = encode_timestamp(expires_at)?;
+        transaction.execute(
+            UPDATE_CHANGE_LEASE_SQL,
+            params![id, expires_at_text.as_str(), lease_seconds],
+        )?;
+        row.expires_at = expires_at;
+        row.lease_seconds = lease_seconds;
+        let change = assemble_change(&transaction, row, now)?;
+        transaction.commit()?;
+        Ok(change)
+    }
+
+    /// Closes an open change for its owner token or an admin.
+    pub fn close_change(
+        &self,
+        id: &str,
+        caller_token_id: &str,
+        is_admin: bool,
+        now: Timestamp,
+    ) -> Result<Change, StoreError> {
+        let mut connection = lock_connection(&self.connection)?;
+        finish_change(
+            &mut connection,
+            id,
+            caller_token_id,
+            is_admin,
+            now,
+            UPDATE_CHANGE_CLOSED_SQL,
+            ChangeState::Closed,
+        )
+    }
+
+    /// Abandons an open change for its owner token or an admin.
+    pub fn abandon_change(
+        &self,
+        id: &str,
+        caller_token_id: &str,
+        is_admin: bool,
+        now: Timestamp,
+    ) -> Result<Change, StoreError> {
+        let mut connection = lock_connection(&self.connection)?;
+        finish_change(
+            &mut connection,
+            id,
+            caller_token_id,
+            is_admin,
+            now,
+            UPDATE_CHANGE_ABANDONED_SQL,
+            ChangeState::Abandoned,
+        )
+    }
+}
+
+/// Marks an open change closed or abandoned at `now` and returns it.
+fn finish_change(
+    connection: &mut Connection,
+    id: &str,
+    caller_token_id: &str,
+    is_admin: bool,
+    now: Timestamp,
+    update_sql: &str,
+    target_state: ChangeState,
+) -> Result<Change, StoreError> {
+    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let mut row = select_existing_change(&transaction, id)?;
+    ensure_change_open_and_owned(&row, caller_token_id, is_admin, now)?;
+    let closed_at_text = encode_timestamp(now)?;
+    transaction.execute(update_sql, params![id, closed_at_text.as_str()])?;
+    row.state = target_state;
+    row.closed_at = Some(now);
+    let change = assemble_change(&transaction, row, now)?;
+    transaction.commit()?;
+    Ok(change)
 }
 
 /// The ordered schema migrations embedded in the binary.
@@ -969,5 +1423,6 @@ fn migrations() -> Migrations<'static> {
         M::up(MIGRATIONS_SQL),
         M::up(TOKENS_MIGRATION_SQL),
         M::up(IDENTITY_LINK_NAMES_MIGRATION_SQL),
+        M::up(CHANGES_MIGRATION_SQL),
     ])
 }

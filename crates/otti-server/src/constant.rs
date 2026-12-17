@@ -4,7 +4,8 @@ use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 
 pub use otti_api::constant::{
     ADMIN_TOKEN_FILE_NAME, APP_AUTHOR, APP_NAME, APP_TOP_LEVEL_DOMAIN, AUTHORIZATION_BEARER_SCHEME,
-    AUTHORIZATION_HEADER_SEPARATOR, CHECK_PATH, CONFLICT_RESOLVE_PATH, GRAPH_PATH, HEARTBEAT_PATH,
+    AUTHORIZATION_HEADER_SEPARATOR, CHANGE_ABANDON_PATH, CHANGE_CLOSE_PATH, CHANGE_PATH,
+    CHANGE_RENEW_PATH, CHANGES_PATH, CHECK_PATH, CONFLICT_RESOLVE_PATH, GRAPH_PATH, HEARTBEAT_PATH,
     IDENTITY_LINK_DELETE_PATH, IDENTITY_LINKS_PATH, IMPACT_PATH, IMPACT_ROOT_PARAMETER, JOIN_PATH,
     JOIN_TOKENS_PATH, LEAVING_PATH, META_PATH, NODES_PATH, NODES_QUERY_PARAMETER, REPORTS_PATH,
     TOKEN_DELETE_PATH, TOKENS_PATH,
@@ -117,6 +118,14 @@ pub const REPORT_BAD_REQUEST_DESCRIPTION: &str =
 /// carry the `payload_too_large` or `metadata_too_large` code.
 pub const REPORT_PAYLOAD_TOO_LARGE_DESCRIPTION: &str =
     "Payload too large (payload_too_large) or metadata too large (metadata_too_large)";
+/// OpenAPI description of the `400` response of change open and renew, which
+/// can carry the `invalid_request` or `change_invalid_lease` code.
+pub const CHANGE_BAD_REQUEST_DESCRIPTION: &str =
+    "Invalid request (invalid_request) or invalid change lease (change_invalid_lease)";
+/// OpenAPI description of the `409` response of `POST /v1/changes`, which can
+/// carry the `change_conflict` or `change_touch_ambiguous` code.
+pub const CHANGE_OPEN_CONFLICT_DESCRIPTION: &str =
+    "Change conflict (change_conflict) or ambiguous touch (change_touch_ambiguous)";
 
 /// Prefix of the startup line written to stderr once the server is listening.
 pub const SERVER_LISTENING_LOG_PREFIX: &str = "otti-server listening on ";
@@ -198,3 +207,41 @@ pub const PROBLEM_DETAIL_CHILD_KEY_EMPTY: &str = "child_key must not be empty";
 /// Detail of `400 invalid_request` for a malformed conflict reporter.
 pub const PROBLEM_DETAIL_CONFLICT_REPORTER_INVALID: &str =
     "reporter must be a lowercase hex node identity hash";
+/// Title of the `404 change_not_found` problem.
+pub const PROBLEM_TITLE_CHANGE_NOT_FOUND: &str = "Change not found";
+/// Detail of the `404 change_not_found` problem.
+pub const PROBLEM_DETAIL_CHANGE_NOT_FOUND: &str = "no change has this ID";
+/// Detail of `400 invalid_request` when a change open request touches no node.
+pub const PROBLEM_DETAIL_CHANGE_TOUCHES_EMPTY: &str = "touches must contain at least one node";
+/// Detail of `400 invalid_request` when a change open request has a blank
+/// intent.
+pub const PROBLEM_DETAIL_CHANGE_INTENT_EMPTY: &str = "intent must not be empty";
+/// Detail of `400 invalid_request` when a change open request has a blank
+/// actor.
+pub const PROBLEM_DETAIL_CHANGE_ACTOR_EMPTY: &str = "actor must not be empty";
+/// Title of the `404 change_touch_not_found` problem.
+pub const PROBLEM_TITLE_CHANGE_TOUCH_NOT_FOUND: &str = "Change touch not found";
+/// Prefix of the change touch problem detail before the touch text.
+pub const PROBLEM_DETAIL_CHANGE_TOUCH_PREFIX: &str = "the touch ";
+/// Suffix after the touch text in the `404 change_touch_not_found` detail.
+pub const PROBLEM_DETAIL_CHANGE_TOUCH_NOT_FOUND_SUFFIX: &str =
+    " matches no node by public ID, alias or internal ID";
+/// Title of the `409 change_touch_ambiguous` problem.
+pub const PROBLEM_TITLE_CHANGE_TOUCH_AMBIGUOUS: &str = "Ambiguous change touch";
+/// Suffix after the touch text in the `409 change_touch_ambiguous` detail.
+pub const PROBLEM_DETAIL_CHANGE_TOUCH_AMBIGUOUS_SUFFIX: &str =
+    " matches more than one node; see candidates";
+/// Title of the `409 change_conflict` problem.
+pub const PROBLEM_TITLE_CHANGE_CONFLICT: &str = "Change conflict";
+/// Detail of the `409 change_conflict` problem.
+pub const PROBLEM_DETAIL_CHANGE_CONFLICT: &str = "the change overlaps open changes; see conflicts";
+/// Title of the `409 change_not_open` problem.
+pub const PROBLEM_TITLE_CHANGE_NOT_OPEN: &str = "Change not open";
+/// Detail of the `409 change_not_open` problem.
+pub const PROBLEM_DETAIL_CHANGE_NOT_OPEN: &str =
+    "the change is closed, abandoned or its lease expired";
+/// Title of the `400 change_invalid_lease` problem.
+pub const PROBLEM_TITLE_CHANGE_INVALID_LEASE: &str = "Invalid change lease";
+/// Detail of the `400 change_invalid_lease` problem.
+pub const PROBLEM_DETAIL_CHANGE_INVALID_LEASE: &str =
+    "lease_seconds must be between 1 and the configured maximum";

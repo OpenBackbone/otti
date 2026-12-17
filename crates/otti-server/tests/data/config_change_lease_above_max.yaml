@@ -1,0 +1,5 @@
+format: 1
+state_dir: /var/lib/otti-test
+core:
+  change_lease_seconds: 7200
+  max_change_lease_seconds: 3600

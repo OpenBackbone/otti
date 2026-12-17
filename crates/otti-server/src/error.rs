@@ -5,22 +5,34 @@ use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use otti_api::Problem;
 use otti_api::constant::{
-    PROBLEM_CODE_FORBIDDEN, PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS, PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND,
-    PROBLEM_CODE_INTERNAL, PROBLEM_CODE_INVALID_REQUEST, PROBLEM_CODE_JOIN_TOKEN_INVALID,
-    PROBLEM_CODE_METADATA_TOO_LARGE, PROBLEM_CODE_METHOD_NOT_ALLOWED, PROBLEM_CODE_NOT_FOUND,
-    PROBLEM_CODE_PAYLOAD_TOO_LARGE, PROBLEM_CODE_UNAUTHORIZED, PROBLEM_CODE_UNKNOWN_INSTANCE,
+    PROBLEM_CODE_CHANGE_CONFLICT, PROBLEM_CODE_CHANGE_INVALID_LEASE, PROBLEM_CODE_CHANGE_NOT_FOUND,
+    PROBLEM_CODE_CHANGE_NOT_OPEN, PROBLEM_CODE_CHANGE_TOUCH_AMBIGUOUS,
+    PROBLEM_CODE_CHANGE_TOUCH_NOT_FOUND, PROBLEM_CODE_FORBIDDEN,
+    PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS, PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND, PROBLEM_CODE_INTERNAL,
+    PROBLEM_CODE_INVALID_REQUEST, PROBLEM_CODE_JOIN_TOKEN_INVALID, PROBLEM_CODE_METADATA_TOO_LARGE,
+    PROBLEM_CODE_METHOD_NOT_ALLOWED, PROBLEM_CODE_NOT_FOUND, PROBLEM_CODE_PAYLOAD_TOO_LARGE,
+    PROBLEM_CODE_UNAUTHORIZED, PROBLEM_CODE_UNKNOWN_INSTANCE,
     PROBLEM_CODE_UNSUPPORTED_REPORT_FORMAT, PROBLEM_CONTENT_TYPE, PROBLEM_TYPE_DEFAULT,
 };
+use otti_core::change::ChangeError;
 use otti_core::store::StoreError;
 
 use crate::constant::{
+    PROBLEM_DETAIL_CHANGE_ACTOR_EMPTY, PROBLEM_DETAIL_CHANGE_CONFLICT,
+    PROBLEM_DETAIL_CHANGE_INTENT_EMPTY, PROBLEM_DETAIL_CHANGE_INVALID_LEASE,
+    PROBLEM_DETAIL_CHANGE_NOT_FOUND, PROBLEM_DETAIL_CHANGE_NOT_OPEN,
+    PROBLEM_DETAIL_CHANGE_TOUCH_AMBIGUOUS_SUFFIX, PROBLEM_DETAIL_CHANGE_TOUCH_NOT_FOUND_SUFFIX,
+    PROBLEM_DETAIL_CHANGE_TOUCH_PREFIX, PROBLEM_DETAIL_CHANGE_TOUCHES_EMPTY,
     PROBLEM_DETAIL_FORBIDDEN, PROBLEM_DETAIL_IMPACT_ROOT_AMBIGUOUS,
     PROBLEM_DETAIL_IMPACT_ROOT_NOT_FOUND, PROBLEM_DETAIL_INTERNAL,
     PROBLEM_DETAIL_INVALID_JOIN_TOKEN, PROBLEM_DETAIL_METADATA_TOO_LARGE_PREFIX,
     PROBLEM_DETAIL_METADATA_TOO_LARGE_SEPARATOR, PROBLEM_DETAIL_METADATA_TOO_LARGE_SUFFIX,
     PROBLEM_DETAIL_METHOD_NOT_ALLOWED, PROBLEM_DETAIL_NOT_FOUND, PROBLEM_DETAIL_PAYLOAD_TOO_LARGE,
     PROBLEM_DETAIL_TOKEN_NOT_FOUND, PROBLEM_DETAIL_UNAUTHORIZED, PROBLEM_DETAIL_UNKNOWN_INSTANCE,
-    PROBLEM_DETAIL_UNSUPPORTED_REPORT_FORMAT, PROBLEM_TITLE_FORBIDDEN,
+    PROBLEM_DETAIL_UNSUPPORTED_REPORT_FORMAT, PROBLEM_TITLE_CHANGE_CONFLICT,
+    PROBLEM_TITLE_CHANGE_INVALID_LEASE, PROBLEM_TITLE_CHANGE_NOT_FOUND,
+    PROBLEM_TITLE_CHANGE_NOT_OPEN, PROBLEM_TITLE_CHANGE_TOUCH_AMBIGUOUS,
+    PROBLEM_TITLE_CHANGE_TOUCH_NOT_FOUND, PROBLEM_TITLE_FORBIDDEN,
     PROBLEM_TITLE_IMPACT_ROOT_AMBIGUOUS, PROBLEM_TITLE_IMPACT_ROOT_NOT_FOUND,
     PROBLEM_TITLE_INTERNAL, PROBLEM_TITLE_INVALID_JOIN_TOKEN, PROBLEM_TITLE_INVALID_REQUEST,
     PROBLEM_TITLE_METADATA_TOO_LARGE, PROBLEM_TITLE_METHOD_NOT_ALLOWED, PROBLEM_TITLE_NOT_FOUND,
@@ -39,6 +51,16 @@ fn build_metadata_too_large_detail(key: &str, max_bytes: u32) -> String {
     )
 }
 
+/// Builds the detail of a change touch problem from the touch text and the
+/// reason it failed.
+fn build_change_touch_detail(touch: &str, suffix: &str) -> String {
+    format!(
+        "{prefix}{touch:?}{suffix}",
+        prefix = PROBLEM_DETAIL_CHANGE_TOUCH_PREFIX,
+        suffix = suffix,
+    )
+}
+
 /// Builds a problem body from its wire fields.
 fn build_problem(status: StatusCode, title: &str, detail: &str, code: &str) -> Problem {
     Problem {
@@ -48,6 +70,7 @@ fn build_problem(status: StatusCode, title: &str, detail: &str, code: &str) -> P
         detail: detail.to_owned(),
         code: code.to_owned(),
         candidates: Vec::new(),
+        conflicts: Vec::new(),
     }
 }
 
@@ -61,6 +84,19 @@ fn build_problem_with_candidates(
 ) -> Problem {
     let mut problem = build_problem(status, title, detail, code);
     problem.candidates = candidates;
+    problem
+}
+
+/// Builds a problem body carrying conflicting change IDs.
+fn build_problem_with_conflicts(
+    status: StatusCode,
+    title: &str,
+    detail: &str,
+    code: &str,
+    conflicts: Vec<String>,
+) -> Problem {
+    let mut problem = build_problem(status, title, detail, code);
+    problem.conflicts = conflicts;
     problem
 }
 
@@ -114,12 +150,75 @@ pub enum ServerError {
     /// A conflict resolution named an instance outside the reporter's lease.
     #[error("the instance is not the reporter's current or superseded instance")]
     ConflictUnknownInstance,
+    /// No change has the requested ID.
+    #[error("no change has this ID")]
+    ChangeNotFound,
+    /// A change touch matched no node.
+    #[error("a change touch matched no node")]
+    ChangeTouchNotFound {
+        /// Touch text that matched no node.
+        touch: String,
+    },
+    /// A change touch matched more than one node.
+    #[error("a change touch matched more than one node")]
+    ChangeTouchAmbiguous {
+        /// Touch text that matched several nodes.
+        touch: String,
+        /// Internal IDs of the matching nodes, sorted.
+        candidates: Vec<String>,
+    },
+    /// The change overlaps open changes.
+    #[error("the change overlaps open changes")]
+    ChangeConflict {
+        /// IDs of the overlapping open changes, sorted.
+        conflicts: Vec<String>,
+    },
+    /// The change is not open.
+    #[error("the change is not open")]
+    ChangeNotOpen,
+    /// The requested change lease length is invalid.
+    #[error("the change lease length is invalid")]
+    ChangeInvalidLease,
     /// A store operation failed.
     #[error(transparent)]
-    Store(#[from] StoreError),
+    Store(StoreError),
     /// A blocking store task could not be completed.
     #[error("blocking task failed: {0}")]
     BlockingTask(String),
+}
+
+impl From<StoreError> for ServerError {
+    fn from(error: StoreError) -> Self {
+        match error {
+            StoreError::Change(change_error) => ServerError::from(change_error),
+            other => ServerError::Store(other),
+        }
+    }
+}
+
+impl From<ChangeError> for ServerError {
+    fn from(error: ChangeError) -> Self {
+        match error {
+            ChangeError::NotFound { .. } => ServerError::ChangeNotFound,
+            ChangeError::TouchNotFound { touch } => ServerError::ChangeTouchNotFound { touch },
+            ChangeError::TouchAmbiguous { touch, candidates } => {
+                ServerError::ChangeTouchAmbiguous { touch, candidates }
+            }
+            ChangeError::Conflict { conflicts } => ServerError::ChangeConflict { conflicts },
+            ChangeError::NotOpen { .. } => ServerError::ChangeNotOpen,
+            ChangeError::Forbidden { .. } => ServerError::Forbidden,
+            ChangeError::InvalidLease { .. } => ServerError::ChangeInvalidLease,
+            ChangeError::EmptyTouches => {
+                ServerError::InvalidRequest(PROBLEM_DETAIL_CHANGE_TOUCHES_EMPTY)
+            }
+            ChangeError::EmptyIntent => {
+                ServerError::InvalidRequest(PROBLEM_DETAIL_CHANGE_INTENT_EMPTY)
+            }
+            ChangeError::EmptyActor => {
+                ServerError::InvalidRequest(PROBLEM_DETAIL_CHANGE_ACTOR_EMPTY)
+            }
+        }
+    }
 }
 
 impl ServerError {
@@ -205,6 +304,46 @@ impl ServerError {
                 PROBLEM_DETAIL_UNKNOWN_INSTANCE,
                 PROBLEM_CODE_UNKNOWN_INSTANCE,
             ),
+            ServerError::ChangeNotFound => build_problem(
+                StatusCode::NOT_FOUND,
+                PROBLEM_TITLE_CHANGE_NOT_FOUND,
+                PROBLEM_DETAIL_CHANGE_NOT_FOUND,
+                PROBLEM_CODE_CHANGE_NOT_FOUND,
+            ),
+            ServerError::ChangeTouchNotFound { touch } => build_problem(
+                StatusCode::NOT_FOUND,
+                PROBLEM_TITLE_CHANGE_TOUCH_NOT_FOUND,
+                &build_change_touch_detail(touch, PROBLEM_DETAIL_CHANGE_TOUCH_NOT_FOUND_SUFFIX),
+                PROBLEM_CODE_CHANGE_TOUCH_NOT_FOUND,
+            ),
+            ServerError::ChangeTouchAmbiguous { touch, candidates } => {
+                build_problem_with_candidates(
+                    StatusCode::CONFLICT,
+                    PROBLEM_TITLE_CHANGE_TOUCH_AMBIGUOUS,
+                    &build_change_touch_detail(touch, PROBLEM_DETAIL_CHANGE_TOUCH_AMBIGUOUS_SUFFIX),
+                    PROBLEM_CODE_CHANGE_TOUCH_AMBIGUOUS,
+                    candidates.clone(),
+                )
+            }
+            ServerError::ChangeConflict { conflicts } => build_problem_with_conflicts(
+                StatusCode::CONFLICT,
+                PROBLEM_TITLE_CHANGE_CONFLICT,
+                PROBLEM_DETAIL_CHANGE_CONFLICT,
+                PROBLEM_CODE_CHANGE_CONFLICT,
+                conflicts.clone(),
+            ),
+            ServerError::ChangeNotOpen => build_problem(
+                StatusCode::CONFLICT,
+                PROBLEM_TITLE_CHANGE_NOT_OPEN,
+                PROBLEM_DETAIL_CHANGE_NOT_OPEN,
+                PROBLEM_CODE_CHANGE_NOT_OPEN,
+            ),
+            ServerError::ChangeInvalidLease => build_problem(
+                StatusCode::BAD_REQUEST,
+                PROBLEM_TITLE_CHANGE_INVALID_LEASE,
+                PROBLEM_DETAIL_CHANGE_INVALID_LEASE,
+                PROBLEM_CODE_CHANGE_INVALID_LEASE,
+            ),
             ServerError::Store(_) | ServerError::BlockingTask(_) => build_problem(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 PROBLEM_TITLE_INTERNAL,
@@ -219,19 +358,23 @@ impl ServerError {
         match self {
             ServerError::RouteNotFound
             | ServerError::TokenNotFound
-            | ServerError::ImpactRootNotFound => StatusCode::NOT_FOUND,
+            | ServerError::ImpactRootNotFound
+            | ServerError::ChangeNotFound
+            | ServerError::ChangeTouchNotFound { .. } => StatusCode::NOT_FOUND,
             ServerError::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             ServerError::PayloadTooLarge | ServerError::MetadataTooLarge { .. } => {
                 StatusCode::PAYLOAD_TOO_LARGE
             }
             ServerError::Unauthorized | ServerError::InvalidJoinToken => StatusCode::UNAUTHORIZED,
             ServerError::Forbidden => StatusCode::FORBIDDEN,
-            ServerError::InvalidRequest(_) | ServerError::UnsupportedReportFormat => {
-                StatusCode::BAD_REQUEST
-            }
-            ServerError::ConflictUnknownInstance | ServerError::ImpactRootAmbiguous { .. } => {
-                StatusCode::CONFLICT
-            }
+            ServerError::InvalidRequest(_)
+            | ServerError::UnsupportedReportFormat
+            | ServerError::ChangeInvalidLease => StatusCode::BAD_REQUEST,
+            ServerError::ConflictUnknownInstance
+            | ServerError::ImpactRootAmbiguous { .. }
+            | ServerError::ChangeTouchAmbiguous { .. }
+            | ServerError::ChangeConflict { .. }
+            | ServerError::ChangeNotOpen => StatusCode::CONFLICT,
             ServerError::Store(_) | ServerError::BlockingTask(_) => {
                 StatusCode::INTERNAL_SERVER_ERROR
             }
@@ -255,7 +398,13 @@ impl ServerError {
             | ServerError::UnsupportedReportFormat
             | ServerError::ImpactRootNotFound
             | ServerError::ImpactRootAmbiguous { .. }
-            | ServerError::ConflictUnknownInstance => {}
+            | ServerError::ConflictUnknownInstance
+            | ServerError::ChangeNotFound
+            | ServerError::ChangeTouchNotFound { .. }
+            | ServerError::ChangeTouchAmbiguous { .. }
+            | ServerError::ChangeConflict { .. }
+            | ServerError::ChangeNotOpen
+            | ServerError::ChangeInvalidLease => {}
         }
     }
 }

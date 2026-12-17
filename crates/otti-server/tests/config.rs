@@ -115,3 +115,23 @@ fn omitted_config_path_yields_defaults() {
     let defaults = build_default_server_config().expect("default config");
     assert_eq!(loaded, defaults);
 }
+
+#[test]
+fn invalid_change_lease_configuration_is_rejected() {
+    for yaml in [
+        CONFIG_CHANGE_LEASE_ZERO_YAML,
+        CONFIG_CHANGE_LEASE_ABOVE_MAXIMUM_YAML,
+    ] {
+        let parsed = parse_server_config(yaml);
+        if let Ok(config) = &parsed {
+            let _ = config
+                .core
+                .validate()
+                .expect_err("invalid change lease configuration accepted");
+        }
+        assert!(
+            parsed.is_err(),
+            "invalid change lease configuration accepted"
+        );
+    }
+}

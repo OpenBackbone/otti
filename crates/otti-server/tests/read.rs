@@ -473,9 +473,10 @@ async fn read_endpoints_require_read_scope() {
         Some(parse_json_fixture(LABEL_CHECK_CLEAN_JSON)),
     )
     .await;
-    let (status, problem) = read_problem_response(response).await;
-    assert_eq!(status, StatusCode::FORBIDDEN);
-    assert_eq!(problem.code, PROBLEM_CODE_FORBIDDEN);
+    let (status, _, body) = read_response(response).await;
+    assert_eq!(status, StatusCode::OK);
+    let clean: LabelCheckResponse = serde_json::from_slice(&body).expect("clean label check JSON");
+    assert!(clean.violations.is_empty());
 }
 
 #[test]

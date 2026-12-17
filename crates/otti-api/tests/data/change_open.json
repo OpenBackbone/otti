@@ -1,0 +1,7 @@
+{
+  "intent": "upgrade database",
+  "actor": "test-operator",
+  "touches": ["host-a/app/db", "host-b/default/vm-a1"],
+  "lease_seconds": 120,
+  "override_reason": "planned maintenance"
+}

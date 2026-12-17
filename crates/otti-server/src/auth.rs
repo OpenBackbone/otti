@@ -38,10 +38,12 @@ pub struct Caller {
 
 impl Caller {
     /// Returns [`ServerError::Forbidden`] unless the caller has `required`.
+    /// Admin covers write and read; write covers read.
     pub fn require_scope(&self, required: &Scope) -> Result<(), ServerError> {
         match (&self.scope, required) {
             (scope, required) if scope == required => Ok(()),
-            (Scope::Admin, Scope::Read) => Ok(()),
+            (Scope::Admin, Scope::Write | Scope::Read) => Ok(()),
+            (Scope::Write, Scope::Read) => Ok(()),
             _ => Err(ServerError::Forbidden),
         }
     }
