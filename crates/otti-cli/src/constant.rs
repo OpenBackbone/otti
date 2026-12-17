@@ -192,7 +192,24 @@ pub const ADB_PROPERTY_BRACKET_CLOSE: char = ']';
 /// Separator between an ADB `getprop` property key and its value.
 pub const ADB_PROPERTY_KEY_VALUE_SEPARATOR: char = ':';
 /// Serial placeholder values that never identify a device.
-pub const SERIAL_PLACEHOLDER_VALUES: [&str; 3] = ["unknown", "none", "not specified"];
+pub const SERIAL_PLACEHOLDER_VALUES: [&str; 16] = [
+    "unknown",
+    "none",
+    "not specified",
+    "To Be Filled By O.E.M.",
+    "To Be Filled By O.E.M",
+    "System Serial Number",
+    "Default string",
+    "0",
+    "0123456789",
+    "Not Applicable",
+    "Not Available",
+    "N/A",
+    "NA",
+    "Serial Number",
+    "Chassis Serial Number",
+    "Asset Tag",
+];
 
 /// Liveness of a node that runs as a single instance.
 pub const SINGLE_NODE_LIVENESS: Liveness = Liveness {

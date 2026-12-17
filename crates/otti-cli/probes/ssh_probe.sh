@@ -8,5 +8,6 @@ for address_file in /sys/class/net/*/address; do
   interface_name=${address_file%/address}
   interface_name=${interface_name##*/}
   [ "$interface_name" = "lo" ] && continue
+  [ -e "${address_file%/address}/device" ] || continue
   printf 'mac=%s\n' "$(cat "$address_file" 2>/dev/null)"
 done

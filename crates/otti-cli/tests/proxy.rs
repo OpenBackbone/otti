@@ -159,7 +159,7 @@ fn weak_identity_is_stable_across_state_reopen() {
 #[test]
 fn proxy_state_paths_live_under_proxy_directory() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
-    let state_dir = temp_dir.path().join("state");
+    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
     let state = ProxyState::open(&state_dir).expect("open proxy state");
     let proxy_directory = state_dir.join(PROXY_DIRECTORY_NAME);
     assert_eq!(state.get_state_directory(), state_dir.as_path());
@@ -314,7 +314,7 @@ fn report_fixture_matches_built_proxy_report() {
 #[test]
 fn existing_state_directory_permissions_are_preserved() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
-    let state_dir = temp_dir.path().join("existing-state");
+    let state_dir = temp_dir.path().join(TEST_EXISTING_STATE_DIRECTORY_NAME);
     std::fs::create_dir(&state_dir).expect("create existing state directory");
     std::fs::set_permissions(
         &state_dir,
@@ -332,7 +332,7 @@ fn existing_state_directory_permissions_are_preserved() {
 #[test]
 fn existing_permissive_proxy_directory_becomes_private() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
-    let state_dir = temp_dir.path().join("state");
+    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
     let proxy_directory = state_dir.join(PROXY_DIRECTORY_NAME);
     std::fs::create_dir(&state_dir).expect("create state directory");
     std::fs::set_permissions(
@@ -350,4 +350,40 @@ fn existing_permissive_proxy_directory_becomes_private() {
     assert_eq!(state.get_proxy_directory(), proxy_directory);
     assert_eq!(get_mode(&state_dir), PRIVATE_DIRECTORY_MODE);
     assert_eq!(get_mode(&proxy_directory), PRIVATE_DIRECTORY_MODE);
+}
+
+#[test]
+fn load_collect_token_rejects_permissive_file() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let state = ProxyState::open(temp_dir.path()).expect("open proxy state");
+    let token_path = state.get_token_path(TEST_NODE_PUBLIC_ID);
+    std::fs::write(&token_path, TEST_COLLECT_TOKEN).expect("write token");
+    std::fs::set_permissions(
+        &token_path,
+        std::fs::Permissions::from_mode(PERMISSIVE_FILE_MODE),
+    )
+    .expect("set permissive permissions");
+    let error = state
+        .load_collect_token(TEST_NODE_PUBLIC_ID)
+        .expect_err("permissive token file");
+    assert!(matches!(error, ProxyStateError::InvalidCollectToken { .. }));
+}
+
+#[test]
+fn load_collect_token_rejects_symlink() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let state = ProxyState::open(temp_dir.path()).expect("open proxy state");
+    let target_path = temp_dir.path().join(TEST_NODE_PUBLIC_ID);
+    std::fs::write(&target_path, TEST_COLLECT_TOKEN).expect("write token target");
+    std::fs::set_permissions(
+        &target_path,
+        std::fs::Permissions::from_mode(PRIVATE_FILE_MODE),
+    )
+    .expect("set target permissions");
+    let token_path = state.get_token_path(TEST_NODE_PUBLIC_ID);
+    std::os::unix::fs::symlink(&target_path, &token_path).expect("create token symlink");
+    let error = state
+        .load_collect_token(TEST_NODE_PUBLIC_ID)
+        .expect_err("symlink token file");
+    assert!(matches!(error, ProxyStateError::InvalidCollectToken { .. }));
 }

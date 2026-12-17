@@ -8,8 +8,8 @@ use otti_api::constant::UNINITIALIZED_MACHINE_ID;
 use otti_cli::constant::{
     ADB_COMMAND, ADB_GETPROP_COMMAND, ADB_MDNS_SERVICES_ARGUMENTS, ADB_MDNS_TARGET_PREFIX,
     ADB_PROPERTY_MODEL, ADB_PROPERTY_SERIAL, ADB_SELECT_DEVICE_FLAG, ADB_SHELL_COMMAND,
-    SSH_BATCH_MODE_OPTION, SSH_COMMAND, SSH_CONNECT_TIMEOUT_OPTION, SSH_OPTION_FLAG,
-    SSH_PROBE_SCRIPT, SSH_STRICT_HOST_KEY_CHECKING_OPTION,
+    SERIAL_PLACEHOLDER_VALUES, SSH_BATCH_MODE_OPTION, SSH_COMMAND, SSH_CONNECT_TIMEOUT_OPTION,
+    SSH_OPTION_FLAG, SSH_PROBE_SCRIPT, SSH_STRICT_HOST_KEY_CHECKING_OPTION,
 };
 use otti_cli::probe::{
     AdbProbe, ProbeCommand, ProbeError, SshProbe, build_adb_mdns_services_command,
@@ -47,9 +47,23 @@ fn parse_serial_trims_and_rejects_placeholders() {
         parse_serial(" SYNTHETIC-SERIAL-0001 \n").as_deref(),
         Some(TEST_PRODUCT_SERIAL)
     );
-    for placeholder in ["", "  ", "unknown", "none", "not specified"] {
+    assert_eq!(parse_serial(""), None);
+    assert_eq!(parse_serial("  "), None);
+    for placeholder in SERIAL_PLACEHOLDER_VALUES {
         assert_eq!(parse_serial(placeholder), None, "{placeholder}");
+        let upper_placeholder = placeholder.to_ascii_uppercase();
+        assert_eq!(parse_serial(&upper_placeholder), None, "{placeholder}");
     }
+}
+
+#[test]
+fn ssh_probe_script_requires_device_backed_interface() {
+    let device_check_line = SSH_PROBE_SCRIPT
+        .lines()
+        .find(|line| line.contains(SSH_PROBE_DEVICE_CHECK))
+        .expect("SSH probe script checks the interface device entry");
+    assert!(device_check_line.contains("continue"));
+    assert!(SSH_PROBE_SCRIPT.contains("lo"));
 }
 
 #[test]

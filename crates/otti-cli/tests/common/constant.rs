@@ -299,3 +299,10 @@ pub const EXISTING_STATE_DIRECTORY_MODE: u32 = 0o755;
 /// Fixed `adb mdns services` fixture with a trailing-dot connect service type.
 pub const ADB_MDNS_SERVICES_TRAILING_DOT_FIXTURE: &str =
     include_str!("../data/adb_mdns_services_trailing_dot.txt");
+
+/// Sysfs device-entry expression the fixed SSH probe script must check.
+pub const SSH_PROBE_DEVICE_CHECK: &str = "${address_file%/address}/device";
+/// Existing state directory name used by permission regression tests.
+pub const TEST_EXISTING_STATE_DIRECTORY_NAME: &str = "existing-state";
+/// Permission mode of a permissive token file used by security tests.
+pub const PERMISSIVE_FILE_MODE: u32 = 0o644;

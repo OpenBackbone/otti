@@ -13,12 +13,12 @@ use otti_api::{
 use uuid::Uuid;
 
 use crate::constant::{
-    LOWERCASE_HEX_FIRST_BYTE, LOWERCASE_HEX_LAST_BYTE, PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE,
-    PROXY_DIRECTORY_NAME, PROXY_DIRECTORY_SYMLINK_MESSAGE, PROXY_IDENTITY_FILE_SUFFIX,
-    PROXY_REPORT_SEQUENCE, PROXY_TOKEN_FILE_SUFFIX, PROXY_TRANSPORT_METADATA_KEY,
-    SINGLE_NODE_LIVENESS, STATE_FILE_NAME_MISSING_MESSAGE, STATE_FILE_TEMP_RANDOM_BYTES,
-    STATE_FILE_TEMP_SUFFIX, STATE_PATH_NOT_DIRECTORY_MESSAGE, TRANSPORT_NAME_ADB,
-    TRANSPORT_NAME_SSH, WEAK_IDENTITY_BYTES,
+    LOWERCASE_HEX_FIRST_BYTE, LOWERCASE_HEX_LAST_BYTE, PERMISSION_BITS_MASK,
+    PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE, PROXY_DIRECTORY_NAME,
+    PROXY_DIRECTORY_SYMLINK_MESSAGE, PROXY_IDENTITY_FILE_SUFFIX, PROXY_REPORT_SEQUENCE,
+    PROXY_TOKEN_FILE_SUFFIX, PROXY_TRANSPORT_METADATA_KEY, SINGLE_NODE_LIVENESS,
+    STATE_FILE_NAME_MISSING_MESSAGE, STATE_FILE_TEMP_RANDOM_BYTES, STATE_FILE_TEMP_SUFFIX,
+    STATE_PATH_NOT_DIRECTORY_MESSAGE, TRANSPORT_NAME_ADB, TRANSPORT_NAME_SSH, WEAK_IDENTITY_BYTES,
 };
 use crate::inventory::{InventoryDevice, TransportConfig, is_valid_device_name};
 use crate::probe::{ProbeObservation, parse_machine_id, parse_serial};
@@ -123,11 +123,18 @@ impl ProxyState {
     pub fn load_collect_token(&self, device_name: &str) -> Result<Option<String>, ProxyStateError> {
         validate_device_name(device_name)?;
         let path = self.get_token_path(device_name);
-        let contents = match fs::read_to_string(&path) {
-            Ok(contents) => contents,
+        let metadata = match fs::symlink_metadata(&path) {
+            Ok(metadata) => metadata,
             Err(source) if source.kind() == io::ErrorKind::NotFound => return Ok(None),
             Err(source) => return Err(ProxyStateError::Io { path, source }),
         };
+        if !is_private_regular_file(&metadata) {
+            return Err(ProxyStateError::InvalidCollectToken { path });
+        }
+        let contents = fs::read_to_string(&path).map_err(|source| ProxyStateError::Io {
+            path: path.clone(),
+            source,
+        })?;
         let token = contents.trim();
         if token.is_empty() {
             return Err(ProxyStateError::InvalidCollectToken { path });
@@ -362,6 +369,12 @@ fn validate_device_name(device_name: &str) -> Result<(), ProxyStateError> {
         });
     }
     Ok(())
+}
+
+fn is_private_regular_file(metadata: &fs::Metadata) -> bool {
+    let mode = metadata.permissions().mode();
+    let extra_permission_bits = mode & PERMISSION_BITS_MASK & !PRIVATE_FILE_MODE;
+    metadata.file_type().is_file() && extra_permission_bits == 0
 }
 
 fn is_lowercase_hex_byte(byte: u8) -> bool {
