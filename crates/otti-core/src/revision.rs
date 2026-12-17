@@ -1,6 +1,6 @@
 //! Content hash of the graph inputs and derived states (the HTTP ETag).
 
-use otti_api::{NodeId, NodeState, Timestamp};
+use otti_api::{Change, NodeId, NodeState, Timestamp};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
@@ -44,6 +44,12 @@ pub fn compute_revision(inputs: &Inputs, states: &[(NodeId, NodeState)]) -> Stri
     // Only strings and integers remain, so RFC 8785 serialization can't fail.
     let json = serde_jcs::to_vec(&canonical).expect("revision input serializes to canonical JSON");
     base16ct::lower::encode_string(&Sha256::digest(json))
+}
+
+/// SHA-256 in lowercase hex over the effective-open changes, independent of
+/// their order.
+pub fn compute_change_revision(_changes: &[Change]) -> String {
+    todo!()
 }
 
 /// The three sorted tuples that make up a revision.

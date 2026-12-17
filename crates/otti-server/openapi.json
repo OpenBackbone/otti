@@ -10,6 +10,608 @@
     "version": "v1"
   },
   "paths": {
+    "/v1/changes": {
+      "get": {
+        "summary": "Returns the effective-open changes with the change revision as a strong\n`ETag`, or `304` when `If-None-Match` matches. Requires the read scope.",
+        "operationId": "list_changes",
+        "responses": {
+          "200": {
+            "description": "Effective-open coordination changes",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Strong entity tag of the changes revision"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Change"
+                  }
+                }
+              }
+            }
+          },
+          "304": {
+            "description": "Changes unchanged for the request's If-None-Match",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Strong entity tag of the changes revision"
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "summary": "Opens a coordination change after resolving its touches and checking\noverlaps. Requires the write scope.",
+        "operationId": "open_change",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeOpenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Opened coordination change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Change"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (invalid_request) or invalid change lease (change_invalid_lease)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Change touch not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Change conflict (change_conflict) or ambiguous touch (change_touch_ambiguous)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/changes/{id}": {
+      "get": {
+        "summary": "Returns one change with its effective state. Requires the read scope.",
+        "operationId": "get_change",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Change ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Coordination change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Change"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Change not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/changes/{id}/abandon": {
+      "post": {
+        "summary": "Abandons an open change for its owner token or an admin. Requires the\nwrite scope.",
+        "operationId": "abandon_change",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Change ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Abandoned coordination change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Change"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Change not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Change not open",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/changes/{id}/close": {
+      "post": {
+        "summary": "Closes an open change for its owner token or an admin. Requires the write\nscope.",
+        "operationId": "close_change",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Change ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Closed coordination change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Change"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Change not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Change not open",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/changes/{id}/renew": {
+      "post": {
+        "summary": "Renews an open change's lease for its owner token or an admin. Requires\nthe write scope.",
+        "operationId": "renew_change",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "description": "Change ID",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeRenewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Renewed coordination change",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Change"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request (invalid_request) or invalid change lease (change_invalid_lease)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Change not found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "405": {
+            "description": "Method not allowed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Change not open",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Payload too large",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal server error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/check": {
       "post": {
         "summary": "Checks candidate labels against the stored graph without storing\nanything and returns the violations.",
@@ -1391,6 +1993,176 @@
   },
   "components": {
     "schemas": {
+      "Change": {
+        "type": "object",
+        "description": "A coordination change reserving the blast radius of the nodes it touches.",
+        "required": [
+          "id",
+          "intent",
+          "actor",
+          "state",
+          "touches",
+          "owner_token_id",
+          "opened_at",
+          "expires_at",
+          "lease_seconds",
+          "overrides"
+        ],
+        "properties": {
+          "actor": {
+            "type": "string",
+            "description": "Who is making the change."
+          },
+          "closed_at": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Timestamp",
+                "description": "Server time when the change was closed or abandoned explicitly."
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expires_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "Server time after which the change reads as abandoned."
+          },
+          "id": {
+            "type": "string",
+            "description": "Unique change ID."
+          },
+          "intent": {
+            "type": "string",
+            "description": "What the change intends to do."
+          },
+          "lease_seconds": {
+            "type": "integer",
+            "format": "int32",
+            "description": "Lease length of the change in seconds.",
+            "minimum": 0
+          },
+          "opened_at": {
+            "$ref": "#/components/schemas/Timestamp",
+            "description": "Server time when the change was opened."
+          },
+          "override_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Reason the owner gave to override conflicting open changes."
+          },
+          "overrides": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs of open changes this change overrode."
+          },
+          "owner_token_id": {
+            "type": "string",
+            "description": "ID of the token that opened the change."
+          },
+          "state": {
+            "$ref": "#/components/schemas/ChangeState",
+            "description": "Effective state; an expired open lease reads as `abandoned`."
+          },
+          "touches": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ChangeTouch"
+            },
+            "description": "Touched nodes with their resolved internal IDs."
+          }
+        }
+      },
+      "ChangeOpenRequest": {
+        "type": "object",
+        "description": "Request to open a coordination change.",
+        "required": [
+          "intent",
+          "actor",
+          "touches"
+        ],
+        "properties": {
+          "actor": {
+            "type": "string",
+            "description": "Who is making the change."
+          },
+          "intent": {
+            "type": "string",
+            "description": "What the change intends to do."
+          },
+          "lease_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "Lease length in seconds; `None` uses the server default.",
+            "minimum": 0
+          },
+          "override_reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Reason for overriding overlapping open changes."
+          },
+          "touches": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Public IDs, aliases or internal node IDs the change touches."
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChangeRenewRequest": {
+        "type": "object",
+        "description": "Request to renew a coordination change's lease.",
+        "properties": {
+          "lease_seconds": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "format": "int32",
+            "description": "New lease length in seconds; `None` reuses the change's stored lease.",
+            "minimum": 0
+          }
+        },
+        "additionalProperties": false
+      },
+      "ChangeState": {
+        "type": "string",
+        "description": "Lifecycle state of a coordination change.",
+        "enum": [
+          "open",
+          "closed",
+          "abandoned"
+        ]
+      },
+      "ChangeTouch": {
+        "type": "object",
+        "description": "One node a change touches, as requested and after resolution.",
+        "required": [
+          "text",
+          "node"
+        ],
+        "properties": {
+          "node": {
+            "$ref": "#/components/schemas/NodeId",
+            "description": "Internal ID of the node the text resolved to."
+          },
+          "text": {
+            "type": "string",
+            "description": "Touch text as the caller wrote it."
+          }
+        }
+      },
       "ConflictResolveRequest": {
         "type": "object",
         "description": "Request to resolve a conflicted node lease by accepting one instance.",
@@ -1920,6 +2692,13 @@
           "code": {
             "type": "string",
             "description": "Stable machine-readable Otti error code."
+          },
+          "conflicts": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "IDs of open changes a conflicting change overlaps; omitted when empty."
           },
           "detail": {
             "type": "string",

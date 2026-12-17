@@ -14,6 +14,12 @@ pub const CONFIG_UNKNOWN_FIELD_YAML: &str = include_str!("../data/config_unknown
 pub const CONFIG_PARSE_ERROR_YAML: &str = include_str!("../data/config_parse_error.yaml");
 /// Config fixture without the required format field.
 pub const CONFIG_MISSING_FORMAT_YAML: &str = include_str!("../data/config_missing_format.yaml");
+/// Config fixture whose default change lease is zero.
+pub const CONFIG_CHANGE_LEASE_ZERO_YAML: &str =
+    include_str!("../data/config_change_lease_zero.yaml");
+/// Config fixture whose default change lease exceeds its maximum.
+pub const CONFIG_CHANGE_LEASE_ABOVE_MAXIMUM_YAML: &str =
+    include_str!("../data/config_change_lease_above_max.yaml");
 
 /// Bind address the valid config fixture sets.
 pub const TEST_BIND_ADDRESS: &str = "127.0.0.1:9001";
@@ -182,6 +188,8 @@ pub const HOST_A_CHILD_VM_KEY: &str = "vm:vm-a1";
 pub const HOST_A_CHILD_DB_KEY: &str = "container:app/db";
 /// Public ID of the database container.
 pub const HOST_A_CHILD_DB_PUBLIC_ID: &str = "host-a/app/db";
+/// Public ID of the web container.
+pub const HOST_A_CHILD_WEB_PUBLIC_ID: &str = "host-a/app/web";
 /// Child key of the web container.
 pub const HOST_A_CHILD_WEB_KEY: &str = "container:app/web";
 /// Group of the host's containers.
@@ -260,3 +268,29 @@ pub const TEST_FIRST_INSTANCE_BITS: u128 = 1;
 pub const TEST_SECOND_INSTANCE_BITS: u128 = 2;
 /// Identifier bits of an instance outside the synthetic reporter's lease.
 pub const TEST_UNKNOWN_INSTANCE_BITS: u128 = 3;
+
+/// Intent of the coordination change API tests.
+pub const CHANGE_INTENT: &str = "upgrade database";
+/// Second intent of the coordination change API tests.
+pub const CHANGE_INTENT_OTHER: &str = "restart web";
+/// Actor of the coordination change API tests.
+pub const CHANGE_ACTOR: &str = "test-operator";
+/// Reason given when overriding an open change.
+pub const CHANGE_OVERRIDE_REASON: &str = "planned maintenance";
+/// Custom lease length used by change API tests, in seconds.
+pub const CHANGE_CUSTOM_LEASE_SECONDS: u32 = 120;
+/// Short lease length used by change expiry tests, in seconds.
+pub const CHANGE_SHORT_LEASE_SECONDS: u32 = 60;
+/// Renewed lease length used by change API tests, in seconds.
+pub const CHANGE_RENEWED_LEASE_SECONDS: u32 = 300;
+/// Server time when a change with the custom lease is renewed, in Unix
+/// seconds.
+pub const T_CHANGE_RENEW_SECONDS: i64 = FIXED_NOW_SECONDS + 100;
+/// Server time at which the short change lease has expired, in Unix seconds.
+pub const T_CHANGE_EXPIRED_SECONDS: i64 = FIXED_NOW_SECONDS + CHANGE_SHORT_LEASE_SECONDS as i64;
+/// Number of concurrent overlapping change opens in the concurrency test.
+pub const CONCURRENT_CHANGE_OPEN_COUNT: usize = 20;
+/// Change ID that matches no stored change.
+pub const MISSING_CHANGE_ID: &str = "missing-change";
+/// Placeholder of the change ID in path templates.
+pub const PATH_ID_PLACEHOLDER: &str = "{id}";

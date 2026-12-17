@@ -1,0 +1,7 @@
+{
+  "type": "about:blank",
+  "title": "Conflict",
+  "status": 409,
+  "detail": "a legacy problem without conflicts",
+  "code": "change_conflict"
+}

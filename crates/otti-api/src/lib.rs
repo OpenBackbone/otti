@@ -9,6 +9,7 @@
 //! defeats it. Response types omit `deny_unknown_fields`, so clients keep
 //! reading them when the API adds fields within `/v1`.
 
+mod change;
 pub mod constant;
 mod graph;
 mod hash;
@@ -24,6 +25,7 @@ mod timestamp;
 mod token;
 pub mod yaml;
 
+pub use change::{Change, ChangeOpenRequest, ChangeRenewRequest, ChangeState, ChangeTouch};
 pub use constant::REPORT_FORMAT;
 pub use graph::{
     Edge, EdgeKind, Graph, Impact, ImpactEntry, ImpactError, Node, NodeId, NodeState, PathStep,

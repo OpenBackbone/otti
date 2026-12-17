@@ -21,4 +21,7 @@ pub struct Problem {
     /// empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub candidates: Vec<String>,
+    /// IDs of open changes a conflicting change overlaps; omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub conflicts: Vec<String>,
 }

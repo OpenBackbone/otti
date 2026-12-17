@@ -1,0 +1,8 @@
+{
+  "intent": "upgrade database",
+  "actor": "test-operator",
+  "touches": ["host-a/app/db"],
+  "lease_seconds": 120,
+  "override_reason": null,
+  "unknown_field": true
+}

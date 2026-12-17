@@ -5,8 +5,8 @@ use std::sync::{Mutex, MutexGuard};
 
 use otti_api::constant::{TOKEN_FIELD_SEPARATOR, TOKEN_PREFIX};
 use otti_api::{
-    Heartbeat, HeartbeatReply, REPORT_FORMAT, Report, ReportedNode, ReporterId, Timestamp,
-    TokenScope, TokenSummary, compute_snapshot_hash,
+    Change, ChangeOpenRequest, Heartbeat, HeartbeatReply, REPORT_FORMAT, Report, ReportedNode,
+    ReporterId, Timestamp, TokenScope, TokenSummary, compute_snapshot_hash,
 };
 use rusqlite::{Connection, OptionalExtension, params};
 use rusqlite_migration::{M, Migrations};
@@ -16,11 +16,12 @@ use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
 
+use crate::change::ChangeError;
 use crate::config::Config;
 use crate::constant::{
-    COUNT_UNREVOKED_ADMIN_TOKENS_SQL, DEFAULT_SERVER_EPOCH, DELETE_IDENTITY_LINK_SQL,
-    FOREIGN_KEYS_ENABLED, IDENTITY_LINK_NAMES_MIGRATION_SQL, INSERT_META_VALUE_SQL,
-    INSERT_TOKEN_SQL, JOURNAL_MODE_WAL, MARK_JOIN_TOKEN_CONSUMED_SQL,
+    CHANGES_MIGRATION_SQL, COUNT_UNREVOKED_ADMIN_TOKENS_SQL, DEFAULT_SERVER_EPOCH,
+    DELETE_IDENTITY_LINK_SQL, FOREIGN_KEYS_ENABLED, IDENTITY_LINK_NAMES_MIGRATION_SQL,
+    INSERT_META_VALUE_SQL, INSERT_TOKEN_SQL, JOURNAL_MODE_WAL, MARK_JOIN_TOKEN_CONSUMED_SQL,
     META_KEY_BOOTSTRAP_ADMIN_TOKEN_ID, MIGRATIONS_SQL, PRAGMA_FOREIGN_KEYS, PRAGMA_JOURNAL_MODE,
     REPORT_COLUMN_BODY, REPORT_COLUMN_HASH, REPORT_COLUMN_RECEIVED_AT, REPORT_COLUMN_REPORTER,
     REVOKE_COLLECT_TOKENS_FOR_REPORTER_SQL, REVOKE_TOKEN_SQL, SELECT_IDENTITY_LINKS_SQL,
@@ -35,6 +36,7 @@ use crate::token::{
 };
 
 /// The store's SQLite connection behind a mutex and its core configuration.
+/// One server process owns a database; concurrent requests share this lock.
 pub struct Store {
     connection: Mutex<rusqlite::Connection>,
     config: Config,
@@ -264,6 +266,9 @@ pub enum StoreError {
     /// A presented or stored token was rejected.
     #[error(transparent)]
     TokenRejected(#[from] TokenRejection),
+    /// A coordination change operation failed.
+    #[error(transparent)]
+    Change(#[from] ChangeError),
     /// Revoking the only unrevoked admin token was refused.
     #[error("cannot revoke the last unrevoked admin token")]
     LastAdminToken,
@@ -961,6 +966,63 @@ impl Store {
             .optional()?;
         Ok(id)
     }
+
+    /// Opens a coordination change atomically with the store's core
+    /// configuration, resolving its touches, refusing overlaps with
+    /// effective-open changes and recording any overrides.
+    pub fn open_change(
+        &self,
+        _request: &ChangeOpenRequest,
+        _owner_token_id: &str,
+        _now: Timestamp,
+        _server_boot: Timestamp,
+    ) -> Result<Change, StoreError> {
+        todo!()
+    }
+
+    /// Lists the changes that are effectively open at `now`, ordered by ID.
+    pub fn list_open_changes(&self, _now: Timestamp) -> Result<Vec<Change>, StoreError> {
+        todo!()
+    }
+
+    /// Reads one change by ID, deriving an expired open lease as abandoned.
+    pub fn get_change(&self, _id: &str, _now: Timestamp) -> Result<Change, StoreError> {
+        todo!()
+    }
+
+    /// Renews an open change's lease for its owner token or an admin.
+    pub fn renew_change(
+        &self,
+        _id: &str,
+        _caller_token_id: &str,
+        _is_admin: bool,
+        _lease_seconds: Option<u32>,
+        _now: Timestamp,
+    ) -> Result<Change, StoreError> {
+        todo!()
+    }
+
+    /// Closes an open change for its owner token or an admin.
+    pub fn close_change(
+        &self,
+        _id: &str,
+        _caller_token_id: &str,
+        _is_admin: bool,
+        _now: Timestamp,
+    ) -> Result<Change, StoreError> {
+        todo!()
+    }
+
+    /// Abandons an open change for its owner token or an admin.
+    pub fn abandon_change(
+        &self,
+        _id: &str,
+        _caller_token_id: &str,
+        _is_admin: bool,
+        _now: Timestamp,
+    ) -> Result<Change, StoreError> {
+        todo!()
+    }
 }
 
 /// The ordered schema migrations embedded in the binary.
@@ -969,5 +1031,6 @@ fn migrations() -> Migrations<'static> {
         M::up(MIGRATIONS_SQL),
         M::up(TOKENS_MIGRATION_SQL),
         M::up(IDENTITY_LINK_NAMES_MIGRATION_SQL),
+        M::up(CHANGES_MIGRATION_SQL),
     ])
 }

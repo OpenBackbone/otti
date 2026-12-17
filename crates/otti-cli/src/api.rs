@@ -207,6 +207,7 @@ fn build_fallback_problem(status: u16, body: &str) -> Problem {
         detail: body.trim().to_owned(),
         code: FALLBACK_PROBLEM_CODE.to_owned(),
         candidates: Vec::new(),
+        conflicts: Vec::new(),
     }
 }
 
