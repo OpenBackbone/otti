@@ -2,17 +2,25 @@
 
 mod common;
 
+use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use common::build_test_self_node;
 use common::constant::*;
-use otti_agent::constant::{VM_KEY_PREFIX, VMRUN_COMMAND, VMRUN_FUSION_LIST_ARGUMENTS};
-use otti_agent::fusion::{
-    FusionCollector, VmrunRunner, parse_smbios_wire_uuid, parse_vmrun_list_output, parse_vmx_file,
-    parse_vmx_node,
+use otti_agent::constant::{
+    VM_KEY_PREFIX, VMRUN_COMMAND, VMRUN_DUPLICATE_VM_ERROR_PREFIX, VMRUN_EXIT_ERROR_PREFIX,
+    VMRUN_FUSION_LIST_ARGUMENTS, VMRUN_LIST_COUNT_MISMATCH_ERROR, VMRUN_LIST_PATH_ERROR,
+    VMRUN_SPAWN_ERROR_PREFIX, VMX_KEY_VALUE_SEPARATOR, VMX_UUID_BIOS_KEY, VMX_VALUE_QUOTE,
 };
+use otti_agent::fusion::{
+    FusionCollector, SystemVmrunRunner, VmrunRunner, parse_smbios_wire_uuid,
+    parse_vmrun_list_output, parse_vmx_file, parse_vmx_node,
+};
+use otti_agent::snapshot::SnapshotBuilder;
 use otti_api::constant::NODE_KIND_VM;
-use otti_api::{CollectError, Collector, IdentityKey, Liveness};
+use otti_api::{CollectError, Collector, IdentityKey, Liveness, Timestamp};
+use time::OffsetDateTime;
 use uuid::Uuid;
 
 struct FakeVmrunRunner {
@@ -55,12 +63,52 @@ impl VmrunRunner for FakeVmrunRunner {
     }
 }
 
+struct SequenceVmrunRunner {
+    results: Mutex<VecDeque<Result<String, CollectError>>>,
+}
+
+impl SequenceVmrunRunner {
+    fn new(results: Vec<Result<String, CollectError>>) -> Self {
+        Self {
+            results: Mutex::new(VecDeque::from(results)),
+        }
+    }
+}
+
+impl VmrunRunner for SequenceVmrunRunner {
+    fn run_command(&self, _program: &Path, _arguments: &[&str]) -> Result<String, CollectError> {
+        self.results
+            .lock()
+            .expect("results lock")
+            .pop_front()
+            .expect("scripted vmrun result")
+    }
+}
+
 fn build_vmrun_list_fixture() -> String {
     FUSION_VMRUN_LIST_FIXTURE.replace(FUSION_VMX_DIRECTORY_PLACEHOLDER, FUSION_FIXTURE_DIRECTORY)
 }
 
+fn get_expected_running_vm_paths() -> Vec<PathBuf> {
+    let fixture_directory = PathBuf::from(FUSION_FIXTURE_DIRECTORY);
+    vec![
+        fixture_directory.join(FUSION_VMX_FILE_A2),
+        fixture_directory.join(FUSION_VMX_FILE_A1),
+    ]
+}
+
 fn parse_expected_uuid() -> Uuid {
     Uuid::parse_str(TEST_FUSION_UUID_CANONICAL).expect("canonical test UUID")
+}
+
+fn get_fixture_uuid_bios_raw() -> &'static str {
+    FUSION_VMX_A1
+        .lines()
+        .find_map(|line| {
+            let (key, value) = line.split_once(VMX_KEY_VALUE_SEPARATOR)?;
+            (key.trim() == VMX_UUID_BIOS_KEY).then(|| value.trim().trim_matches(VMX_VALUE_QUOTE))
+        })
+        .expect("uuid.bios in Fusion VMX fixture")
 }
 
 fn build_fusion_collector(result: Result<String, CollectError>) -> FusionCollector {
@@ -68,18 +116,65 @@ fn build_fusion_collector(result: Result<String, CollectError>) -> FusionCollect
     FusionCollector::with_runner(PathBuf::from(VMRUN_COMMAND), runner)
 }
 
+fn build_duplicate_name_list(temp_directory: &Path) -> String {
+    let first_path = temp_directory.join(FUSION_DUPLICATE_VMX_FILE_ONE);
+    let second_path = temp_directory.join(FUSION_DUPLICATE_VMX_FILE_TWO);
+    std::fs::write(&first_path, FUSION_VMX_A1).expect("write first duplicate VMX");
+    std::fs::write(&second_path, FUSION_VMX_DUPLICATE_NAME).expect("write second duplicate VMX");
+    FUSION_VMRUN_LIST_DUPLICATE_NAMES_FIXTURE.replace(
+        FUSION_VMX_DIRECTORY_PLACEHOLDER,
+        temp_directory.to_str().expect("UTF-8 temp directory path"),
+    )
+}
+
 #[test]
 fn vmrun_list_output_parses_running_vmx_paths() {
     let paths =
         parse_vmrun_list_output(&build_vmrun_list_fixture()).expect("parse running VM list");
-    let fixture_directory = PathBuf::from(FUSION_FIXTURE_DIRECTORY);
+    assert_eq!(paths, get_expected_running_vm_paths());
+}
+
+#[test]
+fn vmrun_list_output_parses_crlf_fixture() {
+    let list = FUSION_VMRUN_LIST_CRLF_FIXTURE
+        .replace(FUSION_VMX_DIRECTORY_PLACEHOLDER, FUSION_FIXTURE_DIRECTORY);
+    let paths = parse_vmrun_list_output(&list).expect("parse CRLF running VM list");
+    assert_eq!(paths, get_expected_running_vm_paths());
+}
+
+#[test]
+fn vmrun_list_output_preserves_spaces_in_listed_path() {
+    let paths =
+        parse_vmrun_list_output(FUSION_VMRUN_LIST_SPACES_FIXTURE).expect("parse spaced VM path");
+    assert_eq!(paths, vec![PathBuf::from(FUSION_VMX_PATH_WITH_SPACES)]);
+}
+
+#[test]
+fn vmrun_list_output_accepts_uppercase_vmx_extension() {
+    let paths = parse_vmrun_list_output(FUSION_VMRUN_LIST_UPPERCASE_EXTENSION_FIXTURE)
+        .expect("parse uppercase VMX extension");
     assert_eq!(
         paths,
-        vec![
-            fixture_directory.join(FUSION_VMX_FILE_A2),
-            fixture_directory.join(FUSION_VMX_FILE_A1),
-        ]
+        vec![PathBuf::from(FUSION_VMX_PATH_UPPERCASE_EXTENSION)]
     );
+}
+
+#[test]
+fn vmrun_list_output_rejects_count_mismatch() {
+    let list = FUSION_VMRUN_LIST_COUNT_MISMATCH_FIXTURE
+        .replace(FUSION_VMX_DIRECTORY_PLACEHOLDER, FUSION_FIXTURE_DIRECTORY);
+    assert!(matches!(
+        parse_vmrun_list_output(&list),
+        Err(CollectError::Unreadable(message)) if message == VMRUN_LIST_COUNT_MISMATCH_ERROR
+    ));
+}
+
+#[test]
+fn vmrun_list_output_rejects_non_vmx_path() {
+    assert!(matches!(
+        parse_vmrun_list_output(FUSION_VMRUN_LIST_NOT_VMX_FIXTURE),
+        Err(CollectError::Unreadable(message)) if message == VMRUN_LIST_PATH_ERROR
+    ));
 }
 
 #[test]
@@ -104,7 +199,7 @@ fn vmrun_list_output_handles_zero_and_rejects_empty_or_malformed() {
 #[test]
 fn smbios_wire_uuid_is_converted_to_canonical_uuid() {
     assert_eq!(
-        parse_smbios_wire_uuid(TEST_FUSION_UUID_RAW),
+        parse_smbios_wire_uuid(get_fixture_uuid_bios_raw()),
         Some(parse_expected_uuid())
     );
     assert_eq!(parse_smbios_wire_uuid(TEST_FUSION_UUID_INVALID), None);
@@ -142,6 +237,67 @@ fn vmx_node_skips_invalid_or_missing_uuid_and_falls_back_to_file_stem() {
     assert_eq!(
         missing_node.identity_keys,
         vec![IdentityKey::MacAddress(TEST_MAC_ADDRESS_FOUR.to_owned())]
+    );
+}
+
+#[test]
+fn vmx_node_prefers_valid_assigned_mac_then_generated_fallback() {
+    let vmx_path = Path::new(FUSION_FIXTURE_DIRECTORY).join(FUSION_VMX_FILE_MAC_FALLBACK);
+    let node = parse_vmx_node(FUSION_VMX_MAC_FALLBACK, &vmx_path);
+    assert_eq!(node.name, FUSION_VM_NAME_MAC_FALLBACK);
+    assert_eq!(
+        node.identity_keys,
+        vec![
+            IdentityKey::MacAddress(TEST_MAC_ADDRESS_FIVE.to_owned()),
+            IdentityKey::MacAddress(TEST_MAC_ADDRESS_SIX.to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn vmx_node_parses_uppercase_keys_and_escaped_display_name() {
+    let vmx_path = Path::new(FUSION_FIXTURE_DIRECTORY).join(FUSION_VMX_FILE_UPPERCASE_ESCAPED);
+    let node = parse_vmx_node(FUSION_VMX_UPPERCASE_ESCAPED, &vmx_path);
+    assert_eq!(node.name, FUSION_ESCAPED_VM_NAME);
+    assert_eq!(
+        node.identity_keys,
+        vec![
+            IdentityKey::SmbiosUuid(parse_expected_uuid()),
+            IdentityKey::MacAddress(TEST_MAC_ADDRESS_ONE.to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn vmx_node_keeps_invalid_display_name_escapes_literal() {
+    let vmx_path = Path::new(FUSION_FIXTURE_DIRECTORY).join(FUSION_VMX_FILE_LITERAL_ESCAPES);
+    let node = parse_vmx_node(FUSION_VMX_LITERAL_ESCAPES, &vmx_path);
+    assert_eq!(node.name, FUSION_LITERAL_VM_NAME);
+    assert_eq!(
+        node.identity_keys,
+        vec![IdentityKey::MacAddress(TEST_MAC_ADDRESS_ONE.to_owned())]
+    );
+}
+
+#[test]
+fn vmx_node_falls_back_to_undecoded_display_name_for_non_utf8_escapes() {
+    let vmx_path = Path::new(FUSION_FIXTURE_DIRECTORY).join(FUSION_VMX_FILE_INVALID_UTF8_ESCAPE);
+    let node = parse_vmx_node(FUSION_VMX_INVALID_UTF8_ESCAPE, &vmx_path);
+    assert_eq!(node.name, FUSION_INVALID_UTF8_VM_NAME);
+    assert!(node.identity_keys.is_empty());
+}
+
+#[test]
+fn vmx_node_parses_crlf_file() {
+    let vmx_path = Path::new(FUSION_FIXTURE_DIRECTORY).join(FUSION_VMX_FILE_CRLF);
+    let node = parse_vmx_node(FUSION_VMX_CRLF, &vmx_path);
+    assert_eq!(node.name, FUSION_VM_NAME_CRLF);
+    assert_eq!(
+        node.identity_keys,
+        vec![
+            IdentityKey::SmbiosUuid(parse_expected_uuid()),
+            IdentityKey::MacAddress(TEST_MAC_ADDRESS_ONE.to_owned()),
+        ]
     );
 }
 
@@ -229,5 +385,72 @@ fn collector_reports_command_failure_as_unavailable() {
     assert!(matches!(
         collector.collect_nodes(),
         Err(CollectError::Unavailable(message)) if message == SYNTHETIC_COLLECTOR_FAILURE
+    ));
+}
+
+#[test]
+fn collector_rejects_duplicate_vm_names_as_unreadable() {
+    let temp_directory = tempfile::tempdir().expect("temp directory");
+    let list = build_duplicate_name_list(temp_directory.path());
+    let collector = build_fusion_collector(Ok(list));
+    assert!(matches!(
+        collector.collect_nodes(),
+        Err(CollectError::Unreadable(message))
+            if message.starts_with(VMRUN_DUPLICATE_VM_ERROR_PREFIX)
+    ));
+}
+
+#[test]
+fn snapshot_builder_retains_last_good_children_after_duplicate_names() {
+    let temp_directory = tempfile::tempdir().expect("temp directory");
+    let duplicate_list = build_duplicate_name_list(temp_directory.path());
+    let runner = Arc::new(SequenceVmrunRunner::new(vec![
+        Ok(build_vmrun_list_fixture()),
+        Ok(duplicate_list),
+    ]));
+    let collector =
+        FusionCollector::with_runner(PathBuf::from(VMRUN_COMMAND), Arc::clone(&runner) as _);
+    let mut builder = SnapshotBuilder::new(
+        Box::new(build_test_self_node()),
+        false,
+        vec![Box::new(collector)],
+    );
+    let instance_id = Uuid::parse_str(TEST_INSTANCE_ID).expect("instance ID");
+    let sent_at = Timestamp(OffsetDateTime::UNIX_EPOCH);
+    let first = builder.build_report(instance_id, 1, sent_at);
+    assert_eq!(first.children.len(), 2);
+    let second = builder.build_report(instance_id, 2, sent_at);
+    assert_eq!(second.children, first.children);
+}
+
+#[cfg(unix)]
+#[test]
+fn system_vmrun_runner_reports_nonzero_exit_with_trimmed_stdout() {
+    let runner = SystemVmrunRunner;
+    match runner.run_command(
+        Path::new(FUSION_TEST_SHELL_PROGRAM),
+        &[
+            FUSION_TEST_SHELL_COMMAND_FLAG,
+            FUSION_TEST_VMRUN_FAILURE_SCRIPT,
+        ],
+    ) {
+        Err(CollectError::Unavailable(message)) => {
+            assert!(message.starts_with(VMRUN_EXIT_ERROR_PREFIX));
+            assert!(message.contains(FUSION_TEST_VMRUN_FAILURE_EXIT_CODE));
+            assert!(message.ends_with(FUSION_TEST_VMRUN_FAILURE_STDOUT));
+        }
+        other => panic!("expected unavailable error, got {other:?}"),
+    }
+}
+
+#[test]
+fn system_vmrun_runner_reports_missing_program_as_unavailable() {
+    let runner = SystemVmrunRunner;
+    let error = runner
+        .run_command(Path::new(FUSION_TEST_MISSING_PROGRAM_PATH), &[])
+        .expect_err("missing program");
+    assert!(matches!(
+        error,
+        CollectError::Unavailable(message) if message.starts_with(VMRUN_SPAWN_ERROR_PREFIX)
     ));
 }

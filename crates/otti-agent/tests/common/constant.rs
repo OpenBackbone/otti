@@ -266,11 +266,25 @@ pub const MISSING_DOCKER_SOCKET_FILE_NAME: &str = "missing-docker.sock";
 /// Maximum wait for a Docker event watcher task to stop, in milliseconds.
 pub const DOCKER_WATCHER_SHUTDOWN_TIMEOUT_MILLISECONDS: u64 = 1000;
 
-/// Config fixture with a default and a custom VMware Fusion collector.
-pub const CONFIG_COLLECTORS_YAML: &str = include_str!("../data/config_collectors.yaml");
-
 /// Custom `vmrun` path that the collector config fixtures set.
 pub const TEST_VMRUN_PATH: &str = "/opt/otti-test/vmrun";
+
+/// Config fixture with two VMware Fusion collector entries.
+pub const CONFIG_DUPLICATE_FUSION_COLLECTORS_YAML: &str =
+    include_str!("../data/config_duplicate_fusion_collectors.yaml");
+
+/// Shell program used by `SystemVmrunRunner` integration tests.
+pub const FUSION_TEST_SHELL_PROGRAM: &str = "/bin/sh";
+/// Flag that passes a command string to [`FUSION_TEST_SHELL_PROGRAM`].
+pub const FUSION_TEST_SHELL_COMMAND_FLAG: &str = "-c";
+/// Shell script that prints a line and exits with a non-zero status.
+pub const FUSION_TEST_VMRUN_FAILURE_SCRIPT: &str = "printf 'vmrun failure output\\n'; exit 3";
+/// Stdout printed by [`FUSION_TEST_VMRUN_FAILURE_SCRIPT`].
+pub const FUSION_TEST_VMRUN_FAILURE_STDOUT: &str = "vmrun failure output";
+/// Exit code text reported for [`FUSION_TEST_VMRUN_FAILURE_SCRIPT`].
+pub const FUSION_TEST_VMRUN_FAILURE_EXIT_CODE: &str = "3";
+/// Program path that does not exist on test machines.
+pub const FUSION_TEST_MISSING_PROGRAM_PATH: &str = "/nonexistent/otti-test/vmrun";
 
 /// Directory holding synthetic VMware Fusion test fixtures.
 pub const FUSION_FIXTURE_DIRECTORY: &str =
@@ -288,6 +302,24 @@ pub const FUSION_VMX_FILE_A2: &str = "vm-a2.vmx";
 /// Third synthetic Fusion VMX fixture file name.
 pub const FUSION_VMX_FILE_A3: &str = "vm-a3.vmx";
 
+/// Fusion VMX fixture file name covering MAC fallback.
+pub const FUSION_VMX_FILE_MAC_FALLBACK: &str = "vm-mac-fallback.vmx";
+
+/// Fusion VMX fixture file name with uppercase keys and escaped display name.
+pub const FUSION_VMX_FILE_UPPERCASE_ESCAPED: &str = "vm-uppercase-escaped.vmx";
+
+/// Fusion VMX fixture file name with invalid display name escapes.
+pub const FUSION_VMX_FILE_LITERAL_ESCAPES: &str = "vm-literal-escapes.vmx";
+
+/// Fusion VMX fixture file name with a non-UTF-8 display name escape.
+pub const FUSION_VMX_FILE_INVALID_UTF8_ESCAPE: &str = "vm-invalid-utf8-escape.vmx";
+
+/// Fusion VMX fixture file name with a duplicate display name.
+pub const FUSION_VMX_FILE_DUPLICATE_NAME: &str = "vm-duplicate-name.vmx";
+
+/// Fusion VMX fixture file name with CRLF line endings.
+pub const FUSION_VMX_FILE_CRLF: &str = "vm-crlf.vmx";
+
 /// Missing Fusion VMX fixture file name.
 pub const FUSION_MISSING_VMX_FILE: &str = "vm-missing.vmx";
 
@@ -300,8 +332,58 @@ pub const FUSION_VM_NAME_A2: &str = "vm-a2";
 /// Fallback file-stem name of the third synthetic Fusion VM.
 pub const FUSION_VM_NAME_A3: &str = "vm-a3";
 
+/// Display name of the MAC fallback Fusion VM fixture.
+pub const FUSION_VM_NAME_MAC_FALLBACK: &str = "vm-mac-fallback";
+
+/// Decoded display name of the uppercase escaped Fusion VM fixture.
+pub const FUSION_ESCAPED_VM_NAME: &str = "vm\"quoted\" é";
+
+/// Literal display name kept from invalid escapes in the Fusion VM fixture.
+pub const FUSION_LITERAL_VM_NAME: &str = "vm|GG|2G|2|";
+
+/// Raw display name kept when Fusion VM escapes decode to non-UTF-8 bytes.
+pub const FUSION_INVALID_UTF8_VM_NAME: &str = "vm|FFname";
+
+/// Display name of the CRLF Fusion VM fixture.
+pub const FUSION_VM_NAME_CRLF: &str = "vm-crlf";
+
+/// Path with spaces listed by the CRLF-safe vmrun list fixture.
+pub const FUSION_VMX_PATH_WITH_SPACES: &str = "/synthetic/vms/My Virtual Machine.vmx";
+
+/// Path with an uppercase `.VMX` extension listed by the vmrun list fixture.
+pub const FUSION_VMX_PATH_UPPERCASE_EXTENSION: &str = "/synthetic/vms/vm-a1.VMX";
+
+/// Temporary VMX file name for the first duplicate-name VM.
+pub const FUSION_DUPLICATE_VMX_FILE_ONE: &str = "vm-one.vmx";
+
+/// Temporary VMX file name for the second duplicate-name VM.
+pub const FUSION_DUPLICATE_VMX_FILE_TWO: &str = "vm-two.vmx";
+
 /// `vmrun -T fusion list` fixture with two running VMs.
 pub const FUSION_VMRUN_LIST_FIXTURE: &str = include_str!("../data/fusion/vmrun_list.txt");
+
+/// `vmrun -T fusion list` fixture with CRLF line endings.
+pub const FUSION_VMRUN_LIST_CRLF_FIXTURE: &str = include_str!("../data/fusion/vmrun_list_crlf.txt");
+
+/// `vmrun -T fusion list` fixture listing a path with spaces.
+pub const FUSION_VMRUN_LIST_SPACES_FIXTURE: &str =
+    include_str!("../data/fusion/vmrun_list_spaces.txt");
+
+/// `vmrun -T fusion list` fixture listing an uppercase `.VMX` path.
+pub const FUSION_VMRUN_LIST_UPPERCASE_EXTENSION_FIXTURE: &str =
+    include_str!("../data/fusion/vmrun_list_uppercase_extension.txt");
+
+/// `vmrun -T fusion list` fixture whose count mismatches its listed paths.
+pub const FUSION_VMRUN_LIST_COUNT_MISMATCH_FIXTURE: &str =
+    include_str!("../data/fusion/vmrun_list_count_mismatch.txt");
+
+/// `vmrun -T fusion list` fixture listing a non-VMX path.
+pub const FUSION_VMRUN_LIST_NOT_VMX_FIXTURE: &str =
+    include_str!("../data/fusion/vmrun_list_not_vmx.txt");
+
+/// `vmrun -T fusion list` fixture listing two duplicate-name VMX files.
+pub const FUSION_VMRUN_LIST_DUPLICATE_NAMES_FIXTURE: &str =
+    include_str!("../data/fusion/vmrun_list_duplicate_names.txt");
 
 /// `vmrun -T fusion list` fixture reporting zero running VMs.
 pub const FUSION_VMRUN_LIST_ZERO_FIXTURE: &str = include_str!("../data/fusion/vmrun_list_zero.txt");
@@ -327,10 +409,27 @@ pub const FUSION_VMX_A2: &str = include_str!("../data/fusion/vm-a2.vmx");
 /// Synthetic Fusion VMX fixture without a display name or SMBIOS UUID.
 pub const FUSION_VMX_A3: &str = include_str!("../data/fusion/vm-a3.vmx");
 
-/// Raw SMBIOS wire-order UUID text from the Fusion VMX fixture.
-pub const TEST_FUSION_UUID_RAW: &str = "00 11 22 33 44 55 66 77-88 99 aa bb cc dd ee ff";
+/// Synthetic Fusion VMX fixture covering valid and invalid MAC fallback.
+pub const FUSION_VMX_MAC_FALLBACK: &str = include_str!("../data/fusion/vm-mac-fallback.vmx");
 
-/// Canonical UUID corresponding to [`TEST_FUSION_UUID_RAW`].
+/// Synthetic Fusion VMX fixture with uppercase keys and escaped display name.
+pub const FUSION_VMX_UPPERCASE_ESCAPED: &str =
+    include_str!("../data/fusion/vm-uppercase-escaped.vmx");
+
+/// Synthetic Fusion VMX fixture with invalid escapes in its display name.
+pub const FUSION_VMX_LITERAL_ESCAPES: &str = include_str!("../data/fusion/vm-literal-escapes.vmx");
+
+/// Synthetic Fusion VMX fixture whose display name escapes to non-UTF-8 bytes.
+pub const FUSION_VMX_INVALID_UTF8_ESCAPE: &str =
+    include_str!("../data/fusion/vm-invalid-utf8-escape.vmx");
+
+/// Synthetic Fusion VMX fixture with a duplicate display name.
+pub const FUSION_VMX_DUPLICATE_NAME: &str = include_str!("../data/fusion/vm-duplicate-name.vmx");
+
+/// Synthetic Fusion VMX fixture with CRLF line endings.
+pub const FUSION_VMX_CRLF: &str = include_str!("../data/fusion/vm-crlf.vmx");
+
+/// Canonical UUID expected from the SMBIOS UUID in the Fusion VMX fixtures.
 pub const TEST_FUSION_UUID_CANONICAL: &str = "33221100-5544-7766-8899-aabbccddeeff";
 
 /// Malformed UUID text used by Fusion fixtures.
@@ -344,6 +443,12 @@ pub const TEST_MAC_ADDRESS_THREE: &str = "02:00:00:aa:bb:03";
 
 /// Fourth synthetic MAC address used by Fusion fixtures.
 pub const TEST_MAC_ADDRESS_FOUR: &str = "02:00:00:aa:bb:04";
+
+/// Fifth synthetic MAC address used by Fusion fixtures.
+pub const TEST_MAC_ADDRESS_FIVE: &str = "02:00:00:aa:bb:05";
+
+/// Sixth synthetic MAC address used by Fusion fixtures.
+pub const TEST_MAC_ADDRESS_SIX: &str = "02:00:00:aa:bb:06";
 
 /// Config fixture with an unknown field inside a Fusion collector entry.
 pub const CONFIG_COLLECTOR_FUSION_UNKNOWN_FIELD_YAML: &str =

@@ -1,0 +1,7 @@
+displayName = "vm-mac-fallback"
+ethernet0.address = "not-a-mac"
+ethernet0.generatedAddress = "02:00:00:aa:bb:05"
+ethernet1.address = "not-a-mac"
+ethernet1.generatedAddress = "also-not-a-mac"
+ethernet2.address = "02-00-00-AA-BB-06"
+ethernet2.generatedAddress = "not-a-mac"

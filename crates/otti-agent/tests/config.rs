@@ -126,24 +126,33 @@ fn docker_collector_resolves_default_socket_path() {
 
 #[test]
 fn fusion_collector_parses_and_defaults_vmrun_path() {
-    let parsed = parse_agent_config(CONFIG_COLLECTORS_YAML).expect("valid collectors config");
+    let valid = parse_agent_config(CONFIG_VALID_YAML).expect("valid config");
     assert_eq!(
-        parsed.collectors,
-        vec![
-            CollectorConfig::Fusion { vmrun_path: None },
-            CollectorConfig::Fusion {
-                vmrun_path: Some(PathBuf::from(TEST_VMRUN_PATH)),
-            },
-        ]
+        valid.collectors[1],
+        CollectorConfig::Fusion {
+            vmrun_path: Some(PathBuf::from(TEST_VMRUN_PATH)),
+        }
     );
     assert_eq!(
-        parsed.collectors[0].get_vmrun_path(),
-        PathBuf::from(VMRUN_COMMAND)
-    );
-    assert_eq!(
-        parsed.collectors[1].get_vmrun_path(),
+        valid.collectors[1].get_vmrun_path(),
         PathBuf::from(TEST_VMRUN_PATH)
     );
+    let example = parse_agent_config(EXAMPLE_CONFIG_YAML).expect("example config");
+    assert_eq!(
+        example.collectors[1],
+        CollectorConfig::Fusion { vmrun_path: None }
+    );
+    assert_eq!(
+        example.collectors[1].get_vmrun_path(),
+        PathBuf::from(VMRUN_COMMAND)
+    );
+}
+
+#[test]
+fn duplicate_fusion_collector_entries_are_rejected() {
+    let error = parse_agent_config(CONFIG_DUPLICATE_FUSION_COLLECTORS_YAML)
+        .expect_err("duplicate fusion collectors");
+    assert!(matches!(error, ConfigError::DuplicateFusionCollector));
 }
 
 #[test]

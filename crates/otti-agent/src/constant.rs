@@ -241,24 +241,33 @@ pub const VMRUN_LIST_HEADER_PREFIX: &str = "Total running VMs:";
 /// Prefix of a virtual machine node's child key.
 pub const VM_KEY_PREFIX: &str = "vm:";
 
-/// `.vmx` key holding the VM display name.
+/// `.vmx` key holding the VM display name, matched ASCII case-insensitively.
 pub const VMX_DISPLAY_NAME_KEY: &str = "displayName";
-/// `.vmx` key holding the raw SMBIOS system UUID.
+/// `.vmx` key holding the raw SMBIOS system UUID, matched ASCII case-insensitively.
 pub const VMX_UUID_BIOS_KEY: &str = "uuid.bios";
-/// `.vmx` key prefix holding a NIC's assigned MAC address.
+/// `.vmx` key prefix holding a NIC index, matched ASCII case-insensitively.
 pub const VMX_ETHERNET_KEY_PREFIX: &str = "ethernet";
-/// `.vmx` key suffix of a NIC's assigned MAC address.
+/// `.vmx` key suffix of a NIC's assigned MAC address, matched ASCII case-insensitively.
 pub const VMX_ADDRESS_KEY_SUFFIX: &str = ".address";
-/// `.vmx` key suffix of a NIC's generated MAC address.
+/// `.vmx` key suffix of a NIC's generated MAC address, matched ASCII case-insensitively.
 pub const VMX_GENERATED_ADDRESS_KEY_SUFFIX: &str = ".generatedAddress";
 /// Separator between a `.vmx` key and its value.
 pub const VMX_KEY_VALUE_SEPARATOR: char = '=';
 /// Quote character wrapping a `.vmx` value.
 pub const VMX_VALUE_QUOTE: char = '"';
+/// Prefix byte of a `|HH` escape in a `.vmx` `displayName` value.
+pub const VMX_ESCAPE_PREFIX: u8 = b'|';
+/// Number of ASCII hex digits after [`VMX_ESCAPE_PREFIX`] in a `.vmx` escape.
+pub const VMX_ESCAPE_HEX_DIGITS: usize = 2;
+/// Length in bytes of one complete `.vmx` `|HH` escape.
+pub const VMX_ESCAPE_LENGTH: usize = 3;
+/// Radix of the hex digits in a `.vmx` `|HH` escape.
+pub const VMX_ESCAPE_HEX_RADIX: u32 = 16;
 /// Bytes in a raw SMBIOS wire-order UUID.
 pub const SMBIOS_WIRE_UUID_BYTES: usize = 16;
 
-/// File extension of VMware Fusion virtual machine configuration files.
+/// File extension of VMware Fusion virtual machine configuration files, compared
+/// ASCII case-insensitively.
 pub const VMX_FILE_EXTENSION: &str = "vmx";
 /// Comment line prefix in a `.vmx` file.
 pub const VMX_COMMENT_PREFIX: char = '#';
@@ -269,12 +278,25 @@ pub const SMBIOS_WIRE_UUID_TOKEN_LENGTH: usize = 2;
 /// Radix of each hex byte in a raw SMBIOS UUID value.
 pub const SMBIOS_WIRE_UUID_HEX_RADIX: u32 = 16;
 
+/// Timeout of a `vmrun` command, in seconds.
+pub const VMRUN_TIMEOUT_SECONDS: u64 = 10;
+/// Interval between checks for a bounded `vmrun` child process to exit, in milliseconds.
+pub const VMRUN_POLL_INTERVAL_MILLISECONDS: u64 = 10;
+
 /// Error detail when `vmrun` cannot be started.
 pub const VMRUN_SPAWN_ERROR_PREFIX: &str = "cannot run vmrun: ";
+/// Error detail when waiting for `vmrun` fails.
+pub const VMRUN_WAIT_ERROR_PREFIX: &str = "cannot wait for vmrun: ";
+/// Error detail when `vmrun` exceeds its timeout.
+pub const VMRUN_TIMEOUT_ERROR_PREFIX: &str = "vmrun timed out after ";
 /// Error detail when `vmrun` exits unsuccessfully.
 pub const VMRUN_EXIT_ERROR_PREFIX: &str = "vmrun exited with status ";
+/// Separator between a `vmrun` exit status and its trimmed stdout.
+pub const VMRUN_EXIT_OUTPUT_SEPARATOR: &str = ": ";
 /// Error detail when `vmrun` stdout is not UTF-8.
 pub const VMRUN_OUTPUT_ENCODING_ERROR_PREFIX: &str = "vmrun output is not UTF-8: ";
+/// Prefix of an error when `vmrun` lists two VMs with the same name.
+pub const VMRUN_DUPLICATE_VM_ERROR_PREFIX: &str = "vmrun listed duplicate VM name: ";
 /// Error detail when `vmrun` list output lacks its header.
 pub const VMRUN_LIST_HEADER_ERROR: &str = "missing Total running VMs header";
 /// Error detail when `vmrun` list output has a non-numeric count.
@@ -285,3 +307,28 @@ pub const VMRUN_LIST_PATH_ERROR: &str = "running VM path is not a .vmx file";
 pub const VMRUN_LIST_COUNT_MISMATCH_ERROR: &str = "running VM count does not match listed paths";
 /// Error detail prefix when a `.vmx` file cannot be read.
 pub const VMX_FILE_READ_ERROR_PREFIX: &str = "cannot read vmx file: ";
+
+/// Timeout used by bounded `vmrun` unit tests, in milliseconds.
+#[cfg(test)]
+pub const VMRUN_TEST_TIMEOUT_MILLISECONDS: u64 = 100;
+/// Maximum prompt-return latency expected from a timed-out `vmrun` unit test, in milliseconds.
+#[cfg(test)]
+pub const VMRUN_TEST_PROMPT_RETURN_MILLISECONDS: u128 = 1000;
+/// Shell program used by bounded `vmrun` unit tests.
+#[cfg(test)]
+pub const VMRUN_TEST_SHELL_PROGRAM: &str = "/bin/sh";
+/// Flag that passes a command string to [`VMRUN_TEST_SHELL_PROGRAM`].
+#[cfg(test)]
+pub const VMRUN_TEST_SHELL_COMMAND_FLAG: &str = "-c";
+/// Shell script that writes partial output and keeps a pipe open beyond the timeout.
+#[cfg(test)]
+pub const VMRUN_TEST_SLOW_SCRIPT: &str = "printf 'partial'; sleep 2";
+/// Shell script that writes valid stdout.
+#[cfg(test)]
+pub const VMRUN_TEST_SUCCESS_SCRIPT: &str = "printf 'vmrun ok'";
+/// Stdout expected from [`VMRUN_TEST_SUCCESS_SCRIPT`].
+#[cfg(test)]
+pub const VMRUN_TEST_SUCCESS_OUTPUT: &str = "vmrun ok";
+/// Shell script that writes bytes that are not UTF-8.
+#[cfg(test)]
+pub const VMRUN_TEST_INVALID_UTF8_SCRIPT: &str = "printf '\\377'";
