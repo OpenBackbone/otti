@@ -136,8 +136,31 @@ pub const TEST_MAC_ADDRESS_TWO: &str = "02:00:00:aa:bb:02";
 pub const TEST_LOOPBACK_MAC_ADDRESS: &str = "02:00:00:aa:bb:99";
 /// Normalized MAC addresses expected from the network fixtures, sorted.
 pub const EXPECTED_MAC_ADDRESSES: [&str; 2] = [TEST_MAC_ADDRESS_ONE, TEST_MAC_ADDRESS_TWO];
+/// Virtual interface MAC addresses in the `ifconfig` fixture that parsers must ignore.
+pub const IFCONFIG_VIRTUAL_MAC_ADDRESSES: [&str; 7] = [
+    "02:00:00:aa:bb:10",
+    "02:00:00:aa:bb:11",
+    "02:00:00:aa:bb:12",
+    "02:00:00:aa:bb:13",
+    "02:00:00:aa:bb:14",
+    "02:00:00:aa:bb:15",
+    "02:00:00:aa:bb:1a",
+];
+/// Virtual interface MAC addresses in the Linux sysfs fixture that parsers must ignore.
+pub const LINUX_SYSFS_VIRTUAL_MAC_ADDRESSES: [&str; 4] = [
+    "02:00:00:aa:bb:16",
+    "02:00:00:aa:bb:17",
+    "02:00:00:aa:bb:18",
+    "02:00:00:aa:bb:19",
+];
+/// Synthetic virtual interface directory added by the stability test.
+pub const TEST_TEMP_VIRTUAL_INTERFACE_NAME: &str = "veth9999";
+/// Synthetic virtual interface MAC address added by the stability test.
+pub const TEST_TEMP_VIRTUAL_INTERFACE_MAC_ADDRESS: &str = "02:00:00:aa:bb:1f";
 /// `ifconfig -a` fixture.
 pub const IFCONFIG_FIXTURE: &str = include_str!("../data/ifconfig_a.txt");
+/// Regular non-interface file present in the Linux sysfs network directory.
+pub const LINUX_SYSFS_BONDING_MASTERS_FILE_NAME: &str = "bonding_masters";
 /// Linux sysfs fixture directory.
 pub const LINUX_SYSFS_FIXTURE_DIRECTORY: &str =
     concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/linux_sysfs");
