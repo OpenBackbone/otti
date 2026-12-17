@@ -288,6 +288,14 @@ pub const TEST_RESCAN_CHANGED_LABEL_VALUE: &str = "changed.example.test";
 pub const MISSING_DOCKER_SOCKET_FILE_NAME: &str = "missing-docker.sock";
 /// Maximum wait for a Docker event watcher task to stop, in milliseconds.
 pub const DOCKER_WATCHER_SHUTDOWN_TIMEOUT_MILLISECONDS: u64 = 1000;
+/// Maximum wait for a prompt agent loop shutdown in a test, in milliseconds.
+pub const AGENT_LOOP_PROMPT_TIMEOUT_MILLISECONDS: u64 = 1000;
+/// Maximum wait for a full agent loop test to finish, in milliseconds.
+pub const AGENT_LOOP_TIMEOUT_MILLISECONDS: u64 = 5000;
+/// Wait used to observe any late detached task send after shutdown, in milliseconds.
+pub const TEST_LATE_TASK_OBSERVATION_MILLISECONDS: u64 = 50;
+/// Short heartbeat interval used by agent loop responsiveness tests, in seconds.
+pub const TEST_SHORT_HEARTBEAT_INTERVAL_SECONDS: u32 = 1;
 
 /// Custom `vmrun` path that the collector config fixtures set.
 pub const TEST_VMRUN_PATH: &str = "/opt/otti-test/vmrun";

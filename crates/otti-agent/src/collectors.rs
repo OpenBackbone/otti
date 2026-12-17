@@ -1,8 +1,11 @@
 //! Builds the configured collectors and their event watchers for an agent run.
 
+use std::path::{Path, PathBuf};
+
 use otti_api::Collector;
 
 use crate::config::{AgentConfig, CollectorConfig};
+use crate::constant::{DEFAULT_DOCKER_SOCKET_PATH, VMRUN_COMMAND};
 use crate::docker::{DockerCollector, DockerEventWatcher};
 use crate::fusion::FusionCollector;
 use crate::native_service::NativeServiceCollector;
@@ -15,12 +18,18 @@ pub fn build_collectors(config: &AgentConfig) -> Vec<Box<dyn Collector>> {
     ))];
     for collector_config in &config.collectors {
         match collector_config {
-            CollectorConfig::Docker { .. } => collectors.push(Box::new(DockerCollector::new(
-                collector_config.get_docker_socket_path(),
-            ))),
-            CollectorConfig::Fusion { .. } => collectors.push(Box::new(FusionCollector::new(
-                collector_config.get_vmrun_path(),
-            ))),
+            CollectorConfig::Docker { socket } => {
+                let socket = socket
+                    .clone()
+                    .unwrap_or_else(|| PathBuf::from(DEFAULT_DOCKER_SOCKET_PATH));
+                collectors.push(Box::new(DockerCollector::new(&socket)));
+            }
+            CollectorConfig::Fusion { vmrun_path } => {
+                let vmrun_path = vmrun_path
+                    .clone()
+                    .unwrap_or_else(|| PathBuf::from(VMRUN_COMMAND));
+                collectors.push(Box::new(FusionCollector::new(vmrun_path)));
+            }
         }
     }
     collectors
@@ -32,8 +41,10 @@ pub fn build_docker_event_watchers(config: &AgentConfig) -> Vec<DockerEventWatch
         .collectors
         .iter()
         .filter_map(|collector_config| match collector_config {
-            CollectorConfig::Docker { .. } => Some(DockerEventWatcher::new(
-                collector_config.get_docker_socket_path(),
+            CollectorConfig::Docker { socket } => Some(DockerEventWatcher::new(
+                socket
+                    .as_deref()
+                    .unwrap_or(Path::new(DEFAULT_DOCKER_SOCKET_PATH)),
             )),
             CollectorConfig::Fusion { .. } => None,
         })

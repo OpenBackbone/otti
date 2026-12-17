@@ -9,6 +9,7 @@ use otti_agent::api::{AgentApi, ApiError};
 use otti_api::{Heartbeat, HeartbeatReply, JoinRequest, JoinResponse, Leaving, Report};
 use tokio::sync::oneshot;
 
+use super::CallGate;
 use super::constant::JOIN_RESPONSE_JSON;
 
 /// One call recorded by the fake API client.
@@ -33,6 +34,7 @@ struct FakeAgentState {
     report_results: Mutex<VecDeque<Result<(), ApiError>>>,
     leaving_results: Mutex<VecDeque<Result<(), ApiError>>>,
     shutdown_trigger: Mutex<Option<ShutdownTrigger>>,
+    report_gate: Mutex<Option<Arc<CallGate>>>,
 }
 
 /// Fake API client that records calls and returns scripted replies.
@@ -51,8 +53,14 @@ impl FakeAgentApi {
                 report_results: Mutex::new(VecDeque::new()),
                 leaving_results: Mutex::new(VecDeque::new()),
                 shutdown_trigger: Mutex::new(None),
+                report_gate: Mutex::new(None),
             }),
         }
+    }
+
+    /// Makes every report upload wait at `gate` before it is recorded.
+    pub fn set_report_gate(&self, gate: Arc<CallGate>) {
+        *self.inner.report_gate.lock().expect("report gate lock") = Some(gate);
     }
 
     /// Queues one heartbeat reply or error.
@@ -133,6 +141,15 @@ impl AgentApi for FakeAgentApi {
     }
 
     fn put_report(&self, _collect_token: &str, report: &Report) -> Result<(), ApiError> {
+        let report_gate = self
+            .inner
+            .report_gate
+            .lock()
+            .expect("report gate lock")
+            .clone();
+        if let Some(gate) = report_gate {
+            gate.wait_until_released();
+        }
         self.record_call(RecordedCall::Report(Box::new(report.clone())));
         self.inner
             .report_results

@@ -11,7 +11,7 @@ use utoipa::ToSchema;
 use uuid::Uuid;
 
 /// One node as a collector observed it, the input of a report.
-pub trait ObservedNode {
+pub trait ObservedNode: Send + Sync {
     /// Stable key of the node, unique within its reporter's report.
     fn get_key(&self) -> String;
 
@@ -65,7 +65,7 @@ pub trait ObservedNode {
 }
 
 /// Produces the nodes one runtime or inventory observes.
-pub trait Collector {
+pub trait Collector: Send + Sync {
     /// Every node the collector currently sees; none of them reports children.
     fn collect_nodes(&self) -> Result<Vec<Box<dyn ObservedNode>>, CollectError>;
 }

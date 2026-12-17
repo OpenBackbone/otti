@@ -115,7 +115,6 @@ async fn rescan_with_changed_snapshot_sends_report() {
     assert_eq!(collector_calls.load(Ordering::SeqCst), 2);
     let calls = api.get_calls();
     assert_eq!(calls.len(), 3);
-    assert_eq!(collector_calls.load(Ordering::SeqCst), 2);
     match (&calls[0], &calls[1], &calls[2]) {
         (
             RecordedCall::Report(first),

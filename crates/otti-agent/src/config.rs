@@ -10,10 +10,9 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::constant::{
-    AGENT_CONFIG_FORMAT, APP_AUTHOR, APP_NAME, APP_TOP_LEVEL_DOMAIN, DEFAULT_DOCKER_SOCKET_PATH,
+    AGENT_CONFIG_FORMAT, APP_AUTHOR, APP_NAME, APP_TOP_LEVEL_DOMAIN,
     DEFAULT_HEARTBEAT_INTERVAL_SECONDS, DEFAULT_SNAPSHOT_INTERVAL_SECONDS,
     HEARTBEAT_INTERVAL_FIELD_NAME, HTTP_SCHEME, HTTPS_SCHEME, SNAPSHOT_INTERVAL_FIELD_NAME,
-    VMRUN_COMMAND,
 };
 
 /// Kind of the machine the agent reports as.
@@ -53,29 +52,6 @@ pub enum CollectorConfig {
         #[serde(default)]
         vmrun_path: Option<PathBuf>,
     },
-}
-
-impl CollectorConfig {
-    /// Returns the Docker socket path, using the default local socket when the
-    /// configuration omits it.
-    pub fn get_docker_socket_path(&self) -> &Path {
-        match self {
-            CollectorConfig::Docker { socket } => socket
-                .as_deref()
-                .unwrap_or(Path::new(DEFAULT_DOCKER_SOCKET_PATH)),
-            CollectorConfig::Fusion { .. } => Path::new(DEFAULT_DOCKER_SOCKET_PATH),
-        }
-    }
-
-    /// Returns the configured `vmrun` path, or the default `vmrun` program.
-    pub fn get_vmrun_path(&self) -> PathBuf {
-        match self {
-            CollectorConfig::Fusion { vmrun_path } => vmrun_path
-                .clone()
-                .unwrap_or_else(|| PathBuf::from(VMRUN_COMMAND)),
-            CollectorConfig::Docker { .. } => PathBuf::from(VMRUN_COMMAND),
-        }
-    }
 }
 
 /// One native service configured on the agent's host.
