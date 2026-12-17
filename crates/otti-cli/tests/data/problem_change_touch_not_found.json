@@ -1,0 +1,7 @@
+{
+  "type": "about:blank",
+  "title": "Change touch not found",
+  "status": 404,
+  "detail": "a change touch matches no node",
+  "code": "change_touch_not_found"
+}

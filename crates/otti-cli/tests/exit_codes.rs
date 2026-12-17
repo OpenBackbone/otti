@@ -64,6 +64,12 @@ fn invalid_refresh_selection_error_has_failure_exit_code() {
 }
 
 #[test]
+fn timestamp_format_error_has_failure_exit_code() {
+    let error = CliError::TimestampFormat(TEST_TIMESTAMP_FORMAT_ERROR.to_owned());
+    assert_eq!(error.get_exit_code(), CommandExitCode::Failure);
+}
+
+#[test]
 fn agentless_error_has_failure_exit_code() {
     let error = CliError::Agentless(AgentlessError::DeviceNotFound {
         name: TEST_NODE_PUBLIC_ID.to_owned(),

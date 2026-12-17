@@ -98,6 +98,8 @@ pub const EXIT_CODE_SUCCESS: u8 = 0;
 pub const EXIT_CODE_DOMAIN: u8 = 1;
 /// Exit code of a usage, configuration, connection, auth or server failure.
 pub const EXIT_CODE_FAILURE: u8 = 2;
+/// Exit code of a change conflict outcome.
+pub const EXIT_CODE_CONFLICT: u8 = 3;
 
 /// Environment variable holding the default CLI state directory.
 pub const ENV_STATE_DIR: &str = "OTTI_STATE_DIR";
@@ -263,7 +265,53 @@ pub const USAGE_INVALID_LABEL_ARGUMENT_PREFIX: &str = "invalid label argument: "
 pub const USAGE_INVALID_LABELS_MAP_PREFIX: &str = "invalid labels map: ";
 /// Usage error for a `check` invocation without labels input.
 pub const USAGE_MISSING_LABELS_INPUT: &str = "check requires --labels or at least one --label";
+/// Prefix of a usage error for an unusable change ID.
+pub const USAGE_INVALID_CHANGE_ID_PREFIX: &str = "invalid change ID: ";
 /// Human-readable output label of an error-severity violation.
 pub const OUTPUT_SEVERITY_ERROR: &str = "error";
 /// Human-readable output label of a warning-severity violation.
 pub const OUTPUT_SEVERITY_WARNING: &str = "warning";
+
+/// Separates a field label from its value in human-readable change output.
+pub const OUTPUT_CHANGE_FIELD_LABEL_SEPARATOR: &str = ": ";
+/// Separator between human-readable change blocks.
+pub const OUTPUT_CHANGE_BLOCK_SEPARATOR: &str = "\n\n";
+/// Label of the change ID line.
+pub const OUTPUT_CHANGE_ID_LABEL: &str = "id";
+/// Label of the change state line.
+pub const OUTPUT_CHANGE_STATE_LABEL: &str = "state";
+/// Label of the change intent line.
+pub const OUTPUT_CHANGE_INTENT_LABEL: &str = "intent";
+/// Label of the change actor line.
+pub const OUTPUT_CHANGE_ACTOR_LABEL: &str = "actor";
+/// Label of the change touch line.
+pub const OUTPUT_CHANGE_TOUCH_LABEL: &str = "touch";
+/// Label of the change opened-at line.
+pub const OUTPUT_CHANGE_OPENED_LABEL: &str = "opened";
+/// Label of the change expires-at line.
+pub const OUTPUT_CHANGE_EXPIRES_LABEL: &str = "expires";
+/// Label of the change closed-at line.
+pub const OUTPUT_CHANGE_CLOSED_LABEL: &str = "closed";
+/// Label of an overridden change ID line.
+pub const OUTPUT_CHANGE_OVERRIDE_LABEL: &str = "override";
+/// Label of the override reason line.
+pub const OUTPUT_CHANGE_OVERRIDE_REASON_LABEL: &str = "override_reason";
+/// Human-readable label of the open change state.
+pub const OUTPUT_CHANGE_STATE_OPEN: &str = "open";
+/// Human-readable label of the closed change state.
+pub const OUTPUT_CHANGE_STATE_CLOSED: &str = "closed";
+/// Human-readable label of the abandoned change state.
+pub const OUTPUT_CHANGE_STATE_ABANDONED: &str = "abandoned";
+
+/// Prefix of the conflict ID list appended to a problem message.
+pub const PROBLEM_CONFLICTS_PREFIX: &str = " (conflicts: ";
+/// Separator between conflict IDs in an error message.
+pub const PROBLEM_CONFLICTS_SEPARATOR: &str = ", ";
+/// Suffix of the conflict list appended to a problem message.
+pub const PROBLEM_CONFLICTS_SUFFIX: &str = ")";
+
+/// Placeholder of a change ID in change endpoint path templates.
+pub const CHANGE_ID_PATH_PLACEHOLDER: &str = "{id}";
+
+/// Error message when a server URL cannot carry path segments.
+pub const SERVER_URL_CANNOT_BE_BASE_MESSAGE: &str = "server URL cannot be a base";

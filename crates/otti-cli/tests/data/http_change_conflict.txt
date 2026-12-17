@@ -1,0 +1,16 @@
+HTTP/1.1 409 Conflict
+Content-Type: application/problem+json
+Content-Length: 257
+Connection: close
+
+{
+  "type": "about:blank",
+  "title": "Change conflicts with open changes",
+  "status": 409,
+  "detail": "the change overlaps open changes; set override_reason to override",
+  "code": "change_conflict",
+  "conflicts": [
+    "chg-0001",
+    "chg-0002"
+  ]
+}

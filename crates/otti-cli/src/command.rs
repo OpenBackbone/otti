@@ -6,6 +6,7 @@ use otti_api::JoinTokenCreateRequest;
 
 use crate::agentless::{run_enroll, run_refresh};
 use crate::api::ApiClient;
+use crate::change::run_change;
 use crate::check::run_check;
 use crate::cli::{CommandLine, CommandLineCommand, ImpactOptions, JoinTokenOptions, WhereOptions};
 use crate::config::{CliConfig, load_token, resolve_config};
@@ -24,6 +25,7 @@ pub fn run_command_line(command_line: CommandLine, output: &mut dyn Write) -> Re
         CommandLineCommand::Enroll(options) => run_enroll(options, &config, &client, output),
         CommandLineCommand::Refresh(options) => run_refresh(options, &config, &client, output),
         CommandLineCommand::Check(options) => run_check(options, &config, &client, output),
+        CommandLineCommand::Change(options) => run_change(options, &config, &client, output),
     }
 }
 

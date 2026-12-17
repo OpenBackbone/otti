@@ -1,0 +1,16 @@
+HTTP/1.1 409 Conflict
+Content-Type: application/problem+json
+Content-Length: 244
+Connection: close
+
+{
+  "type": "about:blank",
+  "title": "Ambiguous change touch",
+  "status": 409,
+  "detail": "a touch matches more than one node; see candidates",
+  "code": "change_touch_ambiguous",
+  "candidates": [
+    "candidate-a",
+    "candidate-b"
+  ]
+}

@@ -6,7 +6,7 @@ use crate::agentless::AgentlessError;
 use crate::api::{ApiError, ProblemClass, classify_problem};
 
 use crate::config::{ConfigError, TokenError};
-use crate::constant::{EXIT_CODE_DOMAIN, EXIT_CODE_FAILURE, EXIT_CODE_SUCCESS};
+use crate::constant::{EXIT_CODE_CONFLICT, EXIT_CODE_DOMAIN, EXIT_CODE_FAILURE, EXIT_CODE_SUCCESS};
 
 /// Process exit code category of a CLI invocation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -15,6 +15,8 @@ pub enum CommandExitCode {
     Success,
     /// The command reached the server but the domain outcome is not a success.
     Domain,
+    /// A change conflicts with open changes and was not overridden.
+    Conflict,
     /// The command line, configuration, connection, auth or server failed.
     Failure,
 }
@@ -25,6 +27,7 @@ impl CommandExitCode {
         match self {
             CommandExitCode::Success => EXIT_CODE_SUCCESS,
             CommandExitCode::Domain => EXIT_CODE_DOMAIN,
+            CommandExitCode::Conflict => EXIT_CODE_CONFLICT,
             CommandExitCode::Failure => EXIT_CODE_FAILURE,
         }
     }
@@ -66,6 +69,9 @@ pub enum CliError {
     /// The command input was malformed or incomplete.
     #[error("{0}")]
     Usage(String),
+    /// Formatting a timestamp for output failed.
+    #[error("failed to format timestamp: {0}")]
+    TimestampFormat(String),
     /// Reading a candidate labels file failed.
     #[error("cannot read labels file {path}: {source}")]
     LabelsFile {
@@ -89,6 +95,11 @@ impl CliError {
                 if classify_problem(problem) == ProblemClass::Domain =>
             {
                 CommandExitCode::Domain
+            }
+            CliError::Api(ApiError::Problem(problem))
+                if classify_problem(problem) == ProblemClass::Conflict =>
+            {
+                CommandExitCode::Conflict
             }
             _ => CommandExitCode::Failure,
         }

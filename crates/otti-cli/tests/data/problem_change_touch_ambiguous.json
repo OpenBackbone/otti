@@ -1,0 +1,11 @@
+{
+  "type": "about:blank",
+  "title": "Ambiguous change touch",
+  "status": 409,
+  "detail": "a touch matches more than one node; see candidates",
+  "code": "change_touch_ambiguous",
+  "candidates": [
+    "candidate-a",
+    "candidate-b"
+  ]
+}

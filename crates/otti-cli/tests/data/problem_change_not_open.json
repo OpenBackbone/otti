@@ -1,0 +1,7 @@
+{
+  "type": "about:blank",
+  "title": "Change not open",
+  "status": 409,
+  "detail": "the change is not open",
+  "code": "change_not_open"
+}

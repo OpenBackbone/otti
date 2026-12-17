@@ -1,0 +1,12 @@
+HTTP/1.1 400 Bad Request
+Content-Type: application/problem+json
+Content-Length: 183
+Connection: close
+
+{
+  "type": "about:blank",
+  "title": "Invalid change lease",
+  "status": 400,
+  "detail": "lease seconds must be positive and within the maximum",
+  "code": "change_invalid_lease"
+}

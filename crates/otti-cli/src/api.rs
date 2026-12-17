@@ -3,14 +3,18 @@
 use std::time::Duration;
 
 use otti_api::constant::{
-    AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, CHECK_PATH, GRAPH_PATH,
+    AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, CHANGE_ABANDON_PATH,
+    CHANGE_CLOSE_PATH, CHANGE_PATH, CHANGE_RENEW_PATH, CHANGES_PATH, CHECK_PATH, GRAPH_PATH,
     IMPACT_PATH, IMPACT_ROOT_PARAMETER, JOIN_PATH, JOIN_TOKENS_PATH, NODES_PATH,
-    NODES_QUERY_PARAMETER, PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS, PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND,
-    PROBLEM_TYPE_DEFAULT, REPORTS_PATH,
+    NODES_QUERY_PARAMETER, PROBLEM_CODE_CHANGE_CONFLICT, PROBLEM_CODE_CHANGE_NOT_FOUND,
+    PROBLEM_CODE_CHANGE_NOT_OPEN, PROBLEM_CODE_CHANGE_TOUCH_AMBIGUOUS,
+    PROBLEM_CODE_CHANGE_TOUCH_NOT_FOUND, PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS,
+    PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND, PROBLEM_TYPE_DEFAULT, REPORTS_PATH,
 };
 use otti_api::{
-    Impact, JoinRequest, JoinResponse, JoinTokenCreateRequest, LabelCheckRequest,
-    LabelCheckResponse, NodeLookup, Problem, Report, TokenCreateResponse,
+    Change, ChangeOpenRequest, ChangeRenewRequest, Impact, JoinRequest, JoinResponse,
+    JoinTokenCreateRequest, LabelCheckRequest, LabelCheckResponse, NodeLookup, Problem, Report,
+    TokenCreateResponse,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -21,12 +25,13 @@ use crate::constant::{
     API_CONNECT_TIMEOUT_SECONDS, API_GLOBAL_TIMEOUT_SECONDS, API_INVALID_RESPONSE_JSON_PREFIX,
     API_MAX_REDIRECTS, API_READ_TIMEOUT_SECONDS, API_REQUEST_FAILED_PREFIX,
     API_REQUEST_FAILED_SEPARATOR, API_RESPONSE_READ_FAILED_PREFIX, AUTHORIZATION_HEADER_NAME,
-    CLI_USER_AGENT, FALLBACK_PROBLEM_CODE, FALLBACK_PROBLEM_TITLE, HTTP_ERROR_MESSAGE_PREFIX,
-    HTTP_ERROR_STATUS_SEPARATOR, HTTP_STATUS_CLIENT_ERROR_MAX_EXCLUSIVE,
+    CHANGE_ID_PATH_PLACEHOLDER, CLI_USER_AGENT, FALLBACK_PROBLEM_CODE, FALLBACK_PROBLEM_TITLE,
+    HTTP_ERROR_MESSAGE_PREFIX, HTTP_ERROR_STATUS_SEPARATOR, HTTP_STATUS_CLIENT_ERROR_MAX_EXCLUSIVE,
     HTTP_STATUS_CLIENT_ERROR_MIN, HTTP_STATUS_FORBIDDEN, HTTP_STATUS_SUCCESS_MAX_EXCLUSIVE,
     HTTP_STATUS_SUCCESS_MIN, HTTP_STATUS_UNAUTHORIZED, PROBLEM_CANDIDATE_SEPARATOR,
     PROBLEM_CANDIDATES_PREFIX, PROBLEM_CANDIDATES_SUFFIX, PROBLEM_CODE_DETAIL_SEPARATOR,
-    URL_PATH_SEPARATOR,
+    PROBLEM_CONFLICTS_PREFIX, PROBLEM_CONFLICTS_SEPARATOR, PROBLEM_CONFLICTS_SUFFIX,
+    SERVER_URL_CANNOT_BE_BASE_MESSAGE, URL_PATH_SEPARATOR,
 };
 
 /// Classification of an API problem that decides the CLI outcome.
@@ -38,6 +43,8 @@ pub enum ProblemClass {
     Authentication,
     /// A domain outcome such as no match or ambiguity.
     Domain,
+    /// A change overlaps open changes and needs an explicit override.
+    Conflict,
     /// A server-side or unexpected failure.
     Server,
 }
@@ -61,6 +68,10 @@ pub struct ApiClient {
     agent: ureq::Agent,
     server_url: Url,
 }
+
+/// Empty JSON object body sent to endpoints that take no request body.
+#[derive(Debug, Serialize)]
+struct EmptyRequestBody {}
 
 /// Request body of `POST /v1/join-tokens` that omits an absent TTL.
 #[derive(Debug, Serialize)]
@@ -154,6 +165,57 @@ impl ApiClient {
         let response = send_json_request(&self.agent, &url, token, request)?;
         read_json_success(response)
     }
+
+    /// Lists effective-open changes through `GET /v1/changes`.
+    pub fn list_changes(&self, token: &str) -> Result<Vec<Change>, ApiError> {
+        let url = build_endpoint_url(&self.server_url, CHANGES_PATH);
+        let response = send_get_request(&self.agent, &url, token)?;
+        read_json_success(response)
+    }
+
+    /// Opens a change through `POST /v1/changes`.
+    pub fn open_change(
+        &self,
+        token: &str,
+        request: &ChangeOpenRequest,
+    ) -> Result<Change, ApiError> {
+        let url = build_endpoint_url(&self.server_url, CHANGES_PATH);
+        let response = send_json_request(&self.agent, &url, token, request)?;
+        read_json_success(response)
+    }
+
+    /// Reads one change through `GET /v1/changes/{id}`.
+    pub fn get_change(&self, token: &str, id: &str) -> Result<Change, ApiError> {
+        let url = build_change_endpoint_url(&self.server_url, CHANGE_PATH, id);
+        let response = send_get_request(&self.agent, &url, token)?;
+        read_json_success(response)
+    }
+
+    /// Renews a change's lease through `POST /v1/changes/{id}/renew`.
+    pub fn renew_change(
+        &self,
+        token: &str,
+        id: &str,
+        request: &ChangeRenewRequest,
+    ) -> Result<Change, ApiError> {
+        let url = build_change_endpoint_url(&self.server_url, CHANGE_RENEW_PATH, id);
+        let response = send_json_request(&self.agent, &url, token, request)?;
+        read_json_success(response)
+    }
+
+    /// Closes a change through `POST /v1/changes/{id}/close`.
+    pub fn close_change(&self, token: &str, id: &str) -> Result<Change, ApiError> {
+        let url = build_change_endpoint_url(&self.server_url, CHANGE_CLOSE_PATH, id);
+        let response = send_json_request(&self.agent, &url, token, &EmptyRequestBody {})?;
+        read_json_success(response)
+    }
+
+    /// Abandons a change through `POST /v1/changes/{id}/abandon`.
+    pub fn abandon_change(&self, token: &str, id: &str) -> Result<Change, ApiError> {
+        let url = build_change_endpoint_url(&self.server_url, CHANGE_ABANDON_PATH, id);
+        let response = send_json_request(&self.agent, &url, token, &EmptyRequestBody {})?;
+        read_json_success(response)
+    }
 }
 
 /// Parses an RFC 9457 problem body, or returns `None` when it is not one.
@@ -172,9 +234,13 @@ pub fn parse_json_response<Response: DeserializeOwned>(body: &str) -> Result<Res
 /// Classifies an RFC 9457 problem into the CLI outcome category.
 pub fn classify_problem(problem: &Problem) -> ProblemClass {
     match problem.code.as_str() {
-        PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND | PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS => {
-            ProblemClass::Domain
-        }
+        PROBLEM_CODE_CHANGE_CONFLICT => ProblemClass::Conflict,
+        PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND
+        | PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS
+        | PROBLEM_CODE_CHANGE_NOT_FOUND
+        | PROBLEM_CODE_CHANGE_TOUCH_NOT_FOUND
+        | PROBLEM_CODE_CHANGE_TOUCH_AMBIGUOUS
+        | PROBLEM_CODE_CHANGE_NOT_OPEN => ProblemClass::Domain,
         _ => classify_problem_status(problem.status),
     }
 }
@@ -227,6 +293,11 @@ fn format_problem(problem: &Problem) -> String {
         message.push_str(&problem.candidates.join(PROBLEM_CANDIDATE_SEPARATOR));
         message.push_str(PROBLEM_CANDIDATES_SUFFIX);
     }
+    if !problem.conflicts.is_empty() {
+        message.push_str(PROBLEM_CONFLICTS_PREFIX);
+        message.push_str(&problem.conflicts.join(PROBLEM_CONFLICTS_SEPARATOR));
+        message.push_str(PROBLEM_CONFLICTS_SUFFIX);
+    }
     message
 }
 
@@ -239,6 +310,29 @@ fn build_endpoint_url(server_url: &Url, endpoint_path: &str) -> Url {
     url.set_path(&path);
     url.set_query(None);
     url.set_fragment(None);
+    url
+}
+
+fn build_change_endpoint_url(server_url: &Url, template: &str, id: &str) -> Url {
+    let mut url = server_url.clone();
+    url.set_query(None);
+    url.set_fragment(None);
+    {
+        let mut segments = url
+            .path_segments_mut()
+            .expect(SERVER_URL_CANNOT_BE_BASE_MESSAGE);
+        segments.pop_if_empty();
+        for segment in template.split(URL_PATH_SEPARATOR) {
+            if segment.is_empty() {
+                continue;
+            }
+            let path_segment = match segment == CHANGE_ID_PATH_PLACEHOLDER {
+                true => id,
+                false => segment,
+            };
+            segments.push(path_segment);
+        }
+    }
     url
 }
 

@@ -1,0 +1,12 @@
+HTTP/1.1 409 Conflict
+Content-Type: application/problem+json
+Content-Length: 142
+Connection: close
+
+{
+  "type": "about:blank",
+  "title": "Change not open",
+  "status": 409,
+  "detail": "the change is not open",
+  "code": "change_not_open"
+}
