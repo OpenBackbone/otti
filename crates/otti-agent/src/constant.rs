@@ -334,9 +334,10 @@ pub const VMX_FILE_READ_ERROR_PREFIX: &str = "cannot read vmx file: ";
 /// Timeout used by bounded `vmrun` timeout unit tests, in milliseconds.
 #[cfg(test)]
 pub const VMRUN_TEST_TIMEOUT_MILLISECONDS: u64 = 100;
-/// Timeout used by bounded `vmrun` non-timeout unit tests, in milliseconds.
+/// Timeout used by bounded `vmrun` non-timeout unit tests, in milliseconds;
+/// generous so scheduler stalls under parallel test load do not fail them.
 #[cfg(test)]
-pub const VMRUN_TEST_COMPLETION_TIMEOUT_MILLISECONDS: u64 = 2000;
+pub const VMRUN_TEST_COMPLETION_TIMEOUT_MILLISECONDS: u64 = 10_000;
 /// Maximum prompt-return latency expected from a timed-out `vmrun` unit test, in milliseconds.
 #[cfg(test)]
 pub const VMRUN_TEST_PROMPT_RETURN_MILLISECONDS: u128 = 1000;

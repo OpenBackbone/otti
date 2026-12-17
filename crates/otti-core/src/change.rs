@@ -60,6 +60,10 @@ pub enum ChangeError {
     /// The open request gave an actor that is empty or whitespace only.
     #[error("the change request actor must not be empty")]
     EmptyActor,
+    /// The open request gave an override reason that is empty or whitespace
+    /// only.
+    #[error("override_reason must not be empty")]
+    EmptyOverrideReason,
 }
 
 /// Returns the state of a change at `now`: an expired open lease reads as

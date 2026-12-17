@@ -20,20 +20,21 @@ use uuid::Uuid;
 use crate::change::{ChangeError, derive_change_state, resolve_touch_node};
 use crate::config::Config;
 use crate::constant::{
-    CHANGES_MIGRATION_SQL, COUNT_UNREVOKED_ADMIN_TOKENS_SQL, DEFAULT_SERVER_EPOCH,
-    DELETE_IDENTITY_LINK_SQL, FOREIGN_KEYS_ENABLED, IDENTITY_LINK_NAMES_MIGRATION_SQL,
-    INSERT_CHANGE_NODE_SQL, INSERT_CHANGE_OVERRIDE_SQL, INSERT_CHANGE_SQL, INSERT_META_VALUE_SQL,
-    INSERT_TOKEN_SQL, JOURNAL_MODE_WAL, MARK_JOIN_TOKEN_CONSUMED_SQL,
-    META_KEY_BOOTSTRAP_ADMIN_TOKEN_ID, MIGRATIONS_SQL, PRAGMA_FOREIGN_KEYS, PRAGMA_JOURNAL_MODE,
-    REPORT_COLUMN_BODY, REPORT_COLUMN_HASH, REPORT_COLUMN_RECEIVED_AT, REPORT_COLUMN_REPORTER,
-    REVOKE_COLLECT_TOKENS_FOR_REPORTER_SQL, REVOKE_TOKEN_SQL, SELECT_CHANGE_NODES_SQL,
-    SELECT_CHANGE_OVERRIDES_SQL, SELECT_CHANGE_SQL, SELECT_IDENTITY_LINKS_SQL, SELECT_LEASE_SQL,
-    SELECT_LEASES_SQL, SELECT_META_VALUE_SQL, SELECT_OPEN_CHANGE_NODES_SQL,
-    SELECT_OPEN_CHANGE_OVERRIDES_SQL, SELECT_OPEN_CHANGES_SQL, SELECT_REPORT_HASH_COLUMN,
-    SELECT_REPORT_HASH_SQL, SELECT_REPORTS_SQL, SELECT_TOKEN_SQL, SELECT_TOKENS_SQL,
-    TOKENS_MIGRATION_SQL, UPDATE_CHANGE_ABANDONED_SQL, UPDATE_CHANGE_CLOSED_SQL,
-    UPDATE_CHANGE_LEASE_SQL, UPSERT_IDENTITY_LINK_SQL, UPSERT_LEASE_SQL, UPSERT_REPORT_SQL,
-    UPSERT_REPORTER_SQL, VACUUM_INTO_SQL,
+    CHANGE_EXPIRY_MIGRATION_SQL, CHANGES_MIGRATION_SQL, COUNT_UNREVOKED_ADMIN_TOKENS_SQL,
+    DEFAULT_SERVER_EPOCH, DELETE_IDENTITY_LINK_SQL, FOREIGN_KEYS_ENABLED,
+    IDENTITY_LINK_NAMES_MIGRATION_SQL, INSERT_CHANGE_NODE_SQL, INSERT_CHANGE_OVERRIDE_SQL,
+    INSERT_CHANGE_SQL, INSERT_META_VALUE_SQL, INSERT_TOKEN_SQL, JOURNAL_MODE_WAL,
+    MARK_JOIN_TOKEN_CONSUMED_SQL, META_KEY_BOOTSTRAP_ADMIN_TOKEN_ID, MIGRATIONS_SQL,
+    PRAGMA_FOREIGN_KEYS, PRAGMA_JOURNAL_MODE, REPORT_COLUMN_BODY, REPORT_COLUMN_HASH,
+    REPORT_COLUMN_RECEIVED_AT, REPORT_COLUMN_REPORTER, REVOKE_COLLECT_TOKENS_FOR_REPORTER_SQL,
+    REVOKE_TOKEN_SQL, SELECT_CHANGE_NODES_SQL, SELECT_CHANGE_OVERRIDES_SQL, SELECT_CHANGE_SQL,
+    SELECT_IDENTITY_LINKS_SQL, SELECT_LEASE_SQL, SELECT_LEASES_SQL, SELECT_META_VALUE_SQL,
+    SELECT_OPEN_CHANGE_NODES_SQL, SELECT_OPEN_CHANGE_OVERRIDES_SQL, SELECT_OPEN_CHANGES_SQL,
+    SELECT_REPORT_HASH_COLUMN, SELECT_REPORT_HASH_SQL, SELECT_REPORTS_SQL, SELECT_TOKEN_SQL,
+    SELECT_TOKENS_SQL, SELECT_UNMIGRATED_CHANGE_EXPIRIES_SQL, TOKENS_MIGRATION_SQL,
+    UPDATE_CHANGE_ABANDONED_SQL, UPDATE_CHANGE_CLOSED_SQL, UPDATE_CHANGE_LEASE_SQL,
+    UPSERT_IDENTITY_LINK_SQL, UPSERT_LEASE_SQL, UPSERT_REPORT_SQL, UPSERT_REPORTER_SQL,
+    VACUUM_INTO_SQL,
 };
 use crate::graph;
 use crate::model::Model;
@@ -317,6 +318,7 @@ struct ChangeRow {
     lease_seconds: u32,
     closed_at: Option<Timestamp>,
     override_reason: Option<String>,
+    expires_at_unix_nanoseconds: i64,
 }
 
 /// One stored `change_nodes` row.
@@ -590,6 +592,10 @@ fn add_seconds(now: Timestamp, seconds: u32) -> Timestamp {
     Timestamp(now.0 + time::Duration::seconds(i64::from(seconds)))
 }
 
+fn encode_timestamp_nanoseconds(timestamp: Timestamp) -> i64 {
+    timestamp.0.unix_timestamp_nanos() as i64
+}
+
 fn select_change_row(connection: &Connection, id: &str) -> Result<Option<ChangeRow>, StoreError> {
     let mut statement = connection.prepare(SELECT_CHANGE_SQL)?;
     let mut rows = statement.query(params![id])?;
@@ -605,9 +611,12 @@ fn select_existing_change(connection: &Connection, id: &str) -> Result<ChangeRow
         .ok_or_else(|| ChangeError::NotFound { id: id.to_owned() }.into())
 }
 
-fn select_open_change_rows(connection: &Connection) -> Result<Vec<ChangeRow>, StoreError> {
+fn select_open_change_rows(
+    connection: &Connection,
+    now: Timestamp,
+) -> Result<Vec<ChangeRow>, StoreError> {
     let mut statement = connection.prepare(SELECT_OPEN_CHANGES_SQL)?;
-    let rows = statement.query([])?;
+    let rows = statement.query(params![encode_timestamp_nanoseconds(now)])?;
     let mut changes = Vec::new();
     for row in from_rows::<ChangeRow>(rows) {
         changes.push(row.map_err(serde_deserialization_error)?);
@@ -641,9 +650,12 @@ fn load_change_overrides(
     Ok(overrides)
 }
 
-fn load_open_change_nodes(connection: &Connection) -> Result<Vec<ChangeNodeRow>, StoreError> {
+fn load_open_change_nodes(
+    connection: &Connection,
+    now: Timestamp,
+) -> Result<Vec<ChangeNodeRow>, StoreError> {
     let mut statement = connection.prepare(SELECT_OPEN_CHANGE_NODES_SQL)?;
-    let rows = statement.query([])?;
+    let rows = statement.query(params![encode_timestamp_nanoseconds(now)])?;
     let mut nodes = Vec::new();
     for row in from_rows::<ChangeNodeRow>(rows) {
         nodes.push(row.map_err(serde_deserialization_error)?);
@@ -653,9 +665,10 @@ fn load_open_change_nodes(connection: &Connection) -> Result<Vec<ChangeNodeRow>,
 
 fn load_open_change_overrides(
     connection: &Connection,
+    now: Timestamp,
 ) -> Result<Vec<ChangeOverrideRow>, StoreError> {
     let mut statement = connection.prepare(SELECT_OPEN_CHANGE_OVERRIDES_SQL)?;
-    let rows = statement.query([])?;
+    let rows = statement.query(params![encode_timestamp_nanoseconds(now)])?;
     let mut overrides = Vec::new();
     for row in from_rows::<ChangeOverrideRow>(rows) {
         overrides.push(row.map_err(serde_deserialization_error)?);
@@ -721,9 +734,9 @@ fn load_effective_open_changes(
     connection: &Connection,
     now: Timestamp,
 ) -> Result<Vec<Change>, StoreError> {
-    let rows = select_open_change_rows(connection)?;
-    let nodes = load_open_change_nodes(connection)?;
-    let overrides = load_open_change_overrides(connection)?;
+    let rows = select_open_change_rows(connection, now)?;
+    let nodes = load_open_change_nodes(connection, now)?;
+    let overrides = load_open_change_overrides(connection, now)?;
     let open_rows = rows
         .into_iter()
         .filter(|row| derive_change_state(row.state, row.expires_at, now) == ChangeState::Open);
@@ -785,6 +798,13 @@ fn validate_change_request(request: &ChangeOpenRequest) -> Result<(), ChangeErro
     }
     if request.actor.trim().is_empty() {
         return Err(ChangeError::EmptyActor);
+    }
+    validate_change_override_reason(request.override_reason.as_deref())
+}
+
+fn validate_change_override_reason(override_reason: Option<&str>) -> Result<(), ChangeError> {
+    if override_reason.is_some_and(|reason| reason.trim().is_empty()) {
+        todo!()
     }
     Ok(())
 }
@@ -860,6 +880,7 @@ impl Store {
         connection.pragma_update(None, PRAGMA_JOURNAL_MODE, JOURNAL_MODE_WAL)?;
         connection.pragma_update(None, PRAGMA_FOREIGN_KEYS, FOREIGN_KEYS_ENABLED)?;
         migrations().to_latest(&mut connection)?;
+        backfill_change_expiry_nanoseconds(&connection)?;
         Ok(Store {
             connection: Mutex::new(connection),
             config,
@@ -878,6 +899,7 @@ impl Store {
         let mut connection = Connection::open_in_memory()?;
         connection.pragma_update(None, PRAGMA_FOREIGN_KEYS, FOREIGN_KEYS_ENABLED)?;
         migrations().to_latest(&mut connection)?;
+        backfill_change_expiry_nanoseconds(&connection)?;
         Ok(Store {
             connection: Mutex::new(connection),
             config,
@@ -1292,6 +1314,7 @@ impl Store {
         if !conflicts.is_empty() && request.override_reason.is_none() {
             return Err(ChangeError::Conflict { conflicts }.into());
         }
+        let expires_at = add_seconds(now, lease_seconds);
         let row = ChangeRow {
             id: Uuid::new_v4().to_string(),
             intent: request.intent.clone(),
@@ -1299,10 +1322,11 @@ impl Store {
             owner_token_id: owner_token_id.to_owned(),
             state: ChangeState::Open,
             opened_at: now,
-            expires_at: add_seconds(now, lease_seconds),
+            expires_at,
             lease_seconds,
             closed_at: None,
             override_reason: request.override_reason.clone(),
+            expires_at_unix_nanoseconds: encode_timestamp_nanoseconds(expires_at),
         };
         insert_change_row(&transaction, &row)?;
         insert_change_touches(&transaction, &row.id, &touches)?;
@@ -1343,11 +1367,18 @@ impl Store {
         validate_change_lease(lease_seconds, max_lease_seconds)?;
         let expires_at = add_seconds(now, lease_seconds);
         let expires_at_text = encode_timestamp(expires_at)?;
+        let expires_at_unix_nanoseconds = encode_timestamp_nanoseconds(expires_at);
         transaction.execute(
             UPDATE_CHANGE_LEASE_SQL,
-            params![id, expires_at_text.as_str(), lease_seconds],
+            params![
+                id,
+                expires_at_text.as_str(),
+                expires_at_unix_nanoseconds,
+                lease_seconds
+            ],
         )?;
         row.expires_at = expires_at;
+        row.expires_at_unix_nanoseconds = expires_at_unix_nanoseconds;
         row.lease_seconds = lease_seconds;
         let change = assemble_change(&transaction, row, now)?;
         transaction.commit()?;
@@ -1417,6 +1448,34 @@ fn finish_change(
     Ok(change)
 }
 
+/// Backfills unix nanosecond change expiry values missing after the schema
+/// migration.
+fn backfill_change_expiry_nanoseconds(connection: &Connection) -> Result<(), StoreError> {
+    let mut statement = connection.prepare(SELECT_UNMIGRATED_CHANGE_EXPIRIES_SQL)?;
+    let rows = statement.query_map([], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    })?;
+    let mut pending = Vec::new();
+    for row in rows {
+        pending.push(row?);
+    }
+    drop(statement);
+    for (id, expires_at) in pending {
+        backfill_change_expiry_row(connection, &id, &expires_at)?;
+    }
+    Ok(())
+}
+
+/// Backfills one change's unix nanosecond expiry from its stored text.
+fn backfill_change_expiry_row(
+    connection: &Connection,
+    id: &str,
+    expires_at: &str,
+) -> Result<(), StoreError> {
+    let _ = (connection, id, expires_at);
+    todo!()
+}
+
 /// The ordered schema migrations embedded in the binary.
 fn migrations() -> Migrations<'static> {
     Migrations::new(vec![
@@ -1424,5 +1483,6 @@ fn migrations() -> Migrations<'static> {
         M::up(TOKENS_MIGRATION_SQL),
         M::up(IDENTITY_LINK_NAMES_MIGRATION_SQL),
         M::up(CHANGES_MIGRATION_SQL),
+        M::up(CHANGE_EXPIRY_MIGRATION_SQL),
     ])
 }

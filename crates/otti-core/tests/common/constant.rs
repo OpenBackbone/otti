@@ -61,8 +61,11 @@ pub const CHANGE_INTENT: &str = "upgrade database";
 pub const CHANGE_INTENT_OTHER: &str = "restart web";
 /// Actor of the coordination change tests.
 pub const CHANGE_ACTOR: &str = "test-operator";
-/// Whitespace-only text rejected as an empty change intent or actor.
+/// Whitespace-only text rejected as an empty change intent, actor or override
+/// reason.
 pub const CHANGE_BLANK_TEXT: &str = "   ";
+/// Empty text rejected as an empty change override reason.
+pub const CHANGE_EMPTY_TEXT: &str = "";
 /// Reason given when overriding an open change.
 pub const CHANGE_OVERRIDE_REASON: &str = "planned maintenance";
 /// Token ID that owns changes in store tests.
@@ -77,6 +80,22 @@ pub const CHANGE_SHORT_LEASE_SECONDS: u32 = 60;
 pub const CHANGE_RENEWED_LEASE_SECONDS: u32 = 300;
 /// Seconds after `T0_SECONDS` when the short change lease has expired.
 pub const T_CHANGE_EXPIRED_SECONDS: i64 = T0_SECONDS + CHANGE_SHORT_LEASE_SECONDS as i64;
+/// Offset before expiry at which a change is still open in boundary tests, in
+/// microseconds.
+pub const EXPIRY_BOUNDARY_BEFORE_MICROSECONDS: i64 = 1;
+/// ID of the version-4 change used by the expiry backfill test.
+pub const MIGRATION_CHANGE_ID: &str = "change-migrated";
+/// Opened-at timestamp of the version-4 change used by the expiry backfill
+/// test.
+pub const MIGRATION_CHANGE_OPENED_AT: &str = "1970-01-01T00:00:00Z";
+/// Fractional expiry timestamp of the version-4 change used by the expiry
+/// backfill test.
+pub const CHANGE_FRACTIONAL_EXPIRES_AT: &str = "1970-01-01T00:16:42.5Z";
+/// Unix nanoseconds expected for `CHANGE_FRACTIONAL_EXPIRES_AT`.
+pub const CHANGE_FRACTIONAL_EXPIRES_AT_NANOSECONDS: i64 = 1_002_500_000_000;
+/// Lease length of the version-4 change used by the expiry backfill test, in
+/// seconds.
+pub const CHANGE_FRACTIONAL_LEASE_SECONDS: u32 = 1_002;
 
 /// Snapshot hash that does not match any stored report.
 pub const HASH_A: &str = "hash-a";
@@ -171,6 +190,11 @@ pub const INSERT_LEGACY_IDENTITY_LINK_SQL: &str =
 /// Reads the migrated `identity_links` columns.
 pub const SELECT_MIGRATED_IDENTITY_LINK_SQL: &str =
     include_str!("../sql/select_migrated_identity_link.sql");
+/// Inserts a version-4 change row before the expiry column exists.
+pub const INSERT_VERSION_4_CHANGE_SQL: &str = include_str!("../sql/insert_version_4_change.sql");
+/// Reads a change's unix nanosecond expiry.
+pub const SELECT_CHANGE_EXPIRY_NANOSECONDS_SQL: &str =
+    include_str!("../sql/select_change_expiry_nanoseconds.sql");
 
 /// Token text that does not match the `otti_<id>_<secret>` format.
 pub const MALFORMED_TOKEN: &str = "not-an-otti-token";

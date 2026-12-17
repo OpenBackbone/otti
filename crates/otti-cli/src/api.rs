@@ -326,9 +326,9 @@ fn build_change_endpoint_url(server_url: &Url, template: &str, id: &str) -> Url 
             if segment.is_empty() {
                 continue;
             }
-            let path_segment = match segment == CHANGE_ID_PATH_PLACEHOLDER {
-                true => id,
-                false => segment,
+            let path_segment = match segment {
+                segment if segment == CHANGE_ID_PATH_PLACEHOLDER => id,
+                segment => segment,
             };
             segments.push(path_segment);
         }

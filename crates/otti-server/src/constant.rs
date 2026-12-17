@@ -219,6 +219,9 @@ pub const PROBLEM_DETAIL_CHANGE_INTENT_EMPTY: &str = "intent must not be empty";
 /// Detail of `400 invalid_request` when a change open request has a blank
 /// actor.
 pub const PROBLEM_DETAIL_CHANGE_ACTOR_EMPTY: &str = "actor must not be empty";
+/// Detail of `400 invalid_request` when a change open request has a blank
+/// override reason.
+pub const PROBLEM_DETAIL_CHANGE_OVERRIDE_REASON_EMPTY: &str = "override_reason must not be empty";
 /// Title of the `404 change_touch_not_found` problem.
 pub const PROBLEM_TITLE_CHANGE_TOUCH_NOT_FOUND: &str = "Change touch not found";
 /// Prefix of the change touch problem detail before the touch text.
