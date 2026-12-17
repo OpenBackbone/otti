@@ -225,3 +225,10 @@ pub const PATH_CURRENT_DIRECTORY: &str = ".";
 pub const PATH_PARENT_DIRECTORY: &str = "..";
 /// Backslash path separator rejected in state file names.
 pub const PATH_BACKSLASH_SEPARATOR: char = '\\';
+
+/// Message returned when the proxy directory is a symbolic link.
+pub const PROXY_DIRECTORY_SYMLINK_MESSAGE: &str = "proxy directory must not be a symlink";
+/// Random bytes appended to an atomic state temporary file name.
+pub const STATE_FILE_TEMP_RANDOM_BYTES: usize = 8;
+/// ADB mDNS service type accepted for probe targets.
+pub const ADB_MDNS_SERVICE_TYPE: &str = "_adb-tls-connect._tcp";

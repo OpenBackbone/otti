@@ -1,0 +1,6 @@
+format: 1
+devices:
+  - name: "a/b"
+    transport:
+      type: ssh
+      destination: host-a.example.test

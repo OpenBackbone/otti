@@ -179,3 +179,12 @@ fn generated_schema_matches_committed_file() {
         "inventory.schema.json is out of date; regenerate it with {INVENTORY_SCHEMA_UPDATE_ENVIRONMENT_VARIABLE}=1 cargo test -p otti-cli generated_schema_matches_committed_file"
     );
 }
+
+#[test]
+fn invalid_device_name_is_rejected() {
+    let error = parse_inventory(INVENTORY_INVALID_DEVICE_NAME_YAML).expect_err("invalid name");
+    assert!(matches!(
+        error,
+        InventoryError::InvalidDeviceName { name } if name == TEST_INVALID_DEVICE_NAME
+    ));
+}

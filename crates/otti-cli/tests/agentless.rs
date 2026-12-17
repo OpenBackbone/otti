@@ -20,6 +20,7 @@ use otti_cli::constant::{
     PROXY_IDENTITY_FILE_SUFFIX, PROXY_REPORT_SEQUENCE, PROXY_TOKEN_FILE_SUFFIX,
     PROXY_TRANSPORT_METADATA_KEY, SSH_COMMAND, TRANSPORT_NAME_ADB, TRANSPORT_NAME_SSH,
 };
+use otti_cli::inventory::InventoryError;
 use otti_cli::probe::ProbeError;
 use otti_cli::proxy::ProxyState;
 
@@ -449,4 +450,29 @@ fn format_refresh_report_json_prints_refreshed_and_failed() {
     assert!(json_output.ends_with('\n'));
     let human_output = format_refresh_report(&report, false).expect("human report");
     assert!(human_output.contains(TEST_ADB_DEVICE_NAME));
+}
+
+#[test]
+fn enroll_invalid_device_name_fails_before_probe_or_api() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let inventory_path = write_inventory(temp_dir.path(), INVENTORY_INVALID_DEVICE_NAME_YAML);
+    let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
+    let runner = FakeCommandRunner::new(Vec::new());
+    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let error = enroll_device(
+        &inventory_path,
+        TEST_INVALID_DEVICE_NAME,
+        TEST_ADMIN_TOKEN,
+        &state_dir,
+        &api,
+        &runner,
+    )
+    .expect_err("invalid device name");
+    assert!(matches!(
+        error,
+        AgentlessError::Inventory(InventoryError::InvalidDeviceName { name })
+            if name == TEST_INVALID_DEVICE_NAME
+    ));
+    assert!(api.get_calls().is_empty());
+    assert!(runner.get_commands().is_empty());
 }

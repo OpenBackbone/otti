@@ -308,3 +308,19 @@ fn ssh_probe_reports_command_failure() {
         .expect_err("probe failure");
     assert!(matches!(error, ProbeError::CommandFailed { .. }));
 }
+
+#[test]
+fn resolve_adb_mdns_target_requires_connect_service() {
+    assert_eq!(
+        resolve_adb_mdns_target(ADB_MDNS_SERVICES_PAIRING_FIXTURE, TEST_ADB_MDNS_INSTANCE),
+        None
+    );
+    assert_eq!(
+        resolve_adb_mdns_target(
+            ADB_MDNS_SERVICES_PAIRING_FIXTURE,
+            TEST_ADB_SECOND_MDNS_INSTANCE
+        )
+        .as_deref(),
+        Some(TEST_ADB_SECOND_RESOLVED_TARGET)
+    );
+}

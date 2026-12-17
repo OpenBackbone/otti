@@ -9,8 +9,8 @@ use uuid::Uuid;
 
 use crate::constant::{
     ADB_COMMAND, ADB_GETPROP_COMMAND, ADB_HOST_PORT_SEPARATOR, ADB_MDNS_INSTANCE_SERVICE_SEPARATOR,
-    ADB_MDNS_SERVICES_ARGUMENTS, ADB_MDNS_TARGET_PREFIX, ADB_PORT_MAX, ADB_PORT_MIN,
-    ADB_PROPERTY_KEY_CLOSE, ADB_PROPERTY_KEY_OPEN, ADB_PROPERTY_KEY_VALUE_SEPARATOR,
+    ADB_MDNS_SERVICE_TYPE, ADB_MDNS_SERVICES_ARGUMENTS, ADB_MDNS_TARGET_PREFIX, ADB_PORT_MAX,
+    ADB_PORT_MIN, ADB_PROPERTY_KEY_CLOSE, ADB_PROPERTY_KEY_OPEN, ADB_PROPERTY_KEY_VALUE_SEPARATOR,
     ADB_PROPERTY_MODEL, ADB_PROPERTY_SERIAL, ADB_PROPERTY_VALUE_CLOSE, ADB_PROPERTY_VALUE_OPEN,
     ADB_SELECT_DEVICE_FLAG, ADB_SHELL_COMMAND, PROBE_COMMAND_FAILED_EMPTY_STDERR_MESSAGE,
     PROBE_OUTPUT_FIELD_SEPARATOR, SERIAL_PLACEHOLDER_VALUES, SSH_BATCH_MODE_OPTION, SSH_COMMAND,
@@ -248,11 +248,7 @@ pub fn resolve_adb_mdns_target(mdns_services_output: &str, instance: &str) -> Op
         let Some(target) = fields.last() else {
             continue;
         };
-        let service_instance = service_name
-            .split(ADB_MDNS_INSTANCE_SERVICE_SEPARATOR)
-            .next()
-            .unwrap_or_default();
-        if service_name != instance && service_instance != instance {
+        if !is_matching_adb_mdns_service(service_name, instance) {
             continue;
         }
         if !is_valid_explicit_adb_target(target) {
@@ -360,6 +356,16 @@ pub fn parse_adb_probe_output(output: &str) -> ProbeObservation {
         mac_addresses: Vec::new(),
         properties,
     }
+}
+
+fn is_matching_adb_mdns_service(service_name: &str, instance: &str) -> bool {
+    let normalized_name = service_name.trim_end_matches(ADB_MDNS_INSTANCE_SERVICE_SEPARATOR);
+    let Some((service_instance, service_type)) =
+        normalized_name.split_once(ADB_MDNS_INSTANCE_SERVICE_SEPARATOR)
+    else {
+        return false;
+    };
+    service_instance == instance && service_type == ADB_MDNS_SERVICE_TYPE
 }
 
 fn is_safe_adb_mdns_instance(instance: &str) -> bool {

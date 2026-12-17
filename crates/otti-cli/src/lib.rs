@@ -35,7 +35,8 @@ pub use config::{
 pub use error::{CliError, CommandExitCode};
 pub use inventory::{
     Inventory, InventoryDevice, InventoryDeviceFile, InventoryError, InventoryFile,
-    TransportConfig, build_inventory_schema, get_inventory_device, load_inventory, parse_inventory,
+    TransportConfig, build_inventory_schema, get_inventory_device, is_valid_device_name,
+    load_inventory, parse_inventory,
 };
 pub use output::{format_impact, format_join_token, format_node_lookup, format_pretty_json};
 pub use probe::{

@@ -7,7 +7,10 @@ use otti_api::constant::{LABEL_PREFIX, NODE_KIND_DEVICE};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::constant::{DEFAULT_INVENTORY_TTL_SECONDS, INVENTORY_FORMAT};
+use crate::constant::{
+    DEFAULT_INVENTORY_TTL_SECONDS, INVENTORY_FORMAT, PATH_BACKSLASH_SEPARATOR,
+    PATH_CURRENT_DIRECTORY, PATH_PARENT_DIRECTORY, URL_PATH_SEPARATOR,
+};
 use crate::probe::{validate_adb_target, validate_ssh_destination};
 
 /// Kind of transport used to probe an inventory device.
@@ -104,6 +107,12 @@ pub enum InventoryError {
     /// An inventory device name is empty or whitespace-only.
     #[error("inventory device name must not be empty")]
     EmptyName,
+    /// An inventory device name is unsafe as a public ID or state file name.
+    #[error("inventory device name {name:?} is invalid")]
+    InvalidDeviceName {
+        /// The rejected device name.
+        name: String,
+    },
     /// Two inventory devices have the same name.
     #[error("duplicate inventory device name {name:?}")]
     DuplicateName {
@@ -169,6 +178,19 @@ pub fn build_inventory_schema() -> schemars::Schema {
     schemars::schema_for!(InventoryFile)
 }
 
+/// Returns whether a device name is safe as a public ID and proxy state file
+/// name.
+pub fn is_valid_device_name(device_name: &str) -> bool {
+    let contains_separator =
+        device_name.contains(URL_PATH_SEPARATOR) || device_name.contains(PATH_BACKSLASH_SEPARATOR);
+    !device_name.is_empty()
+        && device_name.trim() == device_name
+        && device_name != PATH_CURRENT_DIRECTORY
+        && device_name != PATH_PARENT_DIRECTORY
+        && !contains_separator
+        && !device_name.chars().any(char::is_control)
+}
+
 /// Returns the inventory device named `name`, or `None` when absent.
 pub fn get_inventory_device<'a>(
     inventory: &'a Inventory,
@@ -183,6 +205,11 @@ fn build_inventory_device(
 ) -> Result<InventoryDevice, InventoryError> {
     if file_device.name.trim().is_empty() {
         return Err(InventoryError::EmptyName);
+    }
+    if !is_valid_device_name(&file_device.name) {
+        return Err(InventoryError::InvalidDeviceName {
+            name: file_device.name,
+        });
     }
     if !seen_names.insert(file_device.name.clone()) {
         return Err(InventoryError::DuplicateName {

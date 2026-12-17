@@ -307,3 +307,44 @@ fn report_fixture_matches_proxy_report_shape() {
     let reporter = ReporterId(TEST_MACHINE_ID.to_owned());
     assert_eq!(reporter.0, TEST_MACHINE_ID);
 }
+
+#[test]
+fn existing_state_directory_permissions_are_preserved() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let state_dir = temp_dir.path().join("existing-state");
+    std::fs::create_dir(&state_dir).expect("create existing state directory");
+    std::fs::set_permissions(
+        &state_dir,
+        std::fs::Permissions::from_mode(EXISTING_STATE_DIRECTORY_MODE),
+    )
+    .expect("set existing state directory permissions");
+    let state = ProxyState::open(&state_dir).expect("open proxy state");
+    assert_eq!(get_mode(&state_dir), EXISTING_STATE_DIRECTORY_MODE);
+    assert_eq!(
+        get_mode(&state.get_proxy_directory()),
+        PRIVATE_DIRECTORY_MODE
+    );
+}
+
+#[test]
+fn existing_permissive_proxy_directory_becomes_private() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let state_dir = temp_dir.path().join("state");
+    let proxy_directory = state_dir.join(PROXY_DIRECTORY_NAME);
+    std::fs::create_dir(&state_dir).expect("create state directory");
+    std::fs::set_permissions(
+        &state_dir,
+        std::fs::Permissions::from_mode(PRIVATE_DIRECTORY_MODE),
+    )
+    .expect("set state directory permissions");
+    std::fs::create_dir(&proxy_directory).expect("create proxy directory");
+    std::fs::set_permissions(
+        &proxy_directory,
+        std::fs::Permissions::from_mode(EXISTING_STATE_DIRECTORY_MODE),
+    )
+    .expect("set proxy directory permissions");
+    let state = ProxyState::open(&state_dir).expect("open proxy state");
+    assert_eq!(state.get_proxy_directory(), proxy_directory);
+    assert_eq!(get_mode(&state_dir), PRIVATE_DIRECTORY_MODE);
+    assert_eq!(get_mode(&proxy_directory), PRIVATE_DIRECTORY_MODE);
+}

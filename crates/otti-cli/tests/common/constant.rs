@@ -279,3 +279,19 @@ pub const TEST_INVALID_LABEL_KEY: &str = "synthetic.label";
 pub const TEST_STATE_DIRECTORY_NAME: &str = "state";
 /// Synthetic probe failure message used by flow tests.
 pub const TEST_PROBE_FAILURE_MESSAGE: &str = "synthetic failure";
+
+/// Inventory fixture with an unsafe device name.
+pub const INVENTORY_INVALID_DEVICE_NAME_YAML: &str =
+    include_str!("../data/inventory_invalid_device_name.yaml");
+/// Unsafe device name in the invalid-name fixture.
+pub const TEST_INVALID_DEVICE_NAME: &str = "a/b";
+/// Fixed `adb mdns services` fixture with a pairing service for the first
+/// instance.
+pub const ADB_MDNS_SERVICES_PAIRING_FIXTURE: &str =
+    include_str!("../data/adb_mdns_services_pairing.txt");
+/// Resolved ADB target of the second mDNS fixture instance.
+pub const TEST_ADB_SECOND_RESOLVED_TARGET: &str = "192.0.2.11:5555";
+/// Second ADB mDNS instance in the fixtures.
+pub const TEST_ADB_SECOND_MDNS_INSTANCE: &str = "adb-synthetic-0002";
+/// Permission mode of an existing state directory used by regression tests.
+pub const EXISTING_STATE_DIRECTORY_MODE: u32 = 0o755;
