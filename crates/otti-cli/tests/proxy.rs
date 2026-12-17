@@ -116,6 +116,7 @@ fn weak_identity_is_used_when_no_strong_source_exists() {
     let mut observation = build_rich_observation();
     observation.machine_id = None;
     observation.serial = None;
+    observation.product_uuid = None;
     let identity = derive_proxy_reporter_identity(&observation, &state, TEST_NODE_PUBLIC_ID)
         .expect("derive identity");
     assert!(identity.identity_weak);

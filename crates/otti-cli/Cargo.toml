@@ -21,6 +21,7 @@ path = "src/main.rs"
 
 [dependencies]
 otti-api = { path = "../otti-api" }
+base16ct.workspace = true
 clap.workspace = true
 etcetera.workspace = true
 getrandom.workspace = true
@@ -28,6 +29,7 @@ schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
+time.workspace = true
 ureq.workspace = true
 url.workspace = true
 uuid.workspace = true

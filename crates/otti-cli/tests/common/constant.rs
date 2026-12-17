@@ -241,8 +241,6 @@ pub const TEST_ADB_DEVICE_PROPERTY_KEY: &str = "ro.product.device";
 /// Synthetic Android device property value in the getprop fixture.
 pub const TEST_ADB_DEVICE_PROPERTY_VALUE: &str = "synthetic-device";
 
-/// Synthetic join token returned by the join-token fixture.
-pub const TEST_JOIN_TOKEN: &str = "otti_55555555555555555555555555555555_5555555555555555555555555555555555555555555555555555555555555555";
 /// Synthetic collect token returned by the join fixture.
 pub const TEST_COLLECT_TOKEN: &str = "otti_66666666666666666666666666666666_6666666666666666666666666666666666666666666666666666666666666666";
 /// Join response fixture.

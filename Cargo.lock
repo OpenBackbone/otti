@@ -1237,6 +1237,7 @@ dependencies = [
 name = "otti-cli"
 version = "0.0.0"
 dependencies = [
+ "base16ct",
  "clap",
  "etcetera",
  "getrandom 0.4.4",
@@ -1246,6 +1247,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "thiserror",
+ "time",
  "ureq",
  "url",
  "uuid",

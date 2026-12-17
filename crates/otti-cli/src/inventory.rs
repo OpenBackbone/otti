@@ -1,12 +1,14 @@
 //! Inventory YAML of agentless proxy devices.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
+use otti_api::constant::{LABEL_PREFIX, NODE_KIND_DEVICE};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::constant::{DEFAULT_INVENTORY_TTL_SECONDS, INVENTORY_FORMAT};
+use crate::probe::{validate_adb_target, validate_ssh_destination};
 
 /// Kind of transport used to probe an inventory device.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -135,20 +137,36 @@ pub enum InventoryError {
 /// Parses and validates inventory YAML, resolving absent fields from the
 /// defaults.
 pub fn parse_inventory(yaml: &str) -> Result<Inventory, InventoryError> {
-    let _ = (yaml, INVENTORY_FORMAT, DEFAULT_INVENTORY_TTL_SECONDS);
-    todo!()
+    let file: InventoryFile = otti_api::parse_yaml(yaml)?;
+    if file.format != INVENTORY_FORMAT {
+        return Err(InventoryError::UnsupportedFormat {
+            got: file.format,
+            expected: INVENTORY_FORMAT,
+        });
+    }
+    let mut seen_names = BTreeSet::new();
+    let mut devices = Vec::with_capacity(file.devices.len());
+    for file_device in file.devices {
+        devices.push(build_inventory_device(file_device, &mut seen_names)?);
+    }
+    Ok(Inventory {
+        format: file.format,
+        devices,
+    })
 }
 
 /// Loads and validates the inventory file at `path`.
 pub fn load_inventory(path: &Path) -> Result<Inventory, InventoryError> {
-    let _ = path;
-    todo!()
+    let yaml = std::fs::read_to_string(path).map_err(|source| InventoryError::Read {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    parse_inventory(&yaml)
 }
 
 /// Builds the JSON Schema of the inventory YAML file.
 pub fn build_inventory_schema() -> schemars::Schema {
-    let _ = INVENTORY_FORMAT;
-    todo!()
+    schemars::schema_for!(InventoryFile)
 }
 
 /// Returns the inventory device named `name`, or `None` when absent.
@@ -156,6 +174,67 @@ pub fn get_inventory_device<'a>(
     inventory: &'a Inventory,
     name: &str,
 ) -> Option<&'a InventoryDevice> {
-    let _ = (inventory, name);
-    todo!()
+    inventory.devices.iter().find(|device| device.name == name)
+}
+
+fn build_inventory_device(
+    file_device: InventoryDeviceFile,
+    seen_names: &mut BTreeSet<String>,
+) -> Result<InventoryDevice, InventoryError> {
+    if file_device.name.trim().is_empty() {
+        return Err(InventoryError::EmptyName);
+    }
+    if !seen_names.insert(file_device.name.clone()) {
+        return Err(InventoryError::DuplicateName {
+            name: file_device.name,
+        });
+    }
+    validate_label_keys(&file_device.labels)?;
+    let ttl_seconds = resolve_ttl_seconds(&file_device.name, file_device.ttl_seconds)?;
+    validate_transport(&file_device.name, &file_device.transport)?;
+    Ok(InventoryDevice {
+        name: file_device.name,
+        kind: file_device
+            .kind
+            .unwrap_or_else(|| NODE_KIND_DEVICE.to_owned()),
+        labels: file_device.labels,
+        ttl_seconds,
+        transport: file_device.transport,
+    })
+}
+
+fn validate_label_keys(labels: &BTreeMap<String, String>) -> Result<(), InventoryError> {
+    for key in labels.keys() {
+        if !key.starts_with(LABEL_PREFIX) {
+            return Err(InventoryError::InvalidLabelKey {
+                key: key.clone(),
+                prefix: LABEL_PREFIX,
+            });
+        }
+    }
+    Ok(())
+}
+
+fn resolve_ttl_seconds(device_name: &str, configured: Option<u32>) -> Result<u32, InventoryError> {
+    let ttl_seconds = configured.unwrap_or(DEFAULT_INVENTORY_TTL_SECONDS);
+    if ttl_seconds == 0 {
+        return Err(InventoryError::InvalidTtl {
+            name: device_name.to_owned(),
+        });
+    }
+    Ok(ttl_seconds)
+}
+
+fn validate_transport(
+    device_name: &str,
+    transport: &TransportConfig,
+) -> Result<(), InventoryError> {
+    let validation_result = match transport {
+        TransportConfig::Ssh { destination } => validate_ssh_destination(destination),
+        TransportConfig::Adb { target } => validate_adb_target(target),
+    };
+    validation_result.map_err(|error| InventoryError::InvalidTransport {
+        name: device_name.to_owned(),
+        reason: error.to_string(),
+    })
 }

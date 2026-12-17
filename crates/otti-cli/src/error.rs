@@ -48,6 +48,15 @@ pub enum CliError {
         /// Query that matched nothing.
         query: String,
     },
+    /// One or more devices failed during an all-device refresh.
+    #[error("{failed} device(s) failed to refresh")]
+    RefreshFailed {
+        /// Number of devices that failed.
+        failed: usize,
+    },
+    /// Neither exactly one device name nor `--all` was selected for refresh.
+    #[error("refresh requires exactly one device name or --all")]
+    InvalidRefreshSelection,
     /// Writing command output failed.
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),

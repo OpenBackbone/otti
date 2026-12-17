@@ -1,5 +1,7 @@
 //! Constants of the crate.
 
+use otti_api::Liveness;
+
 /// Program name of the CLI binary.
 pub const CLI_PROGRAM_NAME: &str = "otti";
 /// Environment variable holding the default server URL.
@@ -97,7 +99,6 @@ pub const EXIT_CODE_DOMAIN: u8 = 1;
 /// Exit code of a usage, configuration, connection, auth or server failure.
 pub const EXIT_CODE_FAILURE: u8 = 2;
 
-
 /// Environment variable holding the default CLI state directory.
 pub const ENV_STATE_DIR: &str = "OTTI_STATE_DIR";
 
@@ -188,3 +189,39 @@ pub const ADB_PROPERTY_VALUE_CLOSE: char = ']';
 pub const ADB_PROPERTY_KEY_VALUE_SEPARATOR: char = ':';
 /// Serial placeholder values that never identify a device.
 pub const SERIAL_PLACEHOLDER_VALUES: [&str; 3] = ["unknown", "none", "not specified"];
+
+/// Liveness of a node that runs as a single instance.
+pub const SINGLE_NODE_LIVENESS: Liveness = Liveness {
+    running: true,
+    replicas: 1,
+    running_replicas: 1,
+};
+
+/// Error message when a state path exists but is not a directory.
+pub const STATE_PATH_NOT_DIRECTORY_MESSAGE: &str = "state path is not a directory";
+/// Error message when an atomic state file path has no file name.
+pub const STATE_FILE_NAME_MISSING_MESSAGE: &str = "state file path has no file name";
+
+/// First lowercase hex letter byte.
+pub const LOWERCASE_HEX_FIRST_BYTE: u8 = b'a';
+/// Last lowercase hex letter byte.
+pub const LOWERCASE_HEX_LAST_BYTE: u8 = b'f';
+
+/// ADB target prefix character that starts an unsafe option argument.
+pub const TARGET_OPTION_PREFIX: &str = "-";
+/// Separator between an ADB mDNS instance name and its service suffix.
+pub const ADB_MDNS_INSTANCE_SERVICE_SEPARATOR: char = '.';
+/// Failure message used when a probe command exits without stderr.
+pub const PROBE_COMMAND_FAILED_EMPTY_STDERR_MESSAGE: &str = "command exited unsuccessfully";
+
+/// Human-readable prefix of a refreshed device line.
+pub const OUTPUT_REFRESHED_PREFIX: &str = "refreshed";
+/// Human-readable prefix of a failed device line.
+pub const OUTPUT_REFRESH_FAILED_PREFIX: &str = "failed";
+
+/// State file-name component that names the current directory.
+pub const PATH_CURRENT_DIRECTORY: &str = ".";
+/// State file-name component that names the parent directory.
+pub const PATH_PARENT_DIRECTORY: &str = "..";
+/// Backslash path separator rejected in state file names.
+pub const PATH_BACKSLASH_SEPARATOR: char = '\\';

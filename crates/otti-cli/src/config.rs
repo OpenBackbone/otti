@@ -8,7 +8,7 @@ use url::Url;
 
 use crate::cli::CommandLine;
 use crate::constant::{
-    DEFAULT_SERVER_URL, ENV_SERVER_URL, ENV_TOKEN_FILE, HTTP_SCHEME, HTTPS_SCHEME,
+    DEFAULT_SERVER_URL, ENV_SERVER_URL, ENV_STATE_DIR, ENV_TOKEN_FILE, HTTP_SCHEME, HTTPS_SCHEME,
 };
 
 /// Resolved server URL and token file path for one CLI invocation.
@@ -93,9 +93,11 @@ pub fn resolve_config_with_environment(
 ) -> Result<CliConfig, ConfigError> {
     let server_url = resolve_server_url(command_line, get_environment_variable)?;
     let token_file = resolve_token_file(command_line, get_environment_variable)?;
+    let state_dir = resolve_state_dir(command_line, get_environment_variable)?;
     Ok(CliConfig {
         server_url,
         token_file,
+        state_dir,
     })
 }
 
@@ -160,6 +162,19 @@ fn resolve_token_file(
     }
 }
 
+fn resolve_state_dir(
+    command_line: &CommandLine,
+    get_environment_variable: &dyn Fn(&str) -> Option<String>,
+) -> Result<PathBuf, ConfigError> {
+    if let Some(state_dir) = &command_line.state_dir {
+        return Ok(state_dir.clone());
+    }
+    match get_environment_variable(ENV_STATE_DIR) {
+        Some(value) => Ok(PathBuf::from(value)),
+        None => get_default_state_directory(),
+    }
+}
+
 fn parse_server_url(value: &str) -> Result<Url, ConfigError> {
     let url = Url::parse(value).map_err(|source| ConfigError::InvalidServerUrl {
         value: value.to_owned(),
@@ -178,12 +193,15 @@ fn validate_server_url_scheme(url: Url, value: &str) -> Result<Url, ConfigError>
 }
 
 fn get_default_token_file_path() -> Result<PathBuf, ConfigError> {
+    Ok(get_default_state_directory()?.join(ADMIN_TOKEN_FILE_NAME))
+}
+
+fn get_default_state_directory() -> Result<PathBuf, ConfigError> {
     let strategy_args = AppStrategyArgs {
         top_level_domain: APP_TOP_LEVEL_DOMAIN.to_owned(),
         author: APP_AUTHOR.to_owned(),
         app_name: APP_NAME.to_owned(),
     };
     let strategy = choose_app_strategy(strategy_args)?;
-    let state_dir = strategy.state_dir().ok_or(ConfigError::NoStateDirectory)?;
-    Ok(state_dir.join(ADMIN_TOKEN_FILE_NAME))
+    strategy.state_dir().ok_or(ConfigError::NoStateDirectory)
 }

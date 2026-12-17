@@ -3,16 +3,32 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use otti_api::{JoinRequest, JoinResponse, JoinTokenCreateRequest, Report, TokenCreateResponse};
+use otti_api::{
+    JoinRequest, JoinResponse, JoinTokenCreateRequest, Report, Timestamp, TokenCreateResponse,
+};
 use serde::Serialize;
+use time::OffsetDateTime;
+use uuid::Uuid;
 
 use crate::api::{ApiClient, ApiError};
 use crate::cli::{EnrollOptions, RefreshOptions};
-use crate::config::CliConfig;
+use crate::config::{CliConfig, load_token};
+use crate::constant::{
+    LINE_TERMINATOR, OUTPUT_FIELD_SEPARATOR, OUTPUT_REFRESH_FAILED_PREFIX, OUTPUT_REFRESHED_PREFIX,
+};
 use crate::error::CliError;
-use crate::inventory::InventoryError;
-use crate::probe::{CommandRunner, ProbeError};
-use crate::proxy::ProxyStateError;
+use crate::inventory::{
+    Inventory, InventoryDevice, InventoryError, TransportConfig, get_inventory_device,
+    load_inventory,
+};
+use crate::output::format_pretty_json;
+use crate::probe::{
+    AdbProbe, CommandRunner, ProbeError, ProbeObservation, SshProbe, SystemCommandRunner,
+};
+use crate::proxy::{
+    ProxyReporterIdentity, ProxyState, ProxyStateError, build_proxy_report,
+    derive_proxy_reporter_identity,
+};
 
 /// API operations the agentless flows perform against the Otti server.
 pub trait ProxyApi: Send + Sync {
@@ -149,15 +165,24 @@ pub fn enroll_device(
     api: &dyn ProxyApi,
     runner: &dyn CommandRunner,
 ) -> Result<EnrollSummary, AgentlessError> {
-    let _ = (
-        inventory_path,
-        device_name,
-        admin_token,
-        state_dir,
-        api,
-        runner,
-    );
-    todo!()
+    let inventory = load_inventory(inventory_path)?;
+    let device = find_device(&inventory, device_name, inventory_path)?;
+    let state = ProxyState::open(state_dir)?;
+    let observation = probe_device(device, runner)?;
+    let identity = derive_proxy_reporter_identity(&observation, &state, device_name)?;
+    let join_token_response =
+        api.create_join_token(admin_token, &JoinTokenCreateRequest { ttl_seconds: None })?;
+    let join_response =
+        exchange_join_token(api, &join_token_response.token, &identity.reporter_id)?;
+    state.store_collect_token(device_name, &join_response.token)?;
+    let report = build_current_report(device, &identity);
+    api.put_report(&join_response.token, &report)?;
+    Ok(EnrollSummary {
+        name: device.name.clone(),
+        reporter_id: identity.reporter_id,
+        identity_weak: identity.identity_weak,
+        token_path: state.get_token_path(device_name),
+    })
 }
 
 /// Refreshes one enrolled inventory device using its stored collect token.
@@ -168,8 +193,25 @@ pub fn refresh_device(
     api: &dyn ProxyApi,
     runner: &dyn CommandRunner,
 ) -> Result<RefreshSummary, AgentlessError> {
-    let _ = (inventory_path, device_name, state_dir, api, runner);
-    todo!()
+    let inventory = load_inventory(inventory_path)?;
+    let device = find_device(&inventory, device_name, inventory_path)?;
+    let state = ProxyState::open(state_dir)?;
+    let collect_token = state.load_collect_token(device_name)?;
+    let Some(collect_token) = collect_token else {
+        return Err(AgentlessError::MissingCollectToken {
+            name: device_name.to_owned(),
+            path: state.get_token_path(device_name),
+        });
+    };
+    let observation = probe_device(device, runner)?;
+    let identity = derive_proxy_reporter_identity(&observation, &state, device_name)?;
+    let report = build_current_report(device, &identity);
+    api.put_report(&collect_token, &report)?;
+    Ok(RefreshSummary {
+        name: device.name.clone(),
+        reporter_id: identity.reporter_id,
+        identity_weak: identity.identity_weak,
+    })
 }
 
 /// Refreshes every inventory device and collects per-device failures.
@@ -179,20 +221,63 @@ pub fn refresh_all_devices(
     api: &dyn ProxyApi,
     runner: &dyn CommandRunner,
 ) -> Result<RefreshReport, AgentlessError> {
-    let _ = (inventory_path, state_dir, api, runner);
-    todo!()
+    let inventory = load_inventory(inventory_path)?;
+    let mut refreshed = Vec::new();
+    let mut failed = Vec::new();
+    for device in &inventory.devices {
+        match refresh_device(inventory_path, &device.name, state_dir, api, runner) {
+            Ok(summary) => refreshed.push(summary),
+            Err(error) => failed.push(RefreshFailure {
+                name: device.name.clone(),
+                message: error.to_string(),
+            }),
+        }
+    }
+    Ok(RefreshReport { refreshed, failed })
 }
 
 /// Formats an enrollment summary as pretty JSON or a human-readable line.
 pub fn format_enroll_summary(summary: &EnrollSummary, json: bool) -> Result<String, CliError> {
-    let _ = (summary, json);
-    todo!()
+    if json {
+        return format_pretty_json(summary);
+    }
+    let token_path_text = summary.token_path.to_string_lossy();
+    let mut line = [
+        summary.name.as_str(),
+        summary.reporter_id.as_str(),
+        token_path_text.as_ref(),
+    ]
+    .join(OUTPUT_FIELD_SEPARATOR);
+    line.push_str(LINE_TERMINATOR);
+    Ok(line)
 }
 
 /// Formats a refresh report as pretty JSON or human-readable lines.
 pub fn format_refresh_report(report: &RefreshReport, json: bool) -> Result<String, CliError> {
-    let _ = (report, json);
-    todo!()
+    if json {
+        return format_pretty_json(report);
+    }
+    let mut lines: Vec<String> = report
+        .refreshed
+        .iter()
+        .map(|summary| {
+            [
+                OUTPUT_REFRESHED_PREFIX,
+                summary.name.as_str(),
+                summary.reporter_id.as_str(),
+            ]
+            .join(OUTPUT_FIELD_SEPARATOR)
+        })
+        .collect();
+    lines.extend(report.failed.iter().map(|failure| {
+        [
+            OUTPUT_REFRESH_FAILED_PREFIX,
+            failure.name.as_str(),
+            failure.message.as_str(),
+        ]
+        .join(OUTPUT_FIELD_SEPARATOR)
+    }));
+    Ok(join_output_lines(&lines))
 }
 
 /// Runs the `enroll` subcommand and writes its summary to `output`.
@@ -202,8 +287,18 @@ pub fn run_enroll(
     client: &ApiClient,
     output: &mut dyn Write,
 ) -> Result<(), CliError> {
-    let _ = (options, config, client, output);
-    todo!()
+    let admin_token = load_token(&config.token_file)?;
+    let runner = SystemCommandRunner;
+    let summary = enroll_device(
+        &options.inventory,
+        &options.name,
+        &admin_token,
+        &config.state_dir,
+        client,
+        &runner,
+    )?;
+    let text = format_enroll_summary(&summary, options.json)?;
+    write_output(output, &text)
 }
 
 /// Runs the `refresh` subcommand and writes its report to `output`.
@@ -213,6 +308,92 @@ pub fn run_refresh(
     client: &ApiClient,
     output: &mut dyn Write,
 ) -> Result<(), CliError> {
-    let _ = (options, config, client, output);
-    todo!()
+    let runner = SystemCommandRunner;
+    match (options.name.as_deref(), options.all) {
+        (Some(name), false) => {
+            let summary =
+                refresh_device(&options.inventory, name, &config.state_dir, client, &runner)?;
+            let report = RefreshReport {
+                refreshed: vec![summary],
+                failed: Vec::new(),
+            };
+            let text = format_refresh_report(&report, options.json)?;
+            write_output(output, &text)
+        }
+        (None, true) => {
+            let report =
+                refresh_all_devices(&options.inventory, &config.state_dir, client, &runner)?;
+            let text = format_refresh_report(&report, options.json)?;
+            write_output(output, &text)?;
+            if report.failed.is_empty() {
+                return Ok(());
+            }
+            Err(CliError::RefreshFailed {
+                failed: report.failed.len(),
+            })
+        }
+        _ => Err(CliError::InvalidRefreshSelection),
+    }
+}
+
+fn find_device<'a>(
+    inventory: &'a Inventory,
+    device_name: &str,
+    inventory_path: &Path,
+) -> Result<&'a InventoryDevice, AgentlessError> {
+    get_inventory_device(inventory, device_name).ok_or_else(|| AgentlessError::DeviceNotFound {
+        name: device_name.to_owned(),
+        path: inventory_path.to_path_buf(),
+    })
+}
+
+fn probe_device(
+    device: &InventoryDevice,
+    runner: &dyn CommandRunner,
+) -> Result<ProbeObservation, ProbeError> {
+    match &device.transport {
+        TransportConfig::Ssh { destination } => SshProbe::new(runner).probe(destination),
+        TransportConfig::Adb { target } => AdbProbe::new(runner).probe(target),
+    }
+}
+
+fn exchange_join_token(
+    api: &dyn ProxyApi,
+    join_token: &str,
+    expected_reporter_id: &str,
+) -> Result<JoinResponse, AgentlessError> {
+    let request = JoinRequest {
+        identity_hash: expected_reporter_id.to_owned(),
+    };
+    let response = api.exchange_join_token(join_token, &request)?;
+    if response.reporter_id.0 != expected_reporter_id {
+        return Err(AgentlessError::ReporterIdMismatch {
+            expected: expected_reporter_id.to_owned(),
+            got: response.reporter_id.0,
+        });
+    }
+    Ok(response)
+}
+
+fn build_current_report(device: &InventoryDevice, identity: &ProxyReporterIdentity) -> Report {
+    build_proxy_report(
+        device,
+        identity,
+        Uuid::new_v4(),
+        Timestamp(OffsetDateTime::now_utc()),
+    )
+}
+
+fn join_output_lines(lines: &[String]) -> String {
+    if lines.is_empty() {
+        return String::new();
+    }
+    let mut text = lines.join(LINE_TERMINATOR);
+    text.push_str(LINE_TERMINATOR);
+    text
+}
+
+fn write_output(output: &mut dyn Write, text: &str) -> Result<(), CliError> {
+    output.write_all(text.as_bytes())?;
+    Ok(())
 }
