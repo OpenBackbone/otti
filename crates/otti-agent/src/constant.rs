@@ -241,15 +241,15 @@ pub const VMRUN_LIST_HEADER_PREFIX: &str = "Total running VMs:";
 /// Prefix of a virtual machine node's child key.
 pub const VM_KEY_PREFIX: &str = "vm:";
 
-/// `.vmx` key holding the VM display name, matched ASCII case-insensitively.
+/// `.vmx` key holding the VM display name.
 pub const VMX_DISPLAY_NAME_KEY: &str = "displayName";
-/// `.vmx` key holding the raw SMBIOS system UUID, matched ASCII case-insensitively.
+/// `.vmx` key holding the raw SMBIOS system UUID.
 pub const VMX_UUID_BIOS_KEY: &str = "uuid.bios";
-/// `.vmx` key prefix holding a NIC index, matched ASCII case-insensitively.
+/// `.vmx` key prefix holding a NIC index.
 pub const VMX_ETHERNET_KEY_PREFIX: &str = "ethernet";
-/// `.vmx` key suffix of a NIC's assigned MAC address, matched ASCII case-insensitively.
+/// `.vmx` key suffix of a NIC's assigned MAC address.
 pub const VMX_ADDRESS_KEY_SUFFIX: &str = ".address";
-/// `.vmx` key suffix of a NIC's generated MAC address, matched ASCII case-insensitively.
+/// `.vmx` key suffix of a NIC's generated MAC address.
 pub const VMX_GENERATED_ADDRESS_KEY_SUFFIX: &str = ".generatedAddress";
 /// Separator between a `.vmx` key and its value.
 pub const VMX_KEY_VALUE_SEPARATOR: char = '=';
@@ -260,14 +260,13 @@ pub const VMX_ESCAPE_PREFIX: u8 = b'|';
 /// Number of ASCII hex digits after [`VMX_ESCAPE_PREFIX`] in a `.vmx` escape.
 pub const VMX_ESCAPE_HEX_DIGITS: usize = 2;
 /// Length in bytes of one complete `.vmx` `|HH` escape.
-pub const VMX_ESCAPE_LENGTH: usize = 3;
+pub const VMX_ESCAPE_LENGTH: usize = 1 + VMX_ESCAPE_HEX_DIGITS;
 /// Radix of the hex digits in a `.vmx` `|HH` escape.
 pub const VMX_ESCAPE_HEX_RADIX: u32 = 16;
 /// Bytes in a raw SMBIOS wire-order UUID.
 pub const SMBIOS_WIRE_UUID_BYTES: usize = 16;
 
-/// File extension of VMware Fusion virtual machine configuration files, compared
-/// ASCII case-insensitively.
+/// File extension of VMware Fusion virtual machine configuration files.
 pub const VMX_FILE_EXTENSION: &str = "vmx";
 /// Comment line prefix in a `.vmx` file.
 pub const VMX_COMMENT_PREFIX: char = '#';
@@ -332,3 +331,6 @@ pub const VMRUN_TEST_SUCCESS_OUTPUT: &str = "vmrun ok";
 /// Shell script that writes bytes that are not UTF-8.
 #[cfg(test)]
 pub const VMRUN_TEST_INVALID_UTF8_SCRIPT: &str = "printf '\\377'";
+/// Shell script that exits immediately while a background child keeps the pipes open.
+#[cfg(test)]
+pub const VMRUN_TEST_BACKGROUND_SCRIPT: &str = "sleep 2 & printf ok";

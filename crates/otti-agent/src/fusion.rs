@@ -5,7 +5,8 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
-use std::thread::{self, JoinHandle};
+use std::sync::mpsc::{self, Receiver};
+use std::thread;
 use std::time::{Duration, Instant};
 
 use otti_api::constant::{ALL_F_UUID, NIL_UUID, NODE_KIND_VM};
@@ -73,9 +74,7 @@ fn run_bounded_command(
                 let _ = child.kill();
                 let _ = child.wait();
                 // Reader threads stay detached: a descendant can hold the pipes open.
-                return Err(CollectError::Unavailable(format!(
-                    "{VMRUN_TIMEOUT_ERROR_PREFIX}{timeout:?}"
-                )));
+                return Err(build_timeout_error(timeout));
             }
             Ok(None) => {
                 thread::sleep(Duration::from_millis(VMRUN_POLL_INTERVAL_MILLISECONDS));
@@ -89,8 +88,8 @@ fn run_bounded_command(
             }
         }
     };
-    let stdout = join_pipe_reader(stdout_reader);
-    let _stderr = join_pipe_reader(stderr_reader);
+    let stdout = receive_pipe_output(stdout_reader, deadline, timeout)?;
+    let _stderr = receive_pipe_output(stderr_reader, deadline, timeout)?;
     if !status.success() {
         let stdout = String::from_utf8_lossy(&stdout);
         return Err(CollectError::Unavailable(format!(
@@ -103,21 +102,38 @@ fn run_bounded_command(
     })
 }
 
-fn spawn_pipe_reader<R>(mut pipe: R) -> JoinHandle<Vec<u8>>
+fn build_timeout_error(timeout: Duration) -> CollectError {
+    CollectError::Unavailable(format!("{VMRUN_TIMEOUT_ERROR_PREFIX}{timeout:?}"))
+}
+
+fn spawn_pipe_reader<R>(mut pipe: R) -> Receiver<Vec<u8>>
 where
     R: Read + Send + 'static,
 {
+    let (sender, receiver) = mpsc::channel();
     thread::spawn(move || {
         let mut output = Vec::new();
         let _ = pipe.read_to_end(&mut output);
-        output
-    })
+        let _ = sender.send(output);
+    });
+    receiver
 }
 
-fn join_pipe_reader(reader: Option<JoinHandle<Vec<u8>>>) -> Vec<u8> {
-    reader
-        .and_then(|handle| handle.join().ok())
-        .unwrap_or_default()
+fn receive_pipe_output(
+    reader: Option<Receiver<Vec<u8>>>,
+    deadline: Instant,
+    timeout: Duration,
+) -> Result<Vec<u8>, CollectError> {
+    let Some(receiver) = reader else {
+        return Ok(Vec::new());
+    };
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    if remaining.is_zero() {
+        return Err(build_timeout_error(timeout));
+    }
+    receiver
+        .recv_timeout(remaining)
+        .map_err(|_| build_timeout_error(timeout))
 }
 
 /// One running VMware Fusion VM observed from its `.vmx` file.
@@ -263,9 +279,7 @@ pub fn parse_smbios_wire_uuid(raw: &str) -> Option<Uuid> {
     Some(uuid)
 }
 
-/// Builds a VM node from `.vmx` text and its path. `displayName` decodes `|HH`
-/// escapes to bytes, keeps invalid escapes literal, and falls back to the raw
-/// text when decoded bytes are not UTF-8.
+/// Builds a VM node from the settings in `.vmx` text and its path.
 pub fn parse_vmx_node(contents: &str, vmx_path: &Path) -> FusionVmNode {
     let mut display_name: Option<String> = None;
     let mut smbios_uuid: Option<Uuid> = None;
@@ -374,12 +388,19 @@ fn parse_vmx_setting(line: &str) -> Option<(&str, &str)> {
 }
 
 fn parse_ethernet_index(key: &str, suffix: &str) -> Option<u32> {
-    let normalized_key = key.to_ascii_lowercase();
-    let normalized_prefix = VMX_ETHERNET_KEY_PREFIX.to_ascii_lowercase();
-    let normalized_suffix = suffix.to_ascii_lowercase();
-    let middle = normalized_key
-        .strip_prefix(&normalized_prefix)?
-        .strip_suffix(&normalized_suffix)?;
+    let prefix_length = VMX_ETHERNET_KEY_PREFIX.len();
+    let suffix_length = suffix.len();
+    if key.len() < prefix_length + suffix_length {
+        return None;
+    }
+    let key_prefix = key.get(..prefix_length)?;
+    let key_suffix = key.get(key.len() - suffix_length..)?;
+    if !key_prefix.eq_ignore_ascii_case(VMX_ETHERNET_KEY_PREFIX)
+        || !key_suffix.eq_ignore_ascii_case(suffix)
+    {
+        return None;
+    }
+    let middle = key.get(prefix_length..key.len() - suffix_length)?;
     if middle.is_empty() || !middle.bytes().all(|byte| byte.is_ascii_digit()) {
         return None;
     }
@@ -400,9 +421,10 @@ mod tests {
 
     use super::*;
     use crate::constant::{
-        VMRUN_TEST_INVALID_UTF8_SCRIPT, VMRUN_TEST_PROMPT_RETURN_MILLISECONDS,
-        VMRUN_TEST_SHELL_COMMAND_FLAG, VMRUN_TEST_SHELL_PROGRAM, VMRUN_TEST_SLOW_SCRIPT,
-        VMRUN_TEST_SUCCESS_OUTPUT, VMRUN_TEST_SUCCESS_SCRIPT, VMRUN_TEST_TIMEOUT_MILLISECONDS,
+        VMRUN_TEST_BACKGROUND_SCRIPT, VMRUN_TEST_INVALID_UTF8_SCRIPT,
+        VMRUN_TEST_PROMPT_RETURN_MILLISECONDS, VMRUN_TEST_SHELL_COMMAND_FLAG,
+        VMRUN_TEST_SHELL_PROGRAM, VMRUN_TEST_SLOW_SCRIPT, VMRUN_TEST_SUCCESS_OUTPUT,
+        VMRUN_TEST_SUCCESS_SCRIPT, VMRUN_TEST_TIMEOUT_MILLISECONDS,
     };
 
     fn run_test_script(script: &str, timeout: Duration) -> Result<String, CollectError> {
@@ -437,6 +459,26 @@ mod tests {
         assert!(
             elapsed.as_millis() < VMRUN_TEST_PROMPT_RETURN_MILLISECONDS,
             "timed out command returned after {elapsed:?}"
+        );
+    }
+
+    #[test]
+    fn bounded_command_times_out_when_descendant_holds_pipe_after_exit() {
+        let timeout = Duration::from_millis(VMRUN_TEST_TIMEOUT_MILLISECONDS);
+        let started = Instant::now();
+        let error = run_test_script(VMRUN_TEST_BACKGROUND_SCRIPT, timeout).expect_err("timeout");
+        let elapsed = started.elapsed();
+        assert!(
+            matches!(
+                &error,
+                CollectError::Unavailable(message)
+                    if message.starts_with(VMRUN_TIMEOUT_ERROR_PREFIX)
+            ),
+            "unexpected error: {error:?}"
+        );
+        assert!(
+            elapsed.as_millis() < VMRUN_TEST_PROMPT_RETURN_MILLISECONDS,
+            "command with open descendant pipe returned after {elapsed:?}"
         );
     }
 
