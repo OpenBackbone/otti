@@ -136,17 +136,53 @@ pub const TEST_SMBIOS_UUID_VARIANTS: [&str; 2] =
 /// Version of the /v1 API reported by `GET /v1/meta`.
 pub const API_VERSION: &str = "v1";
 
+/// Application name used to derive the default state directory.
+pub const APP_NAME: &str = "otti";
+/// Top-level domain paired with the application name for the state directory.
+pub const APP_TOP_LEVEL_DOMAIN: &str = "io";
+/// Author paired with the application name for the state directory.
+pub const APP_AUTHOR: &str = "OpenBackbone";
+
+/// File name of the bootstrap admin token inside the state directory.
+pub const ADMIN_TOKEN_FILE_NAME: &str = "admin.token";
+
 /// Prefix of every Otti label key.
 pub const LABEL_PREFIX: &str = "io.otti.";
 
+/// Path of the metadata endpoint in the `/v1` API.
+pub const META_PATH: &str = "/v1/meta";
 /// Path of the join endpoint in the `/v1` API.
 pub const JOIN_PATH: &str = "/v1/join";
+/// Path of the join-token creation endpoint in the `/v1` API.
+pub const JOIN_TOKENS_PATH: &str = "/v1/join-tokens";
+/// Path of the token collection endpoint in the `/v1` API.
+pub const TOKENS_PATH: &str = "/v1/tokens";
+/// Path template of one token endpoint in the `/v1` API.
+pub const TOKEN_DELETE_PATH: &str = "/v1/tokens/{id}";
 /// Path of the report ingestion endpoint in the `/v1` API.
 pub const REPORTS_PATH: &str = "/v1/reports";
 /// Path of the heartbeat endpoint in the `/v1` API.
 pub const HEARTBEAT_PATH: &str = "/v1/heartbeat";
 /// Path of the leaving endpoint in the `/v1` API.
 pub const LEAVING_PATH: &str = "/v1/leaving";
+/// Path of the graph endpoint in the `/v1` API.
+pub const GRAPH_PATH: &str = "/v1/graph";
+/// Path of the node lookup endpoint in the `/v1` API.
+pub const NODES_PATH: &str = "/v1/nodes";
+/// Path of the impact endpoint in the `/v1` API.
+pub const IMPACT_PATH: &str = "/v1/impact";
+/// Path of the label check endpoint in the `/v1` API.
+pub const CHECK_PATH: &str = "/v1/check";
+/// Path of the identity link collection endpoint in the `/v1` API.
+pub const IDENTITY_LINKS_PATH: &str = "/v1/identity-links";
+/// Path template of one identity link endpoint in the `/v1` API.
+pub const IDENTITY_LINK_DELETE_PATH: &str = "/v1/identity-links/{subject_reporter}";
+/// Path of the conflict resolution endpoint in the `/v1` API.
+pub const CONFLICT_RESOLVE_PATH: &str = "/v1/conflicts/resolve";
+/// Query parameter naming the public ID or alias to look up.
+pub const NODES_QUERY_PARAMETER: &str = "query";
+/// Query parameter naming the impact root public ID or alias.
+pub const IMPACT_ROOT_PARAMETER: &str = "root";
 /// Scheme name of an `Authorization` header carrying a bearer token.
 pub const AUTHORIZATION_BEARER_SCHEME: &str = "Bearer";
 /// Separator between the bearer scheme and its token.

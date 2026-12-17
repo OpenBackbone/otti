@@ -31,7 +31,7 @@ use otti_server::build_router;
 use otti_server::constant::{
     CHECK_PATH, ENTITY_TAG_QUOTE, GRAPH_PATH, IF_NONE_MATCH_ANY, IMPACT_PATH,
     IMPACT_ROOT_PARAMETER, NODES_PATH, NODES_QUERY_PARAMETER, PROBLEM_DETAIL_INVALID_QUERY,
-    VARY_AUTHORIZATION,
+    REPORTS_PATH, VARY_AUTHORIZATION,
 };
 use otti_server::error::ServerError;
 use otti_server::query::get_required_query_parameter;
@@ -55,6 +55,13 @@ fn build_router_from_store(store: Arc<Store>) -> Router {
         FIXED_NOW_SECONDS,
     );
     build_router(state)
+}
+
+fn build_admin_router(reports: &[(&[u8], &str)]) -> (Router, String) {
+    let store = build_store_with_reports(reports);
+    let now = build_test_timestamp(FIXED_NOW_SECONDS);
+    let admin_token = create_test_token(&store, TokenScope::Admin, None, now);
+    (build_router_from_store(store), admin_token)
 }
 
 async fn fetch_graph_etag(router: Router, read_token: &str) -> String {
@@ -541,4 +548,74 @@ async fn label_check_unknown_field_is_invalid_request() {
     let (status, problem) = read_problem_response(response).await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(problem.code, PROBLEM_CODE_INVALID_REQUEST);
+}
+
+#[tokio::test]
+async fn admin_token_can_read_graph() {
+    let (router, admin_token) = build_admin_router(&READ_REPORT_FIXTURES);
+    let response =
+        send_api_request(router, Method::GET, GRAPH_PATH, Some(&admin_token), None).await;
+    let (status, _, body) = read_response(response).await;
+    assert_eq!(status, StatusCode::OK);
+    let graph: Graph = serde_json::from_slice(&body).expect("graph JSON");
+    assert!(!graph.nodes.is_empty());
+}
+
+#[tokio::test]
+async fn admin_token_can_lookup_nodes() {
+    let (router, admin_token) = build_admin_router(&READ_REPORT_FIXTURES);
+    let uri = build_query_uri(NODES_PATH, NODES_QUERY_PARAMETER, TEST_REPORT_HOST_NAME);
+    let response = send_api_request(router, Method::GET, &uri, Some(&admin_token), None).await;
+    let (status, _, body) = read_response(response).await;
+    assert_eq!(status, StatusCode::OK);
+    let lookup: NodeLookup = serde_json::from_slice(&body).expect("node lookup JSON");
+    assert_eq!(lookup.nodes.len(), 1);
+}
+
+#[tokio::test]
+async fn admin_token_can_read_impact() {
+    let (router, admin_token) = build_admin_router(&READ_REPORT_FIXTURES);
+    let uri = build_query_uri(
+        IMPACT_PATH,
+        IMPACT_ROOT_PARAMETER,
+        HOST_A_CHILD_DB_PUBLIC_ID,
+    );
+    let response = send_api_request(router, Method::GET, &uri, Some(&admin_token), None).await;
+    let (status, _, body) = read_response(response).await;
+    assert_eq!(status, StatusCode::OK);
+    let impact: Impact = serde_json::from_slice(&body).expect("impact JSON");
+    assert_eq!(impact.entries.len(), 1);
+}
+
+#[tokio::test]
+async fn admin_token_can_check_labels() {
+    let (router, admin_token) = build_admin_router(&READ_REPORT_FIXTURES);
+    let response = send_api_request(
+        router,
+        Method::POST,
+        CHECK_PATH,
+        Some(&admin_token),
+        Some(parse_json_fixture(LABEL_CHECK_CLEAN_JSON)),
+    )
+    .await;
+    let (status, _, body) = read_response(response).await;
+    assert_eq!(status, StatusCode::OK);
+    let checked: LabelCheckResponse = serde_json::from_slice(&body).expect("label check JSON");
+    assert!(checked.violations.is_empty());
+}
+
+#[tokio::test]
+async fn admin_token_is_forbidden_on_report_ingestion() {
+    let (router, admin_token) = build_admin_router(&READ_REPORT_FIXTURES);
+    let response = send_api_request(
+        router,
+        Method::POST,
+        REPORTS_PATH,
+        Some(&admin_token),
+        Some(parse_json_fixture(REPORT_JSON)),
+    )
+    .await;
+    let (status, problem) = read_problem_response(response).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(problem.code, PROBLEM_CODE_FORBIDDEN);
 }

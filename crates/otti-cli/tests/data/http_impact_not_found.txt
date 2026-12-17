@@ -1,0 +1,12 @@
+HTTP/1.1 404 Not Found
+Content-Type: application/problem+json
+Content-Length: 179
+Connection: close
+
+{
+  "type": "about:blank",
+  "title": "Impact root not found",
+  "status": 404,
+  "detail": "no node has the query as its public ID or alias",
+  "code": "impact_root_not_found"
+}

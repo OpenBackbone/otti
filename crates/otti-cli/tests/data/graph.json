@@ -1,0 +1,16 @@
+{
+  "revision": "revision-1",
+  "nodes": [
+    {
+      "id": "node-1",
+      "public_id": "host-a",
+      "aliases": [],
+      "kind": "machine",
+      "state": "alive",
+      "reporter": "0123456789abcdef0123456789abcdef",
+      "metadata": {}
+    }
+  ],
+  "edges": [],
+  "violations": []
+}

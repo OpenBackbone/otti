@@ -3,8 +3,11 @@
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 
 pub use otti_api::constant::{
-    AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, HEARTBEAT_PATH, JOIN_PATH,
-    LEAVING_PATH, REPORTS_PATH,
+    ADMIN_TOKEN_FILE_NAME, APP_AUTHOR, APP_NAME, APP_TOP_LEVEL_DOMAIN, AUTHORIZATION_BEARER_SCHEME,
+    AUTHORIZATION_HEADER_SEPARATOR, CHECK_PATH, CONFLICT_RESOLVE_PATH, GRAPH_PATH, HEARTBEAT_PATH,
+    IDENTITY_LINK_DELETE_PATH, IDENTITY_LINKS_PATH, IMPACT_PATH, IMPACT_ROOT_PARAMETER, JOIN_PATH,
+    JOIN_TOKENS_PATH, LEAVING_PATH, META_PATH, NODES_PATH, NODES_QUERY_PARAMETER, REPORTS_PATH,
+    TOKEN_DELETE_PATH, TOKENS_PATH,
 };
 
 /// Format version of the server YAML configuration file.
@@ -20,45 +23,11 @@ pub const DEFAULT_BIND_ADDRESS: SocketAddr =
 /// Default largest request body the server accepts, in bytes (1 MiB).
 pub const DEFAULT_MAX_REQUEST_BODY_BYTES: usize = 1_048_576;
 
-/// Application name used to derive the default state directory.
-pub const APP_NAME: &str = "otti";
-/// Top-level domain paired with the application name for the state directory.
-pub const APP_TOP_LEVEL_DOMAIN: &str = "io";
-/// Author paired with the application name for the state directory.
-pub const APP_AUTHOR: &str = "OpenBackbone";
-
 /// File name of the SQLite database inside the state directory.
 pub const DATABASE_FILE_NAME: &str = "otti.sqlite";
 
 /// Server package version reported by `GET /v1/meta`.
 pub const SERVER_VERSION: &str = env!("CARGO_PKG_VERSION");
-
-/// Path of the metadata endpoint in the `/v1` API.
-pub const META_PATH: &str = "/v1/meta";
-/// Path of the join-token creation endpoint in the `/v1` API.
-pub const JOIN_TOKENS_PATH: &str = "/v1/join-tokens";
-/// Path of the token collection endpoint in the `/v1` API.
-pub const TOKENS_PATH: &str = "/v1/tokens";
-/// Path template of one token endpoint in the `/v1` API.
-pub const TOKEN_DELETE_PATH: &str = "/v1/tokens/{id}";
-/// Path of the graph endpoint in the `/v1` API.
-pub const GRAPH_PATH: &str = "/v1/graph";
-/// Path of the node lookup endpoint in the `/v1` API.
-pub const NODES_PATH: &str = "/v1/nodes";
-/// Path of the impact endpoint in the `/v1` API.
-pub const IMPACT_PATH: &str = "/v1/impact";
-/// Path of the label check endpoint in the `/v1` API.
-pub const CHECK_PATH: &str = "/v1/check";
-/// Path of the identity link collection endpoint in the `/v1` API.
-pub const IDENTITY_LINKS_PATH: &str = "/v1/identity-links";
-/// Path template of one identity link endpoint in the `/v1` API.
-pub const IDENTITY_LINK_DELETE_PATH: &str = "/v1/identity-links/{subject_reporter}";
-/// Path of the conflict resolution endpoint in the `/v1` API.
-pub const CONFLICT_RESOLVE_PATH: &str = "/v1/conflicts/resolve";
-/// Query parameter naming the public ID or alias to look up.
-pub const NODES_QUERY_PARAMETER: &str = "query";
-/// Query parameter naming the impact root public ID or alias.
-pub const IMPACT_ROOT_PARAMETER: &str = "root";
 
 /// Quotes around an entity tag's opaque value.
 pub const ENTITY_TAG_QUOTE: char = '"';
@@ -91,8 +60,6 @@ pub const EMPTY_QUERY_COMPONENT: &str = "";
 
 /// `WWW-Authenticate` value sent with `401` responses.
 pub const WWW_AUTHENTICATE_BEARER: &str = "Bearer";
-/// File name of the bootstrap admin token inside the state directory.
-pub const ADMIN_TOKEN_FILE_NAME: &str = "admin.token";
 /// Temporary file name used while atomically replacing the admin token file.
 pub const ADMIN_TOKEN_TEMP_FILE_NAME: &str = "admin.token.tmp";
 /// Permissions required of the bootstrap admin token file.

@@ -1,0 +1,150 @@
+//! Command handlers against a scripted HTTP server.
+
+mod common;
+
+use common::constant::*;
+use common::fake_server::ScriptedHttpServer;
+use common::{parse_test_command_line, write_test_token_file};
+use otti_api::constant::{
+    GRAPH_PATH, IMPACT_PATH, JOIN_TOKENS_PATH, NODES_PATH, PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND,
+};
+use otti_cli::api::ApiError;
+use otti_cli::cli::CommandLine;
+use otti_cli::command::run_command_line;
+use otti_cli::config::TokenError;
+use otti_cli::error::CliError;
+
+fn run_test_command(command_line: CommandLine) -> (Result<(), CliError>, String) {
+    let mut output = Vec::new();
+    let result = run_command_line(command_line, &mut output);
+    let text = String::from_utf8(output).expect("command output is UTF-8");
+    (result, text)
+}
+
+fn run_scripted_command(
+    response: &[u8],
+    trailing_arguments: &[&str],
+) -> (Result<(), CliError>, String, Vec<String>) {
+    let server = ScriptedHttpServer::start(vec![response.to_vec()]);
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let token_path = write_test_token_file(temp_dir.path());
+    let server_url = server.get_url().to_string();
+    let command_line = parse_test_command_line(&server_url, &token_path, trailing_arguments);
+    let (result, output) = run_test_command(command_line);
+    let requests = server.get_requests();
+    (result, output, requests)
+}
+
+#[test]
+fn where_json_prints_nodes() {
+    let (result, output, requests) = run_scripted_command(
+        HTTP_NODE_LOOKUP_OK_RESPONSE,
+        &[CLI_WHERE_COMMAND, TEST_QUERY, CLI_JSON_FLAG],
+    );
+    result.expect("where command");
+    let actual: serde_json::Value = serde_json::from_str(&output).expect("JSON output");
+    let expected: serde_json::Value =
+        serde_json::from_str(NODE_LOOKUP_JSON).expect("node lookup fixture");
+    assert_eq!(actual, expected);
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].contains(NODES_PATH));
+}
+
+#[test]
+fn where_human_output_names_matching_node() {
+    let (result, output, _requests) = run_scripted_command(
+        HTTP_NODE_LOOKUP_OK_RESPONSE,
+        &[CLI_WHERE_COMMAND, TEST_QUERY],
+    );
+    result.expect("where command");
+    assert!(output.contains(TEST_NODE_PUBLIC_ID));
+}
+
+#[test]
+fn where_without_matches_returns_no_match() {
+    let (result, _output, _requests) = run_scripted_command(
+        HTTP_NODE_LOOKUP_EMPTY_RESPONSE,
+        &[CLI_WHERE_COMMAND, TEST_QUERY],
+    );
+    let error = result.expect_err("no matching node");
+    assert!(matches!(error, CliError::NoMatch { query } if query == TEST_QUERY));
+}
+
+#[test]
+fn graph_prints_pretty_graph_json() {
+    let (result, output, requests) =
+        run_scripted_command(HTTP_GRAPH_OK_RESPONSE, &[CLI_GRAPH_COMMAND]);
+    result.expect("graph command");
+    let actual: serde_json::Value = serde_json::from_str(&output).expect("JSON output");
+    let expected: serde_json::Value = serde_json::from_str(GRAPH_JSON).expect("graph fixture");
+    assert_eq!(actual, expected);
+    assert!(output.lines().count() > 1);
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].contains(GRAPH_PATH));
+}
+
+#[test]
+fn impact_json_prints_affected_nodes() {
+    let (result, output, requests) = run_scripted_command(
+        HTTP_IMPACT_OK_RESPONSE,
+        &[CLI_IMPACT_COMMAND, TEST_ROOT, CLI_JSON_FLAG],
+    );
+    result.expect("impact command");
+    let actual: serde_json::Value = serde_json::from_str(&output).expect("JSON output");
+    let expected: serde_json::Value = serde_json::from_str(IMPACT_JSON).expect("impact fixture");
+    assert_eq!(actual, expected);
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].contains(IMPACT_PATH));
+    assert!(requests[0].contains(TEST_ROOT));
+}
+
+#[test]
+fn join_token_json_prints_created_token() {
+    let ttl_seconds = TEST_TTL_SECONDS.to_string();
+    let (result, output, requests) = run_scripted_command(
+        HTTP_JOIN_TOKEN_OK_RESPONSE,
+        &[
+            CLI_JOIN_TOKEN_COMMAND,
+            CLI_TTL_SECONDS_FLAG,
+            ttl_seconds.as_str(),
+            CLI_JSON_FLAG,
+        ],
+    );
+    result.expect("join-token command");
+    let actual: serde_json::Value = serde_json::from_str(&output).expect("JSON output");
+    let expected: serde_json::Value =
+        serde_json::from_str(JOIN_TOKEN_RESPONSE_JSON).expect("join token fixture");
+    assert_eq!(actual, expected);
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].contains(JOIN_TOKENS_PATH));
+}
+
+#[test]
+fn impact_not_found_returns_problem_error() {
+    let (result, _output, _requests) = run_scripted_command(
+        HTTP_IMPACT_NOT_FOUND_RESPONSE,
+        &[CLI_IMPACT_COMMAND, TEST_ROOT],
+    );
+    let error = result.expect_err("missing impact root");
+    let CliError::Api(ApiError::Problem(problem)) = error else {
+        panic!("expected API problem error");
+    };
+    assert_eq!(problem.code, PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND);
+}
+
+#[test]
+fn missing_token_file_fails_without_api_request() {
+    let server = ScriptedHttpServer::start(vec![HTTP_GRAPH_OK_RESPONSE.to_vec()]);
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let missing_path = temp_dir.path().join(MISSING_TOKEN_FILE_NAME);
+    let server_url = server.get_url().to_string();
+    let command_line =
+        parse_test_command_line(&server_url, &missing_path, &[CLI_WHERE_COMMAND, TEST_QUERY]);
+    let (result, _output) = run_test_command(command_line);
+    let error = result.expect_err("missing token file");
+    assert!(matches!(
+        error,
+        CliError::Token(TokenError::Missing { path }) if path == missing_path
+    ));
+    assert!(server.get_requests().is_empty());
+}

@@ -1,0 +1,8 @@
+{
+  "type": "about:blank",
+  "title": "Ambiguous impact root",
+  "status": 409,
+  "detail": "the query matches more than one node; see candidates",
+  "code": "impact_root_ambiguous",
+  "candidates": ["candidate-a", "candidate-b"]
+}

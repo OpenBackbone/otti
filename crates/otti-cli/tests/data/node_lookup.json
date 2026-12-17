@@ -1,0 +1,13 @@
+{
+  "nodes": [
+    {
+      "id": "node-1",
+      "public_id": "host-a",
+      "aliases": ["host-a-alias"],
+      "kind": "machine",
+      "state": "alive",
+      "reporter": "0123456789abcdef0123456789abcdef",
+      "metadata": {"agent.platform": "linux"}
+    }
+  ]
+}

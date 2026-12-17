@@ -1,0 +1,10 @@
+{
+  "entries": [
+    {
+      "node": "node-2",
+      "path": [
+        {"edge": "depends_on", "node": "node-2"}
+      ]
+    }
+  ]
+}
