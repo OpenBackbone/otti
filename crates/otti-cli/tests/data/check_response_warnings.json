@@ -1,0 +1,12 @@
+{
+  "violations": [
+    {
+      "rule": "label.unknown_key",
+      "severity": "warning",
+      "node": null,
+      "key": "io.otti.mystery",
+      "value": "unknown",
+      "candidates": []
+    }
+  ]
+}
