@@ -58,6 +58,7 @@ fn run_bounded_command(
 ) -> Result<String, CollectError> {
     let mut child = Command::new(program)
         .args(arguments)
+        .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
@@ -421,10 +422,10 @@ mod tests {
 
     use super::*;
     use crate::constant::{
-        VMRUN_TEST_BACKGROUND_SCRIPT, VMRUN_TEST_INVALID_UTF8_SCRIPT,
-        VMRUN_TEST_PROMPT_RETURN_MILLISECONDS, VMRUN_TEST_SHELL_COMMAND_FLAG,
-        VMRUN_TEST_SHELL_PROGRAM, VMRUN_TEST_SLOW_SCRIPT, VMRUN_TEST_SUCCESS_OUTPUT,
-        VMRUN_TEST_SUCCESS_SCRIPT, VMRUN_TEST_TIMEOUT_MILLISECONDS,
+        VMRUN_TEST_BACKGROUND_SCRIPT, VMRUN_TEST_COMPLETION_TIMEOUT_MILLISECONDS,
+        VMRUN_TEST_INVALID_UTF8_SCRIPT, VMRUN_TEST_PROMPT_RETURN_MILLISECONDS,
+        VMRUN_TEST_SHELL_COMMAND_FLAG, VMRUN_TEST_SHELL_PROGRAM, VMRUN_TEST_SLOW_SCRIPT,
+        VMRUN_TEST_SUCCESS_OUTPUT, VMRUN_TEST_SUCCESS_SCRIPT, VMRUN_TEST_TIMEOUT_MILLISECONDS,
     };
 
     fn run_test_script(script: &str, timeout: Duration) -> Result<String, CollectError> {
@@ -437,7 +438,7 @@ mod tests {
 
     #[test]
     fn bounded_command_returns_stdout() {
-        let timeout = Duration::from_millis(VMRUN_TEST_TIMEOUT_MILLISECONDS);
+        let timeout = Duration::from_millis(VMRUN_TEST_COMPLETION_TIMEOUT_MILLISECONDS);
         let output = run_test_script(VMRUN_TEST_SUCCESS_SCRIPT, timeout).expect("bounded output");
         assert_eq!(output, VMRUN_TEST_SUCCESS_OUTPUT);
     }
@@ -484,7 +485,7 @@ mod tests {
 
     #[test]
     fn bounded_command_rejects_invalid_utf8_stdout() {
-        let timeout = Duration::from_millis(VMRUN_TEST_TIMEOUT_MILLISECONDS);
+        let timeout = Duration::from_millis(VMRUN_TEST_COMPLETION_TIMEOUT_MILLISECONDS);
         let error = run_test_script(VMRUN_TEST_INVALID_UTF8_SCRIPT, timeout)
             .expect_err("invalid UTF-8 stdout");
         assert!(matches!(error, CollectError::Unreadable(_)));
