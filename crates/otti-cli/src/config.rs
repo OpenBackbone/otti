@@ -18,6 +18,8 @@ pub struct CliConfig {
     pub server_url: Url,
     /// Path of the file holding the admin bearer token.
     pub token_file: PathBuf,
+    /// Directory holding proxy collect tokens and weak identities.
+    pub state_dir: PathBuf,
 }
 
 /// Errors resolving CLI settings from flags, environment and defaults.

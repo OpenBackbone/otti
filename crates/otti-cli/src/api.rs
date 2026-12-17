@@ -7,7 +7,10 @@ use otti_api::constant::{
     IMPACT_ROOT_PARAMETER, JOIN_TOKENS_PATH, NODES_PATH, NODES_QUERY_PARAMETER,
     PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS, PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND, PROBLEM_TYPE_DEFAULT,
 };
-use otti_api::{Impact, JoinTokenCreateRequest, NodeLookup, Problem, TokenCreateResponse};
+use otti_api::{
+    Impact, JoinRequest, JoinResponse, JoinTokenCreateRequest, NodeLookup, Problem, Report,
+    TokenCreateResponse,
+};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 use ureq::tls::{RootCerts, TlsConfig};
@@ -119,6 +122,23 @@ impl ApiClient {
         };
         let response = send_json_request(&self.agent, &url, token, &body)?;
         read_json_success(response)
+    }
+
+    /// Exchanges a single-use join token for a collect token through
+    /// `POST /v1/join`.
+    pub fn exchange_join_token(
+        &self,
+        join_token: &str,
+        request: &JoinRequest,
+    ) -> Result<JoinResponse, ApiError> {
+        let _ = (&self.agent, &self.server_url, join_token, request);
+        todo!()
+    }
+
+    /// Uploads a full proxy report through `POST /v1/reports`.
+    pub fn put_report(&self, collect_token: &str, report: &Report) -> Result<(), ApiError> {
+        let _ = (&self.agent, &self.server_url, collect_token, report);
+        todo!()
     }
 }
 

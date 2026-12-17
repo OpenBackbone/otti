@@ -3,22 +3,49 @@
 //! The CLI talks to the Otti server through the `/v1` JSON API and never
 //! depends on `otti-core` or `otti-server`.
 
+pub mod agentless;
 pub mod api;
 pub mod cli;
 pub mod command;
 pub mod config;
 pub mod constant;
 pub mod error;
+pub mod inventory;
 pub mod output;
+pub mod probe;
+pub mod proxy;
 
+pub use agentless::{
+    AgentlessError, EnrollSummary, ProxyApi, RefreshFailure, RefreshReport, RefreshSummary,
+    enroll_device, format_enroll_summary, format_refresh_report, refresh_all_devices,
+    refresh_device, run_enroll, run_refresh,
+};
 pub use api::{
     ApiClient, ApiError, ProblemClass, classify_http_error, classify_problem, parse_json_response,
     parse_problem,
 };
-pub use cli::{CommandLine, CommandLineCommand, ImpactOptions, JoinTokenOptions, WhereOptions};
+pub use cli::{
+    CommandLine, CommandLineCommand, EnrollOptions, ImpactOptions, JoinTokenOptions,
+    RefreshOptions, WhereOptions,
+};
 pub use command::{run_command_line, run_graph, run_impact, run_join_token, run_where};
 pub use config::{
     CliConfig, ConfigError, TokenError, load_token, resolve_config, resolve_config_with_environment,
 };
 pub use error::{CliError, CommandExitCode};
+pub use inventory::{
+    Inventory, InventoryDevice, InventoryDeviceFile, InventoryError, InventoryFile,
+    TransportConfig, build_inventory_schema, get_inventory_device, load_inventory, parse_inventory,
+};
 pub use output::{format_impact, format_join_token, format_node_lookup, format_pretty_json};
+pub use probe::{
+    AdbProbe, CommandOutput, CommandRunner, ProbeCommand, ProbeError, ProbeObservation, SshProbe,
+    SystemCommandRunner, build_adb_mdns_services_command, build_adb_probe_command,
+    build_ssh_probe_command, parse_adb_getprop_output, parse_adb_probe_output,
+    parse_mac_address_lines, parse_machine_id, parse_product_uuid, parse_serial,
+    parse_ssh_probe_output, resolve_adb_mdns_target, validate_adb_target, validate_ssh_destination,
+};
+pub use proxy::{
+    ProxyReporterIdentity, ProxyState, ProxyStateError, build_proxy_report,
+    derive_proxy_reporter_identity,
+};

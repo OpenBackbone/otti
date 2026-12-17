@@ -1,0 +1,161 @@
+//! Inventory YAML of agentless proxy devices.
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::constant::{DEFAULT_INVENTORY_TTL_SECONDS, INVENTORY_FORMAT};
+
+/// Kind of transport used to probe an inventory device.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum TransportConfig {
+    /// Fixed probe over the system SSH client.
+    Ssh {
+        /// Single SSH destination argument, e.g. `user@host`.
+        destination: String,
+    },
+    /// Fixed probe over the system ADB client.
+    Adb {
+        /// ADB target, either `mdns:<instance>` or an explicit `host:port`.
+        target: String,
+    },
+}
+
+/// Inventory YAML exactly as written, before defaults.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct InventoryFile {
+    /// Inventory format; must be 1.
+    pub format: u32,
+    /// Devices the proxy probes and reports.
+    pub devices: Vec<InventoryDeviceFile>,
+}
+
+/// One inventory device exactly as written, before defaults.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct InventoryDeviceFile {
+    /// Public ID and stable device name in the inventory.
+    pub name: String,
+    /// Kind of the subject node; defaults to `device`.
+    pub kind: Option<String>,
+    /// `io.otti.*` labels of the subject node.
+    #[serde(default)]
+    pub labels: BTreeMap<String, String>,
+    /// Liveness TTL of the proxy report, in seconds; defaults to 86400.
+    #[schemars(range(min = 1))]
+    pub ttl_seconds: Option<u32>,
+    /// Transport used to probe the device.
+    pub transport: TransportConfig,
+}
+
+/// Inventory after defaults and validation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Inventory {
+    /// Inventory format; always [`INVENTORY_FORMAT`].
+    pub format: u32,
+    /// Validated inventory devices in file order.
+    pub devices: Vec<InventoryDevice>,
+}
+
+/// One validated inventory device with its resolved defaults.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InventoryDevice {
+    /// Public ID and stable device name in the inventory.
+    pub name: String,
+    /// Kind of the subject node.
+    pub kind: String,
+    /// `io.otti.*` labels of the subject node.
+    pub labels: BTreeMap<String, String>,
+    /// Liveness TTL of the proxy report, in seconds.
+    pub ttl_seconds: u32,
+    /// Transport used to probe the device.
+    pub transport: TransportConfig,
+}
+
+/// Errors reading, parsing or validating an inventory.
+#[derive(Debug, thiserror::Error)]
+pub enum InventoryError {
+    /// Reading the inventory file failed.
+    #[error("cannot read inventory file {path}: {source}")]
+    Read {
+        /// Path of the unreadable inventory file.
+        path: PathBuf,
+        /// The underlying I/O error.
+        #[source]
+        source: std::io::Error,
+    },
+    /// The YAML text did not match the inventory schema.
+    #[error("invalid inventory: {0}")]
+    Parse(#[from] otti_api::YamlError),
+    /// The inventory declared a format this binary does not support.
+    #[error("unsupported inventory format {got} (expected {expected})")]
+    UnsupportedFormat {
+        /// Format value found in the inventory.
+        got: u32,
+        /// The only format this binary accepts.
+        expected: u32,
+    },
+    /// An inventory device name is empty or whitespace-only.
+    #[error("inventory device name must not be empty")]
+    EmptyName,
+    /// Two inventory devices have the same name.
+    #[error("duplicate inventory device name {name:?}")]
+    DuplicateName {
+        /// The repeated device name.
+        name: String,
+    },
+    /// A label key does not start with the Otti label prefix.
+    #[error("inventory label key {key:?} must start with {prefix:?}")]
+    InvalidLabelKey {
+        /// The invalid label key.
+        key: String,
+        /// The required label prefix.
+        prefix: &'static str,
+    },
+    /// An inventory device TTL is not positive.
+    #[error("inventory device {name:?} ttl_seconds must be at least 1")]
+    InvalidTtl {
+        /// The device with the invalid TTL.
+        name: String,
+    },
+    /// A transport destination or target is empty or not valid for its probe.
+    #[error("inventory device {name:?} has an invalid transport: {reason}")]
+    InvalidTransport {
+        /// The device with the invalid transport.
+        name: String,
+        /// Why the transport is invalid.
+        reason: String,
+    },
+}
+
+/// Parses and validates inventory YAML, resolving absent fields from the
+/// defaults.
+pub fn parse_inventory(yaml: &str) -> Result<Inventory, InventoryError> {
+    let _ = (yaml, INVENTORY_FORMAT, DEFAULT_INVENTORY_TTL_SECONDS);
+    todo!()
+}
+
+/// Loads and validates the inventory file at `path`.
+pub fn load_inventory(path: &Path) -> Result<Inventory, InventoryError> {
+    let _ = path;
+    todo!()
+}
+
+/// Builds the JSON Schema of the inventory YAML file.
+pub fn build_inventory_schema() -> schemars::Schema {
+    let _ = INVENTORY_FORMAT;
+    todo!()
+}
+
+/// Returns the inventory device named `name`, or `None` when absent.
+pub fn get_inventory_device<'a>(
+    inventory: &'a Inventory,
+    name: &str,
+) -> Option<&'a InventoryDevice> {
+    let _ = (inventory, name);
+    todo!()
+}

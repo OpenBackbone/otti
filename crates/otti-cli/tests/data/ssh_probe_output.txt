@@ -1,0 +1,9 @@
+machine_id=0123456789abcdef0123456789abcdef
+product_uuid=7c9e6679-7425-40de-944b-e07fc1f90ae7
+product_serial=SYNTHETIC-SERIAL-0001
+mac=02:00:00:AA:BB:02
+mac=02:00:00:aa:bb:01
+mac=02:00:00:aa:bb:01
+mac=zz:00:00:aa:bb:01
+mac=00:00:00:00:00:00
+mac=01:00:5e:00:00:01

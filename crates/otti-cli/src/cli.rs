@@ -15,6 +15,9 @@ pub struct CommandLine {
     /// Path of the file holding the bearer token.
     #[arg(long, global = true)]
     pub token_file: Option<PathBuf>,
+    /// Path of the CLI state directory holding proxy tokens and identities.
+    #[arg(long, global = true)]
+    pub state_dir: Option<PathBuf>,
     /// Subcommand to run.
     #[command(subcommand)]
     pub command: CommandLineCommand,
@@ -31,6 +34,10 @@ pub enum CommandLineCommand {
     Graph,
     /// Creates a single-use join token.
     JoinToken(JoinTokenOptions),
+    /// Enrolls one inventory device as a proxy reporter.
+    Enroll(EnrollOptions),
+    /// Refreshes proxy reports of enrolled inventory devices.
+    Refresh(RefreshOptions),
 }
 
 /// Arguments of the `where` subcommand.
@@ -61,6 +68,35 @@ pub struct JoinTokenOptions {
     #[arg(long)]
     pub ttl_seconds: Option<u32>,
     /// Prints the API response as JSON.
+    #[arg(long)]
+    pub json: bool,
+}
+
+/// Arguments of the `enroll` subcommand.
+#[derive(Debug, Args)]
+pub struct EnrollOptions {
+    /// Inventory device name to enroll.
+    pub name: String,
+    /// Path of the inventory YAML file.
+    #[arg(long)]
+    pub inventory: PathBuf,
+    /// Prints the enrollment summary as JSON.
+    #[arg(long)]
+    pub json: bool,
+}
+
+/// Arguments of the `refresh` subcommand.
+#[derive(Debug, Args)]
+pub struct RefreshOptions {
+    /// Inventory device name to refresh.
+    pub name: Option<String>,
+    /// Refreshes every inventory device.
+    #[arg(long, required_unless_present = "name", conflicts_with = "name")]
+    pub all: bool,
+    /// Path of the inventory YAML file.
+    #[arg(long)]
+    pub inventory: PathBuf,
+    /// Prints the refresh report as JSON.
     #[arg(long)]
     pub json: bool,
 }

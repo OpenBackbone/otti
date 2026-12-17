@@ -96,3 +96,95 @@ pub const EXIT_CODE_SUCCESS: u8 = 0;
 pub const EXIT_CODE_DOMAIN: u8 = 1;
 /// Exit code of a usage, configuration, connection, auth or server failure.
 pub const EXIT_CODE_FAILURE: u8 = 2;
+
+
+/// Environment variable holding the default CLI state directory.
+pub const ENV_STATE_DIR: &str = "OTTI_STATE_DIR";
+
+/// Format version of the inventory YAML file.
+pub const INVENTORY_FORMAT: u32 = 1;
+/// Default liveness TTL of a proxy device report, in seconds.
+pub const DEFAULT_INVENTORY_TTL_SECONDS: u32 = 86400;
+
+/// Directory name holding proxy tokens and weak identities inside the state
+/// directory.
+pub const PROXY_DIRECTORY_NAME: &str = "proxy";
+/// Suffix of a proxy device's collect token file.
+pub const PROXY_TOKEN_FILE_SUFFIX: &str = ".token";
+/// Suffix of a proxy device's persisted weak identity file.
+pub const PROXY_IDENTITY_FILE_SUFFIX: &str = ".identity";
+/// Suffix of a temporary file used while atomically replacing a state file.
+pub const STATE_FILE_TEMP_SUFFIX: &str = ".tmp";
+/// Permission mode of a private state file.
+pub const PRIVATE_FILE_MODE: u32 = 0o600;
+/// Permission mode of a private state directory.
+pub const PRIVATE_DIRECTORY_MODE: u32 = 0o700;
+/// Mask selecting permission bits from a file mode.
+pub const PERMISSION_BITS_MASK: u32 = 0o777;
+/// Random bytes in a persisted weak proxy identity.
+pub const WEAK_IDENTITY_BYTES: usize = 16;
+
+/// Metadata key carrying the proxy transport of a device node.
+pub const PROXY_TRANSPORT_METADATA_KEY: &str = "proxy.transport";
+/// Metadata value of the SSH transport.
+pub const TRANSPORT_NAME_SSH: &str = "ssh";
+/// Metadata value of the ADB transport.
+pub const TRANSPORT_NAME_ADB: &str = "adb";
+/// Sequence number carried by every proxy report.
+pub const PROXY_REPORT_SEQUENCE: u64 = 1;
+
+/// Program of the fixed SSH probe.
+pub const SSH_COMMAND: &str = "ssh";
+/// Option flag passed to the SSH probe command.
+pub const SSH_OPTION_FLAG: &str = "-o";
+/// SSH option disabling interactive authentication prompts.
+pub const SSH_BATCH_MODE_OPTION: &str = "BatchMode=yes";
+/// SSH option requiring a known host key.
+pub const SSH_STRICT_HOST_KEY_CHECKING_OPTION: &str = "StrictHostKeyChecking=yes";
+/// Fixed remote probe script passed to the SSH command.
+pub const SSH_PROBE_SCRIPT: &str = include_str!("../probes/ssh_probe.sh");
+/// Prefix of a machine-id field in SSH probe output.
+pub const SSH_OUTPUT_MACHINE_ID_KEY: &str = "machine_id";
+/// Prefix of a product UUID field in SSH probe output.
+pub const SSH_OUTPUT_PRODUCT_UUID_KEY: &str = "product_uuid";
+/// Prefix of a product serial field in SSH probe output.
+pub const SSH_OUTPUT_PRODUCT_SERIAL_KEY: &str = "product_serial";
+/// Prefix of a MAC address field in SSH probe output.
+pub const SSH_OUTPUT_MAC_KEY: &str = "mac";
+/// Separator between a probe output field name and its value.
+pub const PROBE_OUTPUT_FIELD_SEPARATOR: char = '=';
+
+/// Program of the fixed ADB probe.
+pub const ADB_COMMAND: &str = "adb";
+/// Arguments listing Android ADB mDNS services.
+pub const ADB_MDNS_SERVICES_ARGUMENTS: [&str; 2] = ["mdns", "services"];
+/// Prefix of an ADB mDNS target.
+pub const ADB_MDNS_TARGET_PREFIX: &str = "mdns:";
+/// Flag selecting one ADB device target.
+pub const ADB_SELECT_DEVICE_FLAG: &str = "-s";
+/// ADB shell subcommand of fixed device reads.
+pub const ADB_SHELL_COMMAND: &str = "shell";
+/// ADB command printing device system properties.
+pub const ADB_GETPROP_COMMAND: &str = "getprop";
+/// Android system property holding the device serial number.
+pub const ADB_PROPERTY_SERIAL: &str = "ro.serialno";
+/// Android system property holding the device model.
+pub const ADB_PROPERTY_MODEL: &str = "ro.product.model";
+/// Separator between the host and port of an ADB target.
+pub const ADB_HOST_PORT_SEPARATOR: char = ':';
+/// Minimum valid TCP port of an ADB target.
+pub const ADB_PORT_MIN: u16 = 1;
+/// Maximum valid TCP port of an ADB target.
+pub const ADB_PORT_MAX: u16 = 65535;
+/// Opening bracket of an ADB `getprop` property key.
+pub const ADB_PROPERTY_KEY_OPEN: char = '[';
+/// Closing bracket of an ADB `getprop` property key.
+pub const ADB_PROPERTY_KEY_CLOSE: char = ']';
+/// Opening bracket of an ADB `getprop` property value.
+pub const ADB_PROPERTY_VALUE_OPEN: char = '[';
+/// Closing bracket of an ADB `getprop` property value.
+pub const ADB_PROPERTY_VALUE_CLOSE: char = ']';
+/// Separator between an ADB `getprop` property key and its value.
+pub const ADB_PROPERTY_KEY_VALUE_SEPARATOR: char = ':';
+/// Serial placeholder values that never identify a device.
+pub const SERIAL_PLACEHOLDER_VALUES: [&str; 3] = ["unknown", "none", "not specified"];

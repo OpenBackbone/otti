@@ -1,0 +1,7 @@
+format: 1
+devices:
+  - name: host-a
+    ttl_seconds: 0
+    transport:
+      type: ssh
+      destination: host-a.example.test

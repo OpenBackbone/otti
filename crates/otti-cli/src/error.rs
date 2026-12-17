@@ -1,5 +1,6 @@
 //! CLI errors and process exit codes.
 
+use crate::agentless::AgentlessError;
 use crate::api::{ApiError, ProblemClass, classify_problem};
 use crate::config::{ConfigError, TokenError};
 use crate::constant::{EXIT_CODE_DOMAIN, EXIT_CODE_FAILURE, EXIT_CODE_SUCCESS};
@@ -38,6 +39,9 @@ pub enum CliError {
     /// An API request failed or the server reported a problem.
     #[error(transparent)]
     Api(#[from] ApiError),
+    /// An agentless enrollment or refresh flow failed.
+    #[error(transparent)]
+    Agentless(#[from] AgentlessError),
     /// The node lookup matched no node.
     #[error("no node matches query {query:?}")]
     NoMatch {

@@ -1,0 +1,15 @@
+# Synthetic example inventory for agentless proxy devices.
+format: 1
+devices:
+  - name: host-a
+    kind: device
+    labels:
+      io.otti.role: synthetic-proxy
+    ttl_seconds: 86400
+    transport:
+      type: ssh
+      destination: host-a.example.test
+  - name: phone-a
+    transport:
+      type: adb
+      target: mdns:adb-synthetic-0001
