@@ -32,9 +32,9 @@ use crate::constant::{
     SELECT_OPEN_CHANGE_NODES_SQL, SELECT_OPEN_CHANGE_OVERRIDES_SQL, SELECT_OPEN_CHANGES_SQL,
     SELECT_REPORT_HASH_COLUMN, SELECT_REPORT_HASH_SQL, SELECT_REPORTS_SQL, SELECT_TOKEN_SQL,
     SELECT_TOKENS_SQL, SELECT_UNMIGRATED_CHANGE_EXPIRIES_SQL, TOKENS_MIGRATION_SQL,
-    UPDATE_CHANGE_ABANDONED_SQL, UPDATE_CHANGE_CLOSED_SQL, UPDATE_CHANGE_LEASE_SQL,
-    UPSERT_IDENTITY_LINK_SQL, UPSERT_LEASE_SQL, UPSERT_REPORT_SQL, UPSERT_REPORTER_SQL,
-    VACUUM_INTO_SQL,
+    UPDATE_CHANGE_ABANDONED_SQL, UPDATE_CHANGE_CLOSED_SQL, UPDATE_CHANGE_EXPIRY_NANOSECONDS_SQL,
+    UPDATE_CHANGE_LEASE_SQL, UPSERT_IDENTITY_LINK_SQL, UPSERT_LEASE_SQL, UPSERT_REPORT_SQL,
+    UPSERT_REPORTER_SQL, VACUUM_INTO_SQL,
 };
 use crate::graph;
 use crate::model::Model;
@@ -593,7 +593,9 @@ fn add_seconds(now: Timestamp, seconds: u32) -> Timestamp {
 }
 
 fn encode_timestamp_nanoseconds(timestamp: Timestamp) -> i64 {
-    timestamp.0.unix_timestamp_nanos() as i64
+    let nanoseconds = timestamp.0.unix_timestamp_nanos();
+    let clamped = nanoseconds.clamp(i128::from(i64::MIN), i128::from(i64::MAX));
+    clamped as i64
 }
 
 fn select_change_row(connection: &Connection, id: &str) -> Result<Option<ChangeRow>, StoreError> {
@@ -804,7 +806,7 @@ fn validate_change_request(request: &ChangeOpenRequest) -> Result<(), ChangeErro
 
 fn validate_change_override_reason(override_reason: Option<&str>) -> Result<(), ChangeError> {
     if override_reason.is_some_and(|reason| reason.trim().is_empty()) {
-        todo!()
+        return Err(ChangeError::EmptyOverrideReason);
     }
     Ok(())
 }
@@ -880,7 +882,7 @@ impl Store {
         connection.pragma_update(None, PRAGMA_JOURNAL_MODE, JOURNAL_MODE_WAL)?;
         connection.pragma_update(None, PRAGMA_FOREIGN_KEYS, FOREIGN_KEYS_ENABLED)?;
         migrations().to_latest(&mut connection)?;
-        backfill_change_expiry_nanoseconds(&connection)?;
+        backfill_change_expiry_nanoseconds(&mut connection)?;
         Ok(Store {
             connection: Mutex::new(connection),
             config,
@@ -899,7 +901,7 @@ impl Store {
         let mut connection = Connection::open_in_memory()?;
         connection.pragma_update(None, PRAGMA_FOREIGN_KEYS, FOREIGN_KEYS_ENABLED)?;
         migrations().to_latest(&mut connection)?;
-        backfill_change_expiry_nanoseconds(&connection)?;
+        backfill_change_expiry_nanoseconds(&mut connection)?;
         Ok(Store {
             connection: Mutex::new(connection),
             config,
@@ -1450,7 +1452,20 @@ fn finish_change(
 
 /// Backfills unix nanosecond change expiry values missing after the schema
 /// migration.
-fn backfill_change_expiry_nanoseconds(connection: &Connection) -> Result<(), StoreError> {
+fn backfill_change_expiry_nanoseconds(connection: &mut Connection) -> Result<(), StoreError> {
+    let transaction = connection.transaction()?;
+    let pending = select_unmigrated_change_expiries(&transaction)?;
+    for (id, expires_at) in pending {
+        backfill_change_expiry_row(&transaction, &id, &expires_at)?;
+    }
+    transaction.commit()?;
+    Ok(())
+}
+
+/// Reads the ID and text expiry of changes that still need a nanosecond expiry.
+fn select_unmigrated_change_expiries(
+    connection: &Connection,
+) -> Result<Vec<(String, String)>, StoreError> {
     let mut statement = connection.prepare(SELECT_UNMIGRATED_CHANGE_EXPIRIES_SQL)?;
     let rows = statement.query_map([], |row| {
         Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
@@ -1459,11 +1474,7 @@ fn backfill_change_expiry_nanoseconds(connection: &Connection) -> Result<(), Sto
     for row in rows {
         pending.push(row?);
     }
-    drop(statement);
-    for (id, expires_at) in pending {
-        backfill_change_expiry_row(connection, &id, &expires_at)?;
-    }
-    Ok(())
+    Ok(pending)
 }
 
 /// Backfills one change's unix nanosecond expiry from its stored text.
@@ -1472,8 +1483,13 @@ fn backfill_change_expiry_row(
     id: &str,
     expires_at: &str,
 ) -> Result<(), StoreError> {
-    let _ = (connection, id, expires_at);
-    todo!()
+    let expires_at = decode_timestamp(expires_at)?;
+    let nanoseconds = encode_timestamp_nanoseconds(expires_at);
+    connection.execute(
+        UPDATE_CHANGE_EXPIRY_NANOSECONDS_SQL,
+        params![id, nanoseconds],
+    )?;
+    Ok(())
 }
 
 /// The ordered schema migrations embedded in the binary.
