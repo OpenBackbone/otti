@@ -44,6 +44,12 @@ pub enum CliError {
         /// Query that matched nothing.
         query: String,
     },
+    /// The label check found at least one error-severity violation.
+    #[error("label check found error-severity violations")]
+    CheckFailed,
+    /// The command input was malformed or incomplete.
+    #[error("{0}")]
+    Usage(String),
     /// Writing command output failed.
     #[error("I/O error: {0}")]
     Io(#[from] std::io::Error),
@@ -53,7 +59,7 @@ impl CliError {
     /// Returns the exit code category for this failure.
     pub fn get_exit_code(&self) -> CommandExitCode {
         match self {
-            CliError::NoMatch { .. } => CommandExitCode::Domain,
+            CliError::NoMatch { .. } | CliError::CheckFailed => CommandExitCode::Domain,
             CliError::Api(ApiError::Problem(problem))
                 if classify_problem(problem) == ProblemClass::Domain =>
             {

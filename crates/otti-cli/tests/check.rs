@@ -3,7 +3,9 @@
 mod common;
 
 use std::collections::BTreeMap;
+use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 
 use clap::Parser;
 use common::constant::*;
@@ -18,7 +20,10 @@ use otti_cli::check::{
 };
 use otti_cli::cli::{CheckOptions, CommandLine, CommandLineCommand};
 use otti_cli::config::CliConfig;
-use otti_cli::constant::{AUTHORIZATION_HEADER_NAME, CLI_PROGRAM_NAME, LABEL_ARGUMENT_SEPARATOR};
+use otti_cli::constant::{
+    AUTHORIZATION_HEADER_NAME, CLI_PROGRAM_NAME, EXIT_CODE_DOMAIN, LABEL_ARGUMENT_SEPARATOR,
+    STANDARD_INPUT_PATH,
+};
 use otti_cli::error::{CliError, CommandExitCode};
 
 fn build_label_argument(key: &str, value: &str) -> String {
@@ -195,15 +200,17 @@ fn parse_label_argument_splits_key_and_value() {
 
 #[test]
 fn parse_label_argument_rejects_missing_separator() {
-    let result = parse_label_argument(TEST_LABEL_DEPENDS_ON_KEY);
-    assert!(result.is_err());
+    let error = parse_label_argument(TEST_LABEL_DEPENDS_ON_KEY).expect_err("missing separator");
+    assert!(matches!(error, CliError::Usage(_)));
+    assert_eq!(error.get_exit_code(), CommandExitCode::Failure);
 }
 
 #[test]
 fn parse_label_argument_rejects_empty_key() {
     let argument = format!("{LABEL_ARGUMENT_SEPARATOR}{TEST_LABEL_DEPENDS_ON_VALUE}");
-    let result = parse_label_argument(&argument);
-    assert!(result.is_err());
+    let error = parse_label_argument(&argument).expect_err("empty key");
+    assert!(matches!(error, CliError::Usage(_)));
+    assert_eq!(error.get_exit_code(), CommandExitCode::Failure);
 }
 
 #[test]
@@ -286,7 +293,9 @@ fn build_expected_flat_labels_with_depends_on_only() -> BTreeMap<String, String>
 #[test]
 fn load_candidate_labels_rejects_missing_labels_input() {
     let options = build_check_options(None, Vec::new(), false);
-    assert!(load_candidate_labels(&options).is_err());
+    let error = load_candidate_labels(&options).expect_err("missing labels input");
+    assert!(matches!(error, CliError::Usage(_)));
+    assert_eq!(error.get_exit_code(), CommandExitCode::Failure);
 }
 
 #[test]
@@ -430,10 +439,66 @@ fn run_check_error_violation_returns_failure() {
         false,
     );
     let (result, output, requests) = run_scripted_check(HTTP_CHECK_OK_ERRORS_RESPONSE, options);
-    assert!(result.is_err());
+    let error = result.expect_err("error-severity violation");
+    assert!(matches!(error, CliError::CheckFailed));
+    assert_eq!(error.get_exit_code(), CommandExitCode::Domain);
     assert!(output.contains(TEST_RULE_REF_DANGLING));
     assert!(output.contains(TEST_LABEL_DANGLING_KEY));
     assert!(output.contains(TEST_LABEL_DANGLING_VALUE));
     assert_eq!(requests.len(), 1);
     assert!(requests[0].contains(CHECK_PATH));
+}
+
+#[test]
+fn check_binary_reads_stdin_labels_and_exits_one_without_stderr() {
+    let server = ScriptedHttpServer::start(vec![HTTP_CHECK_OK_ERRORS_RESPONSE.to_vec()]);
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let token_path = write_test_token_file(temp_dir.path());
+    let server_url = server.get_url().to_string();
+    let token_file = token_path.to_string_lossy().into_owned();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_otti"))
+        .args([
+            CLI_SERVER_FLAG,
+            server_url.as_str(),
+            CLI_TOKEN_FILE_FLAG,
+            token_file.as_str(),
+            CLI_CHECK_COMMAND,
+            CLI_HOST_FLAG,
+            TEST_CHECK_HOST,
+            CLI_LABELS_FLAG,
+            STANDARD_INPUT_PATH,
+            CLI_JSON_FLAG,
+        ])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("spawn otti");
+    let mut stdin = child.stdin.take().expect("child stdin");
+    stdin
+        .write_all(CHECK_LABELS_FLAT_YAML.as_bytes())
+        .expect("write stdin labels");
+    drop(stdin);
+    let output = child.wait_with_output().expect("wait for otti");
+    assert_eq!(output.status.code(), Some(i32::from(EXIT_CODE_DOMAIN)));
+    assert!(output.stderr.is_empty());
+    let stdout = String::from_utf8(output.stdout).expect("stdout is UTF-8");
+    let actual: serde_json::Value = serde_json::from_str(&stdout).expect("JSON output");
+    let expected: serde_json::Value =
+        serde_json::from_str(CHECK_RESPONSE_ERRORS_JSON).expect("response fixture");
+    assert_eq!(actual, expected);
+    let requests = server.get_requests();
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].starts_with(HTTP_POST_METHOD_PREFIX));
+    assert!(requests[0].contains(CHECK_PATH));
+    let actual_request: LabelCheckRequest =
+        serde_json::from_str(parse_request_body(&requests[0])).expect("label check request JSON");
+    assert_eq!(
+        actual_request,
+        LabelCheckRequest {
+            labels: build_expected_flat_labels(),
+            host: TEST_CHECK_HOST.to_owned(),
+            group: None,
+        }
+    );
 }
