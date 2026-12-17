@@ -205,6 +205,9 @@ pub enum ConfigError {
         /// The repeated native service name.
         name: String,
     },
+    /// More than one VMware Fusion collector is configured.
+    #[error("only one vmware_fusion collector may be configured")]
+    DuplicateFusionCollector,
     /// A label key does not start with the Otti label prefix.
     #[error("label key {key:?} must start with {prefix:?}")]
     InvalidLabelKey {
@@ -264,6 +267,7 @@ pub fn parse_agent_config(yaml: &str) -> Result<AgentConfig, ConfigError> {
     }
     validate_label_keys(&labels)?;
     validate_native_services(&native_services)?;
+    validate_collectors(&collectors)?;
     let state_dir = match state_dir {
         Some(state_dir) => state_dir,
         None => get_default_state_directory()?,
@@ -366,6 +370,17 @@ fn validate_native_services(services: &[NativeServiceConfig]) -> Result<(), Conf
             });
         }
         validate_label_keys(&service.labels)?;
+    }
+    Ok(())
+}
+
+fn validate_collectors(collectors: &[CollectorConfig]) -> Result<(), ConfigError> {
+    let fusion_count = collectors
+        .iter()
+        .filter(|collector| matches!(collector, CollectorConfig::Fusion { .. }))
+        .count();
+    if fusion_count > 1 {
+        return Err(ConfigError::DuplicateFusionCollector);
     }
     Ok(())
 }

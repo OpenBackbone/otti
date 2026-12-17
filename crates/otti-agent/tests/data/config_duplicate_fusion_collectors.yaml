@@ -2,5 +2,6 @@ format: 1
 server_url: https://otti.example.test
 collectors:
   - type: vmware_fusion
+  - type: docker
   - type: vmware_fusion
     vmrun_path: /opt/otti-test/vmrun

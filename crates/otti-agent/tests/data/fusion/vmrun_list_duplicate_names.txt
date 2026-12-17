@@ -1,0 +1,3 @@
+Total running VMs: 2
+{{VMX_DIRECTORY}}/vm-one.vmx
+{{VMX_DIRECTORY}}/vm-two.vmx
