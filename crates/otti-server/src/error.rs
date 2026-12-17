@@ -18,9 +18,11 @@ use otti_core::change::ChangeError;
 use otti_core::store::StoreError;
 
 use crate::constant::{
-    PROBLEM_DETAIL_CHANGE_CONFLICT, PROBLEM_DETAIL_CHANGE_INVALID_LEASE,
+    PROBLEM_DETAIL_CHANGE_ACTOR_EMPTY, PROBLEM_DETAIL_CHANGE_CONFLICT,
+    PROBLEM_DETAIL_CHANGE_INTENT_EMPTY, PROBLEM_DETAIL_CHANGE_INVALID_LEASE,
     PROBLEM_DETAIL_CHANGE_NOT_FOUND, PROBLEM_DETAIL_CHANGE_NOT_OPEN,
-    PROBLEM_DETAIL_CHANGE_TOUCH_AMBIGUOUS, PROBLEM_DETAIL_CHANGE_TOUCH_NOT_FOUND,
+    PROBLEM_DETAIL_CHANGE_TOUCH_AMBIGUOUS_SUFFIX, PROBLEM_DETAIL_CHANGE_TOUCH_NOT_FOUND_SUFFIX,
+    PROBLEM_DETAIL_CHANGE_TOUCH_PREFIX, PROBLEM_DETAIL_CHANGE_TOUCHES_EMPTY,
     PROBLEM_DETAIL_FORBIDDEN, PROBLEM_DETAIL_IMPACT_ROOT_AMBIGUOUS,
     PROBLEM_DETAIL_IMPACT_ROOT_NOT_FOUND, PROBLEM_DETAIL_INTERNAL,
     PROBLEM_DETAIL_INVALID_JOIN_TOKEN, PROBLEM_DETAIL_METADATA_TOO_LARGE_PREFIX,
@@ -46,6 +48,16 @@ fn build_metadata_too_large_detail(key: &str, max_bytes: u32) -> String {
         prefix = PROBLEM_DETAIL_METADATA_TOO_LARGE_PREFIX,
         separator = PROBLEM_DETAIL_METADATA_TOO_LARGE_SEPARATOR,
         suffix = PROBLEM_DETAIL_METADATA_TOO_LARGE_SUFFIX,
+    )
+}
+
+/// Builds the detail of a change touch problem from the touch text and the
+/// reason it failed.
+fn build_change_touch_detail(touch: &str, suffix: &str) -> String {
+    format!(
+        "{prefix}{touch:?}{suffix}",
+        prefix = PROBLEM_DETAIL_CHANGE_TOUCH_PREFIX,
+        suffix = suffix,
     )
 }
 
@@ -143,10 +155,15 @@ pub enum ServerError {
     ChangeNotFound,
     /// A change touch matched no node.
     #[error("a change touch matched no node")]
-    ChangeTouchNotFound,
+    ChangeTouchNotFound {
+        /// Touch text that matched no node.
+        touch: String,
+    },
     /// A change touch matched more than one node.
     #[error("a change touch matched more than one node")]
     ChangeTouchAmbiguous {
+        /// Touch text that matched several nodes.
+        touch: String,
         /// Internal IDs of the matching nodes, sorted.
         candidates: Vec<String>,
     },
@@ -183,14 +200,23 @@ impl From<ChangeError> for ServerError {
     fn from(error: ChangeError) -> Self {
         match error {
             ChangeError::NotFound { .. } => ServerError::ChangeNotFound,
-            ChangeError::TouchNotFound { .. } => ServerError::ChangeTouchNotFound,
-            ChangeError::TouchAmbiguous { candidates, .. } => {
-                ServerError::ChangeTouchAmbiguous { candidates }
+            ChangeError::TouchNotFound { touch } => ServerError::ChangeTouchNotFound { touch },
+            ChangeError::TouchAmbiguous { touch, candidates } => {
+                ServerError::ChangeTouchAmbiguous { touch, candidates }
             }
             ChangeError::Conflict { conflicts } => ServerError::ChangeConflict { conflicts },
             ChangeError::NotOpen { .. } => ServerError::ChangeNotOpen,
             ChangeError::Forbidden { .. } => ServerError::Forbidden,
             ChangeError::InvalidLease { .. } => ServerError::ChangeInvalidLease,
+            ChangeError::EmptyTouches => {
+                ServerError::InvalidRequest(PROBLEM_DETAIL_CHANGE_TOUCHES_EMPTY)
+            }
+            ChangeError::EmptyIntent => {
+                ServerError::InvalidRequest(PROBLEM_DETAIL_CHANGE_INTENT_EMPTY)
+            }
+            ChangeError::EmptyActor => {
+                ServerError::InvalidRequest(PROBLEM_DETAIL_CHANGE_ACTOR_EMPTY)
+            }
         }
     }
 }
@@ -284,19 +310,21 @@ impl ServerError {
                 PROBLEM_DETAIL_CHANGE_NOT_FOUND,
                 PROBLEM_CODE_CHANGE_NOT_FOUND,
             ),
-            ServerError::ChangeTouchNotFound => build_problem(
+            ServerError::ChangeTouchNotFound { touch } => build_problem(
                 StatusCode::NOT_FOUND,
                 PROBLEM_TITLE_CHANGE_TOUCH_NOT_FOUND,
-                PROBLEM_DETAIL_CHANGE_TOUCH_NOT_FOUND,
+                &build_change_touch_detail(touch, PROBLEM_DETAIL_CHANGE_TOUCH_NOT_FOUND_SUFFIX),
                 PROBLEM_CODE_CHANGE_TOUCH_NOT_FOUND,
             ),
-            ServerError::ChangeTouchAmbiguous { candidates } => build_problem_with_candidates(
-                StatusCode::CONFLICT,
-                PROBLEM_TITLE_CHANGE_TOUCH_AMBIGUOUS,
-                PROBLEM_DETAIL_CHANGE_TOUCH_AMBIGUOUS,
-                PROBLEM_CODE_CHANGE_TOUCH_AMBIGUOUS,
-                candidates.clone(),
-            ),
+            ServerError::ChangeTouchAmbiguous { touch, candidates } => {
+                build_problem_with_candidates(
+                    StatusCode::CONFLICT,
+                    PROBLEM_TITLE_CHANGE_TOUCH_AMBIGUOUS,
+                    &build_change_touch_detail(touch, PROBLEM_DETAIL_CHANGE_TOUCH_AMBIGUOUS_SUFFIX),
+                    PROBLEM_CODE_CHANGE_TOUCH_AMBIGUOUS,
+                    candidates.clone(),
+                )
+            }
             ServerError::ChangeConflict { conflicts } => build_problem_with_conflicts(
                 StatusCode::CONFLICT,
                 PROBLEM_TITLE_CHANGE_CONFLICT,
@@ -332,7 +360,7 @@ impl ServerError {
             | ServerError::TokenNotFound
             | ServerError::ImpactRootNotFound
             | ServerError::ChangeNotFound
-            | ServerError::ChangeTouchNotFound => StatusCode::NOT_FOUND,
+            | ServerError::ChangeTouchNotFound { .. } => StatusCode::NOT_FOUND,
             ServerError::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
             ServerError::PayloadTooLarge | ServerError::MetadataTooLarge { .. } => {
                 StatusCode::PAYLOAD_TOO_LARGE
@@ -372,7 +400,7 @@ impl ServerError {
             | ServerError::ImpactRootAmbiguous { .. }
             | ServerError::ConflictUnknownInstance
             | ServerError::ChangeNotFound
-            | ServerError::ChangeTouchNotFound
+            | ServerError::ChangeTouchNotFound { .. }
             | ServerError::ChangeTouchAmbiguous { .. }
             | ServerError::ChangeConflict { .. }
             | ServerError::ChangeNotOpen

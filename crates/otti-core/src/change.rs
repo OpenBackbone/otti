@@ -51,6 +51,15 @@ pub enum ChangeError {
         /// Largest lease the configuration allows, in seconds.
         max_lease_seconds: u32,
     },
+    /// The open request named no touched node.
+    #[error("the change request must touch at least one node")]
+    EmptyTouches,
+    /// The open request gave an intent that is empty or whitespace only.
+    #[error("the change request intent must not be empty")]
+    EmptyIntent,
+    /// The open request gave an actor that is empty or whitespace only.
+    #[error("the change request actor must not be empty")]
+    EmptyActor,
 }
 
 /// Returns the state of a change at `now`: an expired open lease reads as

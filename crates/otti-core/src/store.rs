@@ -28,7 +28,8 @@ use crate::constant::{
     REPORT_COLUMN_BODY, REPORT_COLUMN_HASH, REPORT_COLUMN_RECEIVED_AT, REPORT_COLUMN_REPORTER,
     REVOKE_COLLECT_TOKENS_FOR_REPORTER_SQL, REVOKE_TOKEN_SQL, SELECT_CHANGE_NODES_SQL,
     SELECT_CHANGE_OVERRIDES_SQL, SELECT_CHANGE_SQL, SELECT_IDENTITY_LINKS_SQL, SELECT_LEASE_SQL,
-    SELECT_LEASES_SQL, SELECT_META_VALUE_SQL, SELECT_OPEN_CHANGES_SQL, SELECT_REPORT_HASH_COLUMN,
+    SELECT_LEASES_SQL, SELECT_META_VALUE_SQL, SELECT_OPEN_CHANGE_NODES_SQL,
+    SELECT_OPEN_CHANGE_OVERRIDES_SQL, SELECT_OPEN_CHANGES_SQL, SELECT_REPORT_HASH_COLUMN,
     SELECT_REPORT_HASH_SQL, SELECT_REPORTS_SQL, SELECT_TOKEN_SQL, SELECT_TOKENS_SQL,
     TOKENS_MIGRATION_SQL, UPDATE_CHANGE_ABANDONED_SQL, UPDATE_CHANGE_CLOSED_SQL,
     UPDATE_CHANGE_LEASE_SQL, UPSERT_IDENTITY_LINK_SQL, UPSERT_LEASE_SQL, UPSERT_REPORT_SQL,
@@ -614,8 +615,34 @@ fn select_open_change_rows(connection: &Connection) -> Result<Vec<ChangeRow>, St
     Ok(changes)
 }
 
-fn load_change_nodes(connection: &Connection) -> Result<Vec<ChangeNodeRow>, StoreError> {
+fn load_change_nodes(
+    connection: &Connection,
+    change_id: &str,
+) -> Result<Vec<ChangeNodeRow>, StoreError> {
     let mut statement = connection.prepare(SELECT_CHANGE_NODES_SQL)?;
+    let rows = statement.query(params![change_id])?;
+    let mut nodes = Vec::new();
+    for row in from_rows::<ChangeNodeRow>(rows) {
+        nodes.push(row.map_err(serde_deserialization_error)?);
+    }
+    Ok(nodes)
+}
+
+fn load_change_overrides(
+    connection: &Connection,
+    change_id: &str,
+) -> Result<Vec<ChangeOverrideRow>, StoreError> {
+    let mut statement = connection.prepare(SELECT_CHANGE_OVERRIDES_SQL)?;
+    let rows = statement.query(params![change_id])?;
+    let mut overrides = Vec::new();
+    for row in from_rows::<ChangeOverrideRow>(rows) {
+        overrides.push(row.map_err(serde_deserialization_error)?);
+    }
+    Ok(overrides)
+}
+
+fn load_open_change_nodes(connection: &Connection) -> Result<Vec<ChangeNodeRow>, StoreError> {
+    let mut statement = connection.prepare(SELECT_OPEN_CHANGE_NODES_SQL)?;
     let rows = statement.query([])?;
     let mut nodes = Vec::new();
     for row in from_rows::<ChangeNodeRow>(rows) {
@@ -624,8 +651,10 @@ fn load_change_nodes(connection: &Connection) -> Result<Vec<ChangeNodeRow>, Stor
     Ok(nodes)
 }
 
-fn load_change_overrides(connection: &Connection) -> Result<Vec<ChangeOverrideRow>, StoreError> {
-    let mut statement = connection.prepare(SELECT_CHANGE_OVERRIDES_SQL)?;
+fn load_open_change_overrides(
+    connection: &Connection,
+) -> Result<Vec<ChangeOverrideRow>, StoreError> {
+    let mut statement = connection.prepare(SELECT_OPEN_CHANGE_OVERRIDES_SQL)?;
     let rows = statement.query([])?;
     let mut overrides = Vec::new();
     for row in from_rows::<ChangeOverrideRow>(rows) {
@@ -681,8 +710,8 @@ fn assemble_change(
     row: ChangeRow,
     now: Timestamp,
 ) -> Result<Change, StoreError> {
-    let nodes = load_change_nodes(connection)?;
-    let overrides = load_change_overrides(connection)?;
+    let nodes = load_change_nodes(connection, &row.id)?;
+    let overrides = load_change_overrides(connection, &row.id)?;
     let touches = collect_change_touches(&nodes, &row.id);
     let change_overrides = collect_change_overrides(&overrides, &row.id);
     Ok(build_change(row, touches, change_overrides, now))
@@ -693,8 +722,8 @@ fn load_effective_open_changes(
     now: Timestamp,
 ) -> Result<Vec<Change>, StoreError> {
     let rows = select_open_change_rows(connection)?;
-    let nodes = load_change_nodes(connection)?;
-    let overrides = load_change_overrides(connection)?;
+    let nodes = load_open_change_nodes(connection)?;
+    let overrides = load_open_change_overrides(connection)?;
     let open_rows = rows
         .into_iter()
         .filter(|row| derive_change_state(row.state, row.expires_at, now) == ChangeState::Open);
@@ -747,11 +776,24 @@ fn find_conflicting_change_ids(
     conflicts
 }
 
-fn validate_change_lease(lease_seconds: u32, max_lease_seconds: u32) -> Result<(), ChangeError> {
-    match lease_seconds == 0 || lease_seconds > max_lease_seconds {
-        true => Err(ChangeError::InvalidLease { max_lease_seconds }),
-        false => Ok(()),
+fn validate_change_request(request: &ChangeOpenRequest) -> Result<(), ChangeError> {
+    if request.touches.is_empty() {
+        return Err(ChangeError::EmptyTouches);
     }
+    if request.intent.trim().is_empty() {
+        return Err(ChangeError::EmptyIntent);
+    }
+    if request.actor.trim().is_empty() {
+        return Err(ChangeError::EmptyActor);
+    }
+    Ok(())
+}
+
+fn validate_change_lease(lease_seconds: u32, max_lease_seconds: u32) -> Result<(), ChangeError> {
+    if lease_seconds == 0 || lease_seconds > max_lease_seconds {
+        return Err(ChangeError::InvalidLease { max_lease_seconds });
+    }
+    Ok(())
 }
 
 fn ensure_change_open_and_owned(
@@ -760,12 +802,12 @@ fn ensure_change_open_and_owned(
     is_admin: bool,
     now: Timestamp,
 ) -> Result<(), ChangeError> {
+    if !is_admin && row.owner_token_id != caller_token_id {
+        return Err(ChangeError::Forbidden { id: row.id.clone() });
+    }
     let state = derive_change_state(row.state, row.expires_at, now);
     if state != ChangeState::Open {
         return Err(ChangeError::NotOpen { id: row.id.clone() });
-    }
-    if !is_admin && row.owner_token_id != caller_token_id {
-        return Err(ChangeError::Forbidden { id: row.id.clone() });
     }
     Ok(())
 }
@@ -1235,16 +1277,16 @@ impl Store {
         now: Timestamp,
         server_boot: Timestamp,
     ) -> Result<Change, StoreError> {
-        let max_lease_seconds = self.config.max_change_lease_seconds;
+        validate_change_request(request)?;
+        let lease_seconds = request
+            .lease_seconds
+            .unwrap_or(self.config.change_lease_seconds);
+        validate_change_lease(lease_seconds, self.config.max_change_lease_seconds)?;
         let mut connection = lock_connection(&self.connection)?;
         let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
         let inputs = load_inputs(&transaction)?;
         let model = graph::build_model(&inputs, now, server_boot, &self.config);
         let touches = resolve_change_touches(&model, &request.touches)?;
-        let lease_seconds = request
-            .lease_seconds
-            .unwrap_or(self.config.change_lease_seconds);
-        validate_change_lease(lease_seconds, max_lease_seconds)?;
         let open_changes = load_effective_open_changes(&transaction, now)?;
         let conflicts = find_conflicting_change_ids(&model, &touches, &open_changes);
         if !conflicts.is_empty() && request.override_reason.is_none() {
@@ -1321,19 +1363,15 @@ impl Store {
         now: Timestamp,
     ) -> Result<Change, StoreError> {
         let mut connection = lock_connection(&self.connection)?;
-        let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let mut row = select_existing_change(&transaction, id)?;
-        ensure_change_open_and_owned(&row, caller_token_id, is_admin, now)?;
-        let closed_at_text = encode_timestamp(now)?;
-        transaction.execute(
+        finish_change(
+            &mut connection,
+            id,
+            caller_token_id,
+            is_admin,
+            now,
             UPDATE_CHANGE_CLOSED_SQL,
-            params![id, closed_at_text.as_str()],
-        )?;
-        row.state = ChangeState::Closed;
-        row.closed_at = Some(now);
-        let change = assemble_change(&transaction, row, now)?;
-        transaction.commit()?;
-        Ok(change)
+            ChangeState::Closed,
+        )
     }
 
     /// Abandons an open change for its owner token or an admin.
@@ -1345,20 +1383,38 @@ impl Store {
         now: Timestamp,
     ) -> Result<Change, StoreError> {
         let mut connection = lock_connection(&self.connection)?;
-        let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
-        let mut row = select_existing_change(&transaction, id)?;
-        ensure_change_open_and_owned(&row, caller_token_id, is_admin, now)?;
-        let closed_at_text = encode_timestamp(now)?;
-        transaction.execute(
+        finish_change(
+            &mut connection,
+            id,
+            caller_token_id,
+            is_admin,
+            now,
             UPDATE_CHANGE_ABANDONED_SQL,
-            params![id, closed_at_text.as_str()],
-        )?;
-        row.state = ChangeState::Abandoned;
-        row.closed_at = Some(now);
-        let change = assemble_change(&transaction, row, now)?;
-        transaction.commit()?;
-        Ok(change)
+            ChangeState::Abandoned,
+        )
     }
+}
+
+/// Marks an open change closed or abandoned at `now` and returns it.
+fn finish_change(
+    connection: &mut Connection,
+    id: &str,
+    caller_token_id: &str,
+    is_admin: bool,
+    now: Timestamp,
+    update_sql: &str,
+    target_state: ChangeState,
+) -> Result<Change, StoreError> {
+    let transaction = connection.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    let mut row = select_existing_change(&transaction, id)?;
+    ensure_change_open_and_owned(&row, caller_token_id, is_admin, now)?;
+    let closed_at_text = encode_timestamp(now)?;
+    transaction.execute(update_sql, params![id, closed_at_text.as_str()])?;
+    row.state = target_state;
+    row.closed_at = Some(now);
+    let change = assemble_change(&transaction, row, now)?;
+    transaction.commit()?;
+    Ok(change)
 }
 
 /// The ordered schema migrations embedded in the binary.

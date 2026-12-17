@@ -70,6 +70,13 @@ fn open_change(
     )
 }
 
+fn build_open_request_with_actor(actor: &str, intent: &str, touches: &[&str]) -> ChangeOpenRequest {
+    ChangeOpenRequest {
+        actor: actor.to_owned(),
+        ..build_request(intent, touches, None, None)
+    }
+}
+
 fn build_revision_change(id: &str, state: ChangeState) -> Change {
     let opened_at = build_timestamp(T0_SECONDS);
     Change {
@@ -136,6 +143,32 @@ fn open_change_resolves_touches_and_returns_open_change() {
             node: build_node_id(&reporter, Some(HOST_A_DB_KEY)),
         }]
     );
+}
+
+#[test]
+fn open_change_rejects_empty_touches_and_blank_intent_or_actor() {
+    let store = Store::open_in_memory().unwrap();
+    let now = build_timestamp(T0_SECONDS);
+    seed_store_with_host(&store, now);
+    let cases = [
+        (
+            build_request(CHANGE_INTENT, &[], None, None),
+            ChangeError::EmptyTouches,
+        ),
+        (
+            build_request(CHANGE_BLANK_TEXT, &[HOST_A_DB_PUBLIC_ID], None, None),
+            ChangeError::EmptyIntent,
+        ),
+        (
+            build_open_request_with_actor(CHANGE_BLANK_TEXT, CHANGE_INTENT, &[HOST_A_DB_PUBLIC_ID]),
+            ChangeError::EmptyActor,
+        ),
+    ];
+    for (request, expected) in cases {
+        let error = open_change(&store, &request, CHANGE_OWNER_TOKEN_ID, now).unwrap_err();
+        assert_eq!(unwrap_change_error(error), expected);
+    }
+    assert!(store.list_open_changes(now).unwrap().is_empty());
 }
 
 #[test]
@@ -341,6 +374,16 @@ fn change_operations_reject_non_open_and_non_owner() {
         .unwrap();
     assert_eq!(closed.state, ChangeState::Closed);
     assert_eq!(closed.closed_at, Some(now));
+
+    let non_owner_closed = store
+        .close_change(&change.id, CHANGE_OTHER_TOKEN_ID, false, now)
+        .unwrap_err();
+    assert_eq!(
+        unwrap_change_error(non_owner_closed),
+        ChangeError::Forbidden {
+            id: change.id.clone(),
+        }
+    );
 
     for error in [
         store

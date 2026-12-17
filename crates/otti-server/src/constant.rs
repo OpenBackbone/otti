@@ -211,16 +211,26 @@ pub const PROBLEM_DETAIL_CONFLICT_REPORTER_INVALID: &str =
 pub const PROBLEM_TITLE_CHANGE_NOT_FOUND: &str = "Change not found";
 /// Detail of the `404 change_not_found` problem.
 pub const PROBLEM_DETAIL_CHANGE_NOT_FOUND: &str = "no change has this ID";
+/// Detail of `400 invalid_request` when a change open request touches no node.
+pub const PROBLEM_DETAIL_CHANGE_TOUCHES_EMPTY: &str = "touches must contain at least one node";
+/// Detail of `400 invalid_request` when a change open request has a blank
+/// intent.
+pub const PROBLEM_DETAIL_CHANGE_INTENT_EMPTY: &str = "intent must not be empty";
+/// Detail of `400 invalid_request` when a change open request has a blank
+/// actor.
+pub const PROBLEM_DETAIL_CHANGE_ACTOR_EMPTY: &str = "actor must not be empty";
 /// Title of the `404 change_touch_not_found` problem.
 pub const PROBLEM_TITLE_CHANGE_TOUCH_NOT_FOUND: &str = "Change touch not found";
-/// Detail of the `404 change_touch_not_found` problem.
-pub const PROBLEM_DETAIL_CHANGE_TOUCH_NOT_FOUND: &str =
-    "the touch matches no node by public ID, alias or internal ID";
+/// Prefix of the change touch problem detail before the touch text.
+pub const PROBLEM_DETAIL_CHANGE_TOUCH_PREFIX: &str = "the touch ";
+/// Suffix after the touch text in the `404 change_touch_not_found` detail.
+pub const PROBLEM_DETAIL_CHANGE_TOUCH_NOT_FOUND_SUFFIX: &str =
+    " matches no node by public ID, alias or internal ID";
 /// Title of the `409 change_touch_ambiguous` problem.
 pub const PROBLEM_TITLE_CHANGE_TOUCH_AMBIGUOUS: &str = "Ambiguous change touch";
-/// Detail of the `409 change_touch_ambiguous` problem.
-pub const PROBLEM_DETAIL_CHANGE_TOUCH_AMBIGUOUS: &str =
-    "the touch matches more than one node; see candidates";
+/// Suffix after the touch text in the `409 change_touch_ambiguous` detail.
+pub const PROBLEM_DETAIL_CHANGE_TOUCH_AMBIGUOUS_SUFFIX: &str =
+    " matches more than one node; see candidates";
 /// Title of the `409 change_conflict` problem.
 pub const PROBLEM_TITLE_CHANGE_CONFLICT: &str = "Change conflict";
 /// Detail of the `409 change_conflict` problem.

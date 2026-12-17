@@ -18,7 +18,7 @@ use common::{
 use otti_api::constant::{
     PROBLEM_CODE_CHANGE_CONFLICT, PROBLEM_CODE_CHANGE_INVALID_LEASE, PROBLEM_CODE_CHANGE_NOT_FOUND,
     PROBLEM_CODE_CHANGE_NOT_OPEN, PROBLEM_CODE_CHANGE_TOUCH_AMBIGUOUS,
-    PROBLEM_CODE_CHANGE_TOUCH_NOT_FOUND, PROBLEM_CODE_FORBIDDEN,
+    PROBLEM_CODE_CHANGE_TOUCH_NOT_FOUND, PROBLEM_CODE_FORBIDDEN, PROBLEM_CODE_INVALID_REQUEST,
 };
 use otti_api::{
     Change, ChangeOpenRequest, ChangeRenewRequest, ChangeState, Problem, Report, TokenScope,
@@ -29,7 +29,8 @@ use otti_core::store::Store;
 use otti_server::build_router;
 use otti_server::constant::{
     CHANGE_ABANDON_PATH, CHANGE_CLOSE_PATH, CHANGE_PATH, CHANGE_RENEW_PATH, CHANGES_PATH,
-    ENTITY_TAG_QUOTE, VARY_AUTHORIZATION,
+    ENTITY_TAG_QUOTE, PROBLEM_DETAIL_CHANGE_ACTOR_EMPTY, PROBLEM_DETAIL_CHANGE_INTENT_EMPTY,
+    PROBLEM_DETAIL_CHANGE_TOUCHES_EMPTY, VARY_AUTHORIZATION,
 };
 
 /// Shared store, router and tokens of the change API tests.
@@ -97,6 +98,13 @@ fn build_open_request(
         touches: touches.iter().map(|touch| (*touch).to_owned()).collect(),
         lease_seconds,
         override_reason: override_reason.map(str::to_owned),
+    }
+}
+
+fn build_open_request_with_actor(actor: &str, intent: &str, touches: &[&str]) -> ChangeOpenRequest {
+    ChangeOpenRequest {
+        actor: actor.to_owned(),
+        ..build_open_request(intent, touches, None, None)
     }
 }
 
@@ -435,6 +443,7 @@ async fn vanished_node_touch_returns_not_found_by_public_and_internal_id() {
         let (status, problem) = read_problem_response(response).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{touch}");
         assert_eq!(problem.code, PROBLEM_CODE_CHANGE_TOUCH_NOT_FOUND, "{touch}");
+        assert!(problem.detail.contains(&touch), "{touch}");
 
         let (_, changes) = fetch_changes(&context.router, &context.read_token).await;
         assert_eq!(changes.len(), 1);
@@ -461,6 +470,7 @@ async fn ambiguous_touch_returns_conflict_with_candidates() {
     let (status, problem) = read_problem_response(response).await;
     assert_eq!(status, StatusCode::CONFLICT);
     assert_eq!(problem.code, PROBLEM_CODE_CHANGE_TOUCH_AMBIGUOUS);
+    assert!(problem.detail.contains(HOST_DUP_PUBLIC_ID));
     let mut expected = vec![
         build_test_reporter_id(TEST_MACHINE_ID).0,
         build_test_reporter_id(TEST_OTHER_MACHINE_ID).0,
@@ -644,6 +654,85 @@ async fn missing_change_returns_not_found() {
         let (status, problem) = read_problem_response(response).await;
         assert_eq!(status, StatusCode::NOT_FOUND, "{template}");
         assert_eq!(problem.code, PROBLEM_CODE_CHANGE_NOT_FOUND, "{template}");
+    }
+}
+
+#[tokio::test]
+async fn open_rejects_empty_touches_and_blank_intent_or_actor() {
+    let context = build_context();
+    let cases = [
+        (
+            build_open_request(CHANGE_INTENT, &[], None, None),
+            PROBLEM_DETAIL_CHANGE_TOUCHES_EMPTY,
+        ),
+        (
+            build_open_request(CHANGE_BLANK_TEXT, &[HOST_A_CHILD_DB_PUBLIC_ID], None, None),
+            PROBLEM_DETAIL_CHANGE_INTENT_EMPTY,
+        ),
+        (
+            build_open_request_with_actor(
+                CHANGE_BLANK_TEXT,
+                CHANGE_INTENT,
+                &[HOST_A_CHILD_DB_PUBLIC_ID],
+            ),
+            PROBLEM_DETAIL_CHANGE_ACTOR_EMPTY,
+        ),
+    ];
+    for (request, expected_detail) in cases {
+        let response = send_api_request(
+            context.router.clone(),
+            Method::POST,
+            CHANGES_PATH,
+            Some(&context.write_token),
+            Some(serialize_request(&request)),
+        )
+        .await;
+        let (status, problem) = read_problem_response(response).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{expected_detail}");
+        assert_eq!(
+            problem.code, PROBLEM_CODE_INVALID_REQUEST,
+            "{expected_detail}"
+        );
+        assert_eq!(problem.detail, expected_detail);
+    }
+    let (_, changes) = fetch_changes(&context.router, &context.read_token).await;
+    assert!(changes.is_empty());
+}
+
+#[tokio::test]
+async fn non_owner_closing_closed_change_returns_forbidden() {
+    let context = build_context();
+    let change = open_change_ok(
+        &context.router,
+        &context.write_token,
+        &build_open_request(CHANGE_INTENT, &[HOST_A_CHILD_DB_PUBLIC_ID], None, None),
+    )
+    .await;
+    let response = post_change_action(
+        &context.router,
+        &context.write_token,
+        CHANGE_CLOSE_PATH,
+        &change.id,
+        None,
+    )
+    .await;
+    let (status, _, body) = read_response(response).await;
+    assert_eq!(status, StatusCode::OK);
+    let closed: Change = serde_json::from_slice(&body).expect("change JSON");
+    assert_eq!(closed.state, ChangeState::Closed);
+
+    for template in [CHANGE_RENEW_PATH, CHANGE_CLOSE_PATH, CHANGE_ABANDON_PATH] {
+        let response = post_change_action(
+            &context.router,
+            &context.other_write_token,
+            template,
+            &change.id,
+            None,
+        )
+        .await;
+        let (status, problem) = read_problem_response(response).await;
+        assert_eq!(status, StatusCode::FORBIDDEN, "{template}");
+        assert_eq!(problem.code, PROBLEM_CODE_FORBIDDEN, "{template}");
     }
 }
 

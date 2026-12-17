@@ -103,10 +103,17 @@ pub const INSERT_CHANGE_OVERRIDE_SQL: &str = include_str!("../sql/insert_change_
 pub const SELECT_CHANGE_SQL: &str = include_str!("../sql/select_change.sql");
 /// Reads every stored open change ordered by ID.
 pub const SELECT_OPEN_CHANGES_SQL: &str = include_str!("../sql/select_open_changes.sql");
-/// Reads every stored change touch ordered by change and touch text.
+/// Reads the stored touches of one change ordered by touch text.
 pub const SELECT_CHANGE_NODES_SQL: &str = include_str!("../sql/select_change_nodes.sql");
-/// Reads every stored change override ordered by change and overridden change.
+/// Reads the stored overrides of one change ordered by overridden change.
 pub const SELECT_CHANGE_OVERRIDES_SQL: &str = include_str!("../sql/select_change_overrides.sql");
+/// Reads the stored touches of every stored open change ordered by change and
+/// touch text.
+pub const SELECT_OPEN_CHANGE_NODES_SQL: &str = include_str!("../sql/select_open_change_nodes.sql");
+/// Reads the stored overrides of every stored open change ordered by change
+/// and overridden change.
+pub const SELECT_OPEN_CHANGE_OVERRIDES_SQL: &str =
+    include_str!("../sql/select_open_change_overrides.sql");
 /// Updates a change's lease length and expiry time.
 pub const UPDATE_CHANGE_LEASE_SQL: &str = include_str!("../sql/update_change_lease.sql");
 /// Marks a change closed at a server time.
