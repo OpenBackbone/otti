@@ -1,7 +1,8 @@
 //! CLI errors and process exit codes.
 
-use crate::api::ApiError;
+use crate::api::{ApiError, ProblemClass, classify_problem};
 use crate::config::{ConfigError, TokenError};
+use crate::constant::{EXIT_CODE_DOMAIN, EXIT_CODE_FAILURE, EXIT_CODE_SUCCESS};
 
 /// Process exit code category of a CLI invocation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -17,8 +18,11 @@ pub enum CommandExitCode {
 impl CommandExitCode {
     /// Returns the numeric process exit code for this category.
     pub fn get_code(self) -> u8 {
-        let _ = self;
-        todo!()
+        match self {
+            CommandExitCode::Success => EXIT_CODE_SUCCESS,
+            CommandExitCode::Domain => EXIT_CODE_DOMAIN,
+            CommandExitCode::Failure => EXIT_CODE_FAILURE,
+        }
     }
 }
 
@@ -48,7 +52,14 @@ pub enum CliError {
 impl CliError {
     /// Returns the exit code category for this failure.
     pub fn get_exit_code(&self) -> CommandExitCode {
-        let _ = self;
-        todo!()
+        match self {
+            CliError::NoMatch { .. } => CommandExitCode::Domain,
+            CliError::Api(ApiError::Problem(problem))
+                if classify_problem(problem) == ProblemClass::Domain =>
+            {
+                CommandExitCode::Domain
+            }
+            _ => CommandExitCode::Failure,
+        }
     }
 }

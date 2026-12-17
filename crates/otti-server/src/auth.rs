@@ -41,7 +41,7 @@ impl Caller {
     pub fn require_scope(&self, required: &Scope) -> Result<(), ServerError> {
         match (&self.scope, required) {
             (scope, required) if scope == required => Ok(()),
-            (Scope::Admin, Scope::Read) => todo!(),
+            (Scope::Admin, Scope::Read) => Ok(()),
             _ => Err(ServerError::Forbidden),
         }
     }

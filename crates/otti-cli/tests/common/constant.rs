@@ -55,10 +55,22 @@ pub const HTTP_INTERNAL_ERROR_RESPONSE: &[u8] = include_bytes!("../data/http_int
 pub const TEST_ADMIN_TOKEN: &str = "otti_44444444444444444444444444444444_4444444444444444444444444444444444444444444444444444444444444444";
 /// Synthetic server URL used by configuration tests.
 pub const TEST_SERVER_URL: &str = "https://otti.example.test";
+/// Synthetic server URL used by environment resolution tests.
+pub const ENVIRONMENT_SERVER_URL: &str = "https://otti-environment.example.test";
+/// Synthetic server URL with an unsupported scheme.
+pub const UNSUPPORTED_SCHEME_SERVER_URL: &str = "ftp://otti.example.test";
+/// Synthetic server base path used by endpoint joining tests.
+pub const TEST_SERVER_BASE_PATH: &str = "/otti";
+/// Query value requiring percent-encoding in request tests.
+pub const ENCODED_QUERY_VALUE: &str = "host a/db";
+/// Expected encoded query value in request tests.
+pub const ENCODED_QUERY_VALUE_ENCODED: &str = "host+a%2Fdb";
 /// Token file name used by flag resolution tests.
 pub const ALTERNATE_TOKEN_FILE_NAME: &str = "custom-admin.token";
 /// Token file name that does not exist in missing-file tests.
 pub const MISSING_TOKEN_FILE_NAME: &str = "missing-admin.token";
+/// Join token value in the join-token response fixture.
+pub const TEST_JOIN_TOKEN: &str = "otti_55555555555555555555555555555555_5555555555555555555555555555555555555555555555555555555555555555";
 
 /// Public ID of the synthetic node in the node lookup fixture.
 pub const TEST_NODE_PUBLIC_ID: &str = "host-a";
@@ -66,6 +78,8 @@ pub const TEST_NODE_PUBLIC_ID: &str = "host-a";
 pub const TEST_QUERY: &str = "host-a";
 /// Root query used by impact tests.
 pub const TEST_ROOT: &str = "host-a/app/db";
+/// Expected encoded root query in impact request tests.
+pub const ENCODED_ROOT_VALUE: &str = "host-a%2Fapp%2Fdb";
 /// Join token lifetime used by join-token tests, in seconds.
 pub const TEST_TTL_SECONDS: u32 = 60;
 /// First candidate ID in the ambiguous impact problem fixture.

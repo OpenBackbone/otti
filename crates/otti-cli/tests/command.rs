@@ -12,6 +12,7 @@ use otti_cli::api::ApiError;
 use otti_cli::cli::CommandLine;
 use otti_cli::command::run_command_line;
 use otti_cli::config::TokenError;
+use otti_cli::constant::LINE_TERMINATOR;
 use otti_cli::error::CliError;
 
 fn run_test_command(command_line: CommandLine) -> (Result<(), CliError>, String) {
@@ -95,7 +96,7 @@ fn impact_json_prints_affected_nodes() {
     assert_eq!(actual, expected);
     assert_eq!(requests.len(), 1);
     assert!(requests[0].contains(IMPACT_PATH));
-    assert!(requests[0].contains(TEST_ROOT));
+    assert!(requests[0].contains(ENCODED_ROOT_VALUE));
 }
 
 #[test]
@@ -115,6 +116,16 @@ fn join_token_json_prints_created_token() {
     let expected: serde_json::Value =
         serde_json::from_str(JOIN_TOKEN_RESPONSE_JSON).expect("join token fixture");
     assert_eq!(actual, expected);
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].contains(JOIN_TOKENS_PATH));
+}
+
+#[test]
+fn join_token_default_output_is_only_the_token() {
+    let (result, output, requests) =
+        run_scripted_command(HTTP_JOIN_TOKEN_OK_RESPONSE, &[CLI_JOIN_TOKEN_COMMAND]);
+    result.expect("join-token command");
+    assert_eq!(output, [TEST_JOIN_TOKEN, LINE_TERMINATOR].concat());
     assert_eq!(requests.len(), 1);
     assert!(requests[0].contains(JOIN_TOKENS_PATH));
 }

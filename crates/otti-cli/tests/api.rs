@@ -162,7 +162,7 @@ fn api_client_compute_impact_sends_root_and_parses() {
     assert!(request.starts_with(HTTP_GET_METHOD_PREFIX));
     assert!(request.contains(IMPACT_PATH));
     assert!(request.contains(IMPACT_ROOT_PARAMETER));
-    assert!(request.contains(TEST_ROOT));
+    assert!(request.contains(ENCODED_ROOT_VALUE));
     assert_bearer_authorization(request);
 }
 
@@ -195,4 +195,30 @@ fn api_client_create_join_token_posts_request() {
     let actual_request: JoinTokenCreateRequest =
         serde_json::from_str(body).expect("join request JSON");
     assert_eq!(actual_request, request);
+}
+
+#[test]
+fn api_client_lookup_nodes_percent_encodes_query() {
+    let server = ScriptedHttpServer::start(vec![HTTP_NODE_LOOKUP_OK_RESPONSE.to_vec()]);
+    let client = ApiClient::new(server.get_url()).expect("build client");
+    client
+        .lookup_nodes(TEST_ADMIN_TOKEN, ENCODED_QUERY_VALUE)
+        .expect("lookup nodes");
+
+    let requests = server.get_requests();
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].contains(ENCODED_QUERY_VALUE_ENCODED));
+}
+
+#[test]
+fn api_client_preserves_server_base_path() {
+    let server = ScriptedHttpServer::start(vec![HTTP_GRAPH_OK_RESPONSE.to_vec()]);
+    let mut server_url = server.get_url();
+    server_url.set_path(TEST_SERVER_BASE_PATH);
+    let client = ApiClient::new(server_url).expect("build client");
+    client.get_graph(TEST_ADMIN_TOKEN).expect("get graph");
+
+    let requests = server.get_requests();
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].contains(&[TEST_SERVER_BASE_PATH, GRAPH_PATH].concat()));
 }

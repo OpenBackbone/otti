@@ -17,6 +17,8 @@ pub use api::{
 };
 pub use cli::{CommandLine, CommandLineCommand, ImpactOptions, JoinTokenOptions, WhereOptions};
 pub use command::{run_command_line, run_graph, run_impact, run_join_token, run_where};
-pub use config::{CliConfig, ConfigError, TokenError, load_token, resolve_config};
+pub use config::{
+    CliConfig, ConfigError, TokenError, load_token, resolve_config, resolve_config_with_environment,
+};
 pub use error::{CliError, CommandExitCode};
 pub use output::{format_impact, format_join_token, format_node_lookup, format_pretty_json};

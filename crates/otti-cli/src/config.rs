@@ -2,9 +2,14 @@
 
 use std::path::{Path, PathBuf};
 
+use etcetera::{AppStrategy, AppStrategyArgs, choose_app_strategy};
+use otti_api::constant::{ADMIN_TOKEN_FILE_NAME, APP_AUTHOR, APP_NAME, APP_TOP_LEVEL_DOMAIN};
 use url::Url;
 
 use crate::cli::CommandLine;
+use crate::constant::{
+    DEFAULT_SERVER_URL, ENV_SERVER_URL, ENV_TOKEN_FILE, HTTP_SCHEME, HTTPS_SCHEME,
+};
 
 /// Resolved server URL and token file path for one CLI invocation.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -70,12 +75,102 @@ pub enum TokenError {
 /// Resolves server URL and token file path from flags, environment and
 /// defaults.
 pub fn resolve_config(command_line: &CommandLine) -> Result<CliConfig, ConfigError> {
-    let _ = command_line;
-    todo!()
+    resolve_config_with_environment(command_line, &get_process_environment_variable)
+}
+
+/// Resolves settings with a caller-supplied environment lookup.
+pub fn resolve_config_with_environment(
+    command_line: &CommandLine,
+    get_environment_variable: &dyn Fn(&str) -> Option<String>,
+) -> Result<CliConfig, ConfigError> {
+    let server_url = resolve_server_url(command_line, get_environment_variable)?;
+    let token_file = resolve_token_file(command_line, get_environment_variable)?;
+    Ok(CliConfig {
+        server_url,
+        token_file,
+    })
 }
 
 /// Reads and trims the bearer token from `token_file`.
 pub fn load_token(token_file: &Path) -> Result<String, TokenError> {
-    let _ = token_file;
-    todo!()
+    let contents = match std::fs::read_to_string(token_file) {
+        Ok(contents) => contents,
+        Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
+            return Err(TokenError::Missing {
+                path: token_file.to_path_buf(),
+            });
+        }
+        Err(source) => {
+            return Err(TokenError::Read {
+                path: token_file.to_path_buf(),
+                source,
+            });
+        }
+    };
+    let token = contents.trim();
+    if token.is_empty() {
+        return Err(TokenError::Empty {
+            path: token_file.to_path_buf(),
+        });
+    }
+    Ok(token.to_owned())
+}
+
+fn get_process_environment_variable(name: &str) -> Option<String> {
+    std::env::var(name).ok()
+}
+
+fn resolve_server_url(
+    command_line: &CommandLine,
+    get_environment_variable: &dyn Fn(&str) -> Option<String>,
+) -> Result<Url, ConfigError> {
+    if let Some(server_url) = &command_line.server {
+        let value = server_url.to_string();
+        return validate_server_url_scheme(server_url.clone(), &value);
+    }
+    match get_environment_variable(ENV_SERVER_URL) {
+        Some(value) => parse_server_url(&value),
+        None => parse_server_url(DEFAULT_SERVER_URL),
+    }
+}
+
+fn resolve_token_file(
+    command_line: &CommandLine,
+    get_environment_variable: &dyn Fn(&str) -> Option<String>,
+) -> Result<PathBuf, ConfigError> {
+    if let Some(token_file) = &command_line.token_file {
+        return Ok(token_file.clone());
+    }
+    match get_environment_variable(ENV_TOKEN_FILE) {
+        Some(value) => Ok(PathBuf::from(value)),
+        None => get_default_token_file_path(),
+    }
+}
+
+fn parse_server_url(value: &str) -> Result<Url, ConfigError> {
+    let url = Url::parse(value).map_err(|source| ConfigError::InvalidServerUrl {
+        value: value.to_owned(),
+        source,
+    })?;
+    validate_server_url_scheme(url, value)
+}
+
+fn validate_server_url_scheme(url: Url, value: &str) -> Result<Url, ConfigError> {
+    match url.scheme() {
+        HTTP_SCHEME | HTTPS_SCHEME => Ok(url),
+        _ => Err(ConfigError::UnsupportedServerUrlScheme {
+            value: value.to_owned(),
+        }),
+    }
+}
+
+fn get_default_token_file_path() -> Result<PathBuf, ConfigError> {
+    let strategy_args = AppStrategyArgs {
+        top_level_domain: APP_TOP_LEVEL_DOMAIN.to_owned(),
+        author: APP_AUTHOR.to_owned(),
+        app_name: APP_NAME.to_owned(),
+    };
+    let strategy = choose_app_strategy(strategy_args)?;
+    let state_dir = strategy.state_dir().ok_or(ConfigError::NoStateDirectory)?;
+    Ok(state_dir.join(ADMIN_TOKEN_FILE_NAME))
 }
