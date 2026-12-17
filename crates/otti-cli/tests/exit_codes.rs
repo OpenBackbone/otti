@@ -1,0 +1,51 @@
+//! Process exit code mapping.
+
+mod common;
+
+use std::path::PathBuf;
+
+use common::constant::*;
+use otti_api::Problem;
+use otti_cli::api::ApiError;
+use otti_cli::config::TokenError;
+use otti_cli::constant::{EXIT_CODE_DOMAIN, EXIT_CODE_FAILURE, EXIT_CODE_SUCCESS};
+use otti_cli::error::{CliError, CommandExitCode};
+
+#[test]
+fn exit_code_numbers_match_contract() {
+    assert_eq!(CommandExitCode::Success.get_code(), EXIT_CODE_SUCCESS);
+    assert_eq!(CommandExitCode::Domain.get_code(), EXIT_CODE_DOMAIN);
+    assert_eq!(CommandExitCode::Failure.get_code(), EXIT_CODE_FAILURE);
+}
+
+#[test]
+fn no_match_error_has_domain_exit_code() {
+    let error = CliError::NoMatch {
+        query: TEST_QUERY.to_owned(),
+    };
+    assert_eq!(error.get_exit_code(), CommandExitCode::Domain);
+}
+
+#[test]
+fn token_error_has_failure_exit_code() {
+    let error = CliError::Token(TokenError::Missing {
+        path: PathBuf::from(MISSING_TOKEN_FILE_NAME),
+    });
+    assert_eq!(error.get_exit_code(), CommandExitCode::Failure);
+}
+
+#[test]
+fn impact_problem_has_domain_exit_code() {
+    let problem: Problem =
+        serde_json::from_str(PROBLEM_IMPACT_AMBIGUOUS_JSON).expect("problem fixture");
+    let error = CliError::Api(ApiError::Problem(Box::new(problem)));
+    assert_eq!(error.get_exit_code(), CommandExitCode::Domain);
+}
+
+#[test]
+fn unauthorized_problem_has_failure_exit_code() {
+    let problem: Problem =
+        serde_json::from_str(PROBLEM_UNAUTHORIZED_JSON).expect("problem fixture");
+    let error = CliError::Api(ApiError::Problem(Box::new(problem)));
+    assert_eq!(error.get_exit_code(), CommandExitCode::Failure);
+}

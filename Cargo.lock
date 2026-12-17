@@ -1234,6 +1234,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "otti-cli"
+version = "0.0.0"
+dependencies = [
+ "clap",
+ "etcetera",
+ "otti-api",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror",
+ "ureq",
+ "url",
+]
+
+[[package]]
 name = "otti-core"
 version = "0.0.0"
 dependencies = [

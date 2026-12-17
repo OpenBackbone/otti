@@ -1,0 +1,33 @@
+[package]
+name = "otti-cli"
+description = "Command-line client of the Otti API."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[lib]
+name = "otti_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "otti"
+path = "src/main.rs"
+
+[dependencies]
+otti-api = { path = "../otti-api" }
+clap.workspace = true
+etcetera.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+ureq.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true

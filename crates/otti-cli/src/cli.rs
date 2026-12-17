@@ -1,0 +1,66 @@
+//! Command line of `otti`.
+
+use std::path::PathBuf;
+
+use clap::{Args, Parser, Subcommand};
+use url::Url;
+
+/// Command line of `otti`.
+#[derive(Debug, Parser)]
+#[command(version)]
+pub struct CommandLine {
+    /// Base URL of the Otti server.
+    #[arg(long, global = true)]
+    pub server: Option<Url>,
+    /// Path of the file holding the bearer token.
+    #[arg(long, global = true)]
+    pub token_file: Option<PathBuf>,
+    /// Subcommand to run.
+    #[command(subcommand)]
+    pub command: CommandLineCommand,
+}
+
+/// Subcommand selected on the command line.
+#[derive(Debug, Subcommand)]
+pub enum CommandLineCommand {
+    /// Finds nodes by public ID or alias.
+    Where(WhereOptions),
+    /// Shows the nodes affected when a root fails.
+    Impact(ImpactOptions),
+    /// Prints the current graph JSON.
+    Graph,
+    /// Creates a single-use join token.
+    JoinToken(JoinTokenOptions),
+}
+
+/// Arguments of the `where` subcommand.
+#[derive(Debug, Args)]
+pub struct WhereOptions {
+    /// Public ID or alias to look up.
+    pub query: String,
+    /// Prints the API nodes as JSON.
+    #[arg(long)]
+    pub json: bool,
+}
+
+/// Arguments of the `impact` subcommand.
+#[derive(Debug, Args)]
+pub struct ImpactOptions {
+    /// Public ID or alias of the root node.
+    pub root: String,
+    /// Prints the API impact as JSON.
+    #[arg(long)]
+    pub json: bool,
+}
+
+/// Options of the `join-token` subcommand.
+#[derive(Debug, Args)]
+pub struct JoinTokenOptions {
+    /// Lifetime of the join token in seconds; the server default applies when
+    /// absent.
+    #[arg(long)]
+    pub ttl_seconds: Option<u32>,
+    /// Prints the API response as JSON.
+    #[arg(long)]
+    pub json: bool,
+}

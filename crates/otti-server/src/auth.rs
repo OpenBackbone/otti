@@ -39,10 +39,11 @@ pub struct Caller {
 impl Caller {
     /// Returns [`ServerError::Forbidden`] unless the caller has `required`.
     pub fn require_scope(&self, required: &Scope) -> Result<(), ServerError> {
-        if &self.scope == required {
-            return Ok(());
+        match (&self.scope, required) {
+            (scope, required) if scope == required => Ok(()),
+            (Scope::Admin, Scope::Read) => Ok(()),
+            _ => Err(ServerError::Forbidden),
         }
-        Err(ServerError::Forbidden)
     }
 
     /// Returns the reporter a `collect` token is bound to, or

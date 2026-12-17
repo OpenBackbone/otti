@@ -49,6 +49,14 @@ jobs:
             printf '%s\n' "$tree"
             exit 1
           fi
+      - name: otti-cli has no tokio, hyper or axum
+        run: |
+          tree="$(cargo tree -p otti-cli -e normal --locked)"
+          if printf '%s\n' "$tree" | grep -Eq '(^|[^[:alnum:]_-])(tokio|hyper|axum)([^[:alnum:]_-]|$)'; then
+            echo "::error::otti-cli must not depend on tokio, hyper or axum (M4 boundary check)"
+            printf '%s\n' "$tree"
+            exit 1
+          fi
 
   test-macos:
     runs-on: macos-latest
