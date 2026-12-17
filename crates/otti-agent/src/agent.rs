@@ -1,19 +1,22 @@
 //! The agent snapshot, heartbeat and leaving loop.
 
 use std::future::Future;
+use std::pin::Pin;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration as StdDuration;
 
 use otti_api::{Heartbeat, HeartbeatReply, Leaving, Timestamp, compute_snapshot_hash};
 use time::{Duration, OffsetDateTime};
-use tokio::sync::{mpsc, watch};
+use tokio::sync::{mpsc, oneshot, watch};
 use uuid::Uuid;
 
 use crate::api::{AgentApi, AgentApiClient, ApiError};
 use crate::collectors::{build_collectors, build_docker_event_watchers};
 use crate::config::AgentConfig;
 use crate::constant::{
-    API_ERROR_LOG_PREFIX, API_REJECTED_LOG_PREFIX, HEARTBEAT_JITTER_PERCENT, PERCENT_MAX,
-    RESCAN_CHANNEL_CAPACITY,
+    AGENT_BACKGROUND_TASK_STOPPED_MESSAGE, API_ERROR_LOG_PREFIX, API_REJECTED_LOG_PREFIX,
+    HEARTBEAT_JITTER_PERCENT, PERCENT_MAX, RESCAN_CHANNEL_CAPACITY,
 };
 use crate::error::AgentError;
 use crate::identity::resolve_agent_identity;
@@ -100,14 +103,144 @@ pub fn build_jittered_heartbeat_delay(interval: Duration) -> Duration {
 /// The running agent loop with injectable API client and shutdown future.
 pub struct AgentLoop<A> {
     config: AgentConfig,
-    api: A,
+    api: Arc<A>,
     _state: AgentState,
-    snapshot_builder: SnapshotBuilder,
+    snapshot_builder: Arc<Mutex<SnapshotBuilder>>,
     collect_token: String,
     rescan_receiver: Option<mpsc::Receiver<RescanTrigger>>,
+    cancelled: Arc<AtomicBool>,
 }
 
-impl<A: AgentApi> AgentLoop<A> {
+/// Sequence and current snapshot hash shared between blocking agent tasks.
+struct SharedAgentState {
+    sequence: u64,
+    snapshot_hash: String,
+}
+
+/// Whether a snapshot task always reports or only reports when its hash changes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SnapshotReason {
+    Full,
+    Rescan,
+}
+
+/// One event selected by the agent loop's timer and result select.
+enum AgentEvent {
+    Shutdown,
+    SnapshotFinished(Result<Result<(), AgentError>, oneshot::error::RecvError>),
+    HeartbeatFinished(
+        Result<Result<Option<HeartbeatReply>, AgentError>, oneshot::error::RecvError>,
+    ),
+    Rescan(Option<RescanTrigger>),
+    HeartbeatDue,
+    SnapshotDue,
+}
+
+/// How a snapshot request proceeds while another snapshot task may be active.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum SnapshotAction {
+    Launch,
+    PendFull,
+    PendRescan,
+}
+
+/// Whether the initial snapshot phase reported or stopped for shutdown.
+enum InitialSnapshotOutcome {
+    Reported,
+    Shutdown,
+}
+
+/// Mutable scheduling, in-flight task and coalescing state of the agent loop.
+struct AgentLoopState {
+    shared_state: Arc<Mutex<SharedAgentState>>,
+    snapshot_in_flight: Option<oneshot::Receiver<Result<(), AgentError>>>,
+    heartbeat_in_flight: Option<oneshot::Receiver<Result<Option<HeartbeatReply>, AgentError>>>,
+    heartbeat_deadline: tokio::time::Instant,
+    snapshot_deadline: tokio::time::Instant,
+    snapshot_duration: StdDuration,
+    base_heartbeat: Duration,
+    pending_rescan: bool,
+    pending_full_snapshot: bool,
+}
+
+impl AgentLoopState {
+    fn new(config: &AgentConfig, shared_state: Arc<Mutex<SharedAgentState>>) -> Self {
+        let base_heartbeat = Duration::seconds(i64::from(config.heartbeat_interval_seconds));
+        let snapshot_duration = StdDuration::from_secs(u64::from(config.snapshot_interval_seconds));
+        // Clamp the first heartbeat so an equal snapshot interval cannot run before it.
+        let first_heartbeat = std::cmp::min(
+            build_jittered_heartbeat_delay(base_heartbeat),
+            base_heartbeat,
+        );
+        let start = tokio::time::Instant::now();
+        Self {
+            shared_state,
+            snapshot_in_flight: None,
+            heartbeat_in_flight: None,
+            heartbeat_deadline: start + convert_to_std_duration(first_heartbeat),
+            snapshot_deadline: start + snapshot_duration,
+            snapshot_duration,
+            base_heartbeat,
+            pending_rescan: false,
+            pending_full_snapshot: false,
+        }
+    }
+
+    async fn receive_event<F>(
+        &mut self,
+        shutdown: Pin<&mut F>,
+        rescan_receiver: &mut Option<mpsc::Receiver<RescanTrigger>>,
+    ) -> AgentEvent
+    where
+        F: Future<Output = ()>,
+    {
+        let mut shutdown = shutdown;
+        tokio::select! {
+            biased;
+            _ = shutdown.as_mut() => AgentEvent::Shutdown,
+            result = receive_oneshot(&mut self.snapshot_in_flight), if self.snapshot_in_flight.is_some() => {
+                AgentEvent::SnapshotFinished(result)
+            }
+            result = receive_oneshot(&mut self.heartbeat_in_flight), if self.heartbeat_in_flight.is_some() => {
+                AgentEvent::HeartbeatFinished(result)
+            }
+            rescan = receive_rescan(rescan_receiver), if rescan_receiver.is_some() => {
+                AgentEvent::Rescan(rescan)
+            }
+            _ = tokio::time::sleep_until(self.heartbeat_deadline), if self.heartbeat_in_flight.is_none() => {
+                AgentEvent::HeartbeatDue
+            }
+            _ = tokio::time::sleep_until(self.snapshot_deadline), if self.heartbeat_in_flight.is_none() => {
+                AgentEvent::SnapshotDue
+            }
+        }
+    }
+
+    fn take_pending_snapshot_reason(&mut self) -> Option<SnapshotReason> {
+        if self.pending_full_snapshot {
+            self.pending_full_snapshot = false;
+            self.pending_rescan = false;
+            return Some(SnapshotReason::Full);
+        }
+        if self.pending_rescan {
+            self.pending_rescan = false;
+            return Some(SnapshotReason::Rescan);
+        }
+        None
+    }
+}
+
+/// Decides how a snapshot request proceeds while another snapshot may be active.
+fn decide_snapshot_action(reason: SnapshotReason, snapshot_busy: bool) -> SnapshotAction {
+    match (reason, snapshot_busy) {
+        (SnapshotReason::Full, false) => SnapshotAction::Launch,
+        (SnapshotReason::Full, true) => SnapshotAction::PendFull,
+        (SnapshotReason::Rescan, false) => SnapshotAction::Launch,
+        (SnapshotReason::Rescan, true) => SnapshotAction::PendRescan,
+    }
+}
+
+impl<A: AgentApi + 'static> AgentLoop<A> {
     /// Builds an agent loop from its prepared configuration, state and
     /// snapshot builder.
     pub fn new(
@@ -119,11 +252,12 @@ impl<A: AgentApi> AgentLoop<A> {
     ) -> Self {
         Self {
             config,
-            api,
+            api: Arc::new(api),
             _state: state,
-            snapshot_builder,
+            snapshot_builder: Arc::new(Mutex::new(snapshot_builder)),
             collect_token,
             rescan_receiver: None,
+            cancelled: Arc::new(AtomicBool::new(false)),
         }
     }
 
@@ -140,131 +274,350 @@ impl<A: AgentApi> AgentLoop<A> {
         F: Future<Output = ()> + Send,
     {
         let instance_id = Uuid::new_v4();
-        let mut sequence = 0_u64;
-        let mut snapshot_hash = String::new();
-        self.send_full_report(instance_id, &mut sequence, &mut snapshot_hash)?;
-
-        let base_heartbeat = Duration::seconds(i64::from(self.config.heartbeat_interval_seconds));
-        let snapshot_duration =
-            StdDuration::from_secs(u64::from(self.config.snapshot_interval_seconds));
-        // Clamp the first heartbeat so an equal snapshot interval cannot run before it.
-        let first_heartbeat = std::cmp::min(
-            build_jittered_heartbeat_delay(base_heartbeat),
-            base_heartbeat,
-        );
-        let start = tokio::time::Instant::now();
-        let mut heartbeat_deadline = start + convert_to_std_duration(first_heartbeat);
-        let mut snapshot_deadline = start + snapshot_duration;
+        let shared_state = Arc::new(Mutex::new(SharedAgentState {
+            sequence: 0,
+            snapshot_hash: String::new(),
+        }));
         tokio::pin!(shutdown);
+        match self
+            .run_initial_snapshot(instance_id, Arc::clone(&shared_state), shutdown.as_mut())
+            .await?
+        {
+            InitialSnapshotOutcome::Reported => {}
+            InitialSnapshotOutcome::Shutdown => return Ok(()),
+        }
+        let mut state = AgentLoopState::new(&self.config, shared_state);
+        self.run_event_loop(instance_id, &mut state, shutdown.as_mut())
+            .await
+    }
+
+    async fn run_initial_snapshot<F>(
+        &self,
+        instance_id: Uuid,
+        shared_state: Arc<Mutex<SharedAgentState>>,
+        mut shutdown: Pin<&mut F>,
+    ) -> Result<InitialSnapshotOutcome, AgentError>
+    where
+        F: Future<Output = ()>,
+    {
+        let mut initial_receiver =
+            self.spawn_snapshot(instance_id, shared_state, SnapshotReason::Full);
+        let initial_result = tokio::select! {
+            biased;
+            _ = shutdown.as_mut() => {
+                self.cancel_blocking_tasks();
+                self.send_leaving_best_effort(instance_id).await;
+                return Ok(InitialSnapshotOutcome::Shutdown);
+            }
+            result = &mut initial_receiver => result,
+        };
+        handle_snapshot_task_result(initial_result)?;
+        Ok(InitialSnapshotOutcome::Reported)
+    }
+
+    async fn run_event_loop<F>(
+        &mut self,
+        instance_id: Uuid,
+        state: &mut AgentLoopState,
+        mut shutdown: Pin<&mut F>,
+    ) -> Result<(), AgentError>
+    where
+        F: Future<Output = ()> + Send,
+    {
         loop {
-            tokio::select! {
-                biased;
-                _ = &mut shutdown => {
-                    self.send_leaving_best_effort(instance_id);
+            let event = state
+                .receive_event(shutdown.as_mut(), &mut self.rescan_receiver)
+                .await;
+            match event {
+                AgentEvent::Shutdown => {
+                    self.cancel_blocking_tasks();
+                    self.send_leaving_best_effort(instance_id).await;
                     return Ok(());
                 }
-                rescan = receive_rescan(&mut self.rescan_receiver), if self.rescan_receiver.is_some() => {
-                    if rescan.is_some() {
-                        self.rescan_snapshot(instance_id, &mut sequence, &mut snapshot_hash)?;
-                    }
+                AgentEvent::SnapshotFinished(result) => {
+                    self.handle_snapshot_finished(instance_id, state, result)?;
                 }
-                _ = tokio::time::sleep_until(heartbeat_deadline) => {
-                    let reply = self.send_heartbeat_message(
-                        instance_id,
-                        &mut sequence,
-                        &snapshot_hash,
-                    )?;
-                    if let Some(HeartbeatReply { want_snapshot: true }) = reply {
-                        self.send_full_report(
-                            instance_id,
-                            &mut sequence,
-                            &mut snapshot_hash,
-                        )?;
-                        snapshot_deadline = tokio::time::Instant::now() + snapshot_duration;
-                    }
-                    heartbeat_deadline = tokio::time::Instant::now()
-                        + convert_to_std_duration(build_jittered_heartbeat_delay(base_heartbeat));
+                AgentEvent::HeartbeatFinished(result) => {
+                    self.handle_heartbeat_finished(instance_id, state, result)?;
                 }
-                _ = tokio::time::sleep_until(snapshot_deadline) => {
-                    self.send_full_report(
-                        instance_id,
-                        &mut sequence,
-                        &mut snapshot_hash,
-                    )?;
-                    snapshot_deadline = tokio::time::Instant::now() + snapshot_duration;
+                AgentEvent::Rescan(rescan) => {
+                    self.handle_rescan(instance_id, state, rescan);
+                }
+                AgentEvent::HeartbeatDue => {
+                    self.start_heartbeat(instance_id, state);
+                }
+                AgentEvent::SnapshotDue => {
+                    self.handle_snapshot_due(instance_id, state);
                 }
             }
         }
     }
 
-    fn send_full_report(
-        &mut self,
+    fn handle_snapshot_finished(
+        &self,
         instance_id: Uuid,
-        sequence: &mut u64,
-        snapshot_hash: &mut String,
+        state: &mut AgentLoopState,
+        result: Result<Result<(), AgentError>, oneshot::error::RecvError>,
     ) -> Result<(), AgentError> {
-        *sequence += 1;
-        let sent_at = Timestamp(OffsetDateTime::now_utc());
-        let report = self
-            .snapshot_builder
-            .build_report(instance_id, *sequence, sent_at);
-        *snapshot_hash = compute_snapshot_hash(&report);
-        match self.api.put_report(&self.collect_token, &report) {
-            Ok(()) => Ok(()),
-            Err(error) => handle_api_error(error),
+        state.snapshot_in_flight = None;
+        handle_snapshot_task_result(result)?;
+        if let Some(reason) = state.take_pending_snapshot_reason() {
+            self.start_snapshot(instance_id, state, reason);
+        }
+        Ok(())
+    }
+
+    fn handle_heartbeat_finished(
+        &self,
+        instance_id: Uuid,
+        state: &mut AgentLoopState,
+        result: Result<Result<Option<HeartbeatReply>, AgentError>, oneshot::error::RecvError>,
+    ) -> Result<(), AgentError> {
+        state.heartbeat_in_flight = None;
+        let reply = handle_heartbeat_task_result(result)?;
+        let now = tokio::time::Instant::now();
+        state.heartbeat_deadline =
+            now + convert_to_std_duration(build_jittered_heartbeat_delay(state.base_heartbeat));
+        if let Some(HeartbeatReply {
+            want_snapshot: true,
+        }) = reply
+        {
+            self.request_snapshot(instance_id, state, SnapshotReason::Full);
+            state.snapshot_deadline = now + state.snapshot_duration;
+        }
+        Ok(())
+    }
+
+    fn handle_rescan(
+        &self,
+        instance_id: Uuid,
+        state: &mut AgentLoopState,
+        rescan: Option<RescanTrigger>,
+    ) {
+        if rescan.is_none() {
+            return;
+        }
+        self.request_snapshot(instance_id, state, SnapshotReason::Rescan);
+    }
+
+    fn handle_snapshot_due(&self, instance_id: Uuid, state: &mut AgentLoopState) {
+        let now = tokio::time::Instant::now();
+        state.snapshot_deadline = now + state.snapshot_duration;
+        self.request_snapshot(instance_id, state, SnapshotReason::Full);
+    }
+
+    fn start_heartbeat(&self, instance_id: Uuid, state: &mut AgentLoopState) {
+        state.heartbeat_in_flight = Some(spawn_heartbeat_task(
+            Arc::clone(&self.api),
+            Arc::clone(&state.shared_state),
+            self.collect_token.clone(),
+            instance_id,
+            Arc::clone(&self.cancelled),
+        ));
+    }
+
+    fn request_snapshot(
+        &self,
+        instance_id: Uuid,
+        state: &mut AgentLoopState,
+        reason: SnapshotReason,
+    ) {
+        match decide_snapshot_action(reason, state.snapshot_in_flight.is_some()) {
+            SnapshotAction::Launch => self.start_snapshot(instance_id, state, reason),
+            SnapshotAction::PendFull => state.pending_full_snapshot = true,
+            SnapshotAction::PendRescan => state.pending_rescan = true,
         }
     }
 
-    fn rescan_snapshot(
-        &mut self,
+    fn start_snapshot(
+        &self,
         instance_id: Uuid,
-        sequence: &mut u64,
-        snapshot_hash: &mut String,
-    ) -> Result<(), AgentError> {
-        let next_sequence = *sequence + 1;
-        let sent_at = Timestamp(OffsetDateTime::now_utc());
-        let report = self
-            .snapshot_builder
-            .build_report(instance_id, next_sequence, sent_at);
-        let next_hash = compute_snapshot_hash(&report);
-        if next_hash.as_str() == snapshot_hash.as_str() {
+        state: &mut AgentLoopState,
+        reason: SnapshotReason,
+    ) {
+        let receiver = self.spawn_snapshot(instance_id, Arc::clone(&state.shared_state), reason);
+        state.snapshot_in_flight = Some(receiver);
+    }
+
+    fn spawn_snapshot(
+        &self,
+        instance_id: Uuid,
+        shared_state: Arc<Mutex<SharedAgentState>>,
+        reason: SnapshotReason,
+    ) -> oneshot::Receiver<Result<(), AgentError>> {
+        spawn_snapshot_task(
+            Arc::clone(&self.api),
+            Arc::clone(&self.snapshot_builder),
+            shared_state,
+            self.collect_token.clone(),
+            instance_id,
+            reason,
+            Arc::clone(&self.cancelled),
+        )
+    }
+
+    fn cancel_blocking_tasks(&self) {
+        self.cancelled.store(true, Ordering::SeqCst);
+    }
+
+    async fn send_leaving_best_effort(&self, instance_id: Uuid) {
+        let api = Arc::clone(&self.api);
+        let collect_token = self.collect_token.clone();
+        let result = tokio::task::spawn_blocking(move || {
+            let leaving = Leaving { instance_id };
+            api.send_leaving(&collect_token, &leaving)
+        })
+        .await;
+        match result {
+            Ok(Ok(())) => {}
+            Ok(Err(error)) => eprintln!("{API_ERROR_LOG_PREFIX}{error}"),
+            Err(_) => eprintln!("{API_ERROR_LOG_PREFIX}{AGENT_BACKGROUND_TASK_STOPPED_MESSAGE}"),
+        }
+    }
+}
+
+fn spawn_snapshot_task<A: AgentApi + 'static>(
+    api: Arc<A>,
+    snapshot_builder: Arc<Mutex<SnapshotBuilder>>,
+    shared_state: Arc<Mutex<SharedAgentState>>,
+    collect_token: String,
+    instance_id: Uuid,
+    reason: SnapshotReason,
+    cancelled: Arc<AtomicBool>,
+) -> oneshot::Receiver<Result<(), AgentError>> {
+    let (result_sender, result_receiver) = oneshot::channel();
+    // Dropping the handle detaches a stalled build or send on shutdown.
+    drop(tokio::task::spawn_blocking(move || {
+        let result = run_snapshot_task(
+            api,
+            snapshot_builder,
+            shared_state,
+            collect_token,
+            instance_id,
+            reason,
+            cancelled,
+        );
+        let _ = result_sender.send(result);
+    }));
+    result_receiver
+}
+
+fn run_snapshot_task<A: AgentApi>(
+    api: Arc<A>,
+    snapshot_builder: Arc<Mutex<SnapshotBuilder>>,
+    shared_state: Arc<Mutex<SharedAgentState>>,
+    collect_token: String,
+    instance_id: Uuid,
+    reason: SnapshotReason,
+    cancelled: Arc<AtomicBool>,
+) -> Result<(), AgentError> {
+    let mut report = {
+        let mut builder = lock_mutex(&snapshot_builder);
+        builder.build_report(instance_id, 0, Timestamp(OffsetDateTime::now_utc()))
+    };
+    if cancelled.load(Ordering::SeqCst) {
+        return Ok(());
+    }
+    let snapshot_hash = compute_snapshot_hash(&report);
+    let sequence = {
+        let mut state = lock_mutex(&shared_state);
+        if reason == SnapshotReason::Rescan
+            && snapshot_hash.as_str() == state.snapshot_hash.as_str()
+        {
             return Ok(());
         }
-        *sequence = next_sequence;
-        *snapshot_hash = next_hash;
-        match self.api.put_report(&self.collect_token, &report) {
-            Ok(()) => Ok(()),
-            Err(error) => handle_api_error(error),
+        state.sequence += 1;
+        state.snapshot_hash = snapshot_hash;
+        state.sequence
+    };
+    report.sequence = sequence;
+    report.sent_at = Timestamp(OffsetDateTime::now_utc());
+    match api.put_report(&collect_token, &report) {
+        Ok(()) => Ok(()),
+        Err(error) => handle_api_error(error),
+    }
+}
+
+fn spawn_heartbeat_task<A: AgentApi + 'static>(
+    api: Arc<A>,
+    shared_state: Arc<Mutex<SharedAgentState>>,
+    collect_token: String,
+    instance_id: Uuid,
+    cancelled: Arc<AtomicBool>,
+) -> oneshot::Receiver<Result<Option<HeartbeatReply>, AgentError>> {
+    let (result_sender, result_receiver) = oneshot::channel();
+    // Dropping the handle detaches a stalled API call on shutdown.
+    drop(tokio::task::spawn_blocking(move || {
+        let result = run_heartbeat_task(api, shared_state, collect_token, instance_id, cancelled);
+        let _ = result_sender.send(result);
+    }));
+    result_receiver
+}
+
+fn run_heartbeat_task<A: AgentApi>(
+    api: Arc<A>,
+    shared_state: Arc<Mutex<SharedAgentState>>,
+    collect_token: String,
+    instance_id: Uuid,
+    cancelled: Arc<AtomicBool>,
+) -> Result<Option<HeartbeatReply>, AgentError> {
+    if cancelled.load(Ordering::SeqCst) {
+        return Ok(None);
+    }
+    let (sequence, snapshot_hash) = {
+        let mut state = lock_mutex(&shared_state);
+        state.sequence += 1;
+        (state.sequence, state.snapshot_hash.clone())
+    };
+    let heartbeat = Heartbeat {
+        instance_id,
+        sequence,
+        snapshot_hash,
+        sent_at: Timestamp(OffsetDateTime::now_utc()),
+    };
+    match api.send_heartbeat(&collect_token, &heartbeat) {
+        Ok(reply) => Ok(Some(reply)),
+        Err(error) => match handle_api_error(error) {
+            Ok(()) => Ok(None),
+            Err(error) => Err(error),
+        },
+    }
+}
+
+fn handle_snapshot_task_result(
+    result: Result<Result<(), AgentError>, oneshot::error::RecvError>,
+) -> Result<(), AgentError> {
+    match result {
+        Ok(result) => result,
+        Err(_) => {
+            eprintln!("{API_ERROR_LOG_PREFIX}{AGENT_BACKGROUND_TASK_STOPPED_MESSAGE}");
+            Ok(())
         }
     }
+}
 
-    fn send_heartbeat_message(
-        &mut self,
-        instance_id: Uuid,
-        sequence: &mut u64,
-        snapshot_hash: &str,
-    ) -> Result<Option<HeartbeatReply>, AgentError> {
-        *sequence += 1;
-        let heartbeat = Heartbeat {
-            instance_id,
-            sequence: *sequence,
-            snapshot_hash: snapshot_hash.to_owned(),
-            sent_at: Timestamp(OffsetDateTime::now_utc()),
-        };
-        match self.api.send_heartbeat(&self.collect_token, &heartbeat) {
-            Ok(reply) => Ok(Some(reply)),
-            Err(error) => match handle_api_error(error) {
-                Ok(()) => Ok(None),
-                Err(error) => Err(error),
-            },
+fn handle_heartbeat_task_result(
+    result: Result<Result<Option<HeartbeatReply>, AgentError>, oneshot::error::RecvError>,
+) -> Result<Option<HeartbeatReply>, AgentError> {
+    match result {
+        Ok(result) => result,
+        Err(_) => {
+            eprintln!("{API_ERROR_LOG_PREFIX}{AGENT_BACKGROUND_TASK_STOPPED_MESSAGE}");
+            Ok(None)
         }
     }
+}
 
-    fn send_leaving_best_effort(&self, instance_id: Uuid) {
-        let leaving = Leaving { instance_id };
-        if let Err(error) = self.api.send_leaving(&self.collect_token, &leaving) {
-            eprintln!("{API_ERROR_LOG_PREFIX}{error}");
-        }
+fn lock_mutex<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+async fn receive_oneshot<T>(
+    receiver: &mut Option<oneshot::Receiver<T>>,
+) -> Result<T, oneshot::error::RecvError> {
+    match receiver.as_mut() {
+        Some(inner) => inner.await,
+        None => std::future::pending().await,
     }
 }
 

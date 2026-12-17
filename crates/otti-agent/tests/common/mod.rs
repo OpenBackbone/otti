@@ -8,6 +8,7 @@ pub mod server;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::{Condvar, Mutex, PoisonError};
 
 use otti_agent::SelfNode;
 use otti_agent::config::{AgentConfig, AgentKind};
@@ -17,6 +18,62 @@ use otti_api::IdentityKey;
 use url::Url;
 
 use self::constant::*;
+
+/// State of a blocking test gate shared between a worker thread and a test.
+struct CallGateState {
+    entered: bool,
+    released: bool,
+}
+
+/// Deterministic blocking gate for stalled API calls and collectors in tests.
+pub struct CallGate {
+    state: Mutex<CallGateState>,
+    condvar: Condvar,
+}
+
+impl CallGate {
+    /// Builds an unreleased gate with no waiter yet.
+    pub fn new() -> Self {
+        Self {
+            state: Mutex::new(CallGateState {
+                entered: false,
+                released: false,
+            }),
+            condvar: Condvar::new(),
+        }
+    }
+
+    /// Blocks the calling worker until the test releases the gate.
+    pub fn wait_until_released(&self) {
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        state.entered = true;
+        self.condvar.notify_all();
+        while !state.released {
+            state = self
+                .condvar
+                .wait(state)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
+    /// Blocks the caller until a worker has reached the gate.
+    pub fn wait_until_entered(&self) {
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        while !state.entered {
+            state = self
+                .condvar
+                .wait(state)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
+    /// Releases every worker waiting at the gate.
+    pub fn release(&self) {
+        let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+        state.released = true;
+        self.condvar.notify_all();
+    }
+}
 
 /// Builds valid synthetic labels shared by node and config tests.
 pub fn build_test_labels() -> BTreeMap<String, String> {

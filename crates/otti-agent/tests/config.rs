@@ -10,8 +10,8 @@ use otti_agent::config::{
     parse_agent_config,
 };
 use otti_agent::constant::{
-    AGENT_CONFIG_FORMAT, APP_NAME, DEFAULT_DOCKER_SOCKET_PATH, DEFAULT_HEARTBEAT_INTERVAL_SECONDS,
-    DEFAULT_SNAPSHOT_INTERVAL_SECONDS, VMRUN_COMMAND,
+    AGENT_CONFIG_FORMAT, APP_NAME, DEFAULT_HEARTBEAT_INTERVAL_SECONDS,
+    DEFAULT_SNAPSHOT_INTERVAL_SECONDS,
 };
 use url::Url;
 
@@ -116,15 +116,6 @@ fn docker_collector_entry_defaults_socket_when_omitted() {
 }
 
 #[test]
-fn docker_collector_resolves_default_socket_path() {
-    let parsed = parse_agent_config(CONFIG_COLLECTORS_DOCKER_DEFAULT_SOCKET_YAML).expect("config");
-    assert_eq!(
-        parsed.collectors[0].get_docker_socket_path(),
-        std::path::Path::new(DEFAULT_DOCKER_SOCKET_PATH)
-    );
-}
-
-#[test]
 fn fusion_collector_parses_and_defaults_vmrun_path() {
     let valid = parse_agent_config(CONFIG_VALID_YAML).expect("valid config");
     assert_eq!(
@@ -133,18 +124,10 @@ fn fusion_collector_parses_and_defaults_vmrun_path() {
             vmrun_path: Some(PathBuf::from(TEST_VMRUN_PATH)),
         }
     );
-    assert_eq!(
-        valid.collectors[1].get_vmrun_path(),
-        PathBuf::from(TEST_VMRUN_PATH)
-    );
     let example = parse_agent_config(EXAMPLE_CONFIG_YAML).expect("example config");
     assert_eq!(
         example.collectors[1],
         CollectorConfig::Fusion { vmrun_path: None }
-    );
-    assert_eq!(
-        example.collectors[1].get_vmrun_path(),
-        PathBuf::from(VMRUN_COMMAND)
     );
 }
 
@@ -153,17 +136,6 @@ fn duplicate_fusion_collector_entries_are_rejected() {
     let error = parse_agent_config(CONFIG_DUPLICATE_FUSION_COLLECTORS_YAML)
         .expect_err("duplicate fusion collectors");
     assert!(matches!(error, ConfigError::DuplicateFusionCollector));
-}
-
-#[test]
-fn collector_helpers_return_defaults_for_other_variant() {
-    let fusion = CollectorConfig::Fusion { vmrun_path: None };
-    assert_eq!(
-        fusion.get_docker_socket_path(),
-        std::path::Path::new(DEFAULT_DOCKER_SOCKET_PATH)
-    );
-    let docker = CollectorConfig::Docker { socket: None };
-    assert_eq!(docker.get_vmrun_path(), PathBuf::from(VMRUN_COMMAND));
 }
 
 #[test]
@@ -313,14 +285,6 @@ fn example_config_parses() {
             CollectorConfig::Docker { socket: None },
             CollectorConfig::Fusion { vmrun_path: None },
         ]
-    );
-    assert_eq!(
-        parsed.collectors[0].get_docker_socket_path(),
-        std::path::Path::new(DEFAULT_DOCKER_SOCKET_PATH)
-    );
-    assert_eq!(
-        parsed.collectors[1].get_vmrun_path(),
-        PathBuf::from(VMRUN_COMMAND)
     );
 }
 

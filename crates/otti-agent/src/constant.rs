@@ -1,5 +1,6 @@
 //! Constants of the crate.
 
+use bollard::ClientVersion;
 use otti_api::Liveness;
 
 /// Format version of the agent YAML configuration file.
@@ -89,11 +90,11 @@ pub const TEXT_INDENT_TAB: char = '\t';
 /// Header name carrying a bearer token on API requests.
 pub const AUTHORIZATION_HEADER_NAME: &str = "Authorization";
 /// Connect timeout of API requests, in seconds.
-pub const API_CONNECT_TIMEOUT_SECONDS: u64 = 10;
+pub const API_CONNECT_TIMEOUT_SECONDS: u64 = 5;
 /// Global timeout of a complete API request, in seconds.
 pub const API_GLOBAL_TIMEOUT_SECONDS: u64 = 10;
-/// Read timeout of API requests, in seconds.
-pub const API_READ_TIMEOUT_SECONDS: u64 = 30;
+/// Per-read timeout of API response bodies, in seconds.
+pub const API_READ_TIMEOUT_SECONDS: u64 = 8;
 /// User agent sent with API requests.
 pub const AGENT_USER_AGENT: &str = concat!("otti-agent/", env!("CARGO_PKG_VERSION"));
 /// Maximum redirects an agent API request follows, so bearer tokens never
@@ -208,12 +209,28 @@ pub const DOCKER_RESYNC_EVENT_ACTIONS: [&str; 10] = [
     "create", "start", "stop", "die", "destroy", "rename", "update", "pause", "unpause", "restart",
 ];
 
+/// Major version number of the Docker Engine API used by the agent.
+const DOCKER_API_MAJOR_VERSION: usize = 1;
+/// Minor version number of the Docker Engine API used by the agent.
+const DOCKER_API_MINOR_VERSION: usize = 44;
+/// Docker Engine API version used for every bollard request.
+pub const DOCKER_API_VERSION: ClientVersion = ClientVersion {
+    major_version: DOCKER_API_MAJOR_VERSION,
+    minor_version: DOCKER_API_MINOR_VERSION,
+};
+
 /// Timeout of Docker daemon requests over the local socket, in seconds.
-pub const DOCKER_REQUEST_TIMEOUT_SECONDS: u64 = 30;
+pub const DOCKER_REQUEST_TIMEOUT_SECONDS: u64 = 10;
 /// Name of the worker thread that owns the Docker client runtime.
 pub const DOCKER_WORKER_THREAD_NAME: &str = "otti-docker-collector";
-/// Delay before a dropped Docker event stream reconnects, in seconds.
+/// Base delay before a dropped Docker event stream reconnects, in seconds.
 pub const DOCKER_EVENT_RECONNECT_DELAY_SECONDS: u64 = 5;
+/// Maximum delay between Docker event stream reconnect attempts, in seconds.
+pub const DOCKER_EVENT_RECONNECT_MAX_DELAY_SECONDS: u64 = 60;
+/// Multiplier applied to the reconnect delay after each failed attempt.
+pub const DOCKER_EVENT_RECONNECT_BACKOFF_MULTIPLIER: u32 = 2;
+/// Interval between repeated failure logs while the Docker event stream stays down.
+pub const DOCKER_EVENT_FAILURE_LOG_INTERVAL_SECONDS: u64 = 60;
 /// Events filter key selecting Docker event object types.
 pub const DOCKER_EVENT_FILTER_TYPE_KEY: &str = "type";
 /// Separator between a Docker event action name and its detail suffix.
@@ -234,6 +251,9 @@ pub const DOCKER_WORKER_START_ERROR_PREFIX: &str = "cannot start Docker worker t
 pub const DOCKER_RUNTIME_START_ERROR_PREFIX: &str = "cannot start Docker worker runtime: ";
 /// Error when the Docker worker thread is no longer running.
 pub const DOCKER_WORKER_STOPPED_MESSAGE: &str = "Docker collector worker stopped";
+/// Log message when an agent background blocking task stops unexpectedly.
+pub const AGENT_BACKGROUND_TASK_STOPPED_MESSAGE: &str =
+    "agent background task stopped unexpectedly";
 
 /// Default program that lists and controls VMware Fusion VMs.
 pub const VMRUN_COMMAND: &str = "vmrun";

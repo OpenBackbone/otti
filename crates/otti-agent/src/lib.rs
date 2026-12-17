@@ -18,7 +18,7 @@ pub mod snapshot;
 pub mod state;
 
 pub use api::{AgentApi, AgentApiClient, ApiError, classify_http_error};
-pub use collectors::build_collectors;
+pub use collectors::{build_collectors, build_docker_event_watchers};
 pub use config::{
     AgentConfig, AgentConfigFile, AgentKind, CollectorConfig, ConfigError, NativeServiceConfig,
     build_agent_config_schema, get_default_agent_name, load_agent_config, parse_agent_config,

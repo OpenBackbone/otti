@@ -3,9 +3,8 @@
 mod common;
 
 use common::build_test_agent_config;
-use otti_agent::build_collectors;
-use otti_agent::collectors::build_docker_event_watchers;
 use otti_agent::config::CollectorConfig;
+use otti_agent::{build_collectors, build_docker_event_watchers};
 
 #[test]
 fn build_collectors_includes_fusion_and_native_service_collectors() {
