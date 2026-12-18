@@ -108,7 +108,7 @@ fn run_scripted_check(
         token_file: token_path,
         state_dir: temp_dir.path().to_path_buf(),
     };
-    let client = ApiClient::new(server_url).expect("build client");
+    let client = ApiClient::new(server_url);
     let mut output = Vec::new();
     let result = run_check(&options, &config, &client, &mut output);
     let text = String::from_utf8(output).expect("command output is UTF-8");
@@ -392,7 +392,7 @@ fn get_check_exit_code_returns_domain_for_errors() {
 #[test]
 fn api_client_check_labels_posts_request_and_parses_response() {
     let server = ScriptedHttpServer::start(vec![HTTP_CHECK_OK_ERRORS_RESPONSE.to_vec()]);
-    let client = ApiClient::new(server.get_url()).expect("build client");
+    let client = ApiClient::new(server.get_url());
     let request = build_test_label_check_request();
     let response = client
         .check_labels(TEST_ADMIN_TOKEN, &request)

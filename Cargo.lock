@@ -1242,6 +1242,7 @@ dependencies = [
  "etcetera",
  "getrandom 0.4.4",
  "otti-api",
+ "rustix",
  "schemars",
  "serde",
  "serde_json",

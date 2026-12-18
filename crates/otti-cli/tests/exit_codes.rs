@@ -44,6 +44,14 @@ fn impact_problem_has_domain_exit_code() {
 }
 
 #[test]
+fn impact_not_found_problem_has_domain_exit_code() {
+    let problem: Problem =
+        serde_json::from_str(PROBLEM_IMPACT_NOT_FOUND_JSON).expect("problem fixture");
+    let error = CliError::Api(ApiError::Problem(Box::new(problem)));
+    assert_eq!(error.get_exit_code(), CommandExitCode::Domain);
+}
+
+#[test]
 fn unauthorized_problem_has_failure_exit_code() {
     let problem: Problem =
         serde_json::from_str(PROBLEM_UNAUTHORIZED_JSON).expect("problem fixture");

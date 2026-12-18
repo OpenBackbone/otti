@@ -30,6 +30,8 @@ pub const EMPTY_TOKEN_FILE_CONTENT: &str = include_str!("../data/empty_token.txt
 pub const MULTILINE_TOKEN_FILE_CONTENT: &str = include_str!("../data/multiline_token.txt");
 /// Body text that is not an RFC 9457 problem.
 pub const NOT_A_PROBLEM_TEXT: &str = include_str!("../data/not_a_problem.txt");
+/// Large body text that is not an RFC 9457 problem.
+pub const NOT_A_PROBLEM_LARGE_TEXT: &str = include_str!("../data/not_a_problem_large.txt");
 
 /// Raw HTTP response fixture for a successful node lookup.
 pub const HTTP_NODE_LOOKUP_OK_RESPONSE: &[u8] = include_bytes!("../data/http_node_lookup_ok.txt");
@@ -172,8 +174,6 @@ pub const HTTP_STATUS_TEMPORARY_REDIRECT: u16 = 307;
 pub const HTTP_STATUS_INTERNAL_SERVER_ERROR: u16 = 500;
 /// HTTP status code of a service unavailable response.
 pub const HTTP_STATUS_SERVICE_UNAVAILABLE: u16 = 503;
-/// HTTP status code of the ambiguous impact fixture.
-pub const HTTP_STATUS_CONFLICT: u16 = 409;
 
 /// Synthetic username placed in connection error redaction tests.
 pub const TEST_URL_USERNAME: &str = "synthetic-user";
@@ -240,6 +240,9 @@ pub const SSH_PROBE_OUTPUT_FIXTURE: &str = include_str!("../data/ssh_probe_outpu
 /// Fixed SSH probe output fixture with placeholders and one MAC address.
 pub const SSH_PROBE_OUTPUT_PLACEHOLDERS_FIXTURE: &str =
     include_str!("../data/ssh_probe_output_placeholders.txt");
+/// Fixed SSH probe output fixture reporting an installed otti-agent.
+pub const SSH_PROBE_OUTPUT_OTTI_AGENT_FIXTURE: &str =
+    include_str!("../data/ssh_probe_output_otti_agent.txt");
 /// Synthetic SMBIOS product UUID in the SSH probe fixture.
 pub const TEST_PRODUCT_UUID: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 /// Synthetic product serial in the SSH probe fixture.
@@ -265,6 +268,8 @@ pub const ADB_GETPROP_FIXTURE: &str = include_str!("../data/adb_getprop.txt");
 /// Fixed `adb shell getprop` output fixture with a placeholder serial.
 pub const ADB_GETPROP_PLACEHOLDERS_FIXTURE: &str =
     include_str!("../data/adb_getprop_placeholders.txt");
+/// Fixed `adb shell getprop` output fixture carrying an `otti_agent` property.
+pub const ADB_GETPROP_OTTI_AGENT_FIXTURE: &str = include_str!("../data/adb_getprop_otti_agent.txt");
 /// Synthetic Android serial in the getprop fixture.
 pub const TEST_ADB_SERIAL: &str = "SYNTHETIC-ADB-0001";
 /// Synthetic Android model in the getprop fixture.
@@ -276,6 +281,9 @@ pub const TEST_ADB_DEVICE_PROPERTY_VALUE: &str = "synthetic-device";
 
 /// Synthetic collect token returned by the join fixture.
 pub const TEST_COLLECT_TOKEN: &str = "otti_66666666666666666666666666666666_6666666666666666666666666666666666666666666666666666666666666666";
+
+/// Identity file name used as a symlink target in weak identity tests.
+pub const TEST_IDENTITY_TARGET_FILE_NAME: &str = "identity-target";
 /// Join response fixture.
 pub const JOIN_RESPONSE_JSON: &str = include_str!("../data/join_response.json");
 /// HTTP response fixture for a successful join exchange.
@@ -333,8 +341,24 @@ pub const EXISTING_STATE_DIRECTORY_MODE: u32 = 0o755;
 pub const ADB_MDNS_SERVICES_TRAILING_DOT_FIXTURE: &str =
     include_str!("../data/adb_mdns_services_trailing_dot.txt");
 
-/// Sysfs device-entry expression the fixed SSH probe script must check.
-pub const SSH_PROBE_DEVICE_CHECK: &str = "${address_file%/address}/device";
+/// Exact SSH probe script line skipping the loopback interface.
+pub const SSH_PROBE_LOOPBACK_CHECK_LINE: &str = r#"  [ "$interface_name" = "lo" ] && continue"#;
+/// Exact SSH probe script line skipping interfaces without a device entry.
+pub const SSH_PROBE_DEVICE_CHECK_LINE: &str =
+    r#"  [ -e "${address_file%/address}/device" ] || continue"#;
+/// Markers that identify an installed otti-agent on a probed device.
+pub const SSH_PROBE_OTTI_AGENT_MARKERS: [&str; 10] = [
+    "command -v otti-agent",
+    "/usr/local/bin/otti-agent",
+    "/usr/bin/otti-agent",
+    "/etc/otti/agent.yaml",
+    "/usr/local/etc/otti/agent.yaml",
+    "/etc/systemd/system/otti-agent.service",
+    "/usr/lib/systemd/system/otti-agent.service",
+    "/Library/LaunchDaemons/io.openbackbone.otti-agent.plist",
+    "/var/lib/otti-agent",
+    "/root/.local/state/otti-agent",
+];
 /// Existing state directory name used by permission regression tests.
 pub const TEST_EXISTING_STATE_DIRECTORY_NAME: &str = "existing-state";
 /// Permission mode of a permissive token file used by security tests.

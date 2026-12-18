@@ -1,6 +1,7 @@
 //! Constants of the crate.
 
 use otti_api::Liveness;
+use otti_api::constant::NODE_IDENTITY_HEX_LENGTH;
 
 /// Program name of the CLI binary.
 pub const CLI_PROGRAM_NAME: &str = "otti";
@@ -40,6 +41,10 @@ pub const HTTP_STATUS_SUCCESS_MAX_EXCLUSIVE: u16 = 300;
 pub const HTTP_STATUS_UNAUTHORIZED: u16 = 401;
 /// HTTP status code of a forbidden response.
 pub const HTTP_STATUS_FORBIDDEN: u16 = 403;
+/// HTTP status code of a not found response.
+pub const HTTP_STATUS_NOT_FOUND: u16 = 404;
+/// HTTP status code of a conflict response.
+pub const HTTP_STATUS_CONFLICT: u16 = 409;
 /// First HTTP status code in the client error range.
 pub const HTTP_STATUS_CLIENT_ERROR_MIN: u16 = 400;
 /// First HTTP status code after the client error range.
@@ -62,6 +67,8 @@ pub const PROBLEM_CANDIDATES_SUFFIX: &str = ")";
 pub const FALLBACK_PROBLEM_TITLE: &str = "HTTP error";
 /// Fallback problem code when an error body is not a valid RFC 9457 problem.
 pub const FALLBACK_PROBLEM_CODE: &str = "http_error";
+/// Maximum length of fallback problem detail taken from a non-problem body.
+pub const FALLBACK_PROBLEM_DETAIL_MAX_LENGTH: usize = 200;
 
 /// Prefix of a message when an API request could not be sent.
 pub const API_REQUEST_FAILED_PREFIX: &str = "request to ";
@@ -125,7 +132,7 @@ pub const PRIVATE_DIRECTORY_MODE: u32 = 0o700;
 /// Mask selecting permission bits from a file mode.
 pub const PERMISSION_BITS_MASK: u32 = 0o777;
 /// Random bytes in a persisted weak proxy identity.
-pub const WEAK_IDENTITY_BYTES: usize = 16;
+pub const WEAK_IDENTITY_BYTES: usize = NODE_IDENTITY_HEX_LENGTH / 2;
 
 /// Metadata key carrying the proxy transport of a device node.
 pub const PROXY_TRANSPORT_METADATA_KEY: &str = "proxy.transport";
@@ -156,6 +163,10 @@ pub const SSH_OUTPUT_PRODUCT_UUID_KEY: &str = "product_uuid";
 pub const SSH_OUTPUT_PRODUCT_SERIAL_KEY: &str = "product_serial";
 /// Prefix of a MAC address field in SSH probe output.
 pub const SSH_OUTPUT_MAC_KEY: &str = "mac";
+/// Key of the `otti-agent` presence field in SSH probe output.
+pub const SSH_OUTPUT_OTTI_AGENT_KEY: &str = "otti_agent";
+/// Value of the `otti-agent` presence field when the agent is installed.
+pub const SSH_OUTPUT_OTTI_AGENT_PRESENT_VALUE: &str = "present";
 /// Separator between a probe output field name and its value.
 pub const PROBE_OUTPUT_FIELD_SEPARATOR: char = '=';
 
@@ -224,6 +235,8 @@ pub const SINGLE_NODE_LIVENESS: Liveness = Liveness {
 pub const STATE_PATH_NOT_DIRECTORY_MESSAGE: &str = "state path is not a directory";
 /// Error message when an atomic state file path has no file name.
 pub const STATE_FILE_NAME_MISSING_MESSAGE: &str = "state file path has no file name";
+/// Error message when a state file is not a private regular file.
+pub const PRIVATE_FILE_INVALID_MESSAGE: &str = "state file is not a private regular file";
 
 /// First lowercase hex letter byte.
 pub const LOWERCASE_HEX_FIRST_BYTE: u8 = b'a';
@@ -235,6 +248,43 @@ pub const LOWERCASE_HEX_LAST_BYTE: u8 = b'f';
 pub const TARGET_OPTION_PREFIX: &str = "-";
 /// Failure message used when a probe command exits without stderr.
 pub const PROBE_COMMAND_FAILED_EMPTY_STDERR_MESSAGE: &str = "command exited unsuccessfully";
+/// Time limit of one probe command, in seconds.
+pub const PROBE_COMMAND_TIMEOUT_SECONDS: u64 = 30;
+/// Failure message prefix when a probe command exceeds its time limit.
+pub const PROBE_COMMAND_TIMEOUT_MESSAGE_PREFIX: &str = "probe command timed out";
+/// Poll interval while waiting for a bounded probe process to exit, in
+/// milliseconds.
+pub const PROBE_PROCESS_POLL_INTERVAL_MILLISECONDS: u64 = 10;
+/// Error message when a spawned probe process lacks an expected output pipe.
+pub const PROBE_PIPE_MISSING_MESSAGE: &str = "probe output pipe is missing";
+/// Error message when a probe output pipe reader disconnects without a result.
+pub const PROBE_PIPE_READER_DISCONNECTED_MESSAGE: &str = "probe output pipe reader disconnected";
+
+/// Timeout used by bounded probe command unit tests, in milliseconds.
+#[cfg(test)]
+pub const PROBE_TEST_TIMEOUT_MILLISECONDS: u64 = 200;
+/// Timeout used by successful bounded probe command unit tests, in
+/// milliseconds.
+#[cfg(test)]
+pub const PROBE_TEST_COMPLETION_TIMEOUT_MILLISECONDS: u64 = 10_000;
+/// Shell program used by bounded probe command unit tests.
+#[cfg(test)]
+pub const PROBE_TEST_SHELL_PROGRAM: &str = "/bin/sh";
+/// Flag that passes a command string to the probe test shell.
+#[cfg(test)]
+pub const PROBE_TEST_SHELL_COMMAND_FLAG: &str = "-c";
+/// Shell script printing success output in probe timeout unit tests.
+#[cfg(test)]
+pub const PROBE_TEST_SUCCESS_SCRIPT: &str = "printf 'bounded-probe-success'";
+/// Output expected from the probe timeout success script.
+#[cfg(test)]
+pub const PROBE_TEST_SUCCESS_OUTPUT: &str = "bounded-probe-success";
+/// Shell script hanging longer than the probe timeout.
+#[cfg(test)]
+pub const PROBE_TEST_HUNG_SCRIPT: &str = "sleep 5";
+/// Shell script whose background descendant keeps the output pipe open.
+#[cfg(test)]
+pub const PROBE_TEST_DESCENDANT_SCRIPT: &str = "sleep 5 &";
 
 /// Human-readable prefix of a refreshed device line.
 pub const OUTPUT_REFRESHED_PREFIX: &str = "refreshed";

@@ -14,8 +14,8 @@ use otti_cli::cli::CommandLine;
 use otti_cli::command::run_command_line;
 use otti_cli::config::TokenError;
 use otti_cli::constant::{
-    HTTP_STATUS_UNAUTHORIZED, LINE_TERMINATOR, OUTPUT_EDGE_DEPENDS_ON, OUTPUT_PATH_SEPARATOR,
-    OUTPUT_STEP_SEPARATOR,
+    HTTP_STATUS_CONFLICT, HTTP_STATUS_NOT_FOUND, HTTP_STATUS_UNAUTHORIZED, LINE_TERMINATOR,
+    OUTPUT_EDGE_DEPENDS_ON, OUTPUT_PATH_SEPARATOR, OUTPUT_STEP_SEPARATOR,
 };
 use otti_cli::error::{CliError, CommandExitCode};
 
@@ -214,6 +214,21 @@ fn impact_not_found_returns_problem_error() {
     let CliError::Api(ApiError::Problem(problem)) = error else {
         panic!("expected API problem error");
     };
+    assert_eq!(problem.code, PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND);
+}
+
+#[test]
+fn impact_not_found_response_has_domain_exit_code() {
+    let (result, _output, _requests) = run_scripted_command(
+        HTTP_IMPACT_NOT_FOUND_RESPONSE,
+        &[CLI_IMPACT_COMMAND, TEST_ROOT],
+    );
+    let error = result.expect_err("missing impact root");
+    assert_eq!(error.get_exit_code(), CommandExitCode::Domain);
+    let CliError::Api(ApiError::Problem(problem)) = error else {
+        panic!("expected API problem error");
+    };
+    assert_eq!(problem.status, HTTP_STATUS_NOT_FOUND);
     assert_eq!(problem.code, PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND);
 }
 

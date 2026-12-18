@@ -223,6 +223,8 @@ fn enroll_device_with_no_strong_source_persists_weak_identity() {
 fn enroll_device_rejects_mismatched_reporter_id() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let inventory_path = write_inventory(temp_dir.path(), INVENTORY_VALID_YAML);
+    let expected_reporter =
+        derive_node_identity(TEST_MACHINE_ID.as_bytes()).expect("derived reporter ID");
     let other_reporter = derive_node_identity(b"synthetic-other-machine").expect("identity");
     let api = build_fake_api(build_join_response(&other_reporter));
     let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_success_output(
@@ -238,7 +240,53 @@ fn enroll_device_rejects_mismatched_reporter_id() {
         &runner,
     )
     .expect_err("reporter mismatch");
-    assert!(matches!(error, AgentlessError::ReporterIdMismatch { .. }));
+    let AgentlessError::ReporterIdMismatch {
+        expected,
+        got,
+        token_path,
+    } = error
+    else {
+        panic!("expected reporter ID mismatch");
+    };
+    assert_eq!(expected, expected_reporter);
+    assert_eq!(got, other_reporter);
+    let expected_token_path = state_dir
+        .join(PROXY_DIRECTORY_NAME)
+        .join(format!("{}{PROXY_TOKEN_FILE_SUFFIX}", TEST_NODE_PUBLIC_ID));
+    assert_eq!(token_path, expected_token_path);
+    assert_eq!(
+        std::fs::read_to_string(&expected_token_path).expect("read stored server token"),
+        TEST_COLLECT_TOKEN
+    );
+    assert_eq!(get_mode(&expected_token_path), PRIVATE_FILE_MODE);
+    assert!(api.get_report_calls().is_empty());
+}
+
+#[test]
+fn enroll_device_rejects_device_with_otti_agent_installed() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let inventory_path = write_inventory(temp_dir.path(), INVENTORY_MINIMAL_YAML);
+    let expected_reporter =
+        derive_node_identity(TEST_MACHINE_ID.as_bytes()).expect("derived reporter ID");
+    let api = build_fake_api(build_join_response(&expected_reporter));
+    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_success_output(
+        SSH_PROBE_OUTPUT_OTTI_AGENT_FIXTURE,
+    ))]);
+    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let error = enroll_device(
+        &inventory_path,
+        TEST_NODE_PUBLIC_ID,
+        TEST_ADMIN_TOKEN,
+        &state_dir,
+        &api,
+        &runner,
+    )
+    .expect_err("agent installed");
+    assert!(matches!(
+        error,
+        AgentlessError::AgentInstalled { name } if name == TEST_NODE_PUBLIC_ID
+    ));
+    assert!(api.get_calls().is_empty());
     let token_path = state_dir
         .join(PROXY_DIRECTORY_NAME)
         .join(format!("{}{PROXY_TOKEN_FILE_SUFFIX}", TEST_NODE_PUBLIC_ID));
@@ -296,6 +344,40 @@ fn refresh_device_uses_stored_collect_token_without_admin_token() {
     assert_eq!(
         report_calls[0].1.ttl_seconds,
         Some(DEFAULT_INVENTORY_TTL_SECONDS)
+    );
+}
+
+#[test]
+fn refresh_device_rejects_device_with_otti_agent_installed() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let inventory_path = write_inventory(temp_dir.path(), INVENTORY_MINIMAL_YAML);
+    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    write_stored_collect_token(&state_dir, TEST_NODE_PUBLIC_ID, TEST_COLLECT_TOKEN);
+    let expected_reporter =
+        derive_node_identity(TEST_MACHINE_ID.as_bytes()).expect("derived reporter ID");
+    let api = build_fake_api(build_join_response(&expected_reporter));
+    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_success_output(
+        SSH_PROBE_OUTPUT_OTTI_AGENT_FIXTURE,
+    ))]);
+    let error = refresh_device(
+        &inventory_path,
+        TEST_NODE_PUBLIC_ID,
+        &state_dir,
+        &api,
+        &runner,
+    )
+    .expect_err("agent installed");
+    assert!(matches!(
+        error,
+        AgentlessError::AgentInstalled { name } if name == TEST_NODE_PUBLIC_ID
+    ));
+    assert!(api.get_calls().is_empty());
+    let token_path = state_dir
+        .join(PROXY_DIRECTORY_NAME)
+        .join(format!("{}{PROXY_TOKEN_FILE_SUFFIX}", TEST_NODE_PUBLIC_ID));
+    assert_eq!(
+        std::fs::read_to_string(&token_path).expect("read token"),
+        TEST_COLLECT_TOKEN
     );
 }
 

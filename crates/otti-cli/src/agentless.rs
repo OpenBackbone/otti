@@ -146,12 +146,22 @@ pub enum AgentlessError {
         path: PathBuf,
     },
     /// The server bound the exchanged join token to another reporter.
-    #[error("server bound the collect token to reporter {got}, expected {expected}")]
+    #[error(
+        "server bound the collect token to reporter {got}, expected {expected} (token path {token_path})"
+    )]
     ReporterIdMismatch {
         /// Reporter ID the CLI derived.
         expected: String,
         /// Reporter ID the server returned.
         got: String,
+        /// Path where the server-issued collect token is stored.
+        token_path: PathBuf,
+    },
+    /// `otti-agent` is installed on the device being enrolled or refreshed.
+    #[error("otti-agent is installed on device {name:?}")]
+    AgentInstalled {
+        /// Inventory device name with an installed agent.
+        name: String,
     },
 }
 
@@ -167,13 +177,23 @@ pub fn enroll_device(
 ) -> Result<EnrollSummary, AgentlessError> {
     let inventory = load_inventory(inventory_path)?;
     let device = find_device(&inventory, device_name, inventory_path)?;
-    let state = ProxyState::open(state_dir)?;
     let observation = probe_device(device, runner)?;
+    if observation.otti_agent_installed {
+        return Err(AgentlessError::AgentInstalled {
+            name: device.name.clone(),
+        });
+    }
+    let state = ProxyState::open(state_dir)?;
     let identity = derive_proxy_reporter_identity(&observation, &state, device_name)?;
     let join_token_response =
         api.create_join_token(admin_token, &JoinTokenCreateRequest { ttl_seconds: None })?;
-    let join_response =
-        exchange_join_token(api, &join_token_response.token, &identity.reporter_id)?;
+    let join_response = exchange_join_token(
+        api,
+        &join_token_response.token,
+        &identity.reporter_id,
+        &state,
+        device_name,
+    )?;
     state.store_collect_token(device_name, &join_response.token)?;
     let report = build_current_report(device, &identity);
     api.put_report(&join_response.token, &report)?;
@@ -335,6 +355,11 @@ fn refresh_inventory_device(
         });
     };
     let observation = probe_device(device, runner)?;
+    if observation.otti_agent_installed {
+        return Err(AgentlessError::AgentInstalled {
+            name: device.name.clone(),
+        });
+    }
     let identity = derive_proxy_reporter_identity(&observation, &state, &device.name)?;
     let report = build_current_report(device, &identity);
     api.put_report(&collect_token, &report)?;
@@ -370,15 +395,19 @@ fn exchange_join_token(
     api: &dyn ProxyApi,
     join_token: &str,
     expected_reporter_id: &str,
+    state: &ProxyState,
+    device_name: &str,
 ) -> Result<JoinResponse, AgentlessError> {
     let request = JoinRequest {
         identity_hash: expected_reporter_id.to_owned(),
     };
     let response = api.exchange_join_token(join_token, &request)?;
     if response.reporter_id.0 != expected_reporter_id {
+        state.store_collect_token(device_name, &response.token)?;
         return Err(AgentlessError::ReporterIdMismatch {
             expected: expected_reporter_id.to_owned(),
             got: response.reporter_id.0,
+            token_path: state.get_token_path(device_name),
         });
     }
     Ok(response)

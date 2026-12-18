@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, DirBuilder, File, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, Read, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 
@@ -10,11 +10,13 @@ use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, REPORT_FORMAT};
 use otti_api::{
     IdentityKey, Report, ReportedNode, Timestamp, derive_node_identity, normalize_mac_address,
 };
+use rustix::fs::{FileType, Mode, OFlags, Stat, fstat, open};
+use rustix::io::Errno;
 use uuid::Uuid;
 
 use crate::constant::{
     LOWERCASE_HEX_FIRST_BYTE, LOWERCASE_HEX_LAST_BYTE, PERMISSION_BITS_MASK,
-    PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE, PROXY_DIRECTORY_NAME,
+    PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_INVALID_MESSAGE, PRIVATE_FILE_MODE, PROXY_DIRECTORY_NAME,
     PROXY_DIRECTORY_SYMLINK_MESSAGE, PROXY_IDENTITY_FILE_SUFFIX, PROXY_REPORT_SEQUENCE,
     PROXY_TOKEN_FILE_SUFFIX, PROXY_TRANSPORT_METADATA_KEY, SINGLE_NODE_LIVENESS,
     STATE_FILE_NAME_MISSING_MESSAGE, STATE_FILE_TEMP_RANDOM_BYTES, STATE_FILE_TEMP_SUFFIX,
@@ -123,18 +125,14 @@ impl ProxyState {
     pub fn load_collect_token(&self, device_name: &str) -> Result<Option<String>, ProxyStateError> {
         validate_device_name(device_name)?;
         let path = self.get_token_path(device_name);
-        let metadata = match fs::symlink_metadata(&path) {
-            Ok(metadata) => metadata,
+        let contents = match read_private_file(&path) {
+            Ok(contents) => contents,
             Err(source) if source.kind() == io::ErrorKind::NotFound => return Ok(None),
+            Err(source) if source.kind() == io::ErrorKind::InvalidData => {
+                return Err(ProxyStateError::InvalidCollectToken { path });
+            }
             Err(source) => return Err(ProxyStateError::Io { path, source }),
         };
-        if !is_private_regular_file(&metadata) {
-            return Err(ProxyStateError::InvalidCollectToken { path });
-        }
-        let contents = fs::read_to_string(&path).map_err(|source| ProxyStateError::Io {
-            path: path.clone(),
-            source,
-        })?;
         let token = contents.trim();
         if token.is_empty() {
             return Err(ProxyStateError::InvalidCollectToken { path });
@@ -167,7 +165,7 @@ impl ProxyState {
     ) -> Result<String, ProxyStateError> {
         validate_device_name(device_name)?;
         let path = self.get_identity_path(device_name);
-        match fs::read_to_string(&path) {
+        match read_private_file(&path) {
             Ok(contents) => {
                 let value = contents.trim();
                 if !is_valid_persisted_identity(value) {
@@ -177,6 +175,9 @@ impl ProxyState {
             }
             Err(source) if source.kind() == io::ErrorKind::NotFound => {
                 self.create_weak_identity(&path)
+            }
+            Err(source) if source.kind() == io::ErrorKind::InvalidData => {
+                Err(ProxyStateError::InvalidIdentity { path })
             }
             Err(source) => Err(ProxyStateError::Io { path, source }),
         }
@@ -201,6 +202,45 @@ impl ProxyState {
             source,
         })
     }
+}
+
+/// Reads a private regular file through one descriptor, rejecting symlinks,
+/// non-regular files and loose permissions; `ELOOP` and `EMLINK` count as
+/// rejected symlinks.
+pub fn read_private_file(path: &Path) -> io::Result<String> {
+    let open_flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    let fd = match open(path, open_flags, Mode::empty()) {
+        Ok(fd) => fd,
+        Err(error) if is_symlink_open_error(error) => {
+            return Err(invalid_private_file_error());
+        }
+        Err(error) => return Err(error.into()),
+    };
+    let stat = fstat(&fd)?;
+    verify_private_regular_file(&stat)?;
+    let mut file = File::from(fd);
+    let mut contents = String::new();
+    file.read_to_string(&mut contents)?;
+    Ok(contents)
+}
+
+fn is_symlink_open_error(error: Errno) -> bool {
+    error == Errno::LOOP || error == Errno::MLINK
+}
+
+fn invalid_private_file_error() -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, PRIVATE_FILE_INVALID_MESSAGE)
+}
+
+fn verify_private_regular_file(stat: &Stat) -> io::Result<()> {
+    let file_type = FileType::from_raw_mode(stat.st_mode);
+    let mode = Mode::from_raw_mode(stat.st_mode);
+    let extra_permission_bits =
+        u64::from(mode.bits()) & u64::from(PERMISSION_BITS_MASK) & !u64::from(PRIVATE_FILE_MODE);
+    if file_type == FileType::RegularFile && extra_permission_bits == 0 {
+        return Ok(());
+    }
+    Err(invalid_private_file_error())
 }
 
 /// Resolves the reporter ID, weakness flag and subject identity keys for one
@@ -369,12 +409,6 @@ fn validate_device_name(device_name: &str) -> Result<(), ProxyStateError> {
         });
     }
     Ok(())
-}
-
-fn is_private_regular_file(metadata: &fs::Metadata) -> bool {
-    let mode = metadata.permissions().mode();
-    let extra_permission_bits = mode & PERMISSION_BITS_MASK & !PRIVATE_FILE_MODE;
-    metadata.file_type().is_file() && extra_permission_bits == 0
 }
 
 fn is_lowercase_hex_byte(byte: u8) -> bool {
