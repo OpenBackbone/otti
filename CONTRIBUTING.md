@@ -102,9 +102,12 @@ addresses and serials, and obviously fake tokens.
    `v0.1.0`, on the merged commit.
 4. The release workflow builds the archives for `aarch64-apple-darwin`,
    `x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`, their checksums
-   and the release smoke gate (including `otti-server backup`). Verify the
-   Release workflow succeeded, the GitHub Release contains the archives for
-   every target and the checksum files, and the container workflow published
+   and the release smoke gate before the GitHub Release is published. The smoke
+   job verifies the x86_64 Linux archives and, when a previous release exists,
+   runs `scripts/upgrade-rollback-test.sh` (backup, upgrade and rollback) from
+   that release; the first release skips the script. Verify the Release
+   workflow succeeded, the GitHub Release contains the archives for every
+   target and the checksum files, and the container workflow published
    `ghcr.io/openbackbone/otti-server` for `linux/amd64` and `linux/arm64` with
    the version tag and, for non-prerelease versions, `latest`.
 
@@ -112,11 +115,14 @@ addresses and serials, and obviously fake tokens.
 
 When changing the database schema, API, configuration or storage behavior:
 
-- Add a new numbered SQL migration under `crates/otti-core/migrations/`, register
-  it in `migrations()` in `crates/otti-core/src/store.rs`, update the schema
-  version constants in `crates/otti-core/src/constant.rs`, and add or update a
-  migration test under `crates/otti-core/tests/`. Never rewrite an existing
-  migration that has shipped; add the next one.
+- Add a new numbered SQL migration under `crates/otti-core/migrations/`, add
+  its `*_MIGRATION_SQL` `include_str!` constant in
+  `crates/otti-core/src/constant.rs`, register it in `migrations()` in
+  `crates/otti-core/src/store.rs`, update the schema version constants in
+  `crates/otti-core/src/constant.rs`, and add or update migration tests in
+  `crates/otti-core/tests/store.rs`, `crates/otti-core/tests/tokens.rs` or
+  `crates/otti-core/tests/changes.rs`. Never rewrite an existing migration
+  that has shipped; add the next one.
 - Keep upgrade and rollback working: an older binary must still refuse a newer
   schema with exit code `1` and a `migration error` (`too high`), and rollback
   relies on restoring the pre-upgrade `otti-server backup`.

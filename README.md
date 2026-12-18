@@ -342,8 +342,11 @@ Releases are cut by pushing a tag `v<version>` that matches the workspace
 version, for example `v0.1.0`, from `main`. The generated release workflow
 (`.github/workflows/release.yml`, maintained with cargo-dist `0.34.0` as pinned
 in `dist-workspace.toml`) builds the archives for the three targets and their
-checksums. A release smoke gate, including `otti-server backup`, runs against
-the built artifacts before the GitHub Release is published. After the release is
+checksums. A release smoke gate runs against the built artifacts before the
+GitHub Release is published: it verifies the x86_64 Linux archives and, when a
+previous release exists, runs `scripts/upgrade-rollback-test.sh` (backup,
+upgrade and rollback) from that release; the first release has no previous
+release, so the script is skipped. After the release is
 announced, the container image is published to `ghcr.io/openbackbone/otti-server`.
 
 CI checks that the generated workflow is current with `dist generate --check`.
@@ -361,8 +364,9 @@ checklist.
   support branch is maintained in this repository.
 - A scheduled workflow runs weekly, and can be dispatched manually, to execute
   `cargo deny check advisories` against `deny.toml`. Every RustSec advisory
-  fails the check (including unmaintained and yanked crates). Findings are
-  tracked in one deduplicated tracking issue.
+  fails the check (including unmaintained and yanked crates). Scheduled
+  failures are recorded in one open tracking issue, and repeat failures add a
+  comment to it; a manual dispatch only fails the run.
 
 ## CI extension example
 
