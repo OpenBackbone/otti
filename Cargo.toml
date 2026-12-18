@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.0.0"
+version = "0.1.0"
 edition = "2024"
 # Same as rust-toolchain.toml: binaries are built with the pinned toolchain only.
 rust-version = "1.100"
@@ -92,3 +92,14 @@ proptest = "1.12"
 # In-memory graph model. Default features off; `std` is required by
 # `stable_graph` for the stable graph's index maps.
 petgraph = { version = "0.8", default-features = false, features = ["std", "stable_graph"] }
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"
+
+# cargo-dist builds one profile per workspace and the server keeps panic
+# isolation (unwind), so the release profile stays unwind; decision in
+# homelab/Agents#98.
+[profile.dist]
+inherits = "release"

@@ -1,0 +1,19 @@
+[Unit]
+Description=Otti server
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+User=otti
+Group=otti
+StateDirectory=otti
+StateDirectoryMode=0700
+UMask=0077
+ExecStart=/usr/local/bin/otti-server serve --config /etc/otti/server.yaml
+Restart=on-failure
+RestartSec=5
+KillSignal=SIGTERM
+TimeoutStopSec=15
+
+[Install]
+WantedBy=multi-user.target
