@@ -36,3 +36,15 @@ otti-agent --config /etc/otti/agent.yaml
   `/Library/LaunchDaemons/io.openbackbone.otti-agent.plist`.
 
 Both units run the agent as root and send `SIGTERM` for a clean shutdown.
+
+## Install
+<!-- TODO: agent install steps and release artifacts -->
+
+## Service units details
+<!-- TODO: service unit details for systemd and launchd -->
+
+## Permissions and state directories
+<!-- TODO: permissions, state directory layout and token file locations -->
+
+## Upgrade
+<!-- TODO: agent upgrade procedure -->
