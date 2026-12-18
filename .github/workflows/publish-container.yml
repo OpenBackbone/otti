@@ -11,8 +11,108 @@ permissions:
   contents: read
   packages: write
 
+env:
+  IMAGE: ghcr.io/openbackbone/otti-server
+  SERVER_PACKAGE: otti-server
+  AMD64_TARGET: x86_64-unknown-linux-musl
+  ARM64_TARGET: aarch64-unknown-linux-musl
+
+# Actions are pinned to commit SHAs; the comment names the release.
 jobs:
   publish:
     runs-on: ubuntu-latest
     steps:
-      - run: echo "publish-container unimplemented"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve release
+        id: release
+        env:
+          PLAN: ${{ inputs.plan }}
+        run: |
+          set -euo pipefail
+          tag="$(jq -er '.announcement_tag' <<< "$PLAN")"
+          version="$(jq -er --arg package "$SERVER_PACKAGE" '.releases[] | select(.app_name == $package) | .app_version' <<< "$PLAN")"
+          prerelease="$(jq -er '.announcement_is_prerelease | tostring' <<< "$PLAN")"
+          case "$prerelease" in
+            true|false) ;;
+            *)
+              echo "::error::announcement_is_prerelease is not a boolean: $prerelease"
+              exit 1
+              ;;
+          esac
+          if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::unexpected ${SERVER_PACKAGE} version: $version"
+            exit 1
+          fi
+          tags="${IMAGE}:${version}"
+          if [[ "$prerelease" == "false" ]]; then
+            tags="${tags},${IMAGE}:latest"
+          fi
+          {
+            echo "tag=$tag"
+            echo "version=$version"
+            echo "tags=$tags"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Download server release archives
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          set -euo pipefail
+          asset_dir="$RUNNER_TEMP/release-assets"
+          mkdir -p "$asset_dir"
+          for target in "$AMD64_TARGET" "$ARM64_TARGET"; do
+            archive="${SERVER_PACKAGE}-${target}.tar.xz"
+            gh release download "$TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --dir "$asset_dir" \
+              --pattern "$archive" \
+              --pattern "${archive}.sha256"
+          done
+
+      - name: Verify checksums and stage server binaries
+        run: |
+          set -euo pipefail
+          asset_dir="$RUNNER_TEMP/release-assets"
+          (
+            cd "$asset_dir"
+            sha256sum -c \
+              "${SERVER_PACKAGE}-${AMD64_TARGET}.tar.xz.sha256" \
+              "${SERVER_PACKAGE}-${ARM64_TARGET}.tar.xz.sha256"
+          )
+          for mapping in "${AMD64_TARGET}:amd64" "${ARM64_TARGET}:arm64"; do
+            target="${mapping%%:*}"
+            arch="${mapping##*:}"
+            archive="${asset_dir}/${SERVER_PACKAGE}-${target}.tar.xz"
+            extract_dir="$(mktemp -d)"
+            tar -xJf "$archive" -C "$extract_dir"
+            binary_path="$(find "$extract_dir" -type f -name "$SERVER_PACKAGE" -print -quit)"
+            if [[ -z "$binary_path" ]]; then
+              echo "::error::no ${SERVER_PACKAGE} binary in ${archive}"
+              exit 1
+            fi
+            mkdir -p "dist/linux/${arch}"
+            install -m 0755 "$binary_path" "dist/linux/${arch}/${SERVER_PACKAGE}"
+            rm -rf "$extract_dir"
+          done
+
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: packaging/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.release.outputs.tags }}
