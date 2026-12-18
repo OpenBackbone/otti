@@ -12,18 +12,20 @@ use axum::http::StatusCode;
 use axum::http::header::{ETAG, IF_NONE_MATCH};
 use common::constant::*;
 use common::{
-    build_store_with_reports, build_test_config, build_test_state_with_store, build_test_timestamp,
-    create_test_token, read_problem_response, read_response, send_api_request,
-    send_api_request_with_header,
+    build_query_uri, build_store_with_reports, build_test_config, build_test_state_with_store,
+    build_test_timestamp, create_test_token, read_problem_response, read_response,
+    send_api_request, send_api_request_with_header,
 };
-use otti_api::constant::PROBLEM_CODE_INVALID_REQUEST;
+use otti_api::constant::{NODE_KIND_MACHINE, PROBLEM_CODE_INVALID_REQUEST};
 use otti_api::{
     Edge, EdgeKind, Graph, Node, NodeId, NodeLookup, NodeState, Severity, TokenScope, Violation,
 };
+use otti_core::constant::RULE_LABEL_UNKNOWN_KEY;
 use otti_core::store::Store;
 use otti_server::constant::{
     GRAPH_PATH, NODES_PATH, NODES_QUERY_PARAMETER, PROBLEM_DETAIL_DUPLICATE_METADATA_FILTER,
     PROBLEM_DETAIL_INVALID_METADATA_FILTER, PROBLEM_DETAIL_METADATA_FILTER_EMPTY,
+    QUERY_KEY_VALUE_SEPARATOR, QUERY_PARAMETER_SEPARATOR,
 };
 use otti_server::{build_router, filter_graph, parse_metadata_filters};
 use serde_json::Value;
@@ -44,27 +46,46 @@ fn query_uri(path: &str, raw_query: &str) -> String {
     format!("{path}{QUERY_STRING_SEPARATOR}{raw_query}")
 }
 
+fn build_query_parameter(parameter: &str, value: &str) -> String {
+    format!("{parameter}{QUERY_KEY_VALUE_SEPARATOR}{value}")
+}
+
+fn build_raw_query(parameters: &[(&str, &str)]) -> String {
+    parameters
+        .iter()
+        .map(|(parameter, value)| build_query_parameter(parameter, value))
+        .collect::<Vec<_>>()
+        .join(&QUERY_PARAMETER_SEPARATOR.to_string())
+}
+
 fn build_node(public_id: &str, role: &str) -> Node {
     Node {
         id: NodeId(public_id.to_owned()),
         public_id: public_id.to_owned(),
         aliases: Vec::new(),
-        kind: "machine".to_owned(),
+        kind: NODE_KIND_MACHINE.to_owned(),
         state: NodeState::Alive,
         reporter: None,
-        metadata: BTreeMap::from([("role".to_owned(), Value::String(role.to_owned()))]),
+        metadata: BTreeMap::from([(METADATA_ROLE_KEY.to_owned(), Value::String(role.to_owned()))]),
     }
 }
 
 #[test]
 fn parse_metadata_filters_decodes_exact_key_value_pairs() {
-    let raw_query = "query=host-meta&metadata.role=synthetic+web&metadata.site=a%2Fb";
-    let filters = parse_metadata_filters(Some(raw_query)).expect("valid metadata filters");
+    let raw_query = build_raw_query(&[
+        (NODES_QUERY_PARAMETER, METADATA_HOST_PUBLIC_ID),
+        (
+            METADATA_ROLE_PARAMETER,
+            METADATA_ROLE_SYNTHETIC_WEB_ENCODED_VALUE,
+        ),
+        (METADATA_SITE_PARAMETER, METADATA_SITE_PATH_ENCODED_VALUE),
+    ]);
+    let filters = parse_metadata_filters(Some(&raw_query)).expect("valid metadata filters");
     assert_eq!(filters.len(), 2);
-    assert_eq!(filters[0].key, "role");
-    assert_eq!(filters[0].value, "synthetic web");
-    assert_eq!(filters[1].key, "site");
-    assert_eq!(filters[1].value, "a/b");
+    assert_eq!(filters[0].key, METADATA_ROLE_KEY);
+    assert_eq!(filters[0].value, METADATA_ROLE_SYNTHETIC_WEB_VALUE);
+    assert_eq!(filters[1].key, METADATA_SITE_KEY);
+    assert_eq!(filters[1].value, METADATA_SITE_PATH_VALUE);
 }
 
 #[test]
@@ -105,9 +126,9 @@ fn parse_metadata_filters_rejects_duplicate_keys() {
 #[test]
 fn filter_graph_restricts_violations_and_keeps_unreferenced_ones() {
     let retained = build_node(METADATA_HOST_PUBLIC_ID, METADATA_ROLE_WEB_VALUE);
-    let excluded = build_node(METADATA_HOST_DB_PUBLIC_ID, "db");
+    let excluded = build_node(METADATA_HOST_DB_PUBLIC_ID, METADATA_ROLE_DB_VALUE);
     let graph = Graph {
-        revision: "synthetic-revision".to_owned(),
+        revision: METADATA_GRAPH_REVISION.to_owned(),
         nodes: vec![retained.clone(), excluded.clone()],
         edges: vec![Edge {
             from: retained.id.clone(),
@@ -117,7 +138,7 @@ fn filter_graph_restricts_violations_and_keeps_unreferenced_ones() {
         }],
         violations: vec![
             Violation {
-                rule: "lease.failed".to_owned(),
+                rule: METADATA_UNREFERENCED_VIOLATION_RULE.to_owned(),
                 severity: Severity::Warning,
                 node: None,
                 key: None,
@@ -125,26 +146,27 @@ fn filter_graph_restricts_violations_and_keeps_unreferenced_ones() {
                 candidates: Vec::new(),
             },
             Violation {
-                rule: "label.unknown_key".to_owned(),
+                rule: RULE_LABEL_UNKNOWN_KEY.to_owned(),
                 severity: Severity::Warning,
                 node: Some(retained.id.clone()),
-                key: Some("io.otti.unknown".to_owned()),
+                key: Some(METADATA_UNKNOWN_LABEL_KEY.to_owned()),
                 value: None,
                 candidates: Vec::new(),
             },
             Violation {
-                rule: "label.unknown_key".to_owned(),
+                rule: RULE_LABEL_UNKNOWN_KEY.to_owned(),
                 severity: Severity::Warning,
                 node: Some(excluded.id.clone()),
-                key: Some("io.otti.unknown".to_owned()),
+                key: Some(METADATA_UNKNOWN_LABEL_KEY.to_owned()),
                 value: None,
                 candidates: Vec::new(),
             },
         ],
     };
-    let filters = parse_metadata_filters(Some("metadata.role=web")).expect("filters");
+    let raw_query = build_raw_query(&[(METADATA_ROLE_PARAMETER, METADATA_ROLE_WEB_VALUE)]);
+    let filters = parse_metadata_filters(Some(&raw_query)).expect("filters");
     let filtered = filter_graph(graph, &filters);
-    assert_eq!(filtered.revision, "synthetic-revision");
+    assert_eq!(filtered.revision, METADATA_GRAPH_REVISION);
     assert_eq!(filtered.nodes, vec![retained]);
     assert!(filtered.edges.is_empty());
     assert_eq!(filtered.violations.len(), 2);
@@ -159,10 +181,8 @@ fn filter_graph_restricts_violations_and_keeps_unreferenced_ones() {
 #[tokio::test]
 async fn nodes_accepts_metadata_only_and_intersects_query_filter() {
     let (_store, router, read_token) = build_metadata_router();
-    let metadata_uri = query_uri(
-        NODES_PATH,
-        &format!("{METADATA_ROLE_PARAMETER}={METADATA_ROLE_WEB_VALUE}"),
-    );
+    let metadata_uri =
+        build_query_uri(NODES_PATH, METADATA_ROLE_PARAMETER, METADATA_ROLE_WEB_VALUE);
     let response = send_api_request(
         router.clone(),
         Method::GET,
@@ -184,12 +204,11 @@ async fn nodes_accepts_metadata_only_and_intersects_query_filter() {
         [METADATA_HOST_PUBLIC_ID, METADATA_HOST_WEB_PUBLIC_ID]
     );
 
-    let combined_uri = query_uri(
-        NODES_PATH,
-        &format!(
-            "{NODES_QUERY_PARAMETER}={METADATA_HOST_WEB_PUBLIC_ID}&{METADATA_SITE_PARAMETER}={METADATA_SITE_HQ_VALUE}"
-        ),
-    );
+    let combined_query = build_raw_query(&[
+        (NODES_QUERY_PARAMETER, METADATA_HOST_WEB_PUBLIC_ID),
+        (METADATA_SITE_PARAMETER, METADATA_SITE_HQ_VALUE),
+    ]);
+    let combined_uri = query_uri(NODES_PATH, &combined_query);
     let response =
         send_api_request(router, Method::GET, &combined_uri, Some(&read_token), None).await;
     let (status, _, body) = read_response(response).await;
@@ -254,9 +273,10 @@ async fn read_endpoints_reject_malformed_empty_and_duplicate_metadata_filters() 
         assert_eq!(status, StatusCode::BAD_REQUEST, "{graph_uri}");
         assert_eq!(problem.code, PROBLEM_CODE_INVALID_REQUEST, "{graph_uri}");
 
+        let query_parameter = build_query_parameter(NODES_QUERY_PARAMETER, METADATA_HOST_PUBLIC_ID);
         let nodes_uri = query_uri(
             NODES_PATH,
-            &format!("{NODES_QUERY_PARAMETER}={METADATA_HOST_PUBLIC_ID}&{raw_query}"),
+            &format!("{query_parameter}{QUERY_PARAMETER_SEPARATOR}{raw_query}"),
         );
         let response = send_api_request(
             router.clone(),
@@ -292,10 +312,8 @@ async fn graph_metadata_filter_keeps_base_revision_and_etag() {
         .to_owned();
     let base_graph: Graph = serde_json::from_slice(&base_body).expect("base graph JSON");
 
-    let filtered_uri = query_uri(
-        GRAPH_PATH,
-        &format!("{METADATA_ROLE_PARAMETER}={METADATA_ROLE_WEB_VALUE}"),
-    );
+    let filtered_uri =
+        build_query_uri(GRAPH_PATH, METADATA_ROLE_PARAMETER, METADATA_ROLE_WEB_VALUE);
     let response = send_api_request(
         router.clone(),
         Method::GET,
@@ -364,9 +382,10 @@ async fn graph_metadata_filter_with_no_matches_returns_empty_collections() {
         .to_owned();
     let base_graph: Graph = serde_json::from_slice(&base_body).expect("base graph JSON");
 
-    let filtered_uri = query_uri(
+    let filtered_uri = build_query_uri(
         GRAPH_PATH,
-        &format!("{METADATA_ROLE_PARAMETER}={METADATA_ROLE_MISSING_VALUE}"),
+        METADATA_ROLE_PARAMETER,
+        METADATA_ROLE_MISSING_VALUE,
     );
     let response =
         send_api_request(router, Method::GET, &filtered_uri, Some(&read_token), None).await;

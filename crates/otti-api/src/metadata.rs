@@ -26,17 +26,14 @@ pub fn has_reserved_metadata_prefix(key: &str) -> bool {
 
 /// Extracts declared metadata values from `io.otti.metadata.<key>` labels.
 pub fn parse_declared_metadata(labels: &BTreeMap<String, String>) -> BTreeMap<String, Value> {
-    let mut declared = BTreeMap::new();
-    for (key, value) in labels {
-        let Some(metadata_key) = key.strip_prefix(METADATA_LABEL_PREFIX) else {
-            continue;
-        };
-        if !is_valid_metadata_key(metadata_key) || has_reserved_metadata_prefix(metadata_key) {
-            continue;
-        }
-        declared.insert(metadata_key.to_owned(), Value::String(value.clone()));
-    }
-    declared
+    let declared = labels
+        .iter()
+        .filter_map(|(key, value)| {
+            key.strip_prefix(METADATA_LABEL_PREFIX)
+                .map(|metadata_key| (metadata_key.to_owned(), value.clone()))
+        })
+        .collect();
+    convert_declared_metadata(&declared)
 }
 
 /// Converts declared string metadata into JSON string values, dropping invalid

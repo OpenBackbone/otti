@@ -245,16 +245,36 @@ pub const DUPLICATE_REPORT_FIXTURES: [(&[u8], &str); 2] = [
 ];
 /// Metadata read filter fixtures: one host with metadata-bearing children.
 pub const METADATA_REPORT_FIXTURES: [(&[u8], &str); 1] = [(TEST_MACHINE_ID, REPORT_METADATA_JSON)];
+/// Metadata key used by metadata fixtures.
+pub const METADATA_ROLE_KEY: &str = "role";
+/// Second metadata key used by metadata fixtures.
+pub const METADATA_SITE_KEY: &str = "site";
 /// Metadata filter query parameter selecting the `role` key.
 pub const METADATA_ROLE_PARAMETER: &str = "metadata.role";
 /// Metadata filter query parameter selecting the `site` key.
 pub const METADATA_SITE_PARAMETER: &str = "metadata.site";
 /// Role metadata value shared by matching metadata fixtures.
 pub const METADATA_ROLE_WEB_VALUE: &str = "web";
+/// Role metadata value on the database metadata fixture.
+pub const METADATA_ROLE_DB_VALUE: &str = "db";
+/// Decoded role metadata value used by parsing tests.
+pub const METADATA_ROLE_SYNTHETIC_WEB_VALUE: &str = "synthetic web";
+/// Encoded role metadata value used by parsing tests.
+pub const METADATA_ROLE_SYNTHETIC_WEB_ENCODED_VALUE: &str = "synthetic+web";
 /// Role metadata value matching no web role.
-pub const METADATA_ROLE_MISSING_VALUE: &str = "missing";
+pub const METADATA_ROLE_MISSING_VALUE: &str = "absent";
+/// Decoded site metadata path value used by parsing tests.
+pub const METADATA_SITE_PATH_VALUE: &str = "a/b";
+/// Encoded site metadata path value used by parsing tests.
+pub const METADATA_SITE_PATH_ENCODED_VALUE: &str = "a%2Fb";
 /// Site metadata value shared by matching metadata fixtures.
 pub const METADATA_SITE_HQ_VALUE: &str = "hq";
+/// Revision of the synthetic metadata graph.
+pub const METADATA_GRAPH_REVISION: &str = "synthetic-revision";
+/// Rule ID of a violation unreferenced by any node.
+pub const METADATA_UNREFERENCED_VIOLATION_RULE: &str = "lease.failed";
+/// Label key of a synthetic unknown label violation.
+pub const METADATA_UNKNOWN_LABEL_KEY: &str = "io.otti.unknown";
 /// Raw metadata filter with a malformed percent-decoded UTF-8 value.
 pub const METADATA_MALFORMED_QUERY: &str = "metadata.role=%FF";
 /// Raw metadata filter whose percent-encoded `metadata.` prefix is malformed.

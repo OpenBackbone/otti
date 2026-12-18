@@ -63,6 +63,6 @@ pub use probe::{
     parse_ssh_probe_output, resolve_adb_mdns_target, validate_adb_target, validate_ssh_destination,
 };
 pub use proxy::{
-    ProxyReporterIdentity, ProxyState, ProxyStateError, build_declared_device_metadata,
-    build_proxy_report, derive_proxy_reporter_identity, read_private_file,
+    ProxyReporterIdentity, ProxyState, ProxyStateError, build_proxy_report,
+    derive_proxy_reporter_identity, read_private_file,
 };

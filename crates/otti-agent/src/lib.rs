@@ -37,9 +37,7 @@ pub use identity::{
     parse_ifconfig_mac_addresses, parse_ioreg_platform_uuid, parse_linux_mac_addresses,
     parse_machine_id, parse_smbios_identity_key, resolve_agent_identity,
 };
-pub use native_service::{
-    NativeServiceCollector, NativeServiceNode, build_native_service_metadata,
-};
+pub use native_service::{NativeServiceCollector, NativeServiceNode};
 pub use self_node::{SelfNode, build_self_node_metadata};
 pub use snapshot::SnapshotBuilder;
 pub use state::{AgentState, StateError, ensure_collect_token};

@@ -27,7 +27,7 @@ fn parse_metadata_filter_splits_first_separator() {
 #[test]
 fn parse_metadata_filter_rejects_malformed_empty_and_whitespace_fields() {
     for argument in [
-        MALFORMED_METADATA_ARGUMENT,
+        TEST_METADATA_KEY,
         EMPTY_KEY_METADATA_ARGUMENT,
         EMPTY_VALUE_METADATA_ARGUMENT,
         WHITESPACE_KEY_METADATA_ARGUMENT,

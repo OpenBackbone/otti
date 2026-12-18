@@ -17,8 +17,8 @@ use otti_cli::constant::{
 use otti_cli::inventory::{InventoryDevice, TransportConfig};
 use otti_cli::probe::ProbeObservation;
 use otti_cli::proxy::{
-    ProxyReporterIdentity, ProxyState, ProxyStateError, build_declared_device_metadata,
-    build_proxy_report, derive_proxy_reporter_identity, read_private_file,
+    ProxyReporterIdentity, ProxyState, ProxyStateError, build_proxy_report,
+    derive_proxy_reporter_identity, read_private_file,
 };
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
@@ -274,8 +274,8 @@ fn proxy_report_carries_declared_device_metadata() {
         destination: TEST_SSH_DESTINATION.to_owned(),
     });
     device.metadata.insert(
-        TEST_INVENTORY_METADATA_KEY.to_owned(),
-        TEST_INVENTORY_METADATA_VALUE.to_owned(),
+        TEST_SECOND_METADATA_KEY.to_owned(),
+        TEST_SECOND_METADATA_VALUE.to_owned(),
     );
     let identity = build_identity(false);
     let instance_id: Uuid = TEST_REPORT_INSTANCE_ID
@@ -289,9 +289,9 @@ fn proxy_report_carries_declared_device_metadata() {
         report
             .subject
             .metadata
-            .get(TEST_INVENTORY_METADATA_KEY)
+            .get(TEST_SECOND_METADATA_KEY)
             .and_then(serde_json::Value::as_str),
-        Some(TEST_INVENTORY_METADATA_VALUE)
+        Some(TEST_SECOND_METADATA_VALUE)
     );
     assert_eq!(
         report.subject.metadata.get(PROXY_TRANSPORT_METADATA_KEY),
@@ -326,11 +326,11 @@ fn proxy_transport_metadata_wins_over_declared_value() {
 fn declared_device_metadata_converts_values_and_skips_reserved() {
     let declared = BTreeMap::from([
         (
-            TEST_INVENTORY_METADATA_KEY.to_owned(),
-            TEST_INVENTORY_METADATA_VALUE.to_owned(),
+            TEST_SECOND_METADATA_KEY.to_owned(),
+            TEST_SECOND_METADATA_VALUE.to_owned(),
         ),
         (
-            TEST_INVENTORY_ROLE_METADATA_KEY.to_owned(),
+            TEST_METADATA_KEY.to_owned(),
             TEST_INVENTORY_ROLE_METADATA_VALUE.to_owned(),
         ),
         (
@@ -338,16 +338,16 @@ fn declared_device_metadata_converts_values_and_skips_reserved() {
             TRANSPORT_NAME_ADB.to_owned(),
         ),
     ]);
-    let metadata = build_declared_device_metadata(&declared);
+    let metadata = otti_api::convert_declared_metadata(&declared);
     assert_eq!(metadata.len(), 2);
     assert_eq!(
-        metadata.get(TEST_INVENTORY_METADATA_KEY),
+        metadata.get(TEST_SECOND_METADATA_KEY),
         Some(&serde_json::Value::String(
-            TEST_INVENTORY_METADATA_VALUE.to_owned()
+            TEST_SECOND_METADATA_VALUE.to_owned()
         ))
     );
     assert_eq!(
-        metadata.get(TEST_INVENTORY_ROLE_METADATA_KEY),
+        metadata.get(TEST_METADATA_KEY),
         Some(&serde_json::Value::String(
             TEST_INVENTORY_ROLE_METADATA_VALUE.to_owned()
         ))

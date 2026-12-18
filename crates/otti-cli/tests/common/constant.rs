@@ -127,8 +127,6 @@ pub const TEST_METADATA_EQUALS_VALUE: &str = "synthetic=web";
 pub const TEST_GRAPH_METADATA_ARGUMENT: &str = "tier=core edge";
 /// URL-encoded graph metadata filter expected in request tests.
 pub const ENCODED_GRAPH_METADATA_FILTER: &str = "metadata.tier=core+edge";
-/// Metadata filter argument with no key-value separator.
-pub const MALFORMED_METADATA_ARGUMENT: &str = "role";
 /// Metadata filter argument with an empty key.
 pub const EMPTY_KEY_METADATA_ARGUMENT: &str = "=web";
 /// Metadata filter argument with an empty value.
@@ -261,16 +259,8 @@ pub const TEST_INVENTORY_TTL_SECONDS: u32 = 120;
 pub const TEST_INVENTORY_LABEL_KEY: &str = "io.otti.role";
 /// Label value configured by inventory fixtures.
 pub const TEST_INVENTORY_LABEL_VALUE: &str = "synthetic-proxy";
-/// First metadata key configured by inventory metadata fixtures.
-pub const TEST_INVENTORY_METADATA_KEY: &str = "site";
-/// First metadata value configured by inventory metadata fixtures.
-pub const TEST_INVENTORY_METADATA_VALUE: &str = "hq";
-/// Second metadata key configured by inventory metadata fixtures.
-pub const TEST_INVENTORY_ROLE_METADATA_KEY: &str = "role";
-/// Second metadata value configured by inventory metadata fixtures.
+/// Role metadata value configured by inventory metadata fixtures.
 pub const TEST_INVENTORY_ROLE_METADATA_VALUE: &str = "synthetic-edge";
-/// Empty metadata key rejected by inventory metadata fixtures.
-pub const TEST_INVENTORY_EMPTY_METADATA_KEY: &str = "";
 /// Whitespace-only metadata key rejected by inventory metadata fixtures.
 pub const TEST_INVENTORY_WHITESPACE_METADATA_KEY: &str = "   ";
 /// Second ADB device name used by inventory fixtures.
@@ -565,14 +555,11 @@ pub const TEST_TIMESTAMP_FORMAT_ERROR: &str = "synthetic timestamp format error"
 pub const CHANGE_LEASE_SECONDS_KEY: &str = "lease_seconds";
 /// Empty JSON object sent when an endpoint takes no request body.
 pub const EMPTY_REQUEST_BODY: &str = "{}";
-/// Change ID that is empty.
-pub const EMPTY_CHANGE_ID: &str = "";
+/// Empty string rejected where non-empty text is required.
+pub const EMPTY_TEXT: &str = "";
 /// Change IDs that name no single path segment and must be rejected.
-pub const INVALID_CHANGE_IDS: [&str; 3] = [
-    EMPTY_CHANGE_ID,
-    PATH_CURRENT_DIRECTORY,
-    PATH_PARENT_DIRECTORY,
-];
+pub const INVALID_CHANGE_IDS: [&str; 3] =
+    [EMPTY_TEXT, PATH_CURRENT_DIRECTORY, PATH_PARENT_DIRECTORY];
 /// Change ID containing a slash.
 pub const CHANGE_ID_WITH_SLASH: &str = "chg/one";
 /// Slash-containing change ID percent-encoded as one path segment.

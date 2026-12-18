@@ -29,8 +29,8 @@ pub use bootstrap::{BootstrapError, ensure_admin_token, get_admin_token_path};
 pub use config::ServerConfig;
 pub use error::ServerError;
 pub use metadata_filter::{
-    MetadataFilter, filter_graph, filter_node_lookup, matches_metadata_filters,
-    parse_metadata_filters, parse_nodes_request_parameters,
+    MetadataFilter, filter_graph, filter_node_lookup, parse_metadata_filters,
+    parse_nodes_request_parameters,
 };
 pub use router::{build_openapi, build_openapi_router, build_router};
 pub use state::{AppState, Clock, SystemClock};

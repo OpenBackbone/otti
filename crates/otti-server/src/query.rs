@@ -9,7 +9,7 @@ use crate::error::ServerError;
 
 /// Builds the `400 invalid_request` problem for a missing or malformed query
 /// string.
-fn build_invalid_query_error() -> ServerError {
+pub(crate) fn build_invalid_query_error() -> ServerError {
     ServerError::InvalidRequest(PROBLEM_DETAIL_INVALID_QUERY)
 }
 
@@ -22,7 +22,7 @@ fn decode_hex_pair(high: u8, low: u8) -> Option<u8> {
 
 /// Decodes one query component: `+` becomes a space and `%XX` escapes become
 /// bytes that must form UTF-8.
-pub fn decode_query_component(raw_component: &str) -> Option<String> {
+pub(crate) fn decode_query_component(raw_component: &str) -> Option<String> {
     let bytes = raw_component.as_bytes();
     let mut decoded = Vec::with_capacity(bytes.len());
     let mut index = 0;
@@ -52,7 +52,7 @@ pub fn decode_query_component(raw_component: &str) -> Option<String> {
 
 /// Splits one raw query pair into its key and value, using an empty value when
 /// the pair has no separator.
-fn split_query_pair(pair: &str) -> (&str, &str) {
+pub(crate) fn split_query_pair(pair: &str) -> (&str, &str) {
     pair.split_once(QUERY_KEY_VALUE_SEPARATOR)
         .unwrap_or((pair, EMPTY_QUERY_COMPONENT))
 }

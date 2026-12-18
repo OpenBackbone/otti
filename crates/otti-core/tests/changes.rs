@@ -158,11 +158,11 @@ fn open_change_rejects_empty_touches_and_blank_intent_or_actor() {
             ChangeError::EmptyTouches,
         ),
         (
-            build_request(CHANGE_BLANK_TEXT, &[HOST_A_DB_PUBLIC_ID], None, None),
+            build_request(BLANK_TEXT, &[HOST_A_DB_PUBLIC_ID], None, None),
             ChangeError::EmptyIntent,
         ),
         (
-            build_open_request_with_actor(CHANGE_BLANK_TEXT, CHANGE_INTENT, &[HOST_A_DB_PUBLIC_ID]),
+            build_open_request_with_actor(BLANK_TEXT, CHANGE_INTENT, &[HOST_A_DB_PUBLIC_ID]),
             ChangeError::EmptyActor,
         ),
     ];
@@ -178,7 +178,7 @@ fn open_change_rejects_blank_override_reason_with_and_without_conflict() {
     let store = Store::open_in_memory().unwrap();
     let now = build_timestamp(T0_SECONDS);
     seed_store_with_host(&store, now);
-    for reason in [CHANGE_EMPTY_TEXT, CHANGE_BLANK_TEXT] {
+    for reason in [EMPTY_TEXT, BLANK_TEXT] {
         let request = build_request(CHANGE_INTENT, &[HOST_A_DB_PUBLIC_ID], None, Some(reason));
         let error = open_change(&store, &request, CHANGE_OWNER_TOKEN_ID, now).unwrap_err();
         assert_eq!(unwrap_change_error(error), ChangeError::EmptyOverrideReason);
@@ -196,7 +196,7 @@ fn open_change_rejects_blank_override_reason_with_and_without_conflict() {
         CHANGE_INTENT_OTHER,
         &[HOST_A_WEB_PUBLIC_ID],
         None,
-        Some(CHANGE_BLANK_TEXT),
+        Some(BLANK_TEXT),
     );
     let error = open_change(&store, &conflicting_request, CHANGE_OTHER_TOKEN_ID, now).unwrap_err();
     assert_eq!(unwrap_change_error(error), ChangeError::EmptyOverrideReason);

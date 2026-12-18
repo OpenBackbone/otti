@@ -166,6 +166,12 @@ pub const METADATA_RESERVED_PREFIXES: [&str; 3] = [
 ];
 /// Prefix of a read endpoint query parameter that filters on node metadata.
 pub const METADATA_FILTER_PARAMETER_PREFIX: &str = "metadata.";
+/// Metadata key carrying the agent platform on the self subject node.
+pub const AGENT_PLATFORM_METADATA_KEY: &str = "agent.platform";
+/// Metadata key holding the image of a Compose service's deterministic replica.
+pub const DOCKER_IMAGE_METADATA_KEY: &str = "docker.image";
+/// Metadata key carrying the proxy transport of a device node.
+pub const PROXY_TRANSPORT_METADATA_KEY: &str = "proxy.transport";
 
 /// Path of the metadata endpoint in the `/v1` API.
 pub const META_PATH: &str = "/v1/meta";

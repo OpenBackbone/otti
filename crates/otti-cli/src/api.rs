@@ -126,7 +126,7 @@ impl ApiClient {
         filters: &[MetadataFilter],
     ) -> Result<NodeLookup, ApiError> {
         let mut url = build_endpoint_url(&self.server_url, NODES_PATH);
-        {
+        if query.is_some() || !filters.is_empty() {
             let mut pairs = url.query_pairs_mut();
             if let Some(query) = query {
                 pairs.append_pair(NODES_QUERY_PARAMETER, query);
@@ -145,7 +145,7 @@ impl ApiClient {
         filters: &[MetadataFilter],
     ) -> Result<serde_json::Value, ApiError> {
         let mut url = build_endpoint_url(&self.server_url, GRAPH_PATH);
-        {
+        if !filters.is_empty() {
             let mut pairs = url.query_pairs_mut();
             append_metadata_filter_pairs(&mut pairs, filters);
         }

@@ -6,7 +6,7 @@ mod common;
 use std::collections::BTreeMap;
 
 use common::constant::*;
-use otti_api::constant::{NODE_KIND_CONTAINER, NODE_KIND_MACHINE};
+use otti_api::constant::{DOCKER_IMAGE_METADATA_KEY, NODE_KIND_CONTAINER, NODE_KIND_MACHINE};
 use otti_api::{IdentityKey, Liveness, ObservedNode, ReportedNode};
 
 /// A machine, as the agent on that machine observes it.

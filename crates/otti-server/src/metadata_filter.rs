@@ -4,12 +4,15 @@ use std::collections::BTreeSet;
 
 use crate::constant::{
     EMPTY_QUERY_COMPONENT, NODES_QUERY_PARAMETER, PROBLEM_DETAIL_DUPLICATE_METADATA_FILTER,
-    PROBLEM_DETAIL_INVALID_METADATA_FILTER, PROBLEM_DETAIL_INVALID_QUERY,
-    PROBLEM_DETAIL_METADATA_FILTER_EMPTY, PROBLEM_DETAIL_NODES_FILTER_REQUIRED,
-    PROBLEM_DETAIL_QUERY_VALUE_EMPTY, QUERY_KEY_VALUE_SEPARATOR, QUERY_PARAMETER_SEPARATOR,
+    PROBLEM_DETAIL_INVALID_METADATA_FILTER, PROBLEM_DETAIL_METADATA_FILTER_EMPTY,
+    PROBLEM_DETAIL_NODES_FILTER_REQUIRED, PROBLEM_DETAIL_QUERY_VALUE_EMPTY,
+    QUERY_PARAMETER_SEPARATOR,
 };
 use crate::error::ServerError;
-use crate::query::{decode_query_component, get_optional_query_parameter};
+use crate::query::{
+    build_invalid_query_error, decode_query_component, get_optional_query_parameter,
+    split_query_pair,
+};
 use otti_api::constant::METADATA_FILTER_PARAMETER_PREFIX;
 use otti_api::{Graph, Node, NodeLookup};
 
@@ -32,10 +35,6 @@ fn build_empty_metadata_filter_error() -> ServerError {
 
 fn build_duplicate_metadata_filter_error() -> ServerError {
     ServerError::InvalidRequest(PROBLEM_DETAIL_DUPLICATE_METADATA_FILTER)
-}
-
-fn build_invalid_query_error() -> ServerError {
-    ServerError::InvalidRequest(PROBLEM_DETAIL_INVALID_QUERY)
 }
 
 /// Builds one filter from a decoded metadata key and raw query value.
@@ -65,9 +64,7 @@ pub fn parse_metadata_filters(raw_query: Option<&str>) -> Result<Vec<MetadataFil
     let mut filters = Vec::new();
     let mut keys = BTreeSet::new();
     for pair in raw_query.split(QUERY_PARAMETER_SEPARATOR) {
-        let (raw_key, raw_value) = pair
-            .split_once(QUERY_KEY_VALUE_SEPARATOR)
-            .unwrap_or((pair, EMPTY_QUERY_COMPONENT));
+        let (raw_key, raw_value) = split_query_pair(pair);
         let key = match decode_query_component(raw_key) {
             Some(key) => key,
             None if raw_key.starts_with(METADATA_FILTER_PARAMETER_PREFIX) => {
@@ -109,7 +106,7 @@ pub fn parse_nodes_request_parameters(
 
 /// Returns whether `node` matches every metadata filter by exact string
 /// equality.
-pub fn matches_metadata_filters(node: &Node, filters: &[MetadataFilter]) -> bool {
+fn matches_metadata_filters(node: &Node, filters: &[MetadataFilter]) -> bool {
     filters.iter().all(|filter| {
         node.metadata
             .get(&filter.key)

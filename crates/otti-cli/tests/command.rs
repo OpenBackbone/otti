@@ -133,15 +133,13 @@ fn where_query_and_metadata_without_matches_names_both() {
     );
     assert_eq!(
         error.to_string(),
-        [
+        format!(
+            "{}{:?}{}{}",
             NO_MATCH_QUERY_MESSAGE_PREFIX,
-            "\"",
             TEST_QUERY,
-            "\"",
             NO_MATCH_QUERY_AND_METADATA_SEPARATOR,
-            expected_filters.as_str(),
-        ]
-        .concat()
+            expected_filters
+        )
     );
     assert_eq!(requests.len(), 1);
     assert!(requests[0].contains(NODES_PATH));
@@ -191,11 +189,11 @@ fn graph_metadata_encodes_filters() {
 #[test]
 fn invalid_metadata_filters_are_usage_errors_before_api_requests() {
     let invalid_graph_arguments: [&[&str]; 5] = [
-        &[MALFORMED_METADATA_ARGUMENT],
+        &[TEST_METADATA_KEY],
         &[EMPTY_KEY_METADATA_ARGUMENT],
         &[EMPTY_VALUE_METADATA_ARGUMENT],
-        &["role=web", "role=db"],
-        &["   =web"],
+        &[TEST_METADATA_ARGUMENT, TEST_METADATA_ARGUMENT],
+        &[WHITESPACE_KEY_METADATA_ARGUMENT],
     ];
     for metadata_arguments in invalid_graph_arguments {
         let mut trailing_arguments = vec![CLI_GRAPH_COMMAND];

@@ -3,6 +3,8 @@
 use otti_api::Liveness;
 use otti_api::constant::NODE_IDENTITY_HEX_LENGTH;
 
+pub use otti_api::constant::PROXY_TRANSPORT_METADATA_KEY;
+
 /// Program name of the CLI binary.
 pub const CLI_PROGRAM_NAME: &str = "otti";
 /// Environment variable holding the default server URL.
@@ -134,8 +136,6 @@ pub const PERMISSION_BITS_MASK: u32 = 0o777;
 /// Random bytes in a persisted weak proxy identity.
 pub const WEAK_IDENTITY_BYTES: usize = NODE_IDENTITY_HEX_LENGTH / 2;
 
-/// Metadata key carrying the proxy transport of a device node.
-pub const PROXY_TRANSPORT_METADATA_KEY: &str = "proxy.transport";
 /// Metadata value of the SSH transport.
 pub const TRANSPORT_NAME_SSH: &str = "ssh";
 /// Metadata value of the ADB transport.

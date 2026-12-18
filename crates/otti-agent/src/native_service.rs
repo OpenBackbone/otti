@@ -19,14 +19,6 @@ pub struct NativeServiceNode {
     pub metadata: BTreeMap<String, String>,
 }
 
-/// Builds the metadata a native service node reports from its declared
-/// metadata.
-pub fn build_native_service_metadata(
-    declared: &BTreeMap<String, String>,
-) -> BTreeMap<String, serde_json::Value> {
-    otti_api::convert_declared_metadata(declared)
-}
-
 impl NativeServiceNode {
     /// Builds a native service node from its name, labels and declared
     /// metadata.
@@ -65,7 +57,7 @@ impl ObservedNode for NativeServiceNode {
     }
 
     fn get_metadata(&self) -> BTreeMap<String, serde_json::Value> {
-        build_native_service_metadata(&self.metadata)
+        otti_api::convert_declared_metadata(&self.metadata)
     }
 }
 

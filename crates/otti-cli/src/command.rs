@@ -41,12 +41,11 @@ pub fn run_where(
 ) -> Result<(), CliError> {
     let metadata_filters = parse_metadata_filters(&options.metadata)?;
     let token = load_token(&config.token_file)?;
-    let lookup = match metadata_filters.as_slice() {
-        [] => client.lookup_nodes(&token, options.query.as_deref().unwrap_or_default())?,
-        filters => {
-            client.lookup_nodes_with_metadata_filters(&token, options.query.as_deref(), filters)?
-        }
-    };
+    let lookup = client.lookup_nodes_with_metadata_filters(
+        &token,
+        options.query.as_deref(),
+        &metadata_filters,
+    )?;
     if lookup.nodes.is_empty() {
         return Err(build_no_match_error(
             options.query.as_deref(),
@@ -59,18 +58,16 @@ pub fn run_where(
 
 /// Builds the no-match error for the query, metadata filters or both.
 fn build_no_match_error(query: Option<&str>, metadata_filters: &[MetadataFilter]) -> CliError {
-    let filters = format_metadata_filters(metadata_filters);
-    match (query, metadata_filters.is_empty()) {
-        (Some(query), true) => CliError::NoMatch {
+    match query {
+        Some(query) if metadata_filters.is_empty() => CliError::NoMatch {
             query: query.to_owned(),
         },
-        (Some(query), false) => CliError::NoMatchQueryAndMetadata {
+        Some(query) => CliError::NoMatchQueryAndMetadata {
             query: query.to_owned(),
-            filters,
+            filters: format_metadata_filters(metadata_filters),
         },
-        (None, false) => CliError::NoMatchMetadata { filters },
-        (None, true) => CliError::NoMatch {
-            query: String::new(),
+        None => CliError::NoMatchMetadata {
+            filters: format_metadata_filters(metadata_filters),
         },
     }
 }
@@ -97,10 +94,7 @@ pub fn run_graph(
 ) -> Result<(), CliError> {
     let metadata_filters = parse_metadata_filters(&options.metadata)?;
     let token = load_token(&config.token_file)?;
-    let graph = match metadata_filters.as_slice() {
-        [] => client.get_graph(&token)?,
-        filters => client.get_graph_with_metadata_filters(&token, filters)?,
-    };
+    let graph = client.get_graph_with_metadata_filters(&token, &metadata_filters)?;
     let text = format_pretty_json(&graph)?;
     write_output(output, &text)
 }

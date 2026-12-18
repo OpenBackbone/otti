@@ -262,13 +262,6 @@ pub fn derive_proxy_reporter_identity(
     })
 }
 
-/// Builds the declared metadata a proxy report carries from device metadata.
-pub fn build_declared_device_metadata(
-    declared: &BTreeMap<String, String>,
-) -> BTreeMap<String, serde_json::Value> {
-    otti_api::convert_declared_metadata(declared)
-}
-
 /// Builds the proxy report of `device` from its resolved identity.
 pub fn build_proxy_report(
     device: &InventoryDevice,
@@ -277,7 +270,7 @@ pub fn build_proxy_report(
     sent_at: Timestamp,
 ) -> Report {
     let mut metadata = BTreeMap::new();
-    metadata.extend(build_declared_device_metadata(&device.metadata));
+    metadata.extend(otti_api::convert_declared_metadata(&device.metadata));
     metadata.insert(
         PROXY_TRANSPORT_METADATA_KEY.to_owned(),
         serde_json::Value::String(get_transport_name(&device.transport).to_owned()),

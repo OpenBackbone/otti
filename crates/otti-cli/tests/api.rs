@@ -20,6 +20,7 @@ use otti_cli::api::{
 use otti_cli::constant::{
     AUTHORIZATION_HEADER_NAME, FALLBACK_PROBLEM_CODE, FALLBACK_PROBLEM_DETAIL_MAX_LENGTH,
     FALLBACK_PROBLEM_TITLE, HTTP_STATUS_CONFLICT, HTTP_STATUS_NOT_FOUND, HTTP_STATUS_UNAUTHORIZED,
+    LABEL_ARGUMENT_SEPARATOR,
 };
 use otti_cli::metadata_filter::{build_metadata_query_parameters, parse_metadata_filters};
 use url::Url;
@@ -337,7 +338,9 @@ fn api_client_lookup_nodes_with_metadata_filters_encodes_query_and_filters() {
     let request = &requests[0];
     assert!(request.starts_with(HTTP_GET_METHOD_PREFIX));
     assert!(request.contains(NODES_PATH));
-    assert!(request.contains(&format!("{NODES_QUERY_PARAMETER}={TEST_QUERY}")));
+    assert!(
+        request.contains(&[NODES_QUERY_PARAMETER, LABEL_ARGUMENT_SEPARATOR, TEST_QUERY].concat())
+    );
     assert!(request.contains(ENCODED_METADATA_FILTER));
     assert_bearer_authorization(request);
 }
@@ -353,7 +356,7 @@ fn api_client_lookup_nodes_with_metadata_filters_allows_no_query() {
     let requests = server.get_requests();
     assert_eq!(requests.len(), 1);
     assert!(requests[0].contains(NODES_PATH));
-    assert!(!requests[0].contains(&format!("{NODES_QUERY_PARAMETER}=")));
+    assert!(!requests[0].contains(&[NODES_QUERY_PARAMETER, LABEL_ARGUMENT_SEPARATOR].concat()));
     assert!(requests[0].contains(ENCODED_METADATA_FILTER));
 }
 

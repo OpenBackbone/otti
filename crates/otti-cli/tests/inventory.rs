@@ -170,15 +170,12 @@ fn inventory_metadata_is_parsed() {
     assert_eq!(
         device
             .metadata
-            .get(TEST_INVENTORY_METADATA_KEY)
+            .get(TEST_SECOND_METADATA_KEY)
             .map(String::as_str),
-        Some(TEST_INVENTORY_METADATA_VALUE)
+        Some(TEST_SECOND_METADATA_VALUE)
     );
     assert_eq!(
-        device
-            .metadata
-            .get(TEST_INVENTORY_ROLE_METADATA_KEY)
-            .map(String::as_str),
+        device.metadata.get(TEST_METADATA_KEY).map(String::as_str),
         Some(TEST_INVENTORY_ROLE_METADATA_VALUE)
     );
 }
@@ -189,7 +186,7 @@ fn inventory_empty_metadata_key_is_rejected() {
     assert!(matches!(
         error,
         InventoryError::InvalidMetadataKey { key }
-            if key == TEST_INVENTORY_EMPTY_METADATA_KEY
+            if key == EMPTY_TEXT
     ));
 }
 
