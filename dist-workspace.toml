@@ -14,9 +14,11 @@ targets = [
   "aarch64-unknown-linux-musl",
 ]
 packages = ["otti-cli", "otti-agent", "otti-server"]
+global-artifacts-jobs = ["./release-smoke"]
 post-announce-jobs = ["./publish-container"]
 
 [dist.github-custom-job-permissions]
+"release-smoke" = { contents = "read" }
 "publish-container" = { contents = "read", packages = "write" }
 
 # Actions are pinned to commit SHAs; the comment names the release.
