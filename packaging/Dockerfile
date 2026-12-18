@@ -5,7 +5,7 @@ ARG TARGETARCH
 
 COPY packaging/server.container.yaml /etc/otti/server.yaml
 COPY --chown=65532:65532 packaging/state/ /var/lib/otti/
-COPY dist/linux-${TARGETARCH}/otti-server /usr/local/bin/otti-server
+COPY dist/linux/${TARGETARCH}/otti-server /usr/local/bin/otti-server
 
 USER 65532:65532
 VOLUME ["/var/lib/otti"]
