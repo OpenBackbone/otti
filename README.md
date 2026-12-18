@@ -52,8 +52,10 @@ the UI, CLI or CI reads comes from the server over HTTP.
 
 ## Quickstart
 
-Prerequisites: Rust `1.100.1` (installed by `rust-toolchain.toml`) and Linux or
-macOS. No OpenSSL development package is needed.
+Prerequisites: Rust `1.100.1` (installed by `rust-toolchain.toml`), a C compiler
+(Xcode Command Line Tools on macOS; `build-essential` or a `cc` toolchain on
+Linux) for bundled SQLite and `aws-lc-sys`, and Linux or macOS. No OpenSSL
+development package is needed.
 
 Build the workspace:
 
@@ -131,8 +133,10 @@ GitHub Releases provide `tar.xz` archives for each package and target:
 - `otti-server-<target>.tar.xz` (binary `otti-server`)
 
 Targets: `aarch64-apple-darwin`, `x86_64-unknown-linux-musl` and
-`aarch64-unknown-linux-musl`. Each archive contains the binary, `README.md` and
-`LICENSE`; the agent and server archives also contain their matching
+`aarch64-unknown-linux-musl`. Each archive contains a single top-level
+directory named after the archive stem (for example
+`otti-server-aarch64-apple-darwin/`); inside it are the binary, `README.md` and
+`LICENSE`, and the agent and server archives also contain their matching
 `config.example.yaml` and `units/` directory. Every archive has a `.sha256`
 sidecar; verify it before extracting:
 
@@ -143,11 +147,12 @@ sha256sum -c otti-server-x86_64-unknown-linux-musl.tar.xz.sha256
 shasum -a 256 -c otti-server-aarch64-apple-darwin.tar.xz.sha256
 ```
 
-Extract an archive, then install its binary into `/usr/local/bin`:
+Extract an archive (stripping its top-level directory), then install its binary
+into `/usr/local/bin`:
 
 ```sh
 mkdir -p otti-release
-tar -xJf otti-server-aarch64-apple-darwin.tar.xz -C otti-release
+tar --strip-components=1 -xJf otti-server-aarch64-apple-darwin.tar.xz -C otti-release
 sudo install -m 0755 otti-release/otti-server /usr/local/bin/otti-server
 ```
 
@@ -276,9 +281,9 @@ the new version has been verified. The example uses the Linux config path; on
 macOS substitute `/usr/local/etc/otti/server.yaml`, `/var/lib/otti` and
 `launchctl bootout/bootstrap`.
 
-1. Stop the server and write a consistent SQLite backup with mode protected by
-   `umask 077`. The destination must not already exist and its directory must
-   be writable by `otti`:
+1. Stop the server and write a consistent SQLite backup with `umask 077` so the
+   backup file is not group- or world-readable. The destination must not
+   already exist and its directory must be writable by `otti`:
 
    ```sh
    sudo systemctl stop otti-server
@@ -298,9 +303,11 @@ macOS substitute `/usr/local/etc/otti/server.yaml`, `/var/lib/otti` and
 If you must roll back, restore the pre-upgrade backup; an older binary refuses a
 newer database schema and exits `1` with `migration error` and `too high` in its
 stderr. Stop the service, remove `otti.sqlite`, `otti.sqlite-wal` and
-`otti.sqlite-shm` from the state directory, copy the pre-upgrade backup to
-`otti.sqlite`, keep `admin.token` in place, reinstall the old binary and start
-the service. Any writes accepted after the backup are lost.
+`otti.sqlite-shm` from the state directory, restore the pre-upgrade backup to
+`otti.sqlite` with owner and mode set explicitly
+(`sudo install -o otti -g otti -m 0600 /var/backups/otti/pre-upgrade.sqlite /var/lib/otti/otti.sqlite`),
+keep `admin.token` in place, reinstall the old binary and start the service. Any
+writes accepted after the backup are lost.
 
 Agent upgrades are binary replacement and restart: stop the agent, install the
 new `otti-agent`, start it. The state directory keeps the collect token and
@@ -345,11 +352,13 @@ checklist.
 
 ## Security and advisories
 
-- Report vulnerabilities privately through GitHub's "Report a vulnerability"
-  flow on the repository Security tab; do not open a public issue for a
-  vulnerability.
-- Security fixes are made on `main` and released in the next patch release. Only
-  the latest released version is supported with fixes.
+- Do not open a public issue for a suspected vulnerability. If private
+  vulnerability reporting is enabled for this repository, use the Security tab's
+  "Report a vulnerability" flow; otherwise contact the maintainers through a
+  private channel.
+- Use the latest published release. Security fixes are developed on `main` and
+  published in a new patch release when warranted; no separate long-term
+  support branch is maintained in this repository.
 - A scheduled workflow runs weekly, and can be dispatched manually, to execute
   `cargo deny check advisories` against `deny.toml`. Every RustSec advisory
   fails the check (including unmaintained and yanked crates). Findings are

@@ -47,7 +47,7 @@ jobs:
   check-labels:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install otti CLI
         env:
@@ -59,7 +59,7 @@ jobs:
           curl -fsSLO "${base}/${archive}.sha256"
           sha256sum -c "${archive}.sha256"
           mkdir -p otti-cli
-          tar -xJf "${archive}" -C otti-cli
+          tar --strip-components=1 -xJf "${archive}" -C otti-cli
           sudo install -m 0755 otti-cli/otti /usr/local/bin/otti
 
       - name: Write Otti read token
@@ -109,15 +109,19 @@ jobs:
 
 Notes on the example:
 
+- Release archives have a single top-level directory named after the archive
+  stem (for example `otti-cli-x86_64-unknown-linux-musl/`); the install step
+  uses `tar --strip-components=1` to strip it before installing `otti`.
 - `docker compose config --format json` resolves the Compose file (including
   anchors, environment and both label forms) into JSON; the Python step keeps
   only keys starting with `io.otti.`. If you parse YAML directly instead,
   handle both the mapping form
   (`labels: {io.otti.depends_on: db}`) and the list form
   (`labels: ["io.otti.depends_on=db"]`).
-- `otti check` and the CLI run step a shell with `set -e` semantics by default
-  on GitHub Actions, so any non-zero exit fails the job. The loop checks each
-  service's labels independently.
+- The check loop runs an explicit
+  `if ! otti check ...; then ... exit 1; fi`, so any non-zero exit from
+  `otti check` fails the job regardless of shell `set -e` behavior. The loop
+  checks each service's labels independently.
 - `--group` is optional when the candidate node has no group. `--host` is the
   public ID of the host the candidate node runs on.
 
@@ -146,12 +150,21 @@ references and duplicate routes. Rule severities come from the server's
 `core.severities` configuration; by default `label.unknown_key` is a warning
 and `label.malformed` is an error.
 
-Example using stdin:
+Examples using stdin and `--label` (with a node named `host-a` in the stored
+graph; `io.otti.route.web.host` requires its matching `.via` label, and every
+reference must resolve against the stored graph):
 
 ```sh
-printf 'io.otti.depends_on: db\n' | otti check --host host-a --group app --labels -
-otti check --host host-a --group app --label io.otti.route.web.host=app.example.test
+printf 'io.otti.depends_on: host:host-a\n' | otti check --host host-a --group app --labels -
+otti check --host host-a --group app --label io.otti.depends_on=host:host-a
+otti check --host host-a --group app \
+  --label io.otti.route.web.host=app.example.test \
+  --label io.otti.route.web.via=host:host-a
 ```
+
+A route `.host` without its `.via` exits `1` with `label.malformed`; a reference
+to a node absent from the graph (for example `--label io.otti.depends_on=db`
+when `db` is not stored) exits `1` with `ref.dangling`.
 
 ## Failure behavior
 

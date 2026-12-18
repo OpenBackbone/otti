@@ -59,14 +59,16 @@ with a missing collect token error.
 
 Install the release archive `otti-agent-<target>.tar.xz` for
 `aarch64-apple-darwin`, `x86_64-unknown-linux-musl` or
-`aarch64-unknown-linux-musl`. Each archive contains the `otti-agent` binary,
-`README.md`, `LICENSE`, `config.example.yaml` and the `units/` directory.
-Verify the archive's `.sha256` sidecar, extract it, and install the binary:
+`aarch64-unknown-linux-musl`. The archive has a top-level directory named after
+the archive stem (for example `otti-agent-x86_64-unknown-linux-musl/`)
+containing the `otti-agent` binary, `README.md`, `LICENSE`, `config.example.yaml`
+and the `units/` directory. Verify the archive's `.sha256` sidecar, extract it
+with the top-level directory stripped, and install the binary:
 
 ```sh
 sha256sum -c otti-agent-x86_64-unknown-linux-musl.tar.xz.sha256
 mkdir -p otti-agent-release
-tar -xJf otti-agent-x86_64-unknown-linux-musl.tar.xz -C otti-agent-release
+tar --strip-components=1 -xJf otti-agent-x86_64-unknown-linux-musl.tar.xz -C otti-agent-release
 sudo install -m 0755 otti-agent-release/otti-agent /usr/local/bin/otti-agent
 ```
 
@@ -149,9 +151,9 @@ best-effort `POST /v1/leaving` for its current instance before exiting.
 - `<state_dir>/collect.token` holds the collect token with mode `0600`, written
   atomically after the join exchange. `<state_dir>/identity` holds a random
   weak reporter identity with mode `0600` when the host has no strong platform
-  identity, and is reused across restarts. The agent runs as root, so run the
-  state directory and files as root; keep the directory on persistent storage
-  and back it up if the host identity may change.
+  identity, and is reused across restarts. The agent runs as root, so the state
+  directory and files are owned by root; keep the directory on persistent
+  storage and back it up if the host identity may change.
 - `otti-agent` reads the local Docker daemon over the Unix socket (default
   `/var/run/docker.sock`) and reads VMware Fusion `.vmx` files and `vmrun` when
   the corresponding collectors are configured. It makes only outbound HTTP(S)
@@ -160,7 +162,7 @@ best-effort `POST /v1/leaving` for its current instance before exiting.
 
 ## Upgrade
 
-Stop and disable the service, install the new `otti-agent` binary over
+Stop the service, install the new `otti-agent` binary over
 `/usr/local/bin/otti-agent`, then start the service again:
 
 ```sh

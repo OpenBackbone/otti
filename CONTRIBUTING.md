@@ -5,8 +5,10 @@
 - Rust `1.100.1`, pinned by [`rust-toolchain.toml`](rust-toolchain.toml) with
   the `rustfmt` and `clippy` components. With rustup installed, the pinned
   toolchain is selected automatically in this repository.
-- Linux or macOS. The workspace uses bundled SQLite and rustls with the
-  platform certificate verifier, so no OpenSSL development package is required.
+- Linux or macOS. A C compiler is required for bundled SQLite and `aws-lc-sys`
+  (Xcode Command Line Tools on macOS; `build-essential` or a `cc` toolchain on
+  Linux). The workspace uses rustls with the platform certificate verifier, so
+  no OpenSSL development package is required.
 - Optional: Docker for building the container image.
 - Optional: cargo-dist `0.34.0` when checking the generated release workflow
   (`dist generate --check`).
@@ -63,6 +65,8 @@ what a construct is for, no hard-coded domain values (put shared values in
 `constant.rs`), functions that contain only logic and stay small, flat branches,
 and templates/test data stored in files. Workspace lints forbid `unsafe` and
 unused dependencies and warn on `missing_docs` and all Clippy lints.
+Server-side code must stay unwind: the release profile relies on panic
+isolation so a panic in one request does not abort the whole server.
 
 ## Synthetic data
 
@@ -70,9 +74,7 @@ All committed tests, fixtures, examples and documentation must use synthetic
 data only. Never commit real hostnames, IP addresses, domains, inventory, logs,
 tokens, passwords or other credentials. Use `.example.test` domains (for
 example `otti.example.test` and `app.example.test`), placeholder UUIDs, MAC
-addresses and serials, and obviously fake tokens. Server-side code must stay
-unwind: the release profile keeps panic isolation so a panic in one request does
-not abort the whole server.
+addresses and serials, and obviously fake tokens.
 
 ## Pull requests and review
 

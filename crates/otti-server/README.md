@@ -80,7 +80,7 @@ otti-server backup <path> --config /etc/otti/server.yaml
 
 `--config` is optional like `serve`. The command fails if the database file
 does not exist or if `<path>` already exists. The destination's parent
-directory must exist and be writable by the server user.
+directory must exist and be writable by the user running `otti-server backup`.
 
 ## Service units
 
