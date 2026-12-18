@@ -4,9 +4,9 @@ use std::collections::BTreeSet;
 
 use crate::constant::{
     EMPTY_QUERY_COMPONENT, NODES_QUERY_PARAMETER, PROBLEM_DETAIL_DUPLICATE_METADATA_FILTER,
-    PROBLEM_DETAIL_INVALID_METADATA_FILTER, PROBLEM_DETAIL_METADATA_FILTER_EMPTY,
-    PROBLEM_DETAIL_NODES_FILTER_REQUIRED, PROBLEM_DETAIL_QUERY_VALUE_EMPTY,
-    QUERY_KEY_VALUE_SEPARATOR, QUERY_PARAMETER_SEPARATOR,
+    PROBLEM_DETAIL_INVALID_METADATA_FILTER, PROBLEM_DETAIL_INVALID_QUERY,
+    PROBLEM_DETAIL_METADATA_FILTER_EMPTY, PROBLEM_DETAIL_NODES_FILTER_REQUIRED,
+    PROBLEM_DETAIL_QUERY_VALUE_EMPTY, QUERY_KEY_VALUE_SEPARATOR, QUERY_PARAMETER_SEPARATOR,
 };
 use crate::error::ServerError;
 use crate::query::{decode_query_component, get_optional_query_parameter};
@@ -34,6 +34,10 @@ fn build_duplicate_metadata_filter_error() -> ServerError {
     ServerError::InvalidRequest(PROBLEM_DETAIL_DUPLICATE_METADATA_FILTER)
 }
 
+fn build_invalid_query_error() -> ServerError {
+    ServerError::InvalidRequest(PROBLEM_DETAIL_INVALID_QUERY)
+}
+
 /// Builds one filter from a decoded metadata key and raw query value.
 fn build_metadata_filter(key: &str, raw_value: &str) -> Result<MetadataFilter, ServerError> {
     if !otti_api::is_valid_metadata_key(key) {
@@ -51,8 +55,9 @@ fn build_metadata_filter(key: &str, raw_value: &str) -> Result<MetadataFilter, S
 }
 
 /// Parses repeatable percent-decoded `metadata.<key>=<value>` query
-/// parameters, rejecting malformed encoding, empty keys or values and
-/// duplicate keys with `400 invalid_request`.
+/// parameters, rejecting malformed percent-encoding in any query key or
+/// metadata filter value, empty keys or values and duplicate keys with `400
+/// invalid_request`.
 pub fn parse_metadata_filters(raw_query: Option<&str>) -> Result<Vec<MetadataFilter>, ServerError> {
     let Some(raw_query) = raw_query else {
         return Ok(Vec::new());
@@ -68,7 +73,7 @@ pub fn parse_metadata_filters(raw_query: Option<&str>) -> Result<Vec<MetadataFil
             None if raw_key.starts_with(METADATA_FILTER_PARAMETER_PREFIX) => {
                 return Err(build_invalid_metadata_filter_error());
             }
-            None => continue,
+            None => return Err(build_invalid_query_error()),
         };
         let Some(metadata_key) = key.strip_prefix(METADATA_FILTER_PARAMETER_PREFIX) else {
             continue;

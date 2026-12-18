@@ -13,7 +13,7 @@ use crate::cli::{
 };
 use crate::config::{CliConfig, load_token, resolve_config};
 use crate::error::CliError;
-use crate::metadata_filter::{MetadataFilter, parse_metadata_filters};
+use crate::metadata_filter::{MetadataFilter, format_metadata_filters, parse_metadata_filters};
 use crate::output::{format_impact, format_join_token, format_node_lookup, format_pretty_json};
 
 /// Runs the parsed command line and writes command output to `output`.
@@ -48,12 +48,25 @@ pub fn run_where(
         }
     };
     if lookup.nodes.is_empty() {
-        return Err(CliError::NoMatch {
-            query: options.query.clone().unwrap_or_default(),
-        });
+        return Err(build_no_match_error(
+            options.query.as_deref(),
+            &metadata_filters,
+        ));
     }
     let text = format_node_lookup(&lookup, options.json)?;
     write_output(output, &text)
+}
+
+/// Builds the no-match error for the query or metadata filters.
+fn build_no_match_error(query: Option<&str>, metadata_filters: &[MetadataFilter]) -> CliError {
+    if query.is_none() && !metadata_filters.is_empty() {
+        return CliError::NoMatchMetadata {
+            filters: format_metadata_filters(metadata_filters),
+        };
+    }
+    CliError::NoMatch {
+        query: query.unwrap_or_default().to_owned(),
+    }
 }
 
 /// Runs the `impact` subcommand and writes affected nodes to `output`.

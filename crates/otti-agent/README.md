@@ -54,11 +54,12 @@ error.
 
 The agent always reports `agent.platform`. Declared metadata under the
 reserved producer prefixes `agent.`, `docker.` and `proxy.` is ignored, and
-producer values win on collision. `io.otti.metadata.<key>` labels also declare
-metadata on any reported node, including the agent subject, native services and
-Compose containers; their string values become the metadata values. Effective
-metadata, including keys declared by labels, counts toward the server's
-`core.max_metadata_bytes` limit.
+producer values win on collision. `io.otti.metadata.<key>` labels declare
+metadata on any reported node, including the agent subject, native services
+and Compose containers; their string values become the metadata values. When a
+label and config or inventory metadata declare the same non-reserved key, the
+label value wins. Effective metadata, including keys declared by labels,
+counts toward the server's `core.max_metadata_bytes` limit.
 
 `designation` and `access_scope` are recommended conventions:
 

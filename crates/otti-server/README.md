@@ -102,11 +102,12 @@ string equality, and a non-string metadata value never matches.
   `If-None-Match` `304` handling); no matches is `200` with empty `nodes`,
   `edges` and `violations`.
 
-Both endpoints return `400 invalid_request` for malformed percent-encoding or
-UTF-8 in a metadata filter, an empty metadata key or value, a duplicate decoded
-metadata key, an empty `query` value, or `GET /v1/nodes` without `query` or a
-metadata filter. Query parameters that do not start with `metadata.` are not
-metadata filters.
+Both endpoints return `400 invalid_request` for malformed percent-encoding in
+a query parameter key or a metadata filter value, invalid UTF-8 in a metadata
+filter, an empty metadata key or value, or a duplicate decoded metadata key.
+`GET /v1/nodes` also returns `400 invalid_request` for an empty `query` value
+or when neither `query` nor a metadata filter is present. Query parameters
+whose decoded key does not start with `metadata.` are not metadata filters.
 
 For example, `GET /v1/nodes?query=host-a&metadata.designation=synthetic-edge`
 looks up `host-a` and keeps it only when its `designation` is

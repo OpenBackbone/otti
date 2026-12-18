@@ -9,11 +9,12 @@ use std::sync::Arc;
 use axum::Router;
 use axum::http::Method;
 use axum::http::StatusCode;
-use axum::http::header::ETAG;
+use axum::http::header::{ETAG, IF_NONE_MATCH};
 use common::constant::*;
 use common::{
     build_store_with_reports, build_test_config, build_test_state_with_store, build_test_timestamp,
     create_test_token, read_problem_response, read_response, send_api_request,
+    send_api_request_with_header,
 };
 use otti_api::constant::PROBLEM_CODE_INVALID_REQUEST;
 use otti_api::{
@@ -208,6 +209,29 @@ async fn nodes_without_query_or_metadata_filter_is_invalid_request() {
 }
 
 #[tokio::test]
+async fn graph_rejects_malformed_encoded_metadata_key() {
+    let (_store, router, read_token) = build_metadata_router();
+    let graph_uri = query_uri(GRAPH_PATH, METADATA_MALFORMED_ENCODED_KEY_QUERY);
+    let response = send_api_request(
+        router.clone(),
+        Method::GET,
+        &graph_uri,
+        Some(&read_token),
+        None,
+    )
+    .await;
+    let (status, problem) = read_problem_response(response).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{graph_uri}");
+    assert_eq!(problem.code, PROBLEM_CODE_INVALID_REQUEST, "{graph_uri}");
+
+    let nodes_uri = query_uri(NODES_PATH, METADATA_MALFORMED_ENCODED_KEY_QUERY);
+    let response = send_api_request(router, Method::GET, &nodes_uri, Some(&read_token), None).await;
+    let (status, problem) = read_problem_response(response).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{nodes_uri}");
+    assert_eq!(problem.code, PROBLEM_CODE_INVALID_REQUEST, "{nodes_uri}");
+}
+
+#[tokio::test]
 async fn read_endpoints_reject_malformed_empty_and_duplicate_metadata_filters() {
     let (_store, router, read_token) = build_metadata_router();
     let raw_queries = [
@@ -272,8 +296,14 @@ async fn graph_metadata_filter_keeps_base_revision_and_etag() {
         GRAPH_PATH,
         &format!("{METADATA_ROLE_PARAMETER}={METADATA_ROLE_WEB_VALUE}"),
     );
-    let response =
-        send_api_request(router, Method::GET, &filtered_uri, Some(&read_token), None).await;
+    let response = send_api_request(
+        router.clone(),
+        Method::GET,
+        &filtered_uri,
+        Some(&read_token),
+        None,
+    )
+    .await;
     let (status, headers, body) = read_response(response).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
@@ -295,6 +325,23 @@ async fn graph_metadata_filter_keeps_base_revision_and_etag() {
     assert_eq!(graph.edges[0].kind, EdgeKind::Hosts);
     assert_eq!(graph.edges[0].from, graph.nodes[0].id);
     assert_eq!(graph.edges[0].to, graph.nodes[1].id);
+
+    let not_modified_response = send_api_request_with_header(
+        router,
+        Method::GET,
+        &filtered_uri,
+        Some(&read_token),
+        IF_NONE_MATCH,
+        &base_etag,
+    )
+    .await;
+    let (status, headers, body) = read_response(not_modified_response).await;
+    assert_eq!(status, StatusCode::NOT_MODIFIED);
+    assert!(body.is_empty());
+    assert_eq!(
+        headers.get(ETAG).and_then(|value| value.to_str().ok()),
+        Some(base_etag.as_str())
+    );
 }
 
 #[tokio::test]

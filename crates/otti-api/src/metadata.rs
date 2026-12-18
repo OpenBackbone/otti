@@ -2,7 +2,8 @@
 //!
 //! Label declarations use `io.otti.metadata.<key>` with a JSON string value.
 //! Producer metadata under `agent.`, `docker.` and `proxy.` always wins over
-//! declarations; other declared keys override reported metadata.
+//! declarations; other declared keys override reported metadata, including
+//! config and inventory metadata.
 
 use std::collections::BTreeMap;
 

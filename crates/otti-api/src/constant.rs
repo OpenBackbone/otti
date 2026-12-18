@@ -166,8 +166,6 @@ pub const METADATA_RESERVED_PREFIXES: [&str; 3] = [
 ];
 /// Prefix of a read endpoint query parameter that filters on node metadata.
 pub const METADATA_FILTER_PARAMETER_PREFIX: &str = "metadata.";
-/// Placeholder for one metadata filter query parameter in the OpenAPI document.
-pub const METADATA_FILTER_PARAMETER_PLACEHOLDER: &str = "metadata.<key>";
 
 /// Path of the metadata endpoint in the `/v1` API.
 pub const META_PATH: &str = "/v1/meta";

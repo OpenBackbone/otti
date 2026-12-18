@@ -14,7 +14,8 @@ use otti_cli::cli::CommandLine;
 use otti_cli::command::run_command_line;
 use otti_cli::config::TokenError;
 use otti_cli::constant::{
-    HTTP_STATUS_CONFLICT, HTTP_STATUS_NOT_FOUND, HTTP_STATUS_UNAUTHORIZED, LINE_TERMINATOR,
+    HTTP_STATUS_CONFLICT, HTTP_STATUS_NOT_FOUND, HTTP_STATUS_UNAUTHORIZED,
+    LABEL_ARGUMENT_SEPARATOR, LINE_TERMINATOR, NO_MATCH_METADATA_MESSAGE_PREFIX,
     OUTPUT_EDGE_DEPENDS_ON, OUTPUT_PATH_SEPARATOR, OUTPUT_STEP_SEPARATOR,
 };
 use otti_cli::error::{CliError, CommandExitCode};
@@ -73,6 +74,33 @@ fn where_without_matches_returns_no_match() {
     );
     let error = result.expect_err("no matching node");
     assert!(matches!(error, CliError::NoMatch { query } if query == TEST_QUERY));
+}
+
+#[test]
+fn where_metadata_without_matches_returns_no_match_metadata() {
+    let (result, _output, requests) = run_scripted_command(
+        HTTP_NODE_LOOKUP_EMPTY_RESPONSE,
+        &[CLI_WHERE_COMMAND, CLI_METADATA_FLAG, TEST_METADATA_ARGUMENT],
+    );
+    let error = result.expect_err("no matching metadata node");
+    assert_eq!(error.get_exit_code(), CommandExitCode::Domain);
+    let expected_filters = [
+        TEST_METADATA_KEY,
+        LABEL_ARGUMENT_SEPARATOR,
+        TEST_METADATA_VALUE,
+    ]
+    .concat();
+    assert!(
+        matches!(&error, CliError::NoMatchMetadata { filters } if filters == &expected_filters),
+        "unexpected error: {error}"
+    );
+    assert_eq!(
+        error.to_string(),
+        [NO_MATCH_METADATA_MESSAGE_PREFIX, expected_filters.as_str()].concat()
+    );
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].contains(NODES_PATH));
+    assert!(requests[0].contains(ENCODED_METADATA_FILTER));
 }
 
 #[test]

@@ -315,6 +315,9 @@ pub const USAGE_INVALID_LABEL_ARGUMENT_PREFIX: &str = "invalid label argument: "
 pub const USAGE_INVALID_METADATA_ARGUMENT_PREFIX: &str = "invalid metadata argument: ";
 /// Prefix of a usage error for a repeated `--metadata` filter key.
 pub const USAGE_DUPLICATE_METADATA_FILTER_PREFIX: &str = "duplicate metadata filter: ";
+/// Prefix of the error message when a metadata-filtered node lookup matches no
+/// node.
+pub const NO_MATCH_METADATA_MESSAGE_PREFIX: &str = "no node matches metadata filters ";
 /// Prefix of a usage error for a malformed labels map file.
 pub const USAGE_INVALID_LABELS_MAP_PREFIX: &str = "invalid labels map: ";
 /// Usage error for a `check` invocation without labels input.

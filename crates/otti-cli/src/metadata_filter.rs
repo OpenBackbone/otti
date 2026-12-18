@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use otti_api::constant::METADATA_FILTER_PARAMETER_PREFIX;
 
 use crate::constant::{
-    LABEL_ARGUMENT_SEPARATOR, USAGE_DUPLICATE_METADATA_FILTER_PREFIX,
+    LABEL_ARGUMENT_SEPARATOR, OUTPUT_FIELD_SEPARATOR, USAGE_DUPLICATE_METADATA_FILTER_PREFIX,
     USAGE_INVALID_METADATA_ARGUMENT_PREFIX,
 };
 use crate::error::CliError;
@@ -67,4 +67,20 @@ pub fn build_metadata_query_parameters(filters: &[MetadataFilter]) -> Vec<(Strin
             )
         })
         .collect()
+}
+
+/// Formats metadata filters as `key=value` pairs for an error message.
+pub fn format_metadata_filters(filters: &[MetadataFilter]) -> String {
+    filters
+        .iter()
+        .map(|filter| {
+            [
+                filter.key.as_str(),
+                LABEL_ARGUMENT_SEPARATOR,
+                filter.value.as_str(),
+            ]
+            .concat()
+        })
+        .collect::<Vec<_>>()
+        .join(OUTPUT_FIELD_SEPARATOR)
 }

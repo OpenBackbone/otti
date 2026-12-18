@@ -249,11 +249,14 @@ inventory files reject empty or whitespace-only keys. An
 
 Producer metadata owns the reserved prefixes `agent.`, `docker.` and `proxy.`
 Declarations under those prefixes are ignored, and producer values win over
-declared metadata on a collision. Other declared keys override reported
-metadata with the same key. Effective metadata is computed when a report is
-stored, so declared `io.otti.metadata.<key>` labels count toward the node's
-metadata JSON size against `core.max_metadata_bytes` (default `8192` bytes); a
-report whose effective metadata exceeds the limit is rejected with
+declared metadata on a collision. Otherwise declared `io.otti.metadata.<key>`
+labels win: when a label and config or inventory metadata declare the same
+non-reserved key, the label value overrides the config or inventory value and
+any reported metadata with that key. Stored report metadata is raw metadata;
+effective metadata, including keys declared by `io.otti.metadata.<key>` labels,
+is computed for the `core.max_metadata_bytes` size check when a report is
+stored and again when building the graph. A report whose effective metadata
+exceeds the limit (default `8192` bytes) is rejected with
 `413 metadata_too_large`. When a self-reporting VM merges with its host's VM
 child, the merged node is the VM subject and keeps the subject's metadata.
 
@@ -281,9 +284,10 @@ Filters match metadata values by exact JSON string equality; non-string JSON
 metadata never matches. Multiple filters are combined with AND. `otti where`
 combines filters with an optional query by intersecting both results, and
 leaves its human-readable output unchanged; use `--json` to print the API
-`NodeLookup` including node metadata. With no match, `otti where` exits with
-the existing `NoMatch` domain error. `otti graph` returns the matching nodes,
-edges whose endpoints both match, and violations that concern a retained node
+`NodeLookup` including node metadata. With no match, `otti where` exits with a
+domain error naming the query or metadata filters. `otti graph` returns the
+matching nodes, edges whose endpoints both match, and violations that concern
+a retained node
 or no node, while keeping the base graph revision and ETag. If nothing matches,
 the filtered graph is `200` with empty `nodes`, `edges` and `violations`.
 
@@ -292,8 +296,9 @@ Malformed filters fail as usage errors before any API request. On the API,
 `GET /v1/nodes` and `GET /v1/graph` take repeatable
 `metadata.<key>=<value>` query parameters with the same exact-string AND
 semantics; `GET /v1/nodes` requires a non-empty `query`, at least one metadata
-filter, or both. Malformed percent-encoding, empty keys or values and duplicate
-decoded keys return `400 invalid_request`. See
+filter, or both. Malformed percent-encoding in a query parameter key or metadata
+filter value, empty keys or values and duplicate decoded keys return
+`400 invalid_request`. See
 [crates/otti-server/README.md](crates/otti-server/README.md) for the read
 endpoint rules.
 

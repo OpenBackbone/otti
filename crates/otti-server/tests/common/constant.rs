@@ -257,6 +257,8 @@ pub const METADATA_ROLE_MISSING_VALUE: &str = "missing";
 pub const METADATA_SITE_HQ_VALUE: &str = "hq";
 /// Raw metadata filter with a malformed percent-decoded UTF-8 value.
 pub const METADATA_MALFORMED_QUERY: &str = "metadata.role=%FF";
+/// Raw metadata filter whose percent-encoded `metadata.` prefix is malformed.
+pub const METADATA_MALFORMED_ENCODED_KEY_QUERY: &str = "metadata%2E%ZZ=web";
 /// Raw metadata filter with an empty key.
 pub const METADATA_EMPTY_KEY_QUERY: &str = "metadata.=web";
 /// Raw metadata filter with an empty value.
