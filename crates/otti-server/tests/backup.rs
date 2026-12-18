@@ -2,8 +2,14 @@
 
 mod common;
 
-use common::build_test_config;
-use common::constant::{BACKUP_FILE_NAME, TEST_STATE_DIRECTORY_NAME};
+use std::path::{Path, PathBuf};
+
+use common::constant::{
+    BACKUP_FILE_NAME, FIXED_NOW_SECONDS, REPORT_JSON, TEST_MACHINE_ID, TEST_STATE_DIRECTORY_NAME,
+};
+use common::{build_test_config, build_test_timestamp, create_test_token, seed_test_report};
+use otti_api::TokenScope;
+use otti_core::constant::SQLITE_FILE_SUFFIXES;
 use otti_core::store::{Store, StoreError};
 use otti_server::cli::CommandLineError;
 use otti_server::config::ServerConfig;
@@ -20,6 +26,19 @@ fn prepare_state_directory(directory: &tempfile::TempDir) -> ServerConfig {
     build_test_config(state_directory)
 }
 
+/// Removes the database file and every SQLite sidecar next to it.
+fn remove_database_files(database_path: &Path) {
+    for suffix in SQLITE_FILE_SUFFIXES {
+        let mut path = database_path.as_os_str().to_os_string();
+        path.push(suffix);
+        match std::fs::remove_file(PathBuf::from(path)) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => panic!("remove database file: {error}"),
+        }
+    }
+}
+
 #[test]
 fn backup_writes_a_valid_database() {
     let directory = tempfile::tempdir().expect("temp dir");
@@ -30,6 +49,39 @@ fn backup_writes_a_valid_database() {
     let inputs = backup.load().expect("load backup");
     assert!(inputs.reports.is_empty());
     assert!(inputs.links.is_empty());
+}
+
+#[test]
+fn backup_restore_preserves_data_and_tokens() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let state_directory = directory.path().join(TEST_STATE_DIRECTORY_NAME);
+    std::fs::create_dir_all(&state_directory).expect("create state directory");
+    let database_path = state_directory.join(DATABASE_FILE_NAME);
+    let config = build_test_config(state_directory.clone());
+    let now = build_test_timestamp(FIXED_NOW_SECONDS);
+    let store = Store::open(&database_path).expect("open store");
+    seed_test_report(&store, TEST_MACHINE_ID, REPORT_JSON, now);
+    let admin_token = create_test_token(&store, TokenScope::Admin, None, now);
+    let read_token = create_test_token(&store, TokenScope::Read, None, now);
+    drop(store);
+
+    let backup_path = directory.path().join(BACKUP_FILE_NAME);
+    backup_database(&config, &backup_path).expect("write backup");
+    remove_database_files(&database_path);
+    std::fs::copy(&backup_path, &database_path).expect("restore backup");
+
+    let restored = Store::open(&database_path).expect("open restored database");
+    let inputs = restored.load().expect("load restored database");
+    assert_eq!(inputs.reports.len(), 1);
+    assert_eq!(restored.list_tokens().expect("list tokens").len(), 2);
+    let admin = restored
+        .authenticate_token(&admin_token, now)
+        .expect("admin token authenticates");
+    assert_eq!(admin.scope, TokenScope::Admin);
+    let read = restored
+        .authenticate_token(&read_token, now)
+        .expect("read token authenticates");
+    assert_eq!(read.scope, TokenScope::Read);
 }
 
 #[test]
