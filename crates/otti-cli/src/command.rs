@@ -16,7 +16,7 @@ use crate::output::{format_impact, format_join_token, format_node_lookup, format
 /// Runs the parsed command line and writes command output to `output`.
 pub fn run_command_line(command_line: CommandLine, output: &mut dyn Write) -> Result<(), CliError> {
     let config = resolve_config(&command_line)?;
-    let client = ApiClient::new(config.server_url.clone())?;
+    let client = ApiClient::new(config.server_url.clone());
     match &command_line.command {
         CommandLineCommand::Where(options) => run_where(options, &config, &client, output),
         CommandLineCommand::Impact(options) => run_impact(options, &config, &client, output),

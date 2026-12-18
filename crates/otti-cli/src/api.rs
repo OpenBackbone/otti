@@ -82,7 +82,7 @@ struct JoinTokenCreateBody {
 
 impl ApiClient {
     /// Builds a client for the server at `server_url`.
-    pub fn new(server_url: Url) -> Result<Self, ApiError> {
+    pub fn new(server_url: Url) -> Self {
         let tls_config = TlsConfig::builder()
             .root_certs(RootCerts::PlatformVerifier)
             .build();
@@ -96,7 +96,7 @@ impl ApiClient {
             .user_agent(CLI_USER_AGENT)
             .build()
             .into();
-        Ok(Self { agent, server_url })
+        Self { agent, server_url }
     }
 
     /// Returns the current graph from `GET /v1/graph`.

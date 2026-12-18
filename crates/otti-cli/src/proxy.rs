@@ -10,6 +10,7 @@ use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, REPORT_FORMAT};
 use otti_api::{
     IdentityKey, Report, ReportedNode, Timestamp, derive_node_identity, normalize_mac_address,
 };
+use rustix::fs::{Mode, OFlags};
 use uuid::Uuid;
 
 use crate::constant::{
@@ -201,6 +202,16 @@ impl ProxyState {
             source,
         })
     }
+}
+
+/// Reads a private regular file through one descriptor, rejecting symlinks,
+/// non-regular files and loose permissions; `ELOOP` and `EMLINK` count as
+/// rejected symlinks.
+pub fn read_private_file(path: &Path) -> io::Result<String> {
+    let _open_flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
+    let _private_mode = Mode::RUSR | Mode::WUSR;
+    let _ = path;
+    todo!()
 }
 
 /// Resolves the reporter ID, weakness flag and subject identity keys for one

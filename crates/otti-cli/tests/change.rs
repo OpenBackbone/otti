@@ -268,7 +268,7 @@ fn run_scripted_change(
         token_file: token_path,
         state_dir: temp_dir.path().to_path_buf(),
     };
-    let client = ApiClient::new(server_url).expect("build client");
+    let client = ApiClient::new(server_url);
     let mut output = Vec::new();
     let result = run_change(&options, &config, &client, &mut output);
     let text = String::from_utf8(output).expect("command output is UTF-8");
@@ -531,7 +531,7 @@ fn build_change_renew_request_maps_lease() {
 #[test]
 fn api_client_list_changes_gets_changes_path_and_parses() {
     let server = ScriptedHttpServer::start(vec![HTTP_CHANGES_LIST_OK_RESPONSE.to_vec()]);
-    let client = ApiClient::new(server.get_url()).expect("build client");
+    let client = ApiClient::new(server.get_url());
     let changes = client.list_changes(TEST_ADMIN_TOKEN).expect("list changes");
     let expected: Vec<Change> = serde_json::from_str(CHANGES_LIST_JSON).expect("changes fixture");
     assert_eq!(changes, expected);
@@ -545,7 +545,7 @@ fn api_client_list_changes_gets_changes_path_and_parses() {
 #[test]
 fn api_client_open_change_posts_request_and_parses_response() {
     let server = ScriptedHttpServer::start(vec![HTTP_CHANGE_OPEN_CREATED_RESPONSE.to_vec()]);
-    let client = ApiClient::new(server.get_url()).expect("build client");
+    let client = ApiClient::new(server.get_url());
     let request = build_test_change_open_request();
     let change = client
         .open_change(TEST_ADMIN_TOKEN, &request)
@@ -564,7 +564,7 @@ fn api_client_open_change_posts_request_and_parses_response() {
 #[test]
 fn api_client_get_change_gets_change_path_and_parses() {
     let server = ScriptedHttpServer::start(vec![HTTP_CHANGE_SHOW_OK_RESPONSE.to_vec()]);
-    let client = ApiClient::new(server.get_url()).expect("build client");
+    let client = ApiClient::new(server.get_url());
     let change = client
         .get_change(TEST_ADMIN_TOKEN, TEST_CHANGE_ID)
         .expect("get change");
@@ -580,7 +580,7 @@ fn api_client_get_change_gets_change_path_and_parses() {
 #[test]
 fn api_client_renew_change_posts_request_with_lease() {
     let server = ScriptedHttpServer::start(vec![HTTP_CHANGE_RENEW_OK_RESPONSE.to_vec()]);
-    let client = ApiClient::new(server.get_url()).expect("build client");
+    let client = ApiClient::new(server.get_url());
     let request = ChangeRenewRequest {
         lease_seconds: Some(TEST_CHANGE_RENEWED_LEASE_SECONDS),
     };
@@ -602,7 +602,7 @@ fn api_client_renew_change_posts_request_with_lease() {
 #[test]
 fn api_client_renew_change_without_lease_sends_null_lease() {
     let server = ScriptedHttpServer::start(vec![HTTP_CHANGE_RENEW_OK_RESPONSE.to_vec()]);
-    let client = ApiClient::new(server.get_url()).expect("build client");
+    let client = ApiClient::new(server.get_url());
     let request = ChangeRenewRequest {
         lease_seconds: None,
     };
@@ -630,7 +630,7 @@ fn api_client_renew_change_without_lease_sends_null_lease() {
 fn api_client_encodes_change_ids_as_one_path_segment() {
     for (id, encoded_id) in ENCODED_CHANGE_ID_CASES {
         let server = ScriptedHttpServer::start(vec![HTTP_CHANGE_SHOW_OK_RESPONSE.to_vec()]);
-        let client = ApiClient::new(server.get_url()).expect("build client");
+        let client = ApiClient::new(server.get_url());
         let change = client.get_change(TEST_ADMIN_TOKEN, id).expect("get change");
         assert_eq!(change, parse_change(CHANGE_OPEN_JSON));
 
@@ -647,7 +647,7 @@ fn api_client_change_preserves_server_base_path() {
     let server = ScriptedHttpServer::start(vec![HTTP_CHANGE_SHOW_OK_RESPONSE.to_vec()]);
     let mut server_url = server.get_url();
     server_url.set_path(TEST_SERVER_BASE_PATH);
-    let client = ApiClient::new(server_url).expect("build client");
+    let client = ApiClient::new(server_url);
     client
         .get_change(TEST_ADMIN_TOKEN, CHANGE_ID_WITH_SLASH)
         .expect("get change");
@@ -665,7 +665,7 @@ fn api_client_change_preserves_server_base_path() {
 #[test]
 fn api_client_close_change_encodes_nested_traversal_id() {
     let server = ScriptedHttpServer::start(vec![HTTP_CHANGE_CLOSED_OK_RESPONSE.to_vec()]);
-    let client = ApiClient::new(server.get_url()).expect("build client");
+    let client = ApiClient::new(server.get_url());
     let change = client
         .close_change(TEST_ADMIN_TOKEN, CHANGE_ID_WITH_NESTED_TRAVERSAL)
         .expect("close change");
@@ -756,7 +756,7 @@ fn change_show_invalid_id_binary_exits_with_usage_error() {
 #[test]
 fn api_client_close_change_posts_and_parses() {
     let server = ScriptedHttpServer::start(vec![HTTP_CHANGE_CLOSED_OK_RESPONSE.to_vec()]);
-    let client = ApiClient::new(server.get_url()).expect("build client");
+    let client = ApiClient::new(server.get_url());
     let change = client
         .close_change(TEST_ADMIN_TOKEN, TEST_CHANGE_ID)
         .expect("close change");
@@ -773,7 +773,7 @@ fn api_client_close_change_posts_and_parses() {
 #[test]
 fn api_client_abandon_change_posts_and_parses() {
     let server = ScriptedHttpServer::start(vec![HTTP_CHANGE_ABANDONED_OK_RESPONSE.to_vec()]);
-    let client = ApiClient::new(server.get_url()).expect("build client");
+    let client = ApiClient::new(server.get_url());
     let change = client
         .abandon_change(TEST_ADMIN_TOKEN, TEST_CHANGE_ID)
         .expect("abandon change");
@@ -790,7 +790,7 @@ fn api_client_abandon_change_posts_and_parses() {
 #[test]
 fn api_client_open_change_returns_conflict_problem() {
     let server = ScriptedHttpServer::start(vec![HTTP_CHANGE_CONFLICT_RESPONSE.to_vec()]);
-    let client = ApiClient::new(server.get_url()).expect("build client");
+    let client = ApiClient::new(server.get_url());
     let request = build_test_change_open_request();
     let error = client
         .open_change(TEST_ADMIN_TOKEN, &request)
@@ -1093,7 +1093,7 @@ fn run_change_show_not_found_is_domain() {
         token_file: token_path,
         state_dir: temp_dir.path().to_path_buf(),
     };
-    let client = ApiClient::new(server_url).expect("build client");
+    let client = ApiClient::new(server_url);
     let mut output = Vec::new();
     let result = run_change(&options, &config, &client, &mut output);
     let problem = expect_problem_error(result);

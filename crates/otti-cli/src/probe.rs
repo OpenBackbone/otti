@@ -1,7 +1,7 @@
 //! Fixed SSH and ADB probes and their output parsers.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::process::{Command, Stdio};
+use std::time::Duration;
 
 use otti_api::constant::UNINITIALIZED_MACHINE_ID;
 use otti_api::{normalize_mac_address, normalize_smbios_uuid};
@@ -13,11 +13,11 @@ use crate::constant::{
     ADB_MDNS_SERVICES_FIELD_SEPARATOR, ADB_MDNS_TARGET_PREFIX, ADB_PORT_MAX, ADB_PORT_MIN,
     ADB_PROPERTY_BRACKET_CLOSE, ADB_PROPERTY_BRACKET_OPEN, ADB_PROPERTY_KEY_VALUE_SEPARATOR,
     ADB_PROPERTY_MODEL, ADB_PROPERTY_SERIAL, ADB_SELECT_DEVICE_FLAG, ADB_SHELL_COMMAND,
-    PROBE_COMMAND_FAILED_EMPTY_STDERR_MESSAGE, PROBE_OUTPUT_FIELD_SEPARATOR,
-    SERIAL_PLACEHOLDER_VALUES, SSH_BATCH_MODE_OPTION, SSH_COMMAND, SSH_CONNECT_TIMEOUT_OPTION,
-    SSH_OPTION_FLAG, SSH_OUTPUT_MAC_KEY, SSH_OUTPUT_MACHINE_ID_KEY, SSH_OUTPUT_PRODUCT_SERIAL_KEY,
-    SSH_OUTPUT_PRODUCT_UUID_KEY, SSH_PROBE_SCRIPT, SSH_STRICT_HOST_KEY_CHECKING_OPTION,
-    TARGET_OPTION_PREFIX,
+    PROBE_COMMAND_FAILED_EMPTY_STDERR_MESSAGE, PROBE_COMMAND_TIMEOUT_SECONDS,
+    PROBE_OUTPUT_FIELD_SEPARATOR, SERIAL_PLACEHOLDER_VALUES, SSH_BATCH_MODE_OPTION, SSH_COMMAND,
+    SSH_CONNECT_TIMEOUT_OPTION, SSH_OPTION_FLAG, SSH_OUTPUT_MAC_KEY, SSH_OUTPUT_MACHINE_ID_KEY,
+    SSH_OUTPUT_PRODUCT_SERIAL_KEY, SSH_OUTPUT_PRODUCT_UUID_KEY, SSH_PROBE_SCRIPT,
+    SSH_STRICT_HOST_KEY_CHECKING_OPTION, TARGET_OPTION_PREFIX,
 };
 
 /// Command line passed to the system binary of a probe.
@@ -52,18 +52,21 @@ pub struct SystemCommandRunner;
 
 impl CommandRunner for SystemCommandRunner {
     fn run(&self, program: &str, arguments: &[String]) -> Result<CommandOutput, ProbeError> {
-        let output = Command::new(program)
-            .args(arguments)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output()?;
-        Ok(CommandOutput {
-            success: output.status.success(),
-            stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
-            stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
-        })
+        run_bounded_command(
+            program,
+            arguments,
+            Duration::from_secs(PROBE_COMMAND_TIMEOUT_SECONDS),
+        )
     }
+}
+
+fn run_bounded_command(
+    program: &str,
+    arguments: &[String],
+    timeout: Duration,
+) -> Result<CommandOutput, ProbeError> {
+    let _ = (program, arguments, timeout);
+    todo!()
 }
 
 /// Evidence read from one device by a probe.
@@ -81,6 +84,8 @@ pub struct ProbeObservation {
     pub mac_addresses: Vec<String>,
     /// Additional device properties read from the probe.
     pub properties: BTreeMap<String, String>,
+    /// Whether `otti-agent` is installed on the device.
+    pub otti_agent_installed: bool,
 }
 
 /// Errors validating a probe target or running a probe command.
@@ -333,6 +338,7 @@ pub fn parse_ssh_probe_output(output: &str) -> ProbeObservation {
         model: None,
         mac_addresses: mac_addresses.into_iter().collect(),
         properties: BTreeMap::new(),
+        otti_agent_installed: false,
     }
 }
 
@@ -358,6 +364,7 @@ pub fn parse_adb_probe_output(output: &str) -> ProbeObservation {
         model,
         mac_addresses: Vec::new(),
         properties,
+        otti_agent_installed: false,
     }
 }
 
@@ -428,4 +435,55 @@ fn parse_adb_property_line(line: &str) -> Option<(String, String)> {
         .strip_prefix(ADB_PROPERTY_BRACKET_OPEN)?;
     let value = after_value_open.strip_suffix(ADB_PROPERTY_BRACKET_CLOSE)?;
     Some((key.trim().to_owned(), value.trim().to_owned()))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Duration;
+
+    use super::*;
+    use crate::constant::{
+        PROBE_COMMAND_TIMEOUT_MESSAGE_PREFIX, PROBE_TEST_COMPLETION_TIMEOUT_MILLISECONDS,
+        PROBE_TEST_DESCENDANT_SCRIPT, PROBE_TEST_HUNG_SCRIPT, PROBE_TEST_SHELL_COMMAND_FLAG,
+        PROBE_TEST_SHELL_PROGRAM, PROBE_TEST_SUCCESS_OUTPUT, PROBE_TEST_SUCCESS_SCRIPT,
+        PROBE_TEST_TIMEOUT_MILLISECONDS,
+    };
+
+    fn run_test_script(script: &str, timeout: Duration) -> Result<CommandOutput, ProbeError> {
+        let arguments = [PROBE_TEST_SHELL_COMMAND_FLAG.to_owned(), script.to_owned()];
+        run_bounded_command(PROBE_TEST_SHELL_PROGRAM, &arguments, timeout)
+    }
+
+    #[test]
+    fn bounded_command_returns_stdout_on_success() {
+        let timeout = Duration::from_millis(PROBE_TEST_COMPLETION_TIMEOUT_MILLISECONDS);
+        let output = run_test_script(PROBE_TEST_SUCCESS_SCRIPT, timeout).expect("bounded output");
+        assert!(output.success);
+        assert_eq!(output.stdout, PROBE_TEST_SUCCESS_OUTPUT);
+        assert!(output.stderr.is_empty());
+    }
+
+    #[test]
+    fn bounded_command_times_out_hung_command() {
+        let timeout = Duration::from_millis(PROBE_TEST_TIMEOUT_MILLISECONDS);
+        let error = run_test_script(PROBE_TEST_HUNG_SCRIPT, timeout).expect_err("timeout");
+        assert_timeout_failure(&error);
+    }
+
+    #[test]
+    fn bounded_command_times_out_when_descendant_holds_pipe() {
+        let timeout = Duration::from_millis(PROBE_TEST_TIMEOUT_MILLISECONDS);
+        let error = run_test_script(PROBE_TEST_DESCENDANT_SCRIPT, timeout).expect_err("timeout");
+        assert_timeout_failure(&error);
+    }
+
+    fn assert_timeout_failure(error: &ProbeError) {
+        match error {
+            ProbeError::CommandFailed { program, message } => {
+                assert_eq!(program, PROBE_TEST_SHELL_PROGRAM);
+                assert!(message.starts_with(PROBE_COMMAND_TIMEOUT_MESSAGE_PREFIX));
+            }
+            other => panic!("unexpected probe error: {other:?}"),
+        }
+    }
 }

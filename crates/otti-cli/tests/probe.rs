@@ -57,13 +57,20 @@ fn parse_serial_trims_and_rejects_placeholders() {
 }
 
 #[test]
-fn ssh_probe_script_requires_device_backed_interface() {
-    let device_check_line = SSH_PROBE_SCRIPT
-        .lines()
-        .find(|line| line.contains(SSH_PROBE_DEVICE_CHECK))
-        .expect("SSH probe script checks the interface device entry");
-    assert!(device_check_line.contains("continue"));
-    assert!(SSH_PROBE_SCRIPT.contains("lo"));
+fn ssh_probe_script_has_exact_interface_guard_lines() {
+    let lines: Vec<&str> = SSH_PROBE_SCRIPT.lines().collect();
+    assert!(lines.contains(&SSH_PROBE_LOOPBACK_CHECK_LINE));
+    assert!(lines.contains(&SSH_PROBE_DEVICE_CHECK_LINE));
+}
+
+#[test]
+fn ssh_probe_script_checks_otti_agent_install_markers() {
+    for marker in SSH_PROBE_OTTI_AGENT_MARKERS {
+        assert!(
+            SSH_PROBE_SCRIPT.contains(marker),
+            "SSH probe script does not check marker {marker}"
+        );
+    }
 }
 
 #[test]
@@ -95,6 +102,14 @@ fn parse_ssh_probe_output_reads_identity_fields() {
         ]
     );
     assert!(observation.properties.is_empty());
+    assert!(!observation.otti_agent_installed);
+}
+
+#[test]
+fn parse_ssh_probe_output_reads_otti_agent_marker() {
+    let observation = parse_ssh_probe_output(SSH_PROBE_OUTPUT_OTTI_AGENT_FIXTURE);
+    assert_eq!(observation.machine_id.as_deref(), Some(TEST_MACHINE_ID));
+    assert!(observation.otti_agent_installed);
 }
 
 #[test]
@@ -107,6 +122,7 @@ fn parse_ssh_probe_output_keeps_best_effort_fields_optional() {
         observation.mac_addresses,
         vec![TEST_PLACEHOLDER_MAC_ADDRESS.to_owned()]
     );
+    assert!(!observation.otti_agent_installed);
 }
 
 #[test]
@@ -136,6 +152,7 @@ fn parse_adb_probe_output_extracts_serial_model_and_properties() {
     assert_eq!(observation.machine_id, None);
     assert_eq!(observation.product_uuid, None);
     assert!(observation.mac_addresses.is_empty());
+    assert!(!observation.otti_agent_installed);
     assert_eq!(
         observation
             .properties
@@ -143,6 +160,12 @@ fn parse_adb_probe_output_extracts_serial_model_and_properties() {
             .map(String::as_str),
         Some(TEST_ADB_DEVICE_PROPERTY_VALUE)
     );
+}
+
+#[test]
+fn parse_adb_probe_output_never_reports_otti_agent_installed() {
+    let observation = parse_adb_probe_output(ADB_GETPROP_OTTI_AGENT_FIXTURE);
+    assert!(!observation.otti_agent_installed);
 }
 
 #[test]

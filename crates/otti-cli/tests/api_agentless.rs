@@ -34,7 +34,7 @@ fn build_expected_authorization(token: &str) -> String {
 #[test]
 fn api_client_exchange_join_token_posts_request() {
     let server = ScriptedHttpServer::start(vec![HTTP_JOIN_OK_RESPONSE.to_vec()]);
-    let client = ApiClient::new(server.get_url()).expect("build client");
+    let client = ApiClient::new(server.get_url());
     let expected_reporter =
         otti_api::derive_node_identity(TEST_MACHINE_ID.as_bytes()).expect("derived reporter ID");
     let request = JoinRequest {
@@ -60,7 +60,7 @@ fn api_client_exchange_join_token_posts_request() {
 #[test]
 fn api_client_put_report_posts_report() {
     let server = ScriptedHttpServer::start(vec![HTTP_REPORT_OK_RESPONSE.to_vec()]);
-    let client = ApiClient::new(server.get_url()).expect("build client");
+    let client = ApiClient::new(server.get_url());
     let report: Report = serde_json::from_str(PROXY_REPORT_JSON).expect("proxy report fixture");
     client
         .put_report(TEST_COLLECT_TOKEN, &report)

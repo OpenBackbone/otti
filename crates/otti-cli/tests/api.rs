@@ -17,8 +17,8 @@ use otti_cli::api::{
     parse_problem,
 };
 use otti_cli::constant::{
-    AUTHORIZATION_HEADER_NAME, FALLBACK_PROBLEM_CODE, FALLBACK_PROBLEM_TITLE,
-    HTTP_STATUS_UNAUTHORIZED,
+    AUTHORIZATION_HEADER_NAME, FALLBACK_PROBLEM_CODE, FALLBACK_PROBLEM_DETAIL_MAX_LENGTH,
+    FALLBACK_PROBLEM_TITLE, HTTP_STATUS_CONFLICT, HTTP_STATUS_NOT_FOUND, HTTP_STATUS_UNAUTHORIZED,
 };
 use url::Url;
 
@@ -83,6 +83,30 @@ fn impact_ambiguous_problem_classifies_as_domain() {
 }
 
 #[test]
+fn impact_not_found_problem_classifies_as_domain_only_at_not_found_status() {
+    let mut problem: Problem =
+        serde_json::from_str(PROBLEM_IMPACT_NOT_FOUND_JSON).expect("problem fixture");
+    problem.status = HTTP_STATUS_NOT_FOUND;
+    assert_eq!(classify_problem(&problem), ProblemClass::Domain);
+    problem.status = HTTP_STATUS_CONFLICT;
+    assert_eq!(classify_problem(&problem), ProblemClass::Usage);
+    problem.status = HTTP_STATUS_INTERNAL_SERVER_ERROR;
+    assert_eq!(classify_problem(&problem), ProblemClass::Server);
+}
+
+#[test]
+fn impact_ambiguous_problem_classifies_as_domain_only_at_conflict_status() {
+    let mut problem: Problem =
+        serde_json::from_str(PROBLEM_IMPACT_AMBIGUOUS_JSON).expect("problem fixture");
+    problem.status = HTTP_STATUS_CONFLICT;
+    assert_eq!(classify_problem(&problem), ProblemClass::Domain);
+    problem.status = HTTP_STATUS_NOT_FOUND;
+    assert_eq!(classify_problem(&problem), ProblemClass::Usage);
+    problem.status = HTTP_STATUS_INTERNAL_SERVER_ERROR;
+    assert_eq!(classify_problem(&problem), ProblemClass::Server);
+}
+
+#[test]
 fn internal_problem_classifies_as_server() {
     let problem: Problem = serde_json::from_str(PROBLEM_INTERNAL_JSON).expect("problem fixture");
     assert_eq!(problem.code, PROBLEM_CODE_INTERNAL);
@@ -114,6 +138,17 @@ fn classify_http_error_uses_fallback_for_non_problem_body() {
 }
 
 #[test]
+fn classify_http_error_truncates_large_non_problem_body() {
+    match classify_http_error(HTTP_STATUS_SERVICE_UNAVAILABLE, NOT_A_PROBLEM_LARGE_TEXT) {
+        ApiError::Problem(problem) => {
+            assert_eq!(problem.detail.len(), FALLBACK_PROBLEM_DETAIL_MAX_LENGTH);
+            assert!(NOT_A_PROBLEM_LARGE_TEXT.trim().starts_with(&problem.detail));
+        }
+        other => panic!("expected fallback problem, got {other:?}"),
+    }
+}
+
+#[test]
 fn classify_http_error_uses_actual_http_status() {
     match classify_http_error(HTTP_STATUS_INTERNAL_SERVER_ERROR, PROBLEM_UNAUTHORIZED_JSON) {
         ApiError::Problem(problem) => {
@@ -127,7 +162,7 @@ fn classify_http_error_uses_actual_http_status() {
 #[test]
 fn api_client_get_graph_returns_json() {
     let server = ScriptedHttpServer::start(vec![HTTP_GRAPH_OK_RESPONSE.to_vec()]);
-    let client = ApiClient::new(server.get_url()).expect("build client");
+    let client = ApiClient::new(server.get_url());
     let graph = client.get_graph(TEST_ADMIN_TOKEN).expect("get graph");
     let expected: serde_json::Value = serde_json::from_str(GRAPH_JSON).expect("graph fixture");
     assert_eq!(graph, expected);
@@ -143,7 +178,7 @@ fn api_client_get_graph_returns_json() {
 #[test]
 fn api_client_lookup_nodes_sends_query_and_parses() {
     let server = ScriptedHttpServer::start(vec![HTTP_NODE_LOOKUP_OK_RESPONSE.to_vec()]);
-    let client = ApiClient::new(server.get_url()).expect("build client");
+    let client = ApiClient::new(server.get_url());
     let lookup = client
         .lookup_nodes(TEST_ADMIN_TOKEN, TEST_QUERY)
         .expect("lookup nodes");
@@ -163,7 +198,7 @@ fn api_client_lookup_nodes_sends_query_and_parses() {
 #[test]
 fn api_client_compute_impact_sends_root_and_parses() {
     let server = ScriptedHttpServer::start(vec![HTTP_IMPACT_OK_RESPONSE.to_vec()]);
-    let client = ApiClient::new(server.get_url()).expect("build client");
+    let client = ApiClient::new(server.get_url());
     let impact = client
         .compute_impact(TEST_ADMIN_TOKEN, TEST_ROOT)
         .expect("compute impact");
@@ -183,7 +218,7 @@ fn api_client_compute_impact_sends_root_and_parses() {
 #[test]
 fn api_client_create_join_token_posts_request() {
     let server = ScriptedHttpServer::start(vec![HTTP_JOIN_TOKEN_OK_RESPONSE.to_vec()]);
-    let client = ApiClient::new(server.get_url()).expect("build client");
+    let client = ApiClient::new(server.get_url());
     let request = JoinTokenCreateRequest {
         ttl_seconds: Some(TEST_TTL_SECONDS),
     };
@@ -214,7 +249,7 @@ fn api_client_create_join_token_posts_request() {
 #[test]
 fn api_client_lookup_nodes_percent_encodes_query() {
     let server = ScriptedHttpServer::start(vec![HTTP_NODE_LOOKUP_OK_RESPONSE.to_vec()]);
-    let client = ApiClient::new(server.get_url()).expect("build client");
+    let client = ApiClient::new(server.get_url());
     client
         .lookup_nodes(TEST_ADMIN_TOKEN, ENCODED_QUERY_VALUE)
         .expect("lookup nodes");
@@ -229,7 +264,7 @@ fn api_client_preserves_server_base_path() {
     let server = ScriptedHttpServer::start(vec![HTTP_GRAPH_OK_RESPONSE.to_vec()]);
     let mut server_url = server.get_url();
     server_url.set_path(TEST_SERVER_BASE_PATH);
-    let client = ApiClient::new(server_url).expect("build client");
+    let client = ApiClient::new(server_url);
     client.get_graph(TEST_ADMIN_TOKEN).expect("get graph");
 
     let requests = server.get_requests();
@@ -251,7 +286,7 @@ fn connection_error_redacts_url_credentials() {
     server_url
         .set_password(Some(TEST_URL_PASSWORD))
         .expect("set password");
-    let client = ApiClient::new(server_url).expect("build client");
+    let client = ApiClient::new(server_url);
     let error = client
         .get_graph(TEST_ADMIN_TOKEN)
         .expect_err("connection failure");
@@ -271,7 +306,7 @@ fn api_client_does_not_follow_redirects_or_forward_token() {
         .replace(HTTP_REDIRECT_LOCATION_PLACEHOLDER, &target_url)
         .into_bytes();
     let redirect_server = ScriptedHttpServer::start(vec![redirect_response]);
-    let client = ApiClient::new(redirect_server.get_url()).expect("build client");
+    let client = ApiClient::new(redirect_server.get_url());
     let error = client
         .get_graph(TEST_ADMIN_TOKEN)
         .expect_err("redirect not followed");

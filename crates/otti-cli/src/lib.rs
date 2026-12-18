@@ -60,5 +60,5 @@ pub use probe::{
 };
 pub use proxy::{
     ProxyReporterIdentity, ProxyState, ProxyStateError, build_proxy_report,
-    derive_proxy_reporter_identity,
+    derive_proxy_reporter_identity, read_private_file,
 };

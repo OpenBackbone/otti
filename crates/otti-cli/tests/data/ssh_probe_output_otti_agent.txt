@@ -1,0 +1,2 @@
+machine_id=0123456789abcdef0123456789abcdef
+otti_agent=present

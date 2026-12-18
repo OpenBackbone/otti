@@ -1,0 +1,3 @@
+[ro.product.model]: [Synthetic Phone]
+[ro.serialno]: [SYNTHETIC-ADB-0001]
+[otti_agent]: [present]
