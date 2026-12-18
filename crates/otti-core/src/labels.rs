@@ -494,8 +494,14 @@ fn check_route_auxiliary_key(
 /// Validates an `io.otti.metadata.<key>` label; metadata declarations add no
 /// label edges.
 fn parse_metadata_label(key: &str, value: &str, violations: &mut Vec<RawViolation>) {
-    let _ = (key, value, violations);
-    todo!()
+    let metadata_key = key.strip_prefix(METADATA_LABEL_PREFIX).unwrap_or_default();
+    if !otti_api::is_valid_metadata_key(metadata_key) {
+        violations.push(build_raw_violation(
+            RuleId::LabelMalformed,
+            key,
+            Some(value.to_owned()),
+        ));
+    }
 }
 
 /// Parses a comma-separated list of references, keeping valid ones.

@@ -35,6 +35,7 @@ use crate::constant::{
     PROBLEM_CONFLICTS_SEPARATOR, PROBLEM_CONFLICTS_SUFFIX, SERVER_URL_CANNOT_BE_BASE_MESSAGE,
     URL_PATH_SEPARATOR,
 };
+use crate::metadata_filter::{MetadataFilter, build_metadata_query_parameters};
 
 /// Classification of an API problem that decides the CLI outcome.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -122,10 +123,18 @@ impl ApiClient {
         &self,
         token: &str,
         query: Option<&str>,
-        filters: &[crate::metadata_filter::MetadataFilter],
+        filters: &[MetadataFilter],
     ) -> Result<NodeLookup, ApiError> {
-        let _ = (token, query, filters);
-        todo!()
+        let mut url = build_endpoint_url(&self.server_url, NODES_PATH);
+        {
+            let mut pairs = url.query_pairs_mut();
+            if let Some(query) = query {
+                pairs.append_pair(NODES_QUERY_PARAMETER, query);
+            }
+            append_metadata_filter_pairs(&mut pairs, filters);
+        }
+        let response = send_get_request(&self.agent, &url, token)?;
+        read_json_success(response)
     }
 
     /// Returns the current graph filtered by metadata filters through
@@ -133,10 +142,15 @@ impl ApiClient {
     pub fn get_graph_with_metadata_filters(
         &self,
         token: &str,
-        filters: &[crate::metadata_filter::MetadataFilter],
+        filters: &[MetadataFilter],
     ) -> Result<serde_json::Value, ApiError> {
-        let _ = (token, filters);
-        todo!()
+        let mut url = build_endpoint_url(&self.server_url, GRAPH_PATH);
+        {
+            let mut pairs = url.query_pairs_mut();
+            append_metadata_filter_pairs(&mut pairs, filters);
+        }
+        let response = send_get_request(&self.agent, &url, token)?;
+        read_json_success(response)
     }
 
     /// Returns the impact of a root failure through `GET /v1/impact`.
@@ -374,6 +388,15 @@ fn build_query_endpoint_url(
     let mut url = build_endpoint_url(server_url, endpoint_path);
     url.query_pairs_mut().append_pair(parameter, value);
     url
+}
+
+fn append_metadata_filter_pairs(
+    pairs: &mut url::form_urlencoded::Serializer<'_, url::UrlQuery<'_>>,
+    filters: &[MetadataFilter],
+) {
+    for (parameter, value) in build_metadata_query_parameters(filters) {
+        pairs.append_pair(&parameter, &value);
+    }
 }
 
 fn build_bearer_authorization(token: &str) -> String {

@@ -17,8 +17,8 @@ use otti_cli::constant::{
 use otti_cli::inventory::{InventoryDevice, TransportConfig};
 use otti_cli::probe::ProbeObservation;
 use otti_cli::proxy::{
-    ProxyReporterIdentity, ProxyState, ProxyStateError, build_proxy_report,
-    derive_proxy_reporter_identity, read_private_file,
+    ProxyReporterIdentity, ProxyState, ProxyStateError, build_declared_device_metadata,
+    build_proxy_report, derive_proxy_reporter_identity, read_private_file,
 };
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
@@ -297,6 +297,62 @@ fn proxy_report_carries_declared_device_metadata() {
         report.subject.metadata.get(PROXY_TRANSPORT_METADATA_KEY),
         Some(&serde_json::Value::String(TRANSPORT_NAME_SSH.to_owned()))
     );
+}
+
+#[test]
+fn proxy_transport_metadata_wins_over_declared_value() {
+    let mut device = build_device(TransportConfig::Ssh {
+        destination: TEST_SSH_DESTINATION.to_owned(),
+    });
+    device.metadata.insert(
+        PROXY_TRANSPORT_METADATA_KEY.to_owned(),
+        TRANSPORT_NAME_ADB.to_owned(),
+    );
+    let identity = build_identity(false);
+    let instance_id: Uuid = TEST_REPORT_INSTANCE_ID
+        .parse()
+        .expect("synthetic instance ID");
+    let sent_at = Timestamp(
+        OffsetDateTime::parse(TEST_REPORT_SENT_AT, &Rfc3339).expect("synthetic timestamp"),
+    );
+    let report = build_proxy_report(&device, &identity, instance_id, sent_at);
+    assert_eq!(
+        report.subject.metadata.get(PROXY_TRANSPORT_METADATA_KEY),
+        Some(&serde_json::Value::String(TRANSPORT_NAME_SSH.to_owned()))
+    );
+}
+
+#[test]
+fn declared_device_metadata_converts_values_and_skips_reserved() {
+    let declared = BTreeMap::from([
+        (
+            TEST_INVENTORY_METADATA_KEY.to_owned(),
+            TEST_INVENTORY_METADATA_VALUE.to_owned(),
+        ),
+        (
+            TEST_INVENTORY_ROLE_METADATA_KEY.to_owned(),
+            TEST_INVENTORY_ROLE_METADATA_VALUE.to_owned(),
+        ),
+        (
+            PROXY_TRANSPORT_METADATA_KEY.to_owned(),
+            TRANSPORT_NAME_ADB.to_owned(),
+        ),
+    ]);
+    let metadata = build_declared_device_metadata(&declared);
+    assert_eq!(metadata.len(), 2);
+    assert_eq!(
+        metadata.get(TEST_INVENTORY_METADATA_KEY),
+        Some(&serde_json::Value::String(
+            TEST_INVENTORY_METADATA_VALUE.to_owned()
+        ))
+    );
+    assert_eq!(
+        metadata.get(TEST_INVENTORY_ROLE_METADATA_KEY),
+        Some(&serde_json::Value::String(
+            TEST_INVENTORY_ROLE_METADATA_VALUE.to_owned()
+        ))
+    );
+    assert!(!metadata.contains_key(PROXY_TRANSPORT_METADATA_KEY));
 }
 
 #[test]

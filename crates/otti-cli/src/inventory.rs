@@ -244,10 +244,12 @@ fn build_inventory_device(
 }
 
 fn validate_metadata_keys(metadata: &BTreeMap<String, String>) -> Result<(), InventoryError> {
-    if metadata.is_empty() {
-        return Ok(());
+    for key in metadata.keys() {
+        if !otti_api::is_valid_metadata_key(key) {
+            return Err(InventoryError::InvalidMetadataKey { key: key.clone() });
+        }
     }
-    todo!()
+    Ok(())
 }
 
 fn validate_label_keys(labels: &BTreeMap<String, String>) -> Result<(), InventoryError> {

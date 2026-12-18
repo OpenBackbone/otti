@@ -4,7 +4,7 @@ use axum::Json;
 use axum::extract::{RawQuery, State};
 use axum::http::HeaderMap;
 use axum::response::Response;
-use otti_api::constant::{METADATA_FILTER_PARAMETER_PREFIX, PROBLEM_CONTENT_TYPE};
+use otti_api::constant::PROBLEM_CONTENT_TYPE;
 use otti_api::{
     Graph, Impact, ImpactError, LabelCheckRequest, LabelCheckResponse, NodeId, NodeLookup, Problem,
 };
@@ -17,32 +17,19 @@ use otti_core::references::HostContext;
 use crate::auth::{Caller, Scope};
 use crate::blocking::run_store_operation;
 use crate::constant::{
-    IMPACT_ROOT_PARAMETER, NODES_QUERY_PARAMETER, OPENAPI_METADATA_FILTER_DESCRIPTION,
-    PROBLEM_DETAIL_HOST_EMPTY, PROBLEM_DETAIL_QUERY_VALUE_EMPTY, PROBLEM_TITLE_FORBIDDEN,
-    PROBLEM_TITLE_IMPACT_ROOT_AMBIGUOUS, PROBLEM_TITLE_IMPACT_ROOT_NOT_FOUND,
-    PROBLEM_TITLE_INTERNAL, PROBLEM_TITLE_INVALID_REQUEST, PROBLEM_TITLE_METHOD_NOT_ALLOWED,
-    PROBLEM_TITLE_PAYLOAD_TOO_LARGE, PROBLEM_TITLE_UNAUTHORIZED,
+    IMPACT_ROOT_PARAMETER, OPENAPI_METADATA_FILTER_DESCRIPTION, PROBLEM_DETAIL_HOST_EMPTY,
+    PROBLEM_DETAIL_QUERY_VALUE_EMPTY, PROBLEM_TITLE_FORBIDDEN, PROBLEM_TITLE_IMPACT_ROOT_AMBIGUOUS,
+    PROBLEM_TITLE_IMPACT_ROOT_NOT_FOUND, PROBLEM_TITLE_INTERNAL, PROBLEM_TITLE_INVALID_REQUEST,
+    PROBLEM_TITLE_METHOD_NOT_ALLOWED, PROBLEM_TITLE_PAYLOAD_TOO_LARGE, PROBLEM_TITLE_UNAUTHORIZED,
 };
 use crate::error::ServerError;
 use crate::etag::{build_entity_tag, build_json_response_with_etag};
 use crate::extract::ApiJson;
 use crate::metadata_filter::{
-    MetadataFilter, filter_graph, filter_node_lookup, parse_metadata_filters,
+    filter_graph, filter_node_lookup, parse_metadata_filters, parse_nodes_request_parameters,
 };
 use crate::query::get_required_query_parameter;
 use crate::state::AppState;
-
-/// Parses metadata filters only when the raw query carries a metadata
-/// parameter, preserving unfiltered read requests until filtering is
-/// implemented.
-fn parse_metadata_filters_if_requested(
-    raw_query: Option<&str>,
-) -> Result<Vec<MetadataFilter>, ServerError> {
-    if raw_query.is_some_and(|query| query.contains(METADATA_FILTER_PARAMETER_PREFIX)) {
-        return parse_metadata_filters(raw_query);
-    }
-    Ok(Vec::new())
-}
 
 /// Loads the graph model from the store on a blocking task.
 async fn load_model(state: &AppState) -> Result<Model, ServerError> {
@@ -93,7 +80,7 @@ pub async fn get_graph(
     RawQuery(raw_query): RawQuery,
 ) -> Result<Response, ServerError> {
     caller.require_scope(&Scope::Read)?;
-    let metadata_filters = parse_metadata_filters_if_requested(raw_query.as_deref())?;
+    let metadata_filters = parse_metadata_filters(raw_query.as_deref())?;
     let now = state.get_now();
     let server_boot = state.server_boot;
     let config = state.config.core.clone();
@@ -141,20 +128,21 @@ pub async fn lookup_nodes(
     RawQuery(raw_query): RawQuery,
 ) -> Result<Response, ServerError> {
     caller.require_scope(&Scope::Read)?;
-    let metadata_filters = parse_metadata_filters_if_requested(raw_query.as_deref())?;
-    let query_value = get_required_query_parameter(raw_query.as_deref(), NODES_QUERY_PARAMETER)?;
-    if query_value.is_empty() {
-        return Err(ServerError::InvalidRequest(
-            PROBLEM_DETAIL_QUERY_VALUE_EMPTY,
-        ));
-    }
+    let (query_value, metadata_filters) = parse_nodes_request_parameters(raw_query.as_deref())?;
     let model = load_model(&state).await?;
-    let matched = query::lookup_nodes(&model, &query_value);
-    let nodes = matched
-        .iter()
-        .filter_map(|node_id| model.get_node(node_id).cloned())
-        .collect();
-    let mut lookup = NodeLookup { nodes };
+    let mut lookup = match &query_value {
+        Some(query_value) => {
+            let matched = query::lookup_nodes(&model, query_value);
+            let nodes = matched
+                .iter()
+                .filter_map(|node_id| model.get_node(node_id).cloned())
+                .collect();
+            NodeLookup { nodes }
+        }
+        None => NodeLookup {
+            nodes: model.convert_to_wire().nodes,
+        },
+    };
     if !metadata_filters.is_empty() {
         filter_node_lookup(&mut lookup, &metadata_filters);
     }

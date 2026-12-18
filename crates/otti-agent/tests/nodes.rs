@@ -75,6 +75,38 @@ fn self_node_reports_declared_metadata_with_platform() {
 }
 
 #[test]
+fn self_node_producer_platform_wins_over_declared_metadata() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let mut config = build_test_agent_config(directory.path().to_path_buf());
+    config.metadata.insert(
+        AGENT_PLATFORM_METADATA_KEY.to_owned(),
+        TEST_DECLARED_PLATFORM_OVERRIDE.to_owned(),
+    );
+    let identity = build_test_identity();
+    let node = SelfNode::from_config(&config, &identity);
+    assert_eq!(
+        node.get_metadata()
+            .get(AGENT_PLATFORM_METADATA_KEY)
+            .and_then(serde_json::Value::as_str),
+        Some(get_expected_platform())
+    );
+}
+
+#[test]
+fn native_service_node_ignores_reserved_declared_metadata() {
+    let metadata = BTreeMap::from([(
+        AGENT_PLATFORM_METADATA_KEY.to_owned(),
+        TEST_DECLARED_PLATFORM_OVERRIDE.to_owned(),
+    )]);
+    let node = NativeServiceNode {
+        name: TEST_NATIVE_SERVICE_NAME.to_owned(),
+        labels: BTreeMap::new(),
+        metadata,
+    };
+    assert!(node.get_metadata().is_empty());
+}
+
+#[test]
 fn native_service_node_reports_declared_metadata() {
     let metadata = BTreeMap::from([(
         TEST_NATIVE_SERVICE_METADATA_KEY.to_owned(),

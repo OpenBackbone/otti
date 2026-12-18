@@ -115,6 +115,8 @@ pub const TEST_NATIVE_SERVICE_METADATA_VALUE: &str = "synthetic-core";
 pub const TEST_EMPTY_METADATA_KEY: &str = "";
 /// Whitespace-only metadata key rejected by metadata config fixtures.
 pub const TEST_WHITESPACE_METADATA_KEY: &str = "   ";
+/// Declared platform value that must lose to producer metadata.
+pub const TEST_DECLARED_PLATFORM_OVERRIDE: &str = "declared-platform-loses";
 /// Config file name used for a path that does not exist.
 pub const MISSING_CONFIG_FILE_NAME: &str = "missing-agent.yaml";
 /// Instance identifier used by snapshot and loop tests.

@@ -113,8 +113,16 @@ pub const TEST_METADATA_VALUE: &str = "synthetic web";
 pub const TEST_METADATA_ARGUMENT: &str = "role=synthetic web";
 /// URL-encoded metadata filter expected in request tests.
 pub const ENCODED_METADATA_FILTER: &str = "metadata.role=synthetic+web";
+/// Second metadata filter key used by CLI parsing tests.
+pub const TEST_SECOND_METADATA_KEY: &str = "site";
+/// Second metadata filter value used by CLI parsing tests.
+pub const TEST_SECOND_METADATA_VALUE: &str = "hq";
 /// Second metadata filter argument used by CLI parsing tests.
 pub const TEST_SECOND_METADATA_ARGUMENT: &str = "site=hq";
+/// Metadata filter argument whose value contains the key-value separator.
+pub const TEST_METADATA_EQUALS_ARGUMENT: &str = "role=synthetic=web";
+/// Value of the metadata filter argument containing a key-value separator.
+pub const TEST_METADATA_EQUALS_VALUE: &str = "synthetic=web";
 /// Graph metadata filter argument used by CLI tests.
 pub const TEST_GRAPH_METADATA_ARGUMENT: &str = "tier=core edge";
 /// URL-encoded graph metadata filter expected in request tests.
@@ -125,6 +133,8 @@ pub const MALFORMED_METADATA_ARGUMENT: &str = "role";
 pub const EMPTY_KEY_METADATA_ARGUMENT: &str = "=web";
 /// Metadata filter argument with an empty value.
 pub const EMPTY_VALUE_METADATA_ARGUMENT: &str = "role=";
+/// Metadata filter argument with a whitespace-only key.
+pub const WHITESPACE_KEY_METADATA_ARGUMENT: &str = "   =web";
 /// Root query used by impact tests.
 pub const TEST_ROOT: &str = "host-a/app/db";
 /// Expected encoded root query in impact request tests.

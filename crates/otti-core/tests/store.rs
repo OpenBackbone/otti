@@ -191,6 +191,26 @@ fn put_report_rejects_oversized_metadata() {
 }
 
 #[test]
+fn put_report_rejects_oversized_label_declared_metadata() {
+    let store = Store::open_in_memory().unwrap();
+    let report: Report = serde_json::from_str(OVERSIZED_DECLARED_METADATA_REPORT_JSON)
+        .expect("valid oversized declared metadata report");
+    assert!(report.subject.metadata.is_empty());
+    let error = store
+        .put_report(
+            &build_reporter_id(HOST_A),
+            &report,
+            build_timestamp(T0_SECONDS),
+        )
+        .unwrap_err();
+    assert!(matches!(
+        error,
+        StoreError::MetadataTooLarge { key, max_bytes }
+            if key == HOST_A && max_bytes == DEFAULT_MAX_METADATA_BYTES
+    ));
+}
+
+#[test]
 fn put_report_uses_configured_metadata_limit() {
     let config = Config {
         max_metadata_bytes: TINY_METADATA_LIMIT_BYTES,

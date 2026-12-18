@@ -1,5 +1,9 @@
 //! Parsing and query encoding of CLI metadata filters.
 
+use std::collections::BTreeSet;
+
+use otti_api::constant::METADATA_FILTER_PARAMETER_PREFIX;
+
 use crate::constant::{
     LABEL_ARGUMENT_SEPARATOR, USAGE_DUPLICATE_METADATA_FILTER_PREFIX,
     USAGE_INVALID_METADATA_ARGUMENT_PREFIX,
@@ -15,26 +19,52 @@ pub struct MetadataFilter {
     pub value: String,
 }
 
+fn build_invalid_metadata_argument_error(argument: &str) -> CliError {
+    CliError::Usage([USAGE_INVALID_METADATA_ARGUMENT_PREFIX, argument].concat())
+}
+
+fn build_duplicate_metadata_filter_error(key: &str) -> CliError {
+    CliError::Usage([USAGE_DUPLICATE_METADATA_FILTER_PREFIX, key].concat())
+}
+
 /// Parses one `--metadata <key>=<value>` argument.
 pub fn parse_metadata_filter(argument: &str) -> Result<MetadataFilter, CliError> {
-    let _ = (
-        argument,
-        LABEL_ARGUMENT_SEPARATOR,
-        USAGE_INVALID_METADATA_ARGUMENT_PREFIX,
-        USAGE_DUPLICATE_METADATA_FILTER_PREFIX,
-    );
-    todo!()
+    let Some((key, value)) = argument.split_once(LABEL_ARGUMENT_SEPARATOR) else {
+        return Err(build_invalid_metadata_argument_error(argument));
+    };
+    if !otti_api::is_valid_metadata_key(key) || value.is_empty() {
+        return Err(build_invalid_metadata_argument_error(argument));
+    }
+    Ok(MetadataFilter {
+        key: key.to_owned(),
+        value: value.to_owned(),
+    })
 }
 
 /// Parses repeated `--metadata` arguments, rejecting malformed, empty or
 /// duplicate-key filters.
 pub fn parse_metadata_filters(arguments: &[String]) -> Result<Vec<MetadataFilter>, CliError> {
-    let _ = arguments;
-    todo!()
+    let mut filters = Vec::with_capacity(arguments.len());
+    let mut keys = BTreeSet::new();
+    for argument in arguments {
+        let filter = parse_metadata_filter(argument)?;
+        if !keys.insert(filter.key.clone()) {
+            return Err(build_duplicate_metadata_filter_error(&filter.key));
+        }
+        filters.push(filter);
+    }
+    Ok(filters)
 }
 
 /// Builds the URL-encoded query parameter pairs for metadata filters.
 pub fn build_metadata_query_parameters(filters: &[MetadataFilter]) -> Vec<(String, String)> {
-    let _ = filters;
-    todo!()
+    filters
+        .iter()
+        .map(|filter| {
+            (
+                [METADATA_FILTER_PARAMETER_PREFIX, filter.key.as_str()].concat(),
+                filter.value.clone(),
+            )
+        })
+        .collect()
 }

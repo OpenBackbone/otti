@@ -24,8 +24,7 @@ pub struct NativeServiceNode {
 pub fn build_native_service_metadata(
     declared: &BTreeMap<String, String>,
 ) -> BTreeMap<String, serde_json::Value> {
-    let _ = declared;
-    todo!()
+    otti_api::metadata::convert_declared_metadata(declared)
 }
 
 impl NativeServiceNode {
@@ -66,9 +65,6 @@ impl ObservedNode for NativeServiceNode {
     }
 
     fn get_metadata(&self) -> BTreeMap<String, serde_json::Value> {
-        if self.metadata.is_empty() {
-            return BTreeMap::new();
-        }
         build_native_service_metadata(&self.metadata)
     }
 }

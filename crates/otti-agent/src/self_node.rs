@@ -53,8 +53,12 @@ pub fn build_self_node_metadata(
     platform: &str,
     declared: &BTreeMap<String, String>,
 ) -> BTreeMap<String, serde_json::Value> {
-    let _ = (platform, declared);
-    todo!()
+    let reported = BTreeMap::from([(
+        AGENT_PLATFORM_METADATA_KEY.to_owned(),
+        serde_json::Value::String(platform.to_owned()),
+    )]);
+    let converted = otti_api::metadata::convert_declared_metadata(declared);
+    otti_api::merge_metadata(&reported, &converted)
 }
 
 impl ObservedNode for SelfNode {
@@ -83,12 +87,6 @@ impl ObservedNode for SelfNode {
     }
 
     fn get_metadata(&self) -> BTreeMap<String, serde_json::Value> {
-        if self.metadata.is_empty() {
-            return BTreeMap::from([(
-                AGENT_PLATFORM_METADATA_KEY.to_owned(),
-                serde_json::Value::String(self.platform.clone()),
-            )]);
-        }
         build_self_node_metadata(&self.platform, &self.metadata)
     }
 }
