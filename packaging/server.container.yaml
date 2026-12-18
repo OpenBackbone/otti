@@ -1,0 +1,4 @@
+# Synthetic container configuration for otti-server.
+format: 1
+bind_address: 0.0.0.0:8787
+state_dir: /var/lib/otti
