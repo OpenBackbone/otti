@@ -24,6 +24,8 @@ pub struct SelfNode {
     pub kind: AgentKind,
     /// `io.otti.*` labels of the node.
     pub labels: BTreeMap<String, String>,
+    /// Declared metadata key/value pairs of the node.
+    pub metadata: BTreeMap<String, String>,
     /// Platform metadata value, `linux` or `macos`.
     pub platform: String,
     /// Subject identity keys.
@@ -38,10 +40,21 @@ impl SelfNode {
             name: config.name.clone(),
             kind: config.kind,
             labels: config.labels.clone(),
+            metadata: config.metadata.clone(),
             platform: CURRENT_PLATFORM.to_owned(),
             identity_keys: identity.identity_keys.clone(),
         }
     }
+}
+
+/// Builds the metadata a self subject node reports from platform and declared
+/// metadata.
+pub fn build_self_node_metadata(
+    platform: &str,
+    declared: &BTreeMap<String, String>,
+) -> BTreeMap<String, serde_json::Value> {
+    let _ = (platform, declared);
+    todo!()
 }
 
 impl ObservedNode for SelfNode {
@@ -70,9 +83,12 @@ impl ObservedNode for SelfNode {
     }
 
     fn get_metadata(&self) -> BTreeMap<String, serde_json::Value> {
-        BTreeMap::from([(
-            AGENT_PLATFORM_METADATA_KEY.to_owned(),
-            serde_json::Value::String(self.platform.clone()),
-        )])
+        if self.metadata.is_empty() {
+            return BTreeMap::from([(
+                AGENT_PLATFORM_METADATA_KEY.to_owned(),
+                serde_json::Value::String(self.platform.clone()),
+            )]);
+        }
+        build_self_node_metadata(&self.platform, &self.metadata)
     }
 }

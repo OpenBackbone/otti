@@ -63,6 +63,9 @@ pub struct NativeServiceConfig {
     /// `io.otti.*` labels of the service node.
     #[serde(default)]
     pub labels: BTreeMap<String, String>,
+    /// Declared metadata key/value pairs of the service node.
+    #[serde(default)]
+    pub metadata: BTreeMap<String, String>,
 }
 
 /// Agent configuration exactly as written in the YAML file, before defaults.
@@ -84,6 +87,9 @@ pub struct AgentConfigFile {
     /// `io.otti.*` labels of the self subject node.
     #[serde(default)]
     pub labels: BTreeMap<String, String>,
+    /// Declared metadata key/value pairs of the self subject node.
+    #[serde(default)]
+    pub metadata: BTreeMap<String, String>,
     /// Native services observed on the host.
     #[serde(default)]
     pub native_services: Vec<NativeServiceConfig>,
@@ -115,6 +121,8 @@ pub struct AgentConfig {
     pub join_token: Option<String>,
     /// `io.otti.*` labels of the self subject node.
     pub labels: BTreeMap<String, String>,
+    /// Declared metadata key/value pairs of the self subject node.
+    pub metadata: BTreeMap<String, String>,
     /// Native services observed on the host.
     pub native_services: Vec<NativeServiceConfig>,
     /// Collectors observed on the host.
@@ -192,6 +200,12 @@ pub enum ConfigError {
         /// The required label prefix.
         prefix: &'static str,
     },
+    /// A metadata key is empty or whitespace-only.
+    #[error("metadata key {key:?} must not be empty")]
+    InvalidMetadataKey {
+        /// The invalid metadata key.
+        key: String,
+    },
     /// The operating system failed to report a home directory.
     #[error("cannot locate the state directory: {0}")]
     StateDirectory(#[from] etcetera::HomeDirError),
@@ -228,6 +242,7 @@ pub fn parse_agent_config(yaml: &str) -> Result<AgentConfig, ConfigError> {
         state_dir,
         join_token,
         labels,
+        metadata,
         native_services,
         collectors,
         heartbeat_interval_seconds,
@@ -242,6 +257,7 @@ pub fn parse_agent_config(yaml: &str) -> Result<AgentConfig, ConfigError> {
         return Err(ConfigError::EmptyName);
     }
     validate_label_keys(&labels)?;
+    validate_metadata_keys(&metadata)?;
     validate_native_services(&native_services)?;
     validate_collectors(&collectors)?;
     let state_dir = match state_dir {
@@ -266,6 +282,7 @@ pub fn parse_agent_config(yaml: &str) -> Result<AgentConfig, ConfigError> {
         state_dir,
         join_token,
         labels,
+        metadata,
         native_services,
         collectors,
         heartbeat_interval_seconds,
@@ -334,6 +351,13 @@ fn validate_label_keys(labels: &BTreeMap<String, String>) -> Result<(), ConfigEr
     Ok(())
 }
 
+fn validate_metadata_keys(metadata: &BTreeMap<String, String>) -> Result<(), ConfigError> {
+    if metadata.is_empty() {
+        return Ok(());
+    }
+    todo!()
+}
+
 fn validate_native_services(services: &[NativeServiceConfig]) -> Result<(), ConfigError> {
     let mut names = BTreeSet::new();
     for service in services {
@@ -346,6 +370,7 @@ fn validate_native_services(services: &[NativeServiceConfig]) -> Result<(), Conf
             });
         }
         validate_label_keys(&service.labels)?;
+        validate_metadata_keys(&service.metadata)?;
     }
     Ok(())
 }

@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use otti_api::constant::METADATA_LABEL_PREFIX;
 use otti_api::{
     EdgeKind, Graph, Node, NodeId, NodeState, ReportedNode, ReporterId, Timestamp, Violation,
 };
@@ -42,6 +43,25 @@ impl Build {
             leases_loaded: inputs.leases.is_some(),
         }
     }
+}
+
+/// Returns the effective metadata of `node` from reported metadata and
+/// declared labels.
+pub fn build_node_metadata(node: &ReportedNode) -> BTreeMap<String, serde_json::Value> {
+    otti_api::build_node_metadata(&node.metadata, &node.labels)
+}
+
+/// Extracts effective metadata only when the node declares metadata labels,
+/// preserving reported metadata for nodes without declarations.
+fn extract_node_metadata(node: &ReportedNode) -> BTreeMap<String, serde_json::Value> {
+    if node
+        .labels
+        .keys()
+        .any(|key| key.starts_with(METADATA_LABEL_PREFIX))
+    {
+        return build_node_metadata(node);
+    }
+    node.metadata.clone()
 }
 
 /// Builds the wire graph from stored `inputs` at server time `now`.
@@ -134,7 +154,7 @@ fn add_subject(
         kind: subject.kind.clone(),
         state: derive_report_state(stored, lease, build.leases_loaded, now, server_boot, config),
         reporter: Some(stored.reporter.clone()),
-        metadata: subject.metadata.clone(),
+        metadata: extract_node_metadata(subject),
     };
     let index = insert_node(&mut build.graph, &mut build.by_id, node);
     build.own_state.insert(subject_id.clone());
@@ -171,7 +191,7 @@ fn build_child_node(id: NodeId, public_id: String, child: &ReportedNode) -> Node
         kind: child.kind.clone(),
         state: derive_child_placeholder_state(child.liveness.running),
         reporter: None,
-        metadata: child.metadata.clone(),
+        metadata: extract_node_metadata(child),
     }
 }
 

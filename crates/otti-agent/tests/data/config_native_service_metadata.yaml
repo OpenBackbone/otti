@@ -1,0 +1,7 @@
+format: 1
+server_url: https://otti.example.test
+name: host-a
+native_services:
+  - name: backup-agent
+    metadata:
+      tier: synthetic-core

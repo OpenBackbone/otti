@@ -31,7 +31,7 @@ pub enum CommandLineCommand {
     /// Shows the nodes affected when a root fails.
     Impact(ImpactOptions),
     /// Prints the current graph JSON.
-    Graph,
+    Graph(GraphOptions),
     /// Creates a single-use join token.
     JoinToken(JoinTokenOptions),
     /// Enrolls one inventory device as a proxy reporter.
@@ -47,11 +47,24 @@ pub enum CommandLineCommand {
 /// Arguments of the `where` subcommand.
 #[derive(Debug, Args)]
 pub struct WhereOptions {
-    /// Public ID or alias to look up.
-    pub query: String,
+    /// Public ID or alias to look up; optional when `--metadata` is present.
+    #[arg(required_unless_present = "metadata")]
+    pub query: Option<String>,
+    /// Metadata filter as `<key>=<value>`; may repeat and combines with the
+    /// query.
+    #[arg(long)]
+    pub metadata: Vec<String>,
     /// Prints the API nodes as JSON.
     #[arg(long)]
     pub json: bool,
+}
+
+/// Options of the `graph` subcommand.
+#[derive(Debug, Args)]
+pub struct GraphOptions {
+    /// Metadata filter as `<key>=<value>`; may repeat.
+    #[arg(long)]
+    pub metadata: Vec<String>,
 }
 
 /// Arguments of the `impact` subcommand.

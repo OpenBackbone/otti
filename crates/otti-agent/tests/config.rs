@@ -95,6 +95,65 @@ fn valid_config_overrides_every_field() {
 }
 
 #[test]
+fn metadata_is_parsed_on_subject_and_native_services() {
+    let parsed = parse_agent_config(CONFIG_METADATA_YAML).expect("valid metadata config");
+    assert_eq!(
+        parsed
+            .metadata
+            .get(TEST_SUBJECT_METADATA_KEY)
+            .map(String::as_str),
+        Some(TEST_SUBJECT_METADATA_VALUE)
+    );
+    assert_eq!(
+        parsed
+            .metadata
+            .get(TEST_SUBJECT_METADATA_ENVIRONMENT_KEY)
+            .map(String::as_str),
+        Some(TEST_SUBJECT_METADATA_ENVIRONMENT_VALUE)
+    );
+    assert_eq!(
+        parsed.native_services[0]
+            .metadata
+            .get(TEST_NATIVE_SERVICE_METADATA_KEY)
+            .map(String::as_str),
+        Some(TEST_NATIVE_SERVICE_METADATA_VALUE)
+    );
+}
+
+#[test]
+fn native_service_metadata_is_parsed() {
+    let parsed =
+        parse_agent_config(CONFIG_NATIVE_SERVICE_METADATA_YAML).expect("native service metadata");
+    assert!(parsed.metadata.is_empty());
+    assert_eq!(
+        parsed.native_services[0]
+            .metadata
+            .get(TEST_NATIVE_SERVICE_METADATA_KEY)
+            .map(String::as_str),
+        Some(TEST_NATIVE_SERVICE_METADATA_VALUE)
+    );
+}
+
+#[test]
+fn empty_subject_metadata_key_is_rejected() {
+    let error = parse_agent_config(CONFIG_METADATA_EMPTY_KEY_YAML).expect_err("empty metadata key");
+    assert!(matches!(
+        error,
+        ConfigError::InvalidMetadataKey { key } if key == TEST_EMPTY_METADATA_KEY
+    ));
+}
+
+#[test]
+fn whitespace_native_service_metadata_key_is_rejected() {
+    let error = parse_agent_config(CONFIG_NATIVE_SERVICE_METADATA_EMPTY_KEY_YAML)
+        .expect_err("whitespace metadata key");
+    assert!(matches!(
+        error,
+        ConfigError::InvalidMetadataKey { key } if key == TEST_WHITESPACE_METADATA_KEY
+    ));
+}
+
+#[test]
 fn docker_collector_entry_parses_configured_socket() {
     let parsed = parse_agent_config(CONFIG_COLLECTORS_DOCKER_YAML).expect("valid config");
     assert_eq!(

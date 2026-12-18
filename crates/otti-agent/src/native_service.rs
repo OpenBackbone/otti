@@ -15,12 +15,32 @@ pub struct NativeServiceNode {
     pub name: String,
     /// `io.otti.*` labels of the service node.
     pub labels: BTreeMap<String, String>,
+    /// Declared metadata key/value pairs of the service node.
+    pub metadata: BTreeMap<String, String>,
+}
+
+/// Builds the metadata a native service node reports from its declared
+/// metadata.
+pub fn build_native_service_metadata(
+    declared: &BTreeMap<String, String>,
+) -> BTreeMap<String, serde_json::Value> {
+    let _ = declared;
+    todo!()
 }
 
 impl NativeServiceNode {
-    /// Builds a native service node from its name and labels.
-    pub fn new(name: String, labels: BTreeMap<String, String>) -> Self {
-        Self { name, labels }
+    /// Builds a native service node from its name, labels and declared
+    /// metadata.
+    pub fn new(
+        name: String,
+        labels: BTreeMap<String, String>,
+        metadata: BTreeMap<String, String>,
+    ) -> Self {
+        Self {
+            name,
+            labels,
+            metadata,
+        }
     }
 }
 
@@ -44,6 +64,13 @@ impl ObservedNode for NativeServiceNode {
     fn get_labels(&self) -> BTreeMap<String, String> {
         self.labels.clone()
     }
+
+    fn get_metadata(&self) -> BTreeMap<String, serde_json::Value> {
+        if self.metadata.is_empty() {
+            return BTreeMap::new();
+        }
+        build_native_service_metadata(&self.metadata)
+    }
 }
 
 /// Collector that exposes the configured native services as child nodes.
@@ -65,7 +92,11 @@ impl Collector for NativeServiceCollector {
             .services
             .iter()
             .map(|service| {
-                let node = NativeServiceNode::new(service.name.clone(), service.labels.clone());
+                let node = NativeServiceNode::new(
+                    service.name.clone(),
+                    service.labels.clone(),
+                    service.metadata.clone(),
+                );
                 Box::new(node) as Box<dyn ObservedNode>
             })
             .collect();

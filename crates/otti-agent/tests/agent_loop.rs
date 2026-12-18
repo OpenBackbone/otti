@@ -44,6 +44,7 @@ impl Collector for BlockingCollector {
         let node = NativeServiceNode {
             name: TEST_NATIVE_SERVICE_NAME.to_owned(),
             labels: BTreeMap::new(),
+            metadata: BTreeMap::new(),
         };
         Ok(vec![Box::new(node)])
     }
@@ -107,6 +108,7 @@ impl Collector for ChangedBlockingCollector {
         let node = NativeServiceNode {
             name: TEST_NATIVE_SERVICE_NAME.to_owned(),
             labels,
+            metadata: BTreeMap::new(),
         };
         Ok(vec![Box::new(node)])
     }

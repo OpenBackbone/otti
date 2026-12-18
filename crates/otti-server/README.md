@@ -82,6 +82,10 @@ otti-server backup <path> --config /etc/otti/server.yaml
 does not exist or if `<path>` already exists. The destination's parent
 directory must exist and be writable by the user running `otti-server backup`.
 
+## Metadata filtering
+
+<!-- TODO: document `metadata.<key>=<value>` query filters on `/v1/nodes` and `/v1/graph`. -->
+
 ## Service units
 
 The `units/` directory contains the systemd and launchd units. Both run the

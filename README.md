@@ -227,6 +227,16 @@ is rejected. See [crates/otti-server/README.md](crates/otti-server/README.md)
 and [crates/otti-agent/README.md](crates/otti-agent/README.md) for token and
 state-directory details.
 
+## Metadata and filters
+
+### Declared node metadata
+
+<!-- TODO: document `io.otti.metadata.<key>` labels, producer precedence and metadata limits. -->
+
+### Metadata filters
+
+<!-- TODO: document `otti where --metadata <key>=<value>` and `otti graph --metadata <key>=<value>`. -->
+
 ## Service units
 
 Copy the example configs to the platform paths above and install the bundled

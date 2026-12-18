@@ -43,6 +43,10 @@ otti-agent --config /etc/otti/agent.yaml
 
 On macOS use `/usr/local/etc/otti/agent.yaml`.
 
+## Metadata declarations
+
+<!-- TODO: document `metadata` on the agent subject and native services, and empty-key rejection. -->
+
 ## Enrollment
 
 Create a single-use join token with an admin token on the server

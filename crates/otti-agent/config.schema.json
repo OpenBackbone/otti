@@ -53,6 +53,14 @@
       },
       "default": {}
     },
+    "metadata": {
+      "description": "Declared metadata key/value pairs of the self subject node.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "default": {}
+    },
     "name": {
       "description": "Name of the self subject node; defaults to the system host name.",
       "type": [
@@ -164,6 +172,14 @@
       "properties": {
         "labels": {
           "description": "`io.otti.*` labels of the service node.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
+        "metadata": {
+          "description": "Declared metadata key/value pairs of the service node.",
           "type": "object",
           "additionalProperties": {
             "type": "string"

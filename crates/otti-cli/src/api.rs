@@ -116,6 +116,29 @@ impl ApiClient {
         read_json_success(response)
     }
 
+    /// Looks up nodes matching an optional `query` and all metadata filters
+    /// through `GET /v1/nodes`, URL-encoding every filter value.
+    pub fn lookup_nodes_with_metadata_filters(
+        &self,
+        token: &str,
+        query: Option<&str>,
+        filters: &[crate::metadata_filter::MetadataFilter],
+    ) -> Result<NodeLookup, ApiError> {
+        let _ = (token, query, filters);
+        todo!()
+    }
+
+    /// Returns the current graph filtered by metadata filters through
+    /// `GET /v1/graph`, URL-encoding every filter value.
+    pub fn get_graph_with_metadata_filters(
+        &self,
+        token: &str,
+        filters: &[crate::metadata_filter::MetadataFilter],
+    ) -> Result<serde_json::Value, ApiError> {
+        let _ = (token, filters);
+        todo!()
+    }
+
     /// Returns the impact of a root failure through `GET /v1/impact`.
     pub fn compute_impact(&self, token: &str, root: &str) -> Result<Impact, ApiError> {
         let url =

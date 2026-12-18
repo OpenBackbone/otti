@@ -96,6 +96,7 @@ pub fn build_test_agent_config(state_dir: PathBuf) -> AgentConfig {
         state_dir,
         join_token: None,
         labels: build_test_labels(),
+        metadata: BTreeMap::new(),
         native_services: Vec::new(),
         collectors: Vec::new(),
         heartbeat_interval_seconds: 1,
@@ -130,6 +131,7 @@ pub fn build_test_self_node() -> SelfNode {
         name: TEST_AGENT_NAME.to_owned(),
         kind: AgentKind::Machine,
         labels: build_test_labels(),
+        metadata: BTreeMap::new(),
         platform: get_expected_platform().to_owned(),
         identity_keys: Vec::new(),
     }

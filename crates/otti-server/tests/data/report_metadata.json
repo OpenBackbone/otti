@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "instance_id": "6f1c2c1e-0000-4000-8000-000000000004",
+  "sequence": 1,
+  "sent_at": "1970-01-01T00:16:00Z",
+  "ttl_seconds": null,
+  "identity_weak": false,
+  "subject": {
+    "key": "host-meta",
+    "kind": "machine",
+    "name": "host-meta",
+    "group": null,
+    "liveness": {"running": true, "replicas": 1, "running_replicas": 1},
+    "identity_keys": [{"mac_address": "02:00:00:00:00:04"}],
+    "starts_after": [],
+    "labels": {},
+    "metadata": {"role": "web", "site": "hq"}
+  },
+  "children": [
+    {
+      "key": "container:app/db",
+      "kind": "container",
+      "name": "db",
+      "group": "app",
+      "liveness": {"running": true, "replicas": 1, "running_replicas": 1},
+      "identity_keys": [],
+      "starts_after": [],
+      "labels": {},
+      "metadata": {"role": "db", "site": "hq"}
+    },
+    {
+      "key": "container:app/web",
+      "kind": "container",
+      "name": "web",
+      "group": "app",
+      "liveness": {"running": true, "replicas": 1, "running_replicas": 1},
+      "identity_keys": [],
+      "starts_after": [],
+      "labels": {"io.otti.depends_on": "db"},
+      "metadata": {"role": "web", "site": "hq"}
+    }
+  ]
+}

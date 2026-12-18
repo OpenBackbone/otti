@@ -13,6 +13,7 @@ pub mod config;
 pub mod constant;
 pub mod error;
 pub mod inventory;
+pub mod metadata_filter;
 pub mod output;
 pub mod probe;
 pub mod proxy;
@@ -37,8 +38,8 @@ pub use check::{
 pub use cli::{
     ChangeAbandonOptions, ChangeCloseOptions, ChangeCommand, ChangeListOptions, ChangeOpenOptions,
     ChangeOptions, ChangeRenewOptions, ChangeShowOptions, CheckOptions, CommandLine,
-    CommandLineCommand, EnrollOptions, ImpactOptions, JoinTokenOptions, RefreshOptions,
-    WhereOptions,
+    CommandLineCommand, EnrollOptions, GraphOptions, ImpactOptions, JoinTokenOptions,
+    RefreshOptions, WhereOptions,
 };
 pub use command::{run_command_line, run_graph, run_impact, run_join_token, run_where};
 pub use config::{
@@ -50,6 +51,9 @@ pub use inventory::{
     TransportConfig, build_inventory_schema, get_inventory_device, is_valid_device_name,
     load_inventory, parse_inventory,
 };
+pub use metadata_filter::{
+    MetadataFilter, build_metadata_query_parameters, parse_metadata_filter, parse_metadata_filters,
+};
 pub use output::{format_impact, format_join_token, format_node_lookup, format_pretty_json};
 pub use probe::{
     AdbProbe, CommandOutput, CommandRunner, ProbeCommand, ProbeError, ProbeObservation, SshProbe,
@@ -59,6 +63,6 @@ pub use probe::{
     parse_ssh_probe_output, resolve_adb_mdns_target, validate_adb_target, validate_ssh_destination,
 };
 pub use proxy::{
-    ProxyReporterIdentity, ProxyState, ProxyStateError, build_proxy_report,
-    derive_proxy_reporter_identity, read_private_file,
+    ProxyReporterIdentity, ProxyState, ProxyStateError, build_declared_device_metadata,
+    build_proxy_report, derive_proxy_reporter_identity, read_private_file,
 };

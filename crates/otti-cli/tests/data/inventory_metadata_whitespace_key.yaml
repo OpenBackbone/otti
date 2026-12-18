@@ -1,0 +1,9 @@
+format: 1
+devices:
+  - name: host-a
+    kind: machine
+    metadata:
+      "   ": synthetic-whitespace-key
+    transport:
+      type: ssh
+      destination: host-a.example.test

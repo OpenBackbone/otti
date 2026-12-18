@@ -192,6 +192,22 @@ pub const PROBLEM_DETAIL_UNKNOWN_INSTANCE: &str =
 /// Detail of `400 invalid_request` for a missing or malformed query string.
 pub const PROBLEM_DETAIL_INVALID_QUERY: &str =
     "the query string is missing a required parameter or malformed";
+/// Detail of `400 invalid_request` for a malformed metadata filter query
+/// parameter or encoding.
+pub const PROBLEM_DETAIL_INVALID_METADATA_FILTER: &str =
+    "the metadata filter query parameter is malformed";
+/// Detail of `400 invalid_request` for an empty metadata filter key or value.
+pub const PROBLEM_DETAIL_METADATA_FILTER_EMPTY: &str =
+    "metadata filter key and value must not be empty";
+/// Detail of `400 invalid_request` for a repeated metadata filter key.
+pub const PROBLEM_DETAIL_DUPLICATE_METADATA_FILTER: &str = "metadata filter key must not repeat";
+/// Detail of `400 invalid_request` when `/v1/nodes` has neither query nor
+/// metadata filter.
+pub const PROBLEM_DETAIL_NODES_FILTER_REQUIRED: &str =
+    "query or at least one metadata filter is required";
+/// OpenAPI description of the repeatable metadata filter query parameter.
+pub const OPENAPI_METADATA_FILTER_DESCRIPTION: &str =
+    "Repeatable exact node metadata filter as metadata.<key>=<value>; every filter must match";
 /// Detail of `400 invalid_request` for an empty query parameter value.
 pub const PROBLEM_DETAIL_QUERY_VALUE_EMPTY: &str = "the query parameter value must not be empty";
 /// Detail of `400 invalid_request` for an empty label check host.

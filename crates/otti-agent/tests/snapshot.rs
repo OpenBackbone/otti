@@ -36,6 +36,7 @@ impl Collector for FailingCollector {
             let node = NativeServiceNode {
                 name: TEST_NATIVE_SERVICE_NAME.to_owned(),
                 labels: BTreeMap::new(),
+                metadata: BTreeMap::new(),
             };
             return Ok(vec![Box::new(node)]);
         }
@@ -50,6 +51,7 @@ fn build_snapshot_builder() -> SnapshotBuilder {
         name: TEST_AGENT_NAME.to_owned(),
         kind: AgentKind::Machine,
         labels: BTreeMap::new(),
+        metadata: BTreeMap::new(),
         platform: get_expected_platform().to_owned(),
         identity_keys: Vec::new(),
     };

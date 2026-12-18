@@ -162,6 +162,8 @@ pub const TEST_HEARTBEAT_SEQUENCE: u64 = 1;
 pub const REPORT_HOST_A_JSON: &str = include_str!("../data/report_host_a.json");
 /// Report fixture of the self-reporting subject with a matching MAC address.
 pub const REPORT_VM_A1_JSON: &str = include_str!("../data/report_vm_a1.json");
+/// Report fixture whose nodes carry metadata for read filter tests.
+pub const REPORT_METADATA_JSON: &str = include_str!("../data/report_metadata.json");
 /// Report fixture whose subject is named `host-dup`.
 pub const REPORT_HOST_DUP_JSON: &str = include_str!("../data/report_host_dup.json");
 /// Label check request with a dangling dependency reference.
@@ -241,6 +243,32 @@ pub const DUPLICATE_REPORT_FIXTURES: [(&[u8], &str); 2] = [
     (TEST_MACHINE_ID, REPORT_HOST_DUP_JSON),
     (TEST_OTHER_MACHINE_ID, REPORT_HOST_DUP_JSON),
 ];
+/// Metadata read filter fixtures: one host with metadata-bearing children.
+pub const METADATA_REPORT_FIXTURES: [(&[u8], &str); 1] = [(TEST_MACHINE_ID, REPORT_METADATA_JSON)];
+/// Metadata filter query parameter selecting the `role` key.
+pub const METADATA_ROLE_PARAMETER: &str = "metadata.role";
+/// Metadata filter query parameter selecting the `site` key.
+pub const METADATA_SITE_PARAMETER: &str = "metadata.site";
+/// Role metadata value shared by matching metadata fixtures.
+pub const METADATA_ROLE_WEB_VALUE: &str = "web";
+/// Role metadata value matching no web role.
+pub const METADATA_ROLE_MISSING_VALUE: &str = "missing";
+/// Site metadata value shared by matching metadata fixtures.
+pub const METADATA_SITE_HQ_VALUE: &str = "hq";
+/// Raw metadata filter with a malformed percent-decoded UTF-8 value.
+pub const METADATA_MALFORMED_QUERY: &str = "metadata.role=%FF";
+/// Raw metadata filter with an empty key.
+pub const METADATA_EMPTY_KEY_QUERY: &str = "metadata.=web";
+/// Raw metadata filter with an empty value.
+pub const METADATA_EMPTY_VALUE_QUERY: &str = "metadata.role=";
+/// Raw metadata filters repeating the same key.
+pub const METADATA_DUPLICATE_QUERY: &str = "metadata.role=web&metadata.role=db";
+/// Public ID of the metadata host fixture subject.
+pub const METADATA_HOST_PUBLIC_ID: &str = "host-meta";
+/// Public ID of the metadata fixture's web child.
+pub const METADATA_HOST_WEB_PUBLIC_ID: &str = "host-meta/app/web";
+/// Public ID of the metadata fixture's database child.
+pub const METADATA_HOST_DB_PUBLIC_ID: &str = "host-meta/app/db";
 
 /// Unrelated strong entity tag that matches no graph revision.
 pub const UNRELATED_ENTITY_TAG: &str =

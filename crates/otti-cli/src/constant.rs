@@ -311,6 +311,10 @@ pub const LABEL_ARGUMENT_SEPARATOR: &str = "=";
 pub const STANDARD_INPUT_PATH: &str = "-";
 /// Prefix of a usage error for a malformed `--label` argument.
 pub const USAGE_INVALID_LABEL_ARGUMENT_PREFIX: &str = "invalid label argument: ";
+/// Prefix of a usage error for a malformed `--metadata` argument.
+pub const USAGE_INVALID_METADATA_ARGUMENT_PREFIX: &str = "invalid metadata argument: ";
+/// Prefix of a usage error for a repeated `--metadata` filter key.
+pub const USAGE_DUPLICATE_METADATA_FILTER_PREFIX: &str = "duplicate metadata filter: ";
 /// Prefix of a usage error for a malformed labels map file.
 pub const USAGE_INVALID_LABELS_MAP_PREFIX: &str = "invalid labels map: ";
 /// Usage error for a `check` invocation without labels input.

@@ -164,6 +164,47 @@ fn empty_adb_target_is_rejected() {
 }
 
 #[test]
+fn inventory_metadata_is_parsed() {
+    let inventory = parse_inventory(INVENTORY_METADATA_YAML).expect("valid metadata inventory");
+    let device = &inventory.devices[0];
+    assert_eq!(
+        device
+            .metadata
+            .get(TEST_INVENTORY_METADATA_KEY)
+            .map(String::as_str),
+        Some(TEST_INVENTORY_METADATA_VALUE)
+    );
+    assert_eq!(
+        device
+            .metadata
+            .get(TEST_INVENTORY_ROLE_METADATA_KEY)
+            .map(String::as_str),
+        Some(TEST_INVENTORY_ROLE_METADATA_VALUE)
+    );
+}
+
+#[test]
+fn inventory_empty_metadata_key_is_rejected() {
+    let error = parse_inventory(INVENTORY_METADATA_EMPTY_KEY_YAML).expect_err("empty metadata key");
+    assert!(matches!(
+        error,
+        InventoryError::InvalidMetadataKey { key }
+            if key == TEST_INVENTORY_EMPTY_METADATA_KEY
+    ));
+}
+
+#[test]
+fn inventory_whitespace_metadata_key_is_rejected() {
+    let error = parse_inventory(INVENTORY_METADATA_WHITESPACE_KEY_YAML)
+        .expect_err("whitespace metadata key");
+    assert!(matches!(
+        error,
+        InventoryError::InvalidMetadataKey { key }
+            if key == TEST_INVENTORY_WHITESPACE_METADATA_KEY
+    ));
+}
+
+#[test]
 fn generated_schema_matches_committed_file() {
     let generated = serde_json::to_string_pretty(&build_inventory_schema())
         .expect("serialize inventory schema");

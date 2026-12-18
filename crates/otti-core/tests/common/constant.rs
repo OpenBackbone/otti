@@ -13,6 +13,21 @@ pub const REPORT_HOST_JSON: &str = include_str!("../data/report_host.json");
 /// Report whose subject carries metadata above the default limit.
 pub const OVERSIZED_METADATA_REPORT_JSON: &str =
     include_str!("../data/report_oversized_metadata.json");
+/// Synthetic graph report with declared metadata, a reserved producer key and
+/// a malformed metadata label.
+pub const METADATA_GRAPH_REPORT_JSON: &str = include_str!("../data/report_metadata_graph.json");
+/// Declared metadata label key on the metadata graph fixture.
+pub const METADATA_ROLE_LABEL_KEY: &str = "io.otti.metadata.role";
+/// Declared metadata value on the metadata graph fixture.
+pub const METADATA_ROLE_DECLARED_VALUE: &str = "synthetic-db";
+/// Declared metadata value reported for the overridden key.
+pub const METADATA_ROLE_REPORTED_VALUE: &str = "reported-loses";
+/// Reserved producer metadata key on the metadata graph fixture.
+pub const METADATA_AGENT_PLATFORM_KEY: &str = "agent.platform";
+/// Producer metadata value that must win on the metadata graph fixture.
+pub const METADATA_AGENT_PLATFORM_VALUE: &str = "linux";
+/// Malformed metadata label key with an empty suffix.
+pub const METADATA_EMPTY_LABEL_KEY: &str = "io.otti.metadata.";
 /// Metadata limit below the size of the empty metadata JSON `{}` in bytes.
 pub const TINY_METADATA_LIMIT_BYTES: u32 = 1;
 

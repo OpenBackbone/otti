@@ -76,6 +76,72 @@ fn where_without_matches_returns_no_match() {
 }
 
 #[test]
+fn where_metadata_encodes_filters_and_returns_metadata_json() {
+    let (result, output, requests) = run_scripted_command(
+        HTTP_NODE_LOOKUP_OK_RESPONSE,
+        &[
+            CLI_WHERE_COMMAND,
+            CLI_METADATA_FLAG,
+            TEST_METADATA_ARGUMENT,
+            CLI_JSON_FLAG,
+        ],
+    );
+    result.expect("where metadata command");
+    let actual: serde_json::Value = serde_json::from_str(&output).expect("JSON output");
+    let expected: serde_json::Value =
+        serde_json::from_str(NODE_LOOKUP_JSON).expect("node lookup fixture");
+    assert_eq!(actual, expected);
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].contains(NODES_PATH));
+    assert!(requests[0].contains(ENCODED_METADATA_FILTER));
+}
+
+#[test]
+fn graph_metadata_encodes_filters() {
+    let (result, output, requests) = run_scripted_command(
+        HTTP_GRAPH_OK_RESPONSE,
+        &[
+            CLI_GRAPH_COMMAND,
+            CLI_METADATA_FLAG,
+            TEST_GRAPH_METADATA_ARGUMENT,
+        ],
+    );
+    result.expect("graph metadata command");
+    let actual: serde_json::Value = serde_json::from_str(&output).expect("JSON output");
+    let expected: serde_json::Value = serde_json::from_str(GRAPH_JSON).expect("graph fixture");
+    assert_eq!(actual, expected);
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].contains(GRAPH_PATH));
+    assert!(requests[0].contains(ENCODED_GRAPH_METADATA_FILTER));
+}
+
+#[test]
+fn invalid_metadata_filters_are_usage_errors_before_api_requests() {
+    let invalid_graph_arguments: [&[&str]; 5] = [
+        &[MALFORMED_METADATA_ARGUMENT],
+        &[EMPTY_KEY_METADATA_ARGUMENT],
+        &[EMPTY_VALUE_METADATA_ARGUMENT],
+        &["role=web", "role=db"],
+        &["   =web"],
+    ];
+    for metadata_arguments in invalid_graph_arguments {
+        let mut trailing_arguments = vec![CLI_GRAPH_COMMAND];
+        for argument in metadata_arguments {
+            trailing_arguments.push(CLI_METADATA_FLAG);
+            trailing_arguments.push(argument);
+        }
+        let (result, _output, requests) =
+            run_scripted_command(HTTP_GRAPH_OK_RESPONSE, &trailing_arguments);
+        let error = result.expect_err("invalid metadata filter");
+        assert!(
+            matches!(error, CliError::Usage(_)),
+            "{metadata_arguments:?}"
+        );
+        assert!(requests.is_empty(), "{metadata_arguments:?}");
+    }
+}
+
+#[test]
 fn graph_prints_pretty_graph_json() {
     let (result, output, requests) =
         run_scripted_command(HTTP_GRAPH_OK_RESPONSE, &[CLI_GRAPH_COMMAND]);

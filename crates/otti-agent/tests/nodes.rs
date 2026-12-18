@@ -50,6 +50,50 @@ fn self_node_has_platform_metadata_identity_and_labels() {
 }
 
 #[test]
+fn self_node_reports_declared_metadata_with_platform() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let mut config = build_test_agent_config(directory.path().to_path_buf());
+    config.metadata.insert(
+        TEST_SUBJECT_METADATA_KEY.to_owned(),
+        TEST_SUBJECT_METADATA_VALUE.to_owned(),
+    );
+    let identity = build_test_identity();
+    let node = SelfNode::from_config(&config, &identity);
+    let metadata = node.get_metadata();
+    assert_eq!(
+        metadata
+            .get(TEST_SUBJECT_METADATA_KEY)
+            .and_then(serde_json::Value::as_str),
+        Some(TEST_SUBJECT_METADATA_VALUE)
+    );
+    assert_eq!(
+        metadata
+            .get(AGENT_PLATFORM_METADATA_KEY)
+            .and_then(serde_json::Value::as_str),
+        Some(get_expected_platform())
+    );
+}
+
+#[test]
+fn native_service_node_reports_declared_metadata() {
+    let metadata = BTreeMap::from([(
+        TEST_NATIVE_SERVICE_METADATA_KEY.to_owned(),
+        TEST_NATIVE_SERVICE_METADATA_VALUE.to_owned(),
+    )]);
+    let node = NativeServiceNode {
+        name: TEST_NATIVE_SERVICE_NAME.to_owned(),
+        labels: BTreeMap::new(),
+        metadata,
+    };
+    assert_eq!(
+        node.get_metadata()
+            .get(TEST_NATIVE_SERVICE_METADATA_KEY)
+            .and_then(serde_json::Value::as_str),
+        Some(TEST_NATIVE_SERVICE_METADATA_VALUE)
+    );
+}
+
+#[test]
 fn native_service_node_has_service_key_kind_and_running_liveness() {
     let labels = BTreeMap::from([(
         TEST_NATIVE_SERVICE_LABEL_KEY.to_owned(),
@@ -58,6 +102,7 @@ fn native_service_node_has_service_key_kind_and_running_liveness() {
     let node = NativeServiceNode {
         name: TEST_NATIVE_SERVICE_NAME.to_owned(),
         labels: labels.clone(),
+        metadata: BTreeMap::new(),
     };
     let expected_key = format!("{NATIVE_SERVICE_KEY_PREFIX}{TEST_NATIVE_SERVICE_NAME}");
     assert_eq!(node.get_key(), expected_key);
@@ -80,10 +125,12 @@ fn native_service_collector_orders_children_by_key() {
         NativeServiceConfig {
             name: TEST_NATIVE_SERVICE_NAMES[1].to_owned(),
             labels: BTreeMap::new(),
+            metadata: BTreeMap::new(),
         },
         NativeServiceConfig {
             name: TEST_NATIVE_SERVICE_NAMES[0].to_owned(),
             labels: BTreeMap::new(),
+            metadata: BTreeMap::new(),
         },
     ];
     let collector = NativeServiceCollector::new(services);
