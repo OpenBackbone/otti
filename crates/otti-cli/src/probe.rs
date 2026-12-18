@@ -1,7 +1,11 @@
 //! Fixed SSH and ADB probes and their output parsers.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::time::Duration;
+use std::io::{self, Read};
+use std::process::{Command, Stdio};
+use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::thread;
+use std::time::{Duration, Instant};
 
 use otti_api::constant::UNINITIALIZED_MACHINE_ID;
 use otti_api::{normalize_mac_address, normalize_smbios_uuid};
@@ -13,11 +17,14 @@ use crate::constant::{
     ADB_MDNS_SERVICES_FIELD_SEPARATOR, ADB_MDNS_TARGET_PREFIX, ADB_PORT_MAX, ADB_PORT_MIN,
     ADB_PROPERTY_BRACKET_CLOSE, ADB_PROPERTY_BRACKET_OPEN, ADB_PROPERTY_KEY_VALUE_SEPARATOR,
     ADB_PROPERTY_MODEL, ADB_PROPERTY_SERIAL, ADB_SELECT_DEVICE_FLAG, ADB_SHELL_COMMAND,
-    PROBE_COMMAND_FAILED_EMPTY_STDERR_MESSAGE, PROBE_COMMAND_TIMEOUT_SECONDS,
-    PROBE_OUTPUT_FIELD_SEPARATOR, SERIAL_PLACEHOLDER_VALUES, SSH_BATCH_MODE_OPTION, SSH_COMMAND,
-    SSH_CONNECT_TIMEOUT_OPTION, SSH_OPTION_FLAG, SSH_OUTPUT_MAC_KEY, SSH_OUTPUT_MACHINE_ID_KEY,
-    SSH_OUTPUT_PRODUCT_SERIAL_KEY, SSH_OUTPUT_PRODUCT_UUID_KEY, SSH_PROBE_SCRIPT,
-    SSH_STRICT_HOST_KEY_CHECKING_OPTION, TARGET_OPTION_PREFIX,
+    PROBE_COMMAND_FAILED_EMPTY_STDERR_MESSAGE, PROBE_COMMAND_TIMEOUT_MESSAGE_PREFIX,
+    PROBE_COMMAND_TIMEOUT_SECONDS, PROBE_OUTPUT_FIELD_SEPARATOR, PROBE_PIPE_MISSING_MESSAGE,
+    PROBE_PIPE_READER_DISCONNECTED_MESSAGE, PROBE_PROCESS_POLL_INTERVAL_MILLISECONDS,
+    SERIAL_PLACEHOLDER_VALUES, SSH_BATCH_MODE_OPTION, SSH_COMMAND, SSH_CONNECT_TIMEOUT_OPTION,
+    SSH_OPTION_FLAG, SSH_OUTPUT_MAC_KEY, SSH_OUTPUT_MACHINE_ID_KEY, SSH_OUTPUT_OTTI_AGENT_KEY,
+    SSH_OUTPUT_OTTI_AGENT_PRESENT_VALUE, SSH_OUTPUT_PRODUCT_SERIAL_KEY,
+    SSH_OUTPUT_PRODUCT_UUID_KEY, SSH_PROBE_SCRIPT, SSH_STRICT_HOST_KEY_CHECKING_OPTION,
+    TARGET_OPTION_PREFIX,
 };
 
 /// Command line passed to the system binary of a probe.
@@ -65,8 +72,80 @@ fn run_bounded_command(
     arguments: &[String],
     timeout: Duration,
 ) -> Result<CommandOutput, ProbeError> {
-    let _ = (program, arguments, timeout);
-    todo!()
+    let deadline = Instant::now() + timeout;
+    let mut child = Command::new(program)
+        .args(arguments)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()?;
+    let stdout_receiver = spawn_pipe_reader(child.stdout.take())?;
+    let stderr_receiver = spawn_pipe_reader(child.stderr.take())?;
+    let status = wait_for_child(&mut child, program, deadline)?;
+    let stdout = receive_pipe_output(stdout_receiver, program, deadline)?;
+    let stderr = receive_pipe_output(stderr_receiver, program, deadline)?;
+    Ok(CommandOutput {
+        success: status.success(),
+        stdout: String::from_utf8_lossy(&stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&stderr).into_owned(),
+    })
+}
+
+fn spawn_pipe_reader<T: Read + Send + 'static>(
+    pipe: Option<T>,
+) -> Result<Receiver<io::Result<Vec<u8>>>, ProbeError> {
+    let mut pipe =
+        pipe.ok_or_else(|| ProbeError::Io(io::Error::other(PROBE_PIPE_MISSING_MESSAGE)))?;
+    let (sender, receiver) = mpsc::channel();
+    thread::spawn(move || {
+        let mut contents = Vec::new();
+        let result = pipe.read_to_end(&mut contents).map(|_| contents);
+        let _ = sender.send(result);
+    });
+    Ok(receiver)
+}
+
+fn wait_for_child(
+    child: &mut std::process::Child,
+    program: &str,
+    deadline: Instant,
+) -> Result<std::process::ExitStatus, ProbeError> {
+    loop {
+        if let Some(status) = child.try_wait()? {
+            return Ok(status);
+        }
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(build_timeout_error(program));
+        }
+        thread::sleep(Duration::from_millis(
+            PROBE_PROCESS_POLL_INTERVAL_MILLISECONDS,
+        ));
+    }
+}
+
+fn receive_pipe_output(
+    receiver: Receiver<io::Result<Vec<u8>>>,
+    program: &str,
+    deadline: Instant,
+) -> Result<Vec<u8>, ProbeError> {
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    match receiver.recv_timeout(remaining) {
+        Ok(Ok(contents)) => Ok(contents),
+        Ok(Err(source)) => Err(ProbeError::Io(source)),
+        Err(RecvTimeoutError::Timeout) => Err(build_timeout_error(program)),
+        Err(RecvTimeoutError::Disconnected) => Err(ProbeError::Io(io::Error::other(
+            PROBE_PIPE_READER_DISCONNECTED_MESSAGE,
+        ))),
+    }
+}
+
+fn build_timeout_error(program: &str) -> ProbeError {
+    ProbeError::CommandFailed {
+        program: program.to_owned(),
+        message: PROBE_COMMAND_TIMEOUT_MESSAGE_PREFIX.to_owned(),
+    }
 }
 
 /// Evidence read from one device by a probe.
@@ -311,6 +390,7 @@ pub fn parse_ssh_probe_output(output: &str) -> ProbeObservation {
     let mut product_uuid = None;
     let mut serial = None;
     let mut mac_addresses = BTreeSet::new();
+    let mut otti_agent_installed = false;
     for line in output.lines() {
         let trimmed = line.trim();
         if trimmed.is_empty() {
@@ -328,6 +408,9 @@ pub fn parse_ssh_probe_output(output: &str) -> ProbeObservation {
                     mac_addresses.insert(address);
                 }
             }
+            SSH_OUTPUT_OTTI_AGENT_KEY => {
+                otti_agent_installed = value.trim() == SSH_OUTPUT_OTTI_AGENT_PRESENT_VALUE;
+            }
             _ => {}
         }
     }
@@ -338,7 +421,7 @@ pub fn parse_ssh_probe_output(output: &str) -> ProbeObservation {
         model: None,
         mac_addresses: mac_addresses.into_iter().collect(),
         properties: BTreeMap::new(),
-        otti_agent_installed: false,
+        otti_agent_installed,
     }
 }
 

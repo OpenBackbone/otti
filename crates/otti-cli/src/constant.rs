@@ -235,6 +235,8 @@ pub const SINGLE_NODE_LIVENESS: Liveness = Liveness {
 pub const STATE_PATH_NOT_DIRECTORY_MESSAGE: &str = "state path is not a directory";
 /// Error message when an atomic state file path has no file name.
 pub const STATE_FILE_NAME_MISSING_MESSAGE: &str = "state file path has no file name";
+/// Error message when a state file is not a private regular file.
+pub const PRIVATE_FILE_INVALID_MESSAGE: &str = "state file is not a private regular file";
 
 /// First lowercase hex letter byte.
 pub const LOWERCASE_HEX_FIRST_BYTE: u8 = b'a';
@@ -250,6 +252,13 @@ pub const PROBE_COMMAND_FAILED_EMPTY_STDERR_MESSAGE: &str = "command exited unsu
 pub const PROBE_COMMAND_TIMEOUT_SECONDS: u64 = 30;
 /// Failure message prefix when a probe command exceeds its time limit.
 pub const PROBE_COMMAND_TIMEOUT_MESSAGE_PREFIX: &str = "probe command timed out";
+/// Poll interval while waiting for a bounded probe process to exit, in
+/// milliseconds.
+pub const PROBE_PROCESS_POLL_INTERVAL_MILLISECONDS: u64 = 10;
+/// Error message when a spawned probe process lacks an expected output pipe.
+pub const PROBE_PIPE_MISSING_MESSAGE: &str = "probe output pipe is missing";
+/// Error message when a probe output pipe reader disconnects without a result.
+pub const PROBE_PIPE_READER_DISCONNECTED_MESSAGE: &str = "probe output pipe reader disconnected";
 
 /// Timeout used by bounded probe command unit tests, in milliseconds.
 #[cfg(test)]

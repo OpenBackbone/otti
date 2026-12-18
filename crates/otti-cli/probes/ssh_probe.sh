@@ -11,3 +11,15 @@ for address_file in /sys/class/net/*/address; do
   [ -e "${address_file%/address}/device" ] || continue
   printf 'mac=%s\n' "$(cat "$address_file" 2>/dev/null)"
 done
+if command -v otti-agent >/dev/null 2>&1 ||
+  [ -e /usr/local/bin/otti-agent ] ||
+  [ -e /usr/bin/otti-agent ] ||
+  [ -e /etc/otti/agent.yaml ] ||
+  [ -e /usr/local/etc/otti/agent.yaml ] ||
+  [ -e /etc/systemd/system/otti-agent.service ] ||
+  [ -e /usr/lib/systemd/system/otti-agent.service ] ||
+  [ -e /Library/LaunchDaemons/io.openbackbone.otti-agent.plist ] ||
+  [ -e /var/lib/otti-agent ] ||
+  [ -e /root/.local/state/otti-agent ]; then
+  printf 'otti_agent=present\n'
+fi

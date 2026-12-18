@@ -177,17 +177,22 @@ pub fn enroll_device(
 ) -> Result<EnrollSummary, AgentlessError> {
     let inventory = load_inventory(inventory_path)?;
     let device = find_device(&inventory, device_name, inventory_path)?;
-    let state = ProxyState::open(state_dir)?;
     let observation = probe_device(device, runner)?;
+    if observation.otti_agent_installed {
+        return Err(AgentlessError::AgentInstalled {
+            name: device.name.clone(),
+        });
+    }
+    let state = ProxyState::open(state_dir)?;
     let identity = derive_proxy_reporter_identity(&observation, &state, device_name)?;
     let join_token_response =
         api.create_join_token(admin_token, &JoinTokenCreateRequest { ttl_seconds: None })?;
-    let token_path = state.get_token_path(device_name);
     let join_response = exchange_join_token(
         api,
         &join_token_response.token,
         &identity.reporter_id,
-        &token_path,
+        &state,
+        device_name,
     )?;
     state.store_collect_token(device_name, &join_response.token)?;
     let report = build_current_report(device, &identity);
@@ -196,7 +201,7 @@ pub fn enroll_device(
         name: device.name.clone(),
         reporter_id: identity.reporter_id,
         identity_weak: identity.identity_weak,
-        token_path,
+        token_path: state.get_token_path(device_name),
     })
 }
 
@@ -350,6 +355,11 @@ fn refresh_inventory_device(
         });
     };
     let observation = probe_device(device, runner)?;
+    if observation.otti_agent_installed {
+        return Err(AgentlessError::AgentInstalled {
+            name: device.name.clone(),
+        });
+    }
     let identity = derive_proxy_reporter_identity(&observation, &state, &device.name)?;
     let report = build_current_report(device, &identity);
     api.put_report(&collect_token, &report)?;
@@ -385,17 +395,19 @@ fn exchange_join_token(
     api: &dyn ProxyApi,
     join_token: &str,
     expected_reporter_id: &str,
-    token_path: &Path,
+    state: &ProxyState,
+    device_name: &str,
 ) -> Result<JoinResponse, AgentlessError> {
     let request = JoinRequest {
         identity_hash: expected_reporter_id.to_owned(),
     };
     let response = api.exchange_join_token(join_token, &request)?;
     if response.reporter_id.0 != expected_reporter_id {
+        state.store_collect_token(device_name, &response.token)?;
         return Err(AgentlessError::ReporterIdMismatch {
             expected: expected_reporter_id.to_owned(),
             got: response.reporter_id.0,
-            token_path: token_path.to_path_buf(),
+            token_path: state.get_token_path(device_name),
         });
     }
     Ok(response)
