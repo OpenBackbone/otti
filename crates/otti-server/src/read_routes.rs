@@ -89,10 +89,7 @@ pub async fn get_graph(
         Ok(graph::build_graph(&inputs, now, server_boot, &config))
     })
     .await?;
-    let graph = match metadata_filters.is_empty() {
-        true => graph,
-        false => filter_graph(graph, &metadata_filters),
-    };
+    let graph = filter_graph(graph, &metadata_filters);
     let entity_tag = build_entity_tag(&graph.revision);
     Ok(build_json_response_with_etag(&headers, &entity_tag, graph))
 }
@@ -143,9 +140,7 @@ pub async fn lookup_nodes(
             nodes: model.convert_to_wire().nodes,
         },
     };
-    if !metadata_filters.is_empty() {
-        filter_node_lookup(&mut lookup, &metadata_filters);
-    }
+    filter_node_lookup(&mut lookup, &metadata_filters);
     let entity_tag = build_entity_tag(model.get_revision());
     Ok(build_json_response_with_etag(&headers, &entity_tag, lookup))
 }

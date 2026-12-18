@@ -39,7 +39,7 @@ pub fn run_where(
     client: &ApiClient,
     output: &mut dyn Write,
 ) -> Result<(), CliError> {
-    let metadata_filters = parse_metadata_filters_if_present(&options.metadata)?;
+    let metadata_filters = parse_metadata_filters(&options.metadata)?;
     let token = load_token(&config.token_file)?;
     let lookup = match metadata_filters.as_slice() {
         [] => client.lookup_nodes(&token, options.query.as_deref().unwrap_or_default())?,
@@ -57,15 +57,21 @@ pub fn run_where(
     write_output(output, &text)
 }
 
-/// Builds the no-match error for the query or metadata filters.
+/// Builds the no-match error for the query, metadata filters or both.
 fn build_no_match_error(query: Option<&str>, metadata_filters: &[MetadataFilter]) -> CliError {
-    if query.is_none() && !metadata_filters.is_empty() {
-        return CliError::NoMatchMetadata {
-            filters: format_metadata_filters(metadata_filters),
-        };
-    }
-    CliError::NoMatch {
-        query: query.unwrap_or_default().to_owned(),
+    let filters = format_metadata_filters(metadata_filters);
+    match (query, metadata_filters.is_empty()) {
+        (Some(query), true) => CliError::NoMatch {
+            query: query.to_owned(),
+        },
+        (Some(query), false) => CliError::NoMatchQueryAndMetadata {
+            query: query.to_owned(),
+            filters,
+        },
+        (None, false) => CliError::NoMatchMetadata { filters },
+        (None, true) => CliError::NoMatch {
+            query: String::new(),
+        },
     }
 }
 
@@ -89,7 +95,7 @@ pub fn run_graph(
     client: &ApiClient,
     output: &mut dyn Write,
 ) -> Result<(), CliError> {
-    let metadata_filters = parse_metadata_filters_if_present(&options.metadata)?;
+    let metadata_filters = parse_metadata_filters(&options.metadata)?;
     let token = load_token(&config.token_file)?;
     let graph = match metadata_filters.as_slice() {
         [] => client.get_graph(&token)?,
@@ -97,15 +103,6 @@ pub fn run_graph(
     };
     let text = format_pretty_json(&graph)?;
     write_output(output, &text)
-}
-
-fn parse_metadata_filters_if_present(
-    arguments: &[String],
-) -> Result<Vec<MetadataFilter>, CliError> {
-    if arguments.is_empty() {
-        return Ok(Vec::new());
-    }
-    parse_metadata_filters(arguments)
 }
 
 /// Runs the `join-token` subcommand and writes the created token to `output`.

@@ -285,11 +285,11 @@ metadata never matches. Multiple filters are combined with AND. `otti where`
 combines filters with an optional query by intersecting both results, and
 leaves its human-readable output unchanged; use `--json` to print the API
 `NodeLookup` including node metadata. With no match, `otti where` exits with a
-domain error naming the query or metadata filters. `otti graph` returns the
-matching nodes, edges whose endpoints both match, and violations that concern
-a retained node
-or no node, while keeping the base graph revision and ETag. If nothing matches,
-the filtered graph is `200` with empty `nodes`, `edges` and `violations`.
+domain error naming the query, the metadata filters, or both. `otti graph`
+returns the matching nodes, edges whose endpoints both match, and violations
+that concern a retained node or no node, while keeping the base graph revision
+and ETag. If nothing matches, the filtered graph is `200` with empty `nodes`,
+`edges` and `violations`.
 
 A filter key and value must not be empty, and duplicate keys are rejected.
 Malformed filters fail as usage errors before any API request. On the API,

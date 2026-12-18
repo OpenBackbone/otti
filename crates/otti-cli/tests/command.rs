@@ -16,7 +16,8 @@ use otti_cli::config::TokenError;
 use otti_cli::constant::{
     HTTP_STATUS_CONFLICT, HTTP_STATUS_NOT_FOUND, HTTP_STATUS_UNAUTHORIZED,
     LABEL_ARGUMENT_SEPARATOR, LINE_TERMINATOR, NO_MATCH_METADATA_MESSAGE_PREFIX,
-    OUTPUT_EDGE_DEPENDS_ON, OUTPUT_PATH_SEPARATOR, OUTPUT_STEP_SEPARATOR,
+    NO_MATCH_QUERY_AND_METADATA_SEPARATOR, NO_MATCH_QUERY_MESSAGE_PREFIX, OUTPUT_EDGE_DEPENDS_ON,
+    OUTPUT_PATH_SEPARATOR, OUTPUT_STEP_SEPARATOR,
 };
 use otti_cli::error::{CliError, CommandExitCode};
 
@@ -97,6 +98,50 @@ fn where_metadata_without_matches_returns_no_match_metadata() {
     assert_eq!(
         error.to_string(),
         [NO_MATCH_METADATA_MESSAGE_PREFIX, expected_filters.as_str()].concat()
+    );
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].contains(NODES_PATH));
+    assert!(requests[0].contains(ENCODED_METADATA_FILTER));
+}
+
+#[test]
+fn where_query_and_metadata_without_matches_names_both() {
+    let (result, _output, requests) = run_scripted_command(
+        HTTP_NODE_LOOKUP_EMPTY_RESPONSE,
+        &[
+            CLI_WHERE_COMMAND,
+            TEST_QUERY,
+            CLI_METADATA_FLAG,
+            TEST_METADATA_ARGUMENT,
+        ],
+    );
+    let error = result.expect_err("no matching query and metadata node");
+    assert_eq!(error.get_exit_code(), CommandExitCode::Domain);
+    let expected_filters = [
+        TEST_METADATA_KEY,
+        LABEL_ARGUMENT_SEPARATOR,
+        TEST_METADATA_VALUE,
+    ]
+    .concat();
+    assert!(
+        matches!(
+            &error,
+            CliError::NoMatchQueryAndMetadata { query, filters }
+                if query == TEST_QUERY && filters == &expected_filters
+        ),
+        "unexpected error: {error}"
+    );
+    assert_eq!(
+        error.to_string(),
+        [
+            NO_MATCH_QUERY_MESSAGE_PREFIX,
+            "\"",
+            TEST_QUERY,
+            "\"",
+            NO_MATCH_QUERY_AND_METADATA_SEPARATOR,
+            expected_filters.as_str(),
+        ]
+        .concat()
     );
     assert_eq!(requests.len(), 1);
     assert!(requests[0].contains(NODES_PATH));

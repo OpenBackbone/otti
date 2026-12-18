@@ -36,6 +36,15 @@ fn no_match_metadata_error_has_domain_exit_code() {
 }
 
 #[test]
+fn no_match_query_and_metadata_error_has_domain_exit_code() {
+    let error = CliError::NoMatchQueryAndMetadata {
+        query: TEST_QUERY.to_owned(),
+        filters: TEST_METADATA_ARGUMENT.to_owned(),
+    };
+    assert_eq!(error.get_exit_code(), CommandExitCode::Domain);
+}
+
+#[test]
 fn token_error_has_failure_exit_code() {
     let error = CliError::Token(TokenError::Missing {
         path: PathBuf::from(MISSING_TOKEN_FILE_NAME),

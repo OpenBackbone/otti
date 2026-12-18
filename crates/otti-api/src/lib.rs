@@ -37,8 +37,8 @@ pub use identity::{ConflictResolveRequest, IdentityLinkRequest};
 pub use mac::normalize_mac_address;
 pub use meta::Meta;
 pub use metadata::{
-    build_node_metadata, has_reserved_metadata_prefix, is_valid_metadata_key, merge_metadata,
-    parse_declared_metadata,
+    build_node_metadata, convert_declared_metadata, has_reserved_metadata_prefix,
+    is_valid_metadata_key, merge_metadata, parse_declared_metadata,
 };
 pub use node::{CollectError, Collector, IdentityKey, Liveness, ObservedNode, ReportedNode};
 pub use problem::Problem;

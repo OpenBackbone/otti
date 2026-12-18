@@ -266,7 +266,7 @@ pub fn derive_proxy_reporter_identity(
 pub fn build_declared_device_metadata(
     declared: &BTreeMap<String, String>,
 ) -> BTreeMap<String, serde_json::Value> {
-    otti_api::metadata::convert_declared_metadata(declared)
+    otti_api::convert_declared_metadata(declared)
 }
 
 /// Builds the proxy report of `device` from its resolved identity.

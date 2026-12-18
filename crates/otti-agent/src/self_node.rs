@@ -57,7 +57,7 @@ pub fn build_self_node_metadata(
         AGENT_PLATFORM_METADATA_KEY.to_owned(),
         serde_json::Value::String(platform.to_owned()),
     )]);
-    let converted = otti_api::metadata::convert_declared_metadata(declared);
+    let converted = otti_api::convert_declared_metadata(declared);
     otti_api::merge_metadata(&reported, &converted)
 }
 
