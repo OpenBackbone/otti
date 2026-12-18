@@ -235,7 +235,8 @@ fn invalid_private_file_error() -> io::Error {
 fn verify_private_regular_file(stat: &Stat) -> io::Result<()> {
     let file_type = FileType::from_raw_mode(stat.st_mode);
     let mode = Mode::from_raw_mode(stat.st_mode);
-    let extra_permission_bits = u32::from(mode.bits()) & PERMISSION_BITS_MASK & !PRIVATE_FILE_MODE;
+    let extra_permission_bits =
+        u64::from(mode.bits()) & u64::from(PERMISSION_BITS_MASK) & !u64::from(PRIVATE_FILE_MODE);
     if file_type == FileType::RegularFile && extra_permission_bits == 0 {
         return Ok(());
     }
