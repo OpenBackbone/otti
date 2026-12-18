@@ -19,7 +19,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Check RustSec advisories
-        uses: EmbarkStudios/cargo-deny-action@bb1197f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
         with:
           command: check advisories
           rust-version: "1.100.1"

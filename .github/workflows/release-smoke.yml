@@ -62,7 +62,7 @@ jobs:
             --exclude-drafts \
             --order desc \
             --limit 100 \
-            --json tagName,isDraft,createdAt)"
+            --json tagName,createdAt)"
           previous_tag="$(printf '%s' "$releases" | jq -r --arg current "$current_tag" \
             '[.[] | select(.tagName != $current)] | sort_by(.createdAt) | reverse | .[0].tagName // empty')"
           if [ -z "$previous_tag" ]; then

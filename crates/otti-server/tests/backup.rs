@@ -5,7 +5,8 @@ mod common;
 use std::path::{Path, PathBuf};
 
 use common::constant::{
-    BACKUP_FILE_NAME, FIXED_NOW_SECONDS, REPORT_JSON, TEST_MACHINE_ID, TEST_STATE_DIRECTORY_NAME,
+    BACKUP_FILE_NAME, DATABASE_SIDECAR_CONTENT, FIXED_NOW_SECONDS, REPORT_JSON, TEST_MACHINE_ID,
+    TEST_STATE_DIRECTORY_NAME,
 };
 use common::{build_test_config, build_test_timestamp, create_test_token, seed_test_report};
 use otti_api::TokenScope;
@@ -26,12 +27,31 @@ fn prepare_state_directory(directory: &tempfile::TempDir) -> ServerConfig {
     build_test_config(state_directory)
 }
 
+/// Builds the path of the database file or one of its SQLite sidecars.
+fn build_database_file_path(database_path: &Path, suffix: &str) -> PathBuf {
+    let mut path = database_path.as_os_str().to_os_string();
+    path.push(suffix);
+    PathBuf::from(path)
+}
+
+/// Writes synthetic SQLite sidecar files next to the database.
+fn write_database_sidecars(database_path: &Path) {
+    for suffix in SQLITE_FILE_SUFFIXES {
+        if suffix.is_empty() {
+            continue;
+        }
+        std::fs::write(
+            build_database_file_path(database_path, suffix),
+            DATABASE_SIDECAR_CONTENT,
+        )
+        .expect("write database sidecar");
+    }
+}
+
 /// Removes the database file and every SQLite sidecar next to it.
 fn remove_database_files(database_path: &Path) {
     for suffix in SQLITE_FILE_SUFFIXES {
-        let mut path = database_path.as_os_str().to_os_string();
-        path.push(suffix);
-        match std::fs::remove_file(PathBuf::from(path)) {
+        match std::fs::remove_file(build_database_file_path(database_path, suffix)) {
             Ok(()) => {}
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
             Err(error) => panic!("remove database file: {error}"),
@@ -67,7 +87,20 @@ fn backup_restore_preserves_data_and_tokens() {
 
     let backup_path = directory.path().join(BACKUP_FILE_NAME);
     backup_database(&config, &backup_path).expect("write backup");
+    write_database_sidecars(&database_path);
+    for suffix in SQLITE_FILE_SUFFIXES {
+        assert!(
+            build_database_file_path(&database_path, suffix).exists(),
+            "database file {suffix} exists before restore"
+        );
+    }
     remove_database_files(&database_path);
+    for suffix in SQLITE_FILE_SUFFIXES {
+        assert!(
+            !build_database_file_path(&database_path, suffix).exists(),
+            "database file {suffix} was removed before restore"
+        );
+    }
     std::fs::copy(&backup_path, &database_path).expect("restore backup");
 
     let restored = Store::open(&database_path).expect("open restored database");

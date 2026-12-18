@@ -22,8 +22,7 @@ CLI_STATE_DIRECTORY_NAME="cli-state"
 ADMIN_TOKEN_FILE_NAME="admin.token"
 DATABASE_FILE_NAME="otti.sqlite"
 SQLITE_SIDECAR_SUFFIXES=("-wal" "-shm")
-ADMIN_TOKEN_MODE="600"
-TOKEN_FILE_MODE="600"
+PRIVATE_FILE_MODE="600"
 
 LISTENING_LOG_PREFIX="otti-server listening on "
 GRAPH_PATH="/v1/graph"
@@ -45,7 +44,18 @@ SERVER_PID=""
 RUN_DIRECTORY=""
 SERVER_URL=""
 OTTI_CLI=""
+OLD_SERVER=""
+NEW_SERVER=""
+STATE_DIRECTORY=""
+CONFIG_PATH=""
+BACKUP_PATH=""
+DATABASE_PATH=""
+ADMIN_TOKEN_PATH=""
+PRE_UPGRADE_TOKEN_FILE=""
+POST_UPGRADE_TOKEN_FILE=""
 CLI_STATE_DIRECTORY=""
+ADMIN_TOKEN=""
+POST_UPGRADE_TOKEN_ID=""
 
 usage() {
   echo "usage: $0 <old-otti-server> <new-otti-server> <otti-cli> <work-dir>" >&2
@@ -57,13 +67,27 @@ fail() {
 }
 
 cleanup() {
+  local exit_status=$?
   if [ -n "$SERVER_PID" ] && kill -0 "$SERVER_PID" 2>/dev/null; then
     kill -TERM "$SERVER_PID" 2>/dev/null || true
+    local attempt=0
+    while kill -0 "$SERVER_PID" 2>/dev/null && [ "$attempt" -lt "$STOP_ATTEMPTS" ]; do
+      sleep "$POLL_INTERVAL_SECONDS"
+      attempt=$((attempt + 1))
+    done
+    if kill -0 "$SERVER_PID" 2>/dev/null; then
+      kill -KILL "$SERVER_PID" 2>/dev/null || true
+    fi
     wait "$SERVER_PID" 2>/dev/null || true
   fi
   if [ -n "$RUN_DIRECTORY" ] && [ -d "$RUN_DIRECTORY" ]; then
-    rm -rf "$RUN_DIRECTORY"
+    if [ "$exit_status" -eq 0 ]; then
+      rm -rf "$RUN_DIRECTORY" || true
+    else
+      echo "${SCRIPT_NAME}: logs kept in ${RUN_DIRECTORY}" >&2
+    fi
   fi
+  exit "$exit_status"
 }
 
 get_file_mode() {
@@ -73,6 +97,17 @@ get_file_mode() {
     return 0
   fi
   stat -f '%Lp' "$path"
+}
+
+assert_file_mode() {
+  local path="$1"
+  local expected_mode="$2"
+  local description="$3"
+  local actual_mode
+  actual_mode="$(get_file_mode "$path")"
+  if [ "$actual_mode" != "$expected_mode" ]; then
+    fail "${description} mode is ${actual_mode}, expected ${expected_mode}"
+  fi
 }
 
 compute_sha256() {
@@ -87,6 +122,7 @@ compute_sha256() {
 write_config() {
   local config_path="$1"
   local state_directory="$2"
+  # The work directory validation rejects characters that break this quoted YAML scalar.
   printf '%s\n%s\nstate_dir: "%s"\n' \
     "$CONFIG_FORMAT_LINE" \
     "$CONFIG_BIND_ADDRESS_LINE" \
@@ -276,95 +312,111 @@ validate_arguments() {
   [ -x "$new_server" ] || fail "new otti-server binary is not executable: ${new_server}"
   [ -x "$otti_cli" ] || fail "otti CLI binary is not executable: ${otti_cli}"
   [ -n "$work_directory" ] || fail "work directory must not be empty"
+  case "$work_directory" in
+    *\"*|*\\*)
+      fail "work directory must not contain double quotes or backslashes: ${work_directory}"
+      ;;
+    *$'\n'*)
+      fail "work directory must not contain newlines"
+      ;;
+  esac
   mkdir -p "$work_directory"
+}
+
+prepare_workspace() {
+  local work_directory="$1"
+  RUN_DIRECTORY="$(mktemp -d "${work_directory}/run.XXXXXX")"
+  trap cleanup EXIT
+  STATE_DIRECTORY="${RUN_DIRECTORY}/${STATE_DIRECTORY_NAME}"
+  CONFIG_PATH="${RUN_DIRECTORY}/${CONFIG_FILE_NAME}"
+  BACKUP_PATH="${RUN_DIRECTORY}/${BACKUP_FILE_NAME}"
+  DATABASE_PATH="${STATE_DIRECTORY}/${DATABASE_FILE_NAME}"
+  ADMIN_TOKEN_PATH="${STATE_DIRECTORY}/${ADMIN_TOKEN_FILE_NAME}"
+  PRE_UPGRADE_TOKEN_FILE="${RUN_DIRECTORY}/pre-upgrade-read.token"
+  POST_UPGRADE_TOKEN_FILE="${RUN_DIRECTORY}/post-upgrade-read.token"
+  CLI_STATE_DIRECTORY="${RUN_DIRECTORY}/${CLI_STATE_DIRECTORY_NAME}"
+  mkdir -p "$STATE_DIRECTORY" "$CLI_STATE_DIRECTORY"
+  write_config "$CONFIG_PATH" "$STATE_DIRECTORY"
+}
+
+run_old_server_setup() {
+  start_server "$OLD_SERVER" "$CONFIG_PATH" "${RUN_DIRECTORY}/old-server.log"
+  [ -f "$ADMIN_TOKEN_PATH" ] || fail "admin token file was not created"
+  assert_file_mode "$ADMIN_TOKEN_PATH" "$PRIVATE_FILE_MODE" "admin token file"
+  ADMIN_TOKEN="$(<"$ADMIN_TOKEN_PATH")"
+  [ -n "$ADMIN_TOKEN" ] || fail "admin token file is empty"
+
+  create_read_token "$ADMIN_TOKEN" "${RUN_DIRECTORY}/pre-upgrade-token.json" >"$PRE_UPGRADE_TOKEN_FILE"
+  chmod "$PRIVATE_FILE_MODE" "$PRE_UPGRADE_TOKEN_FILE"
+  verify_cli_graph "$PRE_UPGRADE_TOKEN_FILE" "${RUN_DIRECTORY}/pre-upgrade-graph.json"
+  stop_server
+}
+
+backup_old_database() {
+  "$OLD_SERVER" backup "$BACKUP_PATH" --config "$CONFIG_PATH"
+  [ -f "$BACKUP_PATH" ] || fail "backup file was not created"
+  local suffix
+  for suffix in "${SQLITE_SIDECAR_SUFFIXES[@]}"; do
+    if [ -e "${BACKUP_PATH}${suffix}" ]; then
+      fail "backup left a ${suffix} sidecar next to the backup file"
+    fi
+  done
+}
+
+run_upgrade() {
+  start_server "$NEW_SERVER" "$CONFIG_PATH" "${RUN_DIRECTORY}/new-server.log"
+  verify_admin_token "$ADMIN_TOKEN" "${RUN_DIRECTORY}/new-admin-graph.json"
+  verify_cli_graph "$PRE_UPGRADE_TOKEN_FILE" "${RUN_DIRECTORY}/new-pre-upgrade-graph.json"
+
+  create_read_token "$ADMIN_TOKEN" "${RUN_DIRECTORY}/post-upgrade-token.json" >"$POST_UPGRADE_TOKEN_FILE"
+  chmod "$PRIVATE_FILE_MODE" "$POST_UPGRADE_TOKEN_FILE"
+  POST_UPGRADE_TOKEN_ID="$(jq -er '.summary.id' "${RUN_DIRECTORY}/post-upgrade-token.json")"
+  verify_cli_graph "$POST_UPGRADE_TOKEN_FILE" "${RUN_DIRECTORY}/new-post-upgrade-graph.json"
+  stop_server
+}
+
+verify_old_server_refuses_migrated_schema() {
+  local database_hash_before
+  local database_hash_after
+  database_hash_before="$(compute_sha256 "$DATABASE_PATH")"
+  expect_server_failure "$OLD_SERVER" "$CONFIG_PATH" "${RUN_DIRECTORY}/migrated-old-server.log"
+  database_hash_after="$(compute_sha256 "$DATABASE_PATH")"
+  if [ "$database_hash_before" != "$database_hash_after" ]; then
+    fail "old server modified the database while rejecting the migrated schema"
+  fi
+}
+
+run_rollback() {
+  local suffix
+  for suffix in "" "${SQLITE_SIDECAR_SUFFIXES[@]}"; do
+    rm -f "${DATABASE_PATH}${suffix}"
+  done
+  cp "$BACKUP_PATH" "$DATABASE_PATH"
+  [ -f "$ADMIN_TOKEN_PATH" ] || fail "admin token file is missing after rollback"
+  assert_file_mode "$ADMIN_TOKEN_PATH" "$PRIVATE_FILE_MODE" "admin token file"
+
+  start_server "$OLD_SERVER" "$CONFIG_PATH" "${RUN_DIRECTORY}/rollback-server.log"
+  verify_admin_token "$ADMIN_TOKEN" "${RUN_DIRECTORY}/rollback-admin-graph.json"
+  verify_cli_graph "$PRE_UPGRADE_TOKEN_FILE" "${RUN_DIRECTORY}/rollback-pre-upgrade-graph.json"
+  verify_token_absent \
+    "$ADMIN_TOKEN" \
+    "$POST_UPGRADE_TOKEN_ID" \
+    "$(<"$POST_UPGRADE_TOKEN_FILE")" \
+    "${RUN_DIRECTORY}/rollback-tokens.json"
+  stop_server
 }
 
 main() {
   validate_arguments "$@"
-  local old_server="$1"
-  local new_server="$2"
-  local work_directory="$4"
-
+  OLD_SERVER="$1"
+  NEW_SERVER="$2"
   OTTI_CLI="$3"
-  RUN_DIRECTORY="$(mktemp -d "${work_directory}/run.XXXXXX")"
-  trap cleanup EXIT
-
-  local state_directory="${RUN_DIRECTORY}/${STATE_DIRECTORY_NAME}"
-  local config_path="${RUN_DIRECTORY}/${CONFIG_FILE_NAME}"
-  local backup_path="${RUN_DIRECTORY}/${BACKUP_FILE_NAME}"
-  local database_path="${state_directory}/${DATABASE_FILE_NAME}"
-  local admin_token_path="${state_directory}/${ADMIN_TOKEN_FILE_NAME}"
-  local pre_upgrade_token_file="${RUN_DIRECTORY}/pre-upgrade-read.token"
-  local post_upgrade_token_file="${RUN_DIRECTORY}/post-upgrade-read.token"
-  CLI_STATE_DIRECTORY="${RUN_DIRECTORY}/${CLI_STATE_DIRECTORY_NAME}"
-
-  mkdir -p "$state_directory" "$CLI_STATE_DIRECTORY"
-  write_config "$config_path" "$state_directory"
-
-  start_server "$old_server" "$config_path" "${RUN_DIRECTORY}/old-server.log"
-  [ -f "$admin_token_path" ] || fail "admin token file was not created"
-  local admin_token_mode
-  admin_token_mode="$(get_file_mode "$admin_token_path")"
-  if [ "$admin_token_mode" != "$ADMIN_TOKEN_MODE" ]; then
-    fail "admin token file mode is ${admin_token_mode}, expected ${ADMIN_TOKEN_MODE}"
-  fi
-  local admin_token
-  admin_token="$(<"$admin_token_path")"
-  [ -n "$admin_token" ] || fail "admin token file is empty"
-
-  create_read_token "$admin_token" "${RUN_DIRECTORY}/pre-upgrade-token.json" >"$pre_upgrade_token_file"
-  chmod "$TOKEN_FILE_MODE" "$pre_upgrade_token_file"
-  verify_cli_graph "$pre_upgrade_token_file" "${RUN_DIRECTORY}/pre-upgrade-graph.json"
-  stop_server
-
-  "$old_server" backup "$backup_path" --config "$config_path"
-  [ -f "$backup_path" ] || fail "backup file was not created"
-  local suffix
-  for suffix in "${SQLITE_SIDECAR_SUFFIXES[@]}"; do
-    if [ -e "${backup_path}${suffix}" ]; then
-      fail "backup left a ${suffix} sidecar next to the backup file"
-    fi
-  done
-
-  start_server "$new_server" "$config_path" "${RUN_DIRECTORY}/new-server.log"
-  verify_admin_token "$admin_token" "${RUN_DIRECTORY}/new-admin-graph.json"
-  verify_cli_graph "$pre_upgrade_token_file" "${RUN_DIRECTORY}/new-pre-upgrade-graph.json"
-
-  create_read_token "$admin_token" "${RUN_DIRECTORY}/post-upgrade-token.json" >"$post_upgrade_token_file"
-  chmod "$TOKEN_FILE_MODE" "$post_upgrade_token_file"
-  local post_upgrade_token_id
-  post_upgrade_token_id="$(jq -er '.summary.id' "${RUN_DIRECTORY}/post-upgrade-token.json")"
-  verify_cli_graph "$post_upgrade_token_file" "${RUN_DIRECTORY}/new-post-upgrade-graph.json"
-  stop_server
-
-  local database_hash_before
-  local database_hash_after
-  database_hash_before="$(compute_sha256 "$database_path")"
-  expect_server_failure "$old_server" "$config_path" "${RUN_DIRECTORY}/migrated-old-server.log"
-  database_hash_after="$(compute_sha256 "$database_path")"
-  if [ "$database_hash_before" != "$database_hash_after" ]; then
-    fail "old server modified the database while rejecting the migrated schema"
-  fi
-
-  for suffix in "" "${SQLITE_SIDECAR_SUFFIXES[@]}"; do
-    rm -f "${database_path}${suffix}"
-  done
-  cp "$backup_path" "$database_path"
-  [ -f "$admin_token_path" ] || fail "admin token file is missing after rollback"
-  admin_token_mode="$(get_file_mode "$admin_token_path")"
-  if [ "$admin_token_mode" != "$ADMIN_TOKEN_MODE" ]; then
-    fail "admin token file mode changed to ${admin_token_mode} after rollback"
-  fi
-
-  start_server "$old_server" "$config_path" "${RUN_DIRECTORY}/rollback-server.log"
-  verify_admin_token "$admin_token" "${RUN_DIRECTORY}/rollback-admin-graph.json"
-  verify_cli_graph "$pre_upgrade_token_file" "${RUN_DIRECTORY}/rollback-pre-upgrade-graph.json"
-  verify_token_absent \
-    "$admin_token" \
-    "$post_upgrade_token_id" \
-    "$(<"$post_upgrade_token_file")" \
-    "${RUN_DIRECTORY}/rollback-tokens.json"
-  stop_server
+  prepare_workspace "$4"
+  run_old_server_setup
+  backup_old_database
+  run_upgrade
+  verify_old_server_refuses_migrated_schema
+  run_rollback
 }
 
 main "$@"
