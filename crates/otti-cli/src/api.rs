@@ -102,24 +102,25 @@ impl ApiClient {
         Self { agent, server_url }
     }
 
-    /// Returns the current graph from `GET /v1/graph`.
-    pub fn get_graph(&self, token: &str) -> Result<serde_json::Value, ApiError> {
-        let url = build_endpoint_url(&self.server_url, GRAPH_PATH);
-        let response = send_get_request(&self.agent, &url, token)?;
-        read_json_success(response)
-    }
-
-    /// Looks up nodes matching `query` through `GET /v1/nodes`.
-    pub fn lookup_nodes(&self, token: &str, query: &str) -> Result<NodeLookup, ApiError> {
-        let url =
-            build_query_endpoint_url(&self.server_url, NODES_PATH, NODES_QUERY_PARAMETER, query);
+    /// Returns the current graph filtered by metadata filters through
+    /// `GET /v1/graph`, URL-encoding every filter value.
+    pub fn get_graph(
+        &self,
+        token: &str,
+        filters: &[MetadataFilter],
+    ) -> Result<serde_json::Value, ApiError> {
+        let mut url = build_endpoint_url(&self.server_url, GRAPH_PATH);
+        if !filters.is_empty() {
+            let mut pairs = url.query_pairs_mut();
+            append_metadata_filter_pairs(&mut pairs, filters);
+        }
         let response = send_get_request(&self.agent, &url, token)?;
         read_json_success(response)
     }
 
     /// Looks up nodes matching an optional `query` and all metadata filters
     /// through `GET /v1/nodes`, URL-encoding every filter value.
-    pub fn lookup_nodes_with_metadata_filters(
+    pub fn lookup_nodes(
         &self,
         token: &str,
         query: Option<&str>,
@@ -131,22 +132,6 @@ impl ApiClient {
             if let Some(query) = query {
                 pairs.append_pair(NODES_QUERY_PARAMETER, query);
             }
-            append_metadata_filter_pairs(&mut pairs, filters);
-        }
-        let response = send_get_request(&self.agent, &url, token)?;
-        read_json_success(response)
-    }
-
-    /// Returns the current graph filtered by metadata filters through
-    /// `GET /v1/graph`, URL-encoding every filter value.
-    pub fn get_graph_with_metadata_filters(
-        &self,
-        token: &str,
-        filters: &[MetadataFilter],
-    ) -> Result<serde_json::Value, ApiError> {
-        let mut url = build_endpoint_url(&self.server_url, GRAPH_PATH);
-        if !filters.is_empty() {
-            let mut pairs = url.query_pairs_mut();
             append_metadata_filter_pairs(&mut pairs, filters);
         }
         let response = send_get_request(&self.agent, &url, token)?;

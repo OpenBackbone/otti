@@ -41,11 +41,7 @@ pub fn run_where(
 ) -> Result<(), CliError> {
     let metadata_filters = parse_metadata_filters(&options.metadata)?;
     let token = load_token(&config.token_file)?;
-    let lookup = client.lookup_nodes_with_metadata_filters(
-        &token,
-        options.query.as_deref(),
-        &metadata_filters,
-    )?;
+    let lookup = client.lookup_nodes(&token, options.query.as_deref(), &metadata_filters)?;
     if lookup.nodes.is_empty() {
         return Err(build_no_match_error(
             options.query.as_deref(),
@@ -94,7 +90,7 @@ pub fn run_graph(
 ) -> Result<(), CliError> {
     let metadata_filters = parse_metadata_filters(&options.metadata)?;
     let token = load_token(&config.token_file)?;
-    let graph = client.get_graph_with_metadata_filters(&token, &metadata_filters)?;
+    let graph = client.get_graph(&token, &metadata_filters)?;
     let text = format_pretty_json(&graph)?;
     write_output(output, &text)
 }

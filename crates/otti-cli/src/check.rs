@@ -10,7 +10,7 @@ use crate::api::ApiClient;
 use crate::cli::CheckOptions;
 use crate::config::{CliConfig, load_token};
 use crate::constant::{
-    LABEL_ARGUMENT_SEPARATOR, LINE_TERMINATOR, OUTPUT_FIELD_SEPARATOR, OUTPUT_SEVERITY_ERROR,
+    KEY_VALUE_SEPARATOR, LINE_TERMINATOR, OUTPUT_FIELD_SEPARATOR, OUTPUT_SEVERITY_ERROR,
     OUTPUT_SEVERITY_WARNING, PROBLEM_CANDIDATE_SEPARATOR, STANDARD_INPUT_PATH,
     USAGE_INVALID_LABEL_ARGUMENT_PREFIX, USAGE_INVALID_LABELS_MAP_PREFIX,
     USAGE_MISSING_LABELS_INPUT,
@@ -20,7 +20,7 @@ use crate::output::format_pretty_json;
 
 /// Parses one `key=value` label argument.
 pub fn parse_label_argument(argument: &str) -> Result<(String, String), CliError> {
-    let Some((key, value)) = argument.split_once(LABEL_ARGUMENT_SEPARATOR) else {
+    let Some((key, value)) = argument.split_once(KEY_VALUE_SEPARATOR) else {
         return Err(CliError::Usage(build_invalid_label_argument_message(
             argument,
         )));

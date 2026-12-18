@@ -29,6 +29,12 @@ pub const METADATA_ROLE_KEY: &str = "role";
 pub const METADATA_ROLE_DECLARED_VALUE: &str = "synthetic-db";
 /// Declared metadata value reported for the overridden key.
 pub const METADATA_ROLE_REPORTED_VALUE: &str = "reported-loses";
+/// Subject name and public ID of the metadata graph fixture host.
+pub const METADATA_GRAPH_HOST_NAME: &str = "host-meta";
+/// Producer metadata value on the metadata graph fixture.
+pub const METADATA_GRAPH_PRODUCER_VALUE: &str = "linux";
+/// Declared reserved-prefix metadata value on the metadata graph fixture.
+pub const METADATA_GRAPH_RESERVED_DECLARED_VALUE: &str = "declared-loses";
 /// Malformed metadata label key with a whitespace-only suffix.
 pub const METADATA_WHITESPACE_LABEL_KEY: &str = "io.otti.metadata.   ";
 /// Metadata limit below the size of the empty metadata JSON `{}` in bytes.

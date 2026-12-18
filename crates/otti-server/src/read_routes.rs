@@ -17,16 +17,18 @@ use otti_core::references::HostContext;
 use crate::auth::{Caller, Scope};
 use crate::blocking::run_store_operation;
 use crate::constant::{
-    IMPACT_ROOT_PARAMETER, OPENAPI_METADATA_FILTER_DESCRIPTION, PROBLEM_DETAIL_HOST_EMPTY,
-    PROBLEM_DETAIL_QUERY_VALUE_EMPTY, PROBLEM_TITLE_FORBIDDEN, PROBLEM_TITLE_IMPACT_ROOT_AMBIGUOUS,
-    PROBLEM_TITLE_IMPACT_ROOT_NOT_FOUND, PROBLEM_TITLE_INTERNAL, PROBLEM_TITLE_INVALID_REQUEST,
-    PROBLEM_TITLE_METHOD_NOT_ALLOWED, PROBLEM_TITLE_PAYLOAD_TOO_LARGE, PROBLEM_TITLE_UNAUTHORIZED,
+    IMPACT_ROOT_PARAMETER, OPENAPI_METADATA_FILTER_DESCRIPTION, OPENAPI_NODES_QUERY_DESCRIPTION,
+    PROBLEM_DETAIL_HOST_EMPTY, PROBLEM_DETAIL_QUERY_VALUE_EMPTY, PROBLEM_TITLE_FORBIDDEN,
+    PROBLEM_TITLE_IMPACT_ROOT_AMBIGUOUS, PROBLEM_TITLE_IMPACT_ROOT_NOT_FOUND,
+    PROBLEM_TITLE_INTERNAL, PROBLEM_TITLE_INVALID_REQUEST, PROBLEM_TITLE_METHOD_NOT_ALLOWED,
+    PROBLEM_TITLE_PAYLOAD_TOO_LARGE, PROBLEM_TITLE_UNAUTHORIZED,
 };
 use crate::error::ServerError;
 use crate::etag::{build_entity_tag, build_json_response_with_etag};
 use crate::extract::ApiJson;
 use crate::metadata_filter::{
-    filter_graph, filter_node_lookup, parse_metadata_filters, parse_nodes_request_parameters,
+    MetadataFilter, filter_graph, filter_node_lookup, parse_metadata_filters,
+    parse_nodes_request_parameters,
 };
 use crate::query::get_required_query_parameter;
 use crate::state::AppState;
@@ -41,6 +43,32 @@ async fn load_model(state: &AppState) -> Result<Model, ServerError> {
         Ok(graph::build_model(&inputs, now, server_boot, &config))
     })
     .await
+}
+
+/// Builds the nodes matching an optional query and every metadata filter.
+fn build_node_lookup(
+    model: &Model,
+    query_value: Option<&str>,
+    metadata_filters: &[MetadataFilter],
+) -> NodeLookup {
+    let mut lookup = match query_value {
+        Some(query_value) => build_query_node_lookup(model, query_value),
+        None => NodeLookup {
+            nodes: model.convert_to_wire().nodes,
+        },
+    };
+    filter_node_lookup(&mut lookup, metadata_filters);
+    lookup
+}
+
+/// Builds the lookup containing the nodes matching `query_value`.
+fn build_query_node_lookup(model: &Model, query_value: &str) -> NodeLookup {
+    let matched = query::lookup_nodes(model, query_value);
+    let nodes = matched
+        .iter()
+        .filter_map(|node_id| model.get_node(node_id).cloned())
+        .collect();
+    NodeLookup { nodes }
 }
 
 /// Builds the ambiguous impact error with sorted candidate IDs.
@@ -102,7 +130,7 @@ pub async fn get_graph(
     get,
     path = "/v1/nodes",
     params(
-        ("query" = Option<String>, Query, description = "Public ID or alias to look up; optional with a metadata filter"),
+        ("query" = Option<String>, Query, description = OPENAPI_NODES_QUERY_DESCRIPTION),
         ("metadata.<key>" = Option<String>, Query, description = OPENAPI_METADATA_FILTER_DESCRIPTION)
     ),
     responses(
@@ -127,20 +155,7 @@ pub async fn lookup_nodes(
     caller.require_scope(&Scope::Read)?;
     let (query_value, metadata_filters) = parse_nodes_request_parameters(raw_query.as_deref())?;
     let model = load_model(&state).await?;
-    let mut lookup = match &query_value {
-        Some(query_value) => {
-            let matched = query::lookup_nodes(&model, query_value);
-            let nodes = matched
-                .iter()
-                .filter_map(|node_id| model.get_node(node_id).cloned())
-                .collect();
-            NodeLookup { nodes }
-        }
-        None => NodeLookup {
-            nodes: model.convert_to_wire().nodes,
-        },
-    };
-    filter_node_lookup(&mut lookup, &metadata_filters);
+    let lookup = build_node_lookup(&model, query_value.as_deref(), &metadata_filters);
     let entity_tag = build_entity_tag(model.get_revision());
     Ok(build_json_response_with_etag(&headers, &entity_tag, lookup))
 }

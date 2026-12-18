@@ -49,7 +49,7 @@ impl SelfNode {
 
 /// Builds the metadata a self subject node reports from platform and declared
 /// metadata.
-pub fn build_self_node_metadata(
+fn build_self_node_metadata(
     platform: &str,
     declared: &BTreeMap<String, String>,
 ) -> BTreeMap<String, serde_json::Value> {

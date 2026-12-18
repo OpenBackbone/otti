@@ -11,10 +11,24 @@ use serde_json::Value;
 
 use crate::constant::{METADATA_LABEL_PREFIX, METADATA_RESERVED_PREFIXES};
 
+/// One exact metadata equality filter of the read endpoints.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MetadataFilter {
+    /// Node metadata key to match.
+    pub key: String,
+    /// Exact metadata string value to match.
+    pub value: String,
+}
+
 /// Returns whether `key` is a valid metadata key: non-empty and not
 /// whitespace-only.
 pub fn is_valid_metadata_key(key: &str) -> bool {
     !key.is_empty() && !key.trim().is_empty()
+}
+
+/// Returns the first key in `keys` that is empty or whitespace-only.
+pub fn find_invalid_metadata_key<'a>(keys: impl IntoIterator<Item = &'a str>) -> Option<&'a str> {
+    keys.into_iter().find(|key| !is_valid_metadata_key(key))
 }
 
 /// Returns whether `key` belongs to a reserved producer metadata prefix.
@@ -25,7 +39,7 @@ pub fn has_reserved_metadata_prefix(key: &str) -> bool {
 }
 
 /// Extracts declared metadata values from `io.otti.metadata.<key>` labels.
-pub fn parse_declared_metadata(labels: &BTreeMap<String, String>) -> BTreeMap<String, Value> {
+fn parse_declared_metadata(labels: &BTreeMap<String, String>) -> BTreeMap<String, Value> {
     let declared = labels
         .iter()
         .filter_map(|(key, value)| {

@@ -5,19 +5,12 @@ use std::collections::BTreeSet;
 use otti_api::constant::METADATA_FILTER_PARAMETER_PREFIX;
 
 use crate::constant::{
-    LABEL_ARGUMENT_SEPARATOR, OUTPUT_FIELD_SEPARATOR, USAGE_DUPLICATE_METADATA_FILTER_PREFIX,
+    KEY_VALUE_SEPARATOR, OUTPUT_FIELD_SEPARATOR, USAGE_DUPLICATE_METADATA_FILTER_PREFIX,
     USAGE_INVALID_METADATA_ARGUMENT_PREFIX,
 };
 use crate::error::CliError;
 
-/// One `key=value` metadata filter from `--metadata`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MetadataFilter {
-    /// Metadata key to match.
-    pub key: String,
-    /// Exact metadata string value to match.
-    pub value: String,
-}
+pub use otti_api::MetadataFilter;
 
 fn build_invalid_metadata_argument_error(argument: &str) -> CliError {
     CliError::Usage([USAGE_INVALID_METADATA_ARGUMENT_PREFIX, argument].concat())
@@ -29,7 +22,7 @@ fn build_duplicate_metadata_filter_error(key: &str) -> CliError {
 
 /// Parses one `--metadata <key>=<value>` argument.
 pub fn parse_metadata_filter(argument: &str) -> Result<MetadataFilter, CliError> {
-    let Some((key, value)) = argument.split_once(LABEL_ARGUMENT_SEPARATOR) else {
+    let Some((key, value)) = argument.split_once(KEY_VALUE_SEPARATOR) else {
         return Err(build_invalid_metadata_argument_error(argument));
     };
     if !otti_api::is_valid_metadata_key(key) || value.is_empty() {
@@ -56,7 +49,8 @@ pub fn parse_metadata_filters(arguments: &[String]) -> Result<Vec<MetadataFilter
     Ok(filters)
 }
 
-/// Builds the URL-encoded query parameter pairs for metadata filters.
+/// Builds the raw query parameter name/value pairs for metadata filters; the
+/// URL serializer encodes them.
 pub fn build_metadata_query_parameters(filters: &[MetadataFilter]) -> Vec<(String, String)> {
     filters
         .iter()
@@ -76,7 +70,7 @@ pub fn format_metadata_filters(filters: &[MetadataFilter]) -> String {
         .map(|filter| {
             [
                 filter.key.as_str(),
-                LABEL_ARGUMENT_SEPARATOR,
+                KEY_VALUE_SEPARATOR,
                 filter.value.as_str(),
             ]
             .concat()

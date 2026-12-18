@@ -205,6 +205,9 @@ pub const PROBLEM_DETAIL_DUPLICATE_METADATA_FILTER: &str = "metadata filter key 
 /// metadata filter.
 pub const PROBLEM_DETAIL_NODES_FILTER_REQUIRED: &str =
     "query or at least one metadata filter is required";
+/// OpenAPI description of the `/v1/nodes` lookup query parameter.
+pub const OPENAPI_NODES_QUERY_DESCRIPTION: &str =
+    "Public ID or alias to look up; optional with a metadata filter";
 /// OpenAPI description of the repeatable metadata filter query parameter.
 pub const OPENAPI_METADATA_FILTER_DESCRIPTION: &str =
     "Repeatable exact node metadata filter as metadata.<key>=<value>; every filter must match";

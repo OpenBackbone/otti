@@ -305,8 +305,8 @@ pub const STATE_FILE_TEMP_RANDOM_BYTES: usize = 8;
 /// ADB mDNS service type accepted for probe targets.
 pub const ADB_MDNS_SERVICE_TYPE: &str = "_adb-tls-connect._tcp";
 
-/// Separator between label key and value in `--label` arguments.
-pub const LABEL_ARGUMENT_SEPARATOR: &str = "=";
+/// Separator between a key and value in CLI arguments and query parameters.
+pub const KEY_VALUE_SEPARATOR: &str = "=";
 /// Path value that selects standard input for label files.
 pub const STANDARD_INPUT_PATH: &str = "-";
 /// Prefix of a usage error for a malformed `--label` argument.

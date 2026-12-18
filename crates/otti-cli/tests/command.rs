@@ -14,10 +14,10 @@ use otti_cli::cli::CommandLine;
 use otti_cli::command::run_command_line;
 use otti_cli::config::TokenError;
 use otti_cli::constant::{
-    HTTP_STATUS_CONFLICT, HTTP_STATUS_NOT_FOUND, HTTP_STATUS_UNAUTHORIZED,
-    LABEL_ARGUMENT_SEPARATOR, LINE_TERMINATOR, NO_MATCH_METADATA_MESSAGE_PREFIX,
-    NO_MATCH_QUERY_AND_METADATA_SEPARATOR, NO_MATCH_QUERY_MESSAGE_PREFIX, OUTPUT_EDGE_DEPENDS_ON,
-    OUTPUT_PATH_SEPARATOR, OUTPUT_STEP_SEPARATOR,
+    HTTP_STATUS_CONFLICT, HTTP_STATUS_NOT_FOUND, HTTP_STATUS_UNAUTHORIZED, KEY_VALUE_SEPARATOR,
+    LINE_TERMINATOR, NO_MATCH_METADATA_MESSAGE_PREFIX, NO_MATCH_QUERY_AND_METADATA_SEPARATOR,
+    NO_MATCH_QUERY_MESSAGE_PREFIX, OUTPUT_EDGE_DEPENDS_ON, OUTPUT_PATH_SEPARATOR,
+    OUTPUT_STEP_SEPARATOR,
 };
 use otti_cli::error::{CliError, CommandExitCode};
 
@@ -85,12 +85,7 @@ fn where_metadata_without_matches_returns_no_match_metadata() {
     );
     let error = result.expect_err("no matching metadata node");
     assert_eq!(error.get_exit_code(), CommandExitCode::Domain);
-    let expected_filters = [
-        TEST_METADATA_KEY,
-        LABEL_ARGUMENT_SEPARATOR,
-        TEST_METADATA_VALUE,
-    ]
-    .concat();
+    let expected_filters = [TEST_METADATA_KEY, KEY_VALUE_SEPARATOR, TEST_METADATA_VALUE].concat();
     assert!(
         matches!(&error, CliError::NoMatchMetadata { filters } if filters == &expected_filters),
         "unexpected error: {error}"
@@ -117,12 +112,7 @@ fn where_query_and_metadata_without_matches_names_both() {
     );
     let error = result.expect_err("no matching query and metadata node");
     assert_eq!(error.get_exit_code(), CommandExitCode::Domain);
-    let expected_filters = [
-        TEST_METADATA_KEY,
-        LABEL_ARGUMENT_SEPARATOR,
-        TEST_METADATA_VALUE,
-    ]
-    .concat();
+    let expected_filters = [TEST_METADATA_KEY, KEY_VALUE_SEPARATOR, TEST_METADATA_VALUE].concat();
     assert!(
         matches!(
             &error,

@@ -12,7 +12,7 @@ use otti_cli::metadata_filter::{
     MetadataFilter, build_metadata_query_parameters, parse_metadata_filter, parse_metadata_filters,
 };
 
-fn expected_parameter(key: &str) -> String {
+fn build_expected_parameter(key: &str) -> String {
     [METADATA_FILTER_PARAMETER_PREFIX, key].concat()
 }
 
@@ -60,11 +60,11 @@ fn build_metadata_query_parameters_prefixes_keys_in_order() {
         build_metadata_query_parameters(&filters),
         vec![
             (
-                expected_parameter(TEST_METADATA_KEY),
+                build_expected_parameter(TEST_METADATA_KEY),
                 TEST_METADATA_VALUE.to_owned(),
             ),
             (
-                expected_parameter(TEST_SECOND_METADATA_KEY),
+                build_expected_parameter(TEST_SECOND_METADATA_KEY),
                 TEST_SECOND_METADATA_VALUE.to_owned(),
             ),
         ]
@@ -80,7 +80,7 @@ fn metadata_filter_struct_round_trips_through_query_parameters() {
     assert_eq!(
         build_metadata_query_parameters(&[filter]),
         vec![(
-            expected_parameter(TEST_METADATA_KEY),
+            build_expected_parameter(TEST_METADATA_KEY),
             TEST_METADATA_VALUE.to_owned()
         )]
     );

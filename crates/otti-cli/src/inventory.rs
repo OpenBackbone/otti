@@ -244,12 +244,12 @@ fn build_inventory_device(
 }
 
 fn validate_metadata_keys(metadata: &BTreeMap<String, String>) -> Result<(), InventoryError> {
-    for key in metadata.keys() {
-        if !otti_api::is_valid_metadata_key(key) {
-            return Err(InventoryError::InvalidMetadataKey { key: key.clone() });
-        }
+    match otti_api::find_invalid_metadata_key(metadata.keys().map(String::as_str)) {
+        Some(key) => Err(InventoryError::InvalidMetadataKey {
+            key: key.to_owned(),
+        }),
+        None => Ok(()),
     }
-    Ok(())
 }
 
 fn validate_label_keys(labels: &BTreeMap<String, String>) -> Result<(), InventoryError> {

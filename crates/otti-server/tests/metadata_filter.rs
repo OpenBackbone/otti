@@ -42,7 +42,7 @@ fn build_metadata_router() -> (Arc<Store>, Router, String) {
     (store, build_router(state), read_token)
 }
 
-fn query_uri(path: &str, raw_query: &str) -> String {
+fn build_raw_query_uri(path: &str, raw_query: &str) -> String {
     format!("{path}{QUERY_STRING_SEPARATOR}{raw_query}")
 }
 
@@ -208,7 +208,7 @@ async fn nodes_accepts_metadata_only_and_intersects_query_filter() {
         (NODES_QUERY_PARAMETER, METADATA_HOST_WEB_PUBLIC_ID),
         (METADATA_SITE_PARAMETER, METADATA_SITE_HQ_VALUE),
     ]);
-    let combined_uri = query_uri(NODES_PATH, &combined_query);
+    let combined_uri = build_raw_query_uri(NODES_PATH, &combined_query);
     let response =
         send_api_request(router, Method::GET, &combined_uri, Some(&read_token), None).await;
     let (status, _, body) = read_response(response).await;
@@ -230,7 +230,7 @@ async fn nodes_without_query_or_metadata_filter_is_invalid_request() {
 #[tokio::test]
 async fn graph_rejects_malformed_encoded_metadata_key() {
     let (_store, router, read_token) = build_metadata_router();
-    let graph_uri = query_uri(GRAPH_PATH, METADATA_MALFORMED_ENCODED_KEY_QUERY);
+    let graph_uri = build_raw_query_uri(GRAPH_PATH, METADATA_MALFORMED_ENCODED_KEY_QUERY);
     let response = send_api_request(
         router.clone(),
         Method::GET,
@@ -243,7 +243,7 @@ async fn graph_rejects_malformed_encoded_metadata_key() {
     assert_eq!(status, StatusCode::BAD_REQUEST, "{graph_uri}");
     assert_eq!(problem.code, PROBLEM_CODE_INVALID_REQUEST, "{graph_uri}");
 
-    let nodes_uri = query_uri(NODES_PATH, METADATA_MALFORMED_ENCODED_KEY_QUERY);
+    let nodes_uri = build_raw_query_uri(NODES_PATH, METADATA_MALFORMED_ENCODED_KEY_QUERY);
     let response = send_api_request(router, Method::GET, &nodes_uri, Some(&read_token), None).await;
     let (status, problem) = read_problem_response(response).await;
     assert_eq!(status, StatusCode::BAD_REQUEST, "{nodes_uri}");
@@ -260,7 +260,7 @@ async fn read_endpoints_reject_malformed_empty_and_duplicate_metadata_filters() 
         METADATA_DUPLICATE_QUERY,
     ];
     for raw_query in raw_queries {
-        let graph_uri = query_uri(GRAPH_PATH, raw_query);
+        let graph_uri = build_raw_query_uri(GRAPH_PATH, raw_query);
         let response = send_api_request(
             router.clone(),
             Method::GET,
@@ -274,10 +274,9 @@ async fn read_endpoints_reject_malformed_empty_and_duplicate_metadata_filters() 
         assert_eq!(problem.code, PROBLEM_CODE_INVALID_REQUEST, "{graph_uri}");
 
         let query_parameter = build_query_parameter(NODES_QUERY_PARAMETER, METADATA_HOST_PUBLIC_ID);
-        let nodes_uri = query_uri(
-            NODES_PATH,
-            &format!("{query_parameter}{QUERY_PARAMETER_SEPARATOR}{raw_query}"),
-        );
+        let combined_raw_query =
+            [query_parameter.as_str(), raw_query].join(&QUERY_PARAMETER_SEPARATOR.to_string());
+        let nodes_uri = build_raw_query_uri(NODES_PATH, &combined_raw_query);
         let response = send_api_request(
             router.clone(),
             Method::GET,

@@ -21,13 +21,13 @@ use otti_cli::check::{
 use otti_cli::cli::{CheckOptions, CommandLine, CommandLineCommand};
 use otti_cli::config::CliConfig;
 use otti_cli::constant::{
-    AUTHORIZATION_HEADER_NAME, CLI_PROGRAM_NAME, EXIT_CODE_DOMAIN, LABEL_ARGUMENT_SEPARATOR,
+    AUTHORIZATION_HEADER_NAME, CLI_PROGRAM_NAME, EXIT_CODE_DOMAIN, KEY_VALUE_SEPARATOR,
     STANDARD_INPUT_PATH,
 };
 use otti_cli::error::{CliError, CommandExitCode};
 
 fn build_label_argument(key: &str, value: &str) -> String {
-    format!("{key}{LABEL_ARGUMENT_SEPARATOR}{value}")
+    format!("{key}{KEY_VALUE_SEPARATOR}{value}")
 }
 
 fn build_expected_flat_labels() -> BTreeMap<String, String> {
@@ -208,7 +208,7 @@ fn parse_label_argument_rejects_missing_separator() {
 
 #[test]
 fn parse_label_argument_rejects_empty_key() {
-    let argument = format!("{LABEL_ARGUMENT_SEPARATOR}{TEST_LABEL_DEPENDS_ON_VALUE}");
+    let argument = format!("{KEY_VALUE_SEPARATOR}{TEST_LABEL_DEPENDS_ON_VALUE}");
     let error = parse_label_argument(&argument).expect_err("empty key");
     assert!(matches!(error, CliError::Usage(_)));
     assert_eq!(error.get_exit_code(), CommandExitCode::Failure);

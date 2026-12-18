@@ -16,14 +16,7 @@ use crate::query::{
 use otti_api::constant::METADATA_FILTER_PARAMETER_PREFIX;
 use otti_api::{Graph, Node, NodeLookup};
 
-/// One exact metadata equality filter from a read endpoint query parameter.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MetadataFilter {
-    /// Node metadata key to match.
-    pub key: String,
-    /// Exact metadata string value to match.
-    pub value: String,
-}
+pub use otti_api::MetadataFilter;
 
 fn build_invalid_metadata_filter_error() -> ServerError {
     ServerError::InvalidRequest(PROBLEM_DETAIL_INVALID_METADATA_FILTER)
@@ -86,7 +79,7 @@ pub fn parse_metadata_filters(raw_query: Option<&str>) -> Result<Vec<MetadataFil
 
 /// Parses the `/v1/nodes` query and metadata filters, requiring `query` or at
 /// least one metadata filter.
-pub fn parse_nodes_request_parameters(
+pub(crate) fn parse_nodes_request_parameters(
     raw_query: Option<&str>,
 ) -> Result<(Option<String>, Vec<MetadataFilter>), ServerError> {
     let metadata_filters = parse_metadata_filters(raw_query)?;
@@ -138,7 +131,7 @@ pub fn filter_graph(mut graph: Graph, filters: &[MetadataFilter]) -> Graph {
 }
 
 /// Retains the nodes of `lookup` that match every metadata filter.
-pub fn filter_node_lookup(lookup: &mut NodeLookup, filters: &[MetadataFilter]) {
+pub(crate) fn filter_node_lookup(lookup: &mut NodeLookup, filters: &[MetadataFilter]) {
     lookup
         .nodes
         .retain(|node| matches_metadata_filters(node, filters));
