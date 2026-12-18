@@ -71,6 +71,45 @@ fn migrates_from_empty_to_latest_schema() {
 }
 
 #[test]
+fn open_refuses_future_schema_version_without_modifying_database() {
+    let (_directory, database) = create_temp_database();
+    let store = Store::open(&database).unwrap();
+    let host = build_reporter_id(HOST_A);
+    let now = build_timestamp(T0_SECONDS);
+    store
+        .put_report(&host, &build_report(Uuid::new_v4(), HOST_A), now)
+        .unwrap();
+    drop(store);
+
+    let connection = rusqlite::Connection::open(&database).unwrap();
+    connection
+        .pragma_update(None, PRAGMA_USER_VERSION, FUTURE_SCHEMA_VERSION)
+        .unwrap();
+    drop(connection);
+
+    let error = Store::open(&database)
+        .err()
+        .expect("future schema version is refused");
+    assert!(matches!(error, StoreError::Migration(_)));
+
+    let connection = rusqlite::Connection::open(&database).unwrap();
+    let version: i32 = connection
+        .query_row(PRAGMA_USER_VERSION_SQL, [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(version, FUTURE_SCHEMA_VERSION);
+    for table in TABLES {
+        let count: i32 = connection
+            .query_row(TABLE_EXISTS_SQL, [table], |row| row.get(0))
+            .unwrap();
+        assert_eq!(count, 1, "missing table {table}");
+    }
+    let reports: i64 = connection
+        .query_row(COUNT_REPORTS_SQL, [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(reports, 1);
+}
+
+#[test]
 fn reports_and_reporters_round_trip() {
     let (_directory, database) = create_temp_database();
     let store = Store::open(&database).unwrap();

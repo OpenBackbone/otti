@@ -45,6 +45,8 @@ pub const MISSING_CONFIG_FILE_NAME: &str = "missing-config.yaml";
 pub const TEST_STATE_DIRECTORY_NAME: &str = "state";
 /// Destination file name of a backup in the backup test.
 pub const BACKUP_FILE_NAME: &str = "otti-backup.sqlite";
+/// Content written to synthetic SQLite sidecar files in backup restore tests.
+pub const DATABASE_SIDECAR_CONTENT: &str = "stale sidecar";
 
 /// API path that matches no route, for the problem response test.
 pub const UNKNOWN_ROUTE_PATH: &str = "/v1/not-a-route";

@@ -1,7 +1,7 @@
 //! Constants used only by the integration tests.
 
 use otti_api::REPORT_FORMAT;
-use otti_core::constant::DEFAULT_HEARTBEAT_TTL_SECONDS;
+use otti_core::constant::{DEFAULT_HEARTBEAT_TTL_SECONDS, SCHEMA_VERSION};
 
 /// File name of the SQLite database inside each test's temporary directory.
 pub const DB_FILE_NAME: &str = "otti-store.sqlite";
@@ -106,6 +106,9 @@ pub const HASH_A: &str = "hash-a";
 pub const HASH_OTHER: &str = "other-hash";
 /// Placeholder snapshot hash for tests that do not store a report.
 pub const HASH_STORED: &str = "h";
+
+/// Schema version newer than the migrations this build knows.
+pub const FUTURE_SCHEMA_VERSION: i32 = SCHEMA_VERSION + 1;
 
 /// Sequence number of every heartbeat sent by the tests.
 pub const HEARTBEAT_SEQUENCE: u64 = 1;

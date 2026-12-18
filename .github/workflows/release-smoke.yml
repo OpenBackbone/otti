@@ -13,5 +13,95 @@ permissions:
 jobs:
   smoke:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SERVER_ARCHIVE: otti-server-x86_64-unknown-linux-musl.tar.xz
+      CLI_ARCHIVE: otti-cli-x86_64-unknown-linux-musl.tar.xz
+      CHECKSUM_SUFFIX: .sha256
     steps:
-      - run: echo "release-smoke unimplemented"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download current local artifacts
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: artifacts-build-local-x86_64-unknown-linux-musl
+          path: current-artifacts
+      - name: Verify and extract current binaries
+        run: |
+          cd current-artifacts
+          test -f "$SERVER_ARCHIVE"
+          test -f "${SERVER_ARCHIVE}${CHECKSUM_SUFFIX}"
+          sha256sum --check "${SERVER_ARCHIVE}${CHECKSUM_SUFFIX}"
+          test -f "$CLI_ARCHIVE"
+          test -f "${CLI_ARCHIVE}${CHECKSUM_SUFFIX}"
+          sha256sum --check "${CLI_ARCHIVE}${CHECKSUM_SUFFIX}"
+          cd ..
+          mkdir -p current-bin
+          tar -xJf "current-artifacts/${SERVER_ARCHIVE}" -C current-bin
+          tar -xJf "current-artifacts/${CLI_ARCHIVE}" -C current-bin
+          new_server="$(find current-bin -type f -name otti-server -print -quit)"
+          new_cli="$(find current-bin -type f -name otti -print -quit)"
+          test -n "$new_server"
+          test -n "$new_cli"
+          chmod +x "$new_server" "$new_cli"
+          echo "NEW_SERVER=$new_server" >> "$GITHUB_ENV"
+          echo "NEW_CLI=$new_cli" >> "$GITHUB_ENV"
+      - name: Find previous release
+        id: previous
+        env:
+          PLAN: ${{ inputs.plan }}
+        run: |
+          current_tag="$(printf '%s' "$PLAN" | jq -r '.announcement_tag // empty')"
+          if [ -z "$current_tag" ]; then
+            echo "plan has no announcement_tag" >&2
+            exit 1
+          fi
+          releases="$(gh release list \
+            --repo "$GITHUB_REPOSITORY" \
+            --exclude-drafts \
+            --order desc \
+            --limit 100 \
+            --json tagName,createdAt)"
+          previous_tag="$(printf '%s' "$releases" | jq -r --arg current "$current_tag" \
+            '[.[] | select(.tagName != $current)] | sort_by(.createdAt) | reverse | .[0].tagName // empty')"
+          if [ -z "$previous_tag" ]; then
+            echo "No previous release exists; skipping the upgrade and rollback smoke test."
+            echo "tag=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Previous release: ${previous_tag}"
+          echo "tag=${previous_tag}" >> "$GITHUB_OUTPUT"
+      - name: Download previous release artifacts
+        if: steps.previous.outputs.tag != ''
+        env:
+          PREVIOUS_TAG: ${{ steps.previous.outputs.tag }}
+        run: |
+          mkdir -p previous-artifacts
+          gh release download "$PREVIOUS_TAG" \
+            --repo "$GITHUB_REPOSITORY" \
+            --pattern "$SERVER_ARCHIVE" \
+            --pattern "${SERVER_ARCHIVE}${CHECKSUM_SUFFIX}" \
+            --dir previous-artifacts
+          test -f "previous-artifacts/${SERVER_ARCHIVE}"
+          test -f "previous-artifacts/${SERVER_ARCHIVE}${CHECKSUM_SUFFIX}"
+      - name: Verify and extract previous otti-server
+        if: steps.previous.outputs.tag != ''
+        run: |
+          cd previous-artifacts
+          sha256sum --check "${SERVER_ARCHIVE}${CHECKSUM_SUFFIX}"
+          cd ..
+          mkdir -p previous-bin
+          tar -xJf "previous-artifacts/${SERVER_ARCHIVE}" -C previous-bin
+          old_server="$(find previous-bin -type f -name otti-server -print -quit)"
+          test -n "$old_server"
+          chmod +x "$old_server"
+          echo "OLD_SERVER=$old_server" >> "$GITHUB_ENV"
+      - name: Run upgrade and rollback smoke test
+        if: steps.previous.outputs.tag != ''
+        run: |
+          scripts/upgrade-rollback-test.sh \
+            "$OLD_SERVER" \
+            "$NEW_SERVER" \
+            "$NEW_CLI" \
+            "$RUNNER_TEMP/upgrade-rollback"
