@@ -125,7 +125,11 @@ When changing the database schema, API, configuration or storage behavior:
   that has shipped; add the next one.
 - Keep upgrade and rollback working: an older binary must still refuse a newer
   schema with exit code `1` and a `migration error` (`too high`), and rollback
-  relies on restoring the pre-upgrade `otti-server backup`.
+  relies on restoring the pre-upgrade `otti-server backup`. The upgrade/rollback
+  test script compares `PRAGMA user_version` before and after the upgrade: it
+  asserts the refusal and an unchanged database hash only when the schema version
+  advanced, and still verifies data and token preservation and backup restore on
+  every release.
 - Run the upgrade/rollback test script with the old server, new server, CLI and
   scratch directory:
 
