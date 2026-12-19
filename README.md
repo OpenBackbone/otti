@@ -421,7 +421,10 @@ checksums. A release smoke gate runs against the built artifacts before the
 GitHub Release is published: it verifies the x86_64 Linux archives and, when a
 previous release exists, runs `scripts/upgrade-rollback-test.sh` (backup,
 upgrade and rollback) from that release; the first release has no previous
-release, so the script is skipped. After the release is
+release, so the script is skipped. The script always checks that upgrade
+preserves data and tokens and that the backup restores, and when the new
+server advances the schema version it also checks that the old binary refuses
+the migrated database without modifying it. After the release is
 announced, the container image is published to `ghcr.io/openbackbone/otti-server`.
 
 CI checks that the generated workflow is current with `dist generate --check`.

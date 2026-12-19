@@ -34,6 +34,7 @@ CURL_MAX_TIME_SECONDS="5"
 
 MIGRATION_ERROR_TEXT="migration error"
 TOO_HIGH_ERROR_TEXT="too high"
+SCHEMA_VERSION_QUERY="PRAGMA user_version"
 HTTP_STATUS_UNAUTHORIZED="401"
 
 READY_ATTEMPTS=100
@@ -56,6 +57,8 @@ POST_UPGRADE_TOKEN_FILE=""
 CLI_STATE_DIRECTORY=""
 ADMIN_TOKEN=""
 POST_UPGRADE_TOKEN_ID=""
+PRE_UPGRADE_SCHEMA_VERSION=""
+POST_UPGRADE_SCHEMA_VERSION=""
 
 usage() {
   echo "usage: $0 <old-otti-server> <new-otti-server> <otti-cli> <work-dir>" >&2
@@ -117,6 +120,21 @@ compute_sha256() {
     return 0
   fi
   shasum -a 256 "$path" | awk '{print $1}'
+}
+
+get_schema_version() {
+  local database_path="$1"
+  python3 - "$database_path" "$SCHEMA_VERSION_QUERY" <<'PY'
+import sqlite3
+import sys
+
+connection = sqlite3.connect(sys.argv[1])
+try:
+    version = connection.execute(sys.argv[2]).fetchone()[0]
+finally:
+    connection.close()
+print(version)
+PY
 }
 
 write_config() {
@@ -414,8 +432,15 @@ main() {
   prepare_workspace "$4"
   run_old_server_setup
   backup_old_database
+  PRE_UPGRADE_SCHEMA_VERSION="$(get_schema_version "$DATABASE_PATH")"
   run_upgrade
-  verify_old_server_refuses_migrated_schema
+  POST_UPGRADE_SCHEMA_VERSION="$(get_schema_version "$DATABASE_PATH")"
+  if [ "$POST_UPGRADE_SCHEMA_VERSION" -lt "$PRE_UPGRADE_SCHEMA_VERSION" ]; then
+    fail "new server schema version decreased from ${PRE_UPGRADE_SCHEMA_VERSION} to ${POST_UPGRADE_SCHEMA_VERSION}"
+  fi
+  if [ "$POST_UPGRADE_SCHEMA_VERSION" -gt "$PRE_UPGRADE_SCHEMA_VERSION" ]; then
+    verify_old_server_refuses_migrated_schema
+  fi
   run_rollback
 }
 
