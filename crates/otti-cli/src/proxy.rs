@@ -270,6 +270,7 @@ pub fn build_proxy_report(
     sent_at: Timestamp,
 ) -> Report {
     let mut metadata = BTreeMap::new();
+    metadata.extend(otti_api::convert_declared_metadata(&device.metadata));
     metadata.insert(
         PROXY_TRANSPORT_METADATA_KEY.to_owned(),
         serde_json::Value::String(get_transport_name(&device.transport).to_owned()),

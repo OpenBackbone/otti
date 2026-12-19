@@ -3,6 +3,8 @@
 use bollard::ClientVersion;
 use otti_api::Liveness;
 
+pub use otti_api::constant::{AGENT_PLATFORM_METADATA_KEY, DOCKER_IMAGE_METADATA_KEY};
+
 /// Format version of the agent YAML configuration file.
 pub const AGENT_CONFIG_FORMAT: u32 = 1;
 
@@ -34,8 +36,6 @@ pub const PERMISSION_BITS_MASK: u32 = 0o777;
 /// Random bytes in a persisted weak reporter identity.
 pub const WEAK_IDENTITY_BYTES: usize = 16;
 
-/// Metadata key carrying the agent platform on the self subject node.
-pub const AGENT_PLATFORM_METADATA_KEY: &str = "agent.platform";
 /// Platform metadata value on Linux.
 pub const PLATFORM_LINUX: &str = "linux";
 /// Platform metadata value on macOS.
@@ -198,8 +198,6 @@ pub const COMPOSE_DEPENDS_ON_ENTRY_SEPARATOR: char = ',';
 /// Separator between fields of an entry in the Compose `depends_on` label.
 pub const COMPOSE_DEPENDS_ON_FIELD_SEPARATOR: char = ':';
 
-/// Metadata key holding the image of a Compose service's deterministic replica.
-pub const DOCKER_IMAGE_METADATA_KEY: &str = "docker.image";
 /// Docker container state name reported while a container runs.
 pub const DOCKER_CONTAINER_STATE_RUNNING: &str = "running";
 /// Docker event type emitted for container lifecycle events.

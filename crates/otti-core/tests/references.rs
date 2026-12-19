@@ -53,7 +53,7 @@ fn rejects_malformed_references() {
     for raw in [
         REFERENCE_MALFORMED_THREE_SEGMENTS,
         REFERENCE_MALFORMED_SERVICE,
-        REFERENCE_MALFORMED_EMPTY,
+        EMPTY_TEXT,
     ] {
         assert_eq!(
             Reference::parse_reference(raw),

@@ -47,6 +47,7 @@ impl Collector for ScriptedCollector {
         let node = NativeServiceNode {
             name: TEST_NATIVE_SERVICE_NAME.to_owned(),
             labels,
+            metadata: BTreeMap::new(),
         };
         Ok(vec![Box::new(node)])
     }

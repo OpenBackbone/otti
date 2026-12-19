@@ -105,6 +105,34 @@ pub const TEST_JOIN_TOKEN: &str = "otti_55555555555555555555555555555555_5555555
 pub const TEST_NODE_PUBLIC_ID: &str = "host-a";
 /// Query that matches the synthetic node.
 pub const TEST_QUERY: &str = "host-a";
+/// Metadata filter key used by CLI metadata tests.
+pub const TEST_METADATA_KEY: &str = "role";
+/// Metadata filter value used by CLI metadata tests.
+pub const TEST_METADATA_VALUE: &str = "synthetic web";
+/// One CLI metadata filter argument with a value needing URL encoding.
+pub const TEST_METADATA_ARGUMENT: &str = "role=synthetic web";
+/// URL-encoded metadata filter expected in request tests.
+pub const ENCODED_METADATA_FILTER: &str = "metadata.role=synthetic+web";
+/// Second metadata filter key used by CLI parsing tests.
+pub const TEST_SECOND_METADATA_KEY: &str = "site";
+/// Second metadata filter value used by CLI parsing tests.
+pub const TEST_SECOND_METADATA_VALUE: &str = "hq";
+/// Second metadata filter argument used by CLI parsing tests.
+pub const TEST_SECOND_METADATA_ARGUMENT: &str = "site=hq";
+/// Metadata filter argument whose value contains the key-value separator.
+pub const TEST_METADATA_EQUALS_ARGUMENT: &str = "role=synthetic=web";
+/// Value of the metadata filter argument containing a key-value separator.
+pub const TEST_METADATA_EQUALS_VALUE: &str = "synthetic=web";
+/// Graph metadata filter argument used by CLI tests.
+pub const TEST_GRAPH_METADATA_ARGUMENT: &str = "tier=core edge";
+/// URL-encoded graph metadata filter expected in request tests.
+pub const ENCODED_GRAPH_METADATA_FILTER: &str = "metadata.tier=core+edge";
+/// Metadata filter argument with an empty key.
+pub const EMPTY_KEY_METADATA_ARGUMENT: &str = "=web";
+/// Metadata filter argument with an empty value.
+pub const EMPTY_VALUE_METADATA_ARGUMENT: &str = "role=";
+/// Metadata filter argument with a whitespace-only key.
+pub const WHITESPACE_KEY_METADATA_ARGUMENT: &str = "   =web";
 /// Root query used by impact tests.
 pub const TEST_ROOT: &str = "host-a/app/db";
 /// Expected encoded root query in impact request tests.
@@ -126,6 +154,8 @@ pub const CLI_TOKEN_FILE_FLAG: &str = "--token-file";
 pub const CLI_TOKEN_FLAG: &str = "--token";
 /// Program flag selecting JSON output.
 pub const CLI_JSON_FLAG: &str = "--json";
+/// Program flag supplying one metadata filter as `<key>=<value>`.
+pub const CLI_METADATA_FLAG: &str = "--metadata";
 /// Program flag selecting the join-token lifetime.
 pub const CLI_TTL_SECONDS_FLAG: &str = "--ttl-seconds";
 /// The `where` subcommand name.
@@ -190,6 +220,14 @@ pub const INVENTORY_FORMAT_MISMATCH_YAML: &str =
     include_str!("../data/inventory_format_mismatch.yaml");
 /// Inventory fixture with a field outside the schema, such as a secret.
 pub const INVENTORY_UNKNOWN_FIELD_YAML: &str = include_str!("../data/inventory_unknown_field.yaml");
+/// Inventory fixture declaring device metadata.
+pub const INVENTORY_METADATA_YAML: &str = include_str!("../data/inventory_metadata.yaml");
+/// Inventory fixture with an empty metadata key.
+pub const INVENTORY_METADATA_EMPTY_KEY_YAML: &str =
+    include_str!("../data/inventory_metadata_empty_key.yaml");
+/// Inventory fixture with a whitespace-only metadata key.
+pub const INVENTORY_METADATA_WHITESPACE_KEY_YAML: &str =
+    include_str!("../data/inventory_metadata_whitespace_key.yaml");
 /// Inventory fixture with duplicate device names.
 pub const INVENTORY_DUPLICATE_NAME_YAML: &str =
     include_str!("../data/inventory_duplicate_name.yaml");
@@ -221,6 +259,10 @@ pub const TEST_INVENTORY_TTL_SECONDS: u32 = 120;
 pub const TEST_INVENTORY_LABEL_KEY: &str = "io.otti.role";
 /// Label value configured by inventory fixtures.
 pub const TEST_INVENTORY_LABEL_VALUE: &str = "synthetic-proxy";
+/// Role metadata value configured by inventory metadata fixtures.
+pub const TEST_INVENTORY_ROLE_METADATA_VALUE: &str = "synthetic-edge";
+/// Whitespace-only metadata key rejected by inventory metadata fixtures.
+pub const TEST_INVENTORY_WHITESPACE_METADATA_KEY: &str = "   ";
 /// Second ADB device name used by inventory fixtures.
 pub const TEST_ADB_DEVICE_NAME: &str = "phone-a";
 /// Inventory file name used by flow tests.
@@ -513,14 +555,11 @@ pub const TEST_TIMESTAMP_FORMAT_ERROR: &str = "synthetic timestamp format error"
 pub const CHANGE_LEASE_SECONDS_KEY: &str = "lease_seconds";
 /// Empty JSON object sent when an endpoint takes no request body.
 pub const EMPTY_REQUEST_BODY: &str = "{}";
-/// Change ID that is empty.
-pub const EMPTY_CHANGE_ID: &str = "";
+/// Empty string rejected where non-empty text is required.
+pub const EMPTY_TEXT: &str = "";
 /// Change IDs that name no single path segment and must be rejected.
-pub const INVALID_CHANGE_IDS: [&str; 3] = [
-    EMPTY_CHANGE_ID,
-    PATH_CURRENT_DIRECTORY,
-    PATH_PARENT_DIRECTORY,
-];
+pub const INVALID_CHANGE_IDS: [&str; 3] =
+    [EMPTY_TEXT, PATH_CURRENT_DIRECTORY, PATH_PARENT_DIRECTORY];
 /// Change ID containing a slash.
 pub const CHANGE_ID_WITH_SLASH: &str = "chg/one";
 /// Slash-containing change ID percent-encoded as one path segment.

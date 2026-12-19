@@ -5,6 +5,10 @@ use otti_core::constant::{DEFAULT_HEARTBEAT_TTL_SECONDS, SCHEMA_VERSION};
 
 /// File name of the SQLite database inside each test's temporary directory.
 pub const DB_FILE_NAME: &str = "otti-store.sqlite";
+/// Empty string rejected where non-empty text is required.
+pub const EMPTY_TEXT: &str = "";
+/// Whitespace-only string rejected where non-blank text is required.
+pub const BLANK_TEXT: &str = "   ";
 
 /// Sample report fixture shared by the integration tests.
 pub const REPORT_JSON: &str = include_str!("../data/report.json");
@@ -13,6 +17,26 @@ pub const REPORT_HOST_JSON: &str = include_str!("../data/report_host.json");
 /// Report whose subject carries metadata above the default limit.
 pub const OVERSIZED_METADATA_REPORT_JSON: &str =
     include_str!("../data/report_oversized_metadata.json");
+/// Report whose subject declares oversized metadata in a label.
+pub const OVERSIZED_DECLARED_METADATA_REPORT_JSON: &str =
+    include_str!("../data/report_oversized_declared_metadata.json");
+/// Synthetic graph report with declared metadata, a reserved producer key and
+/// a malformed metadata label.
+pub const METADATA_GRAPH_REPORT_JSON: &str = include_str!("../data/report_metadata_graph.json");
+/// Declared metadata key on the metadata graph fixture.
+pub const METADATA_ROLE_KEY: &str = "role";
+/// Declared metadata value on the metadata graph fixture.
+pub const METADATA_ROLE_DECLARED_VALUE: &str = "synthetic-db";
+/// Declared metadata value reported for the overridden key.
+pub const METADATA_ROLE_REPORTED_VALUE: &str = "reported-loses";
+/// Subject name and public ID of the metadata graph fixture host.
+pub const METADATA_GRAPH_HOST_NAME: &str = "host-meta";
+/// Producer metadata value on the metadata graph fixture.
+pub const METADATA_GRAPH_PRODUCER_VALUE: &str = "linux";
+/// Declared reserved-prefix metadata value on the metadata graph fixture.
+pub const METADATA_GRAPH_RESERVED_DECLARED_VALUE: &str = "declared-loses";
+/// Malformed metadata label key with a whitespace-only suffix.
+pub const METADATA_WHITESPACE_LABEL_KEY: &str = "io.otti.metadata.   ";
 /// Metadata limit below the size of the empty metadata JSON `{}` in bytes.
 pub const TINY_METADATA_LIMIT_BYTES: u32 = 1;
 
@@ -61,11 +85,6 @@ pub const CHANGE_INTENT: &str = "upgrade database";
 pub const CHANGE_INTENT_OTHER: &str = "restart web";
 /// Actor of the coordination change tests.
 pub const CHANGE_ACTOR: &str = "test-operator";
-/// Whitespace-only text rejected as an empty change intent, actor or override
-/// reason.
-pub const CHANGE_BLANK_TEXT: &str = "   ";
-/// Empty text rejected as an empty change override reason.
-pub const CHANGE_EMPTY_TEXT: &str = "";
 /// Reason given when overriding an open change.
 pub const CHANGE_OVERRIDE_REASON: &str = "planned maintenance";
 /// Token ID that owns changes in store tests.
@@ -234,7 +253,5 @@ pub const REFERENCE_LOCAL_GROUP_NAME: &str = "app/web";
 pub const REFERENCE_MALFORMED_THREE_SEGMENTS: &str = "a/b/c";
 /// Container reference with a missing segment.
 pub const REFERENCE_MALFORMED_SERVICE: &str = "svc:host-b/app";
-/// Empty reference string.
-pub const REFERENCE_MALFORMED_EMPTY: &str = "";
 /// Reference with an unknown kind prefix.
 pub const REFERENCE_UNKNOWN_KIND: &str = "url:host-a";

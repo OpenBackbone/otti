@@ -6,7 +6,11 @@ use crate::agentless::AgentlessError;
 use crate::api::{ApiError, ProblemClass, classify_problem};
 
 use crate::config::{ConfigError, TokenError};
-use crate::constant::{EXIT_CODE_CONFLICT, EXIT_CODE_DOMAIN, EXIT_CODE_FAILURE, EXIT_CODE_SUCCESS};
+use crate::constant::{
+    EXIT_CODE_CONFLICT, EXIT_CODE_DOMAIN, EXIT_CODE_FAILURE, EXIT_CODE_SUCCESS,
+    NO_MATCH_METADATA_MESSAGE_PREFIX, NO_MATCH_QUERY_AND_METADATA_SEPARATOR,
+    NO_MATCH_QUERY_MESSAGE_PREFIX,
+};
 
 /// Process exit code category of a CLI invocation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -49,10 +53,28 @@ pub enum CliError {
     #[error(transparent)]
     Agentless(#[from] AgentlessError),
     /// The node lookup matched no node.
-    #[error("no node matches query {query:?}")]
+    #[error("{}{query:?}", NO_MATCH_QUERY_MESSAGE_PREFIX)]
     NoMatch {
         /// Query that matched nothing.
         query: String,
+    },
+    /// The metadata-filtered node lookup matched no node.
+    #[error("{}{filters}", NO_MATCH_METADATA_MESSAGE_PREFIX)]
+    NoMatchMetadata {
+        /// Metadata filters that matched nothing, formatted as `key=value`.
+        filters: String,
+    },
+    /// The query and metadata-filtered node lookup matched no node.
+    #[error(
+        "{}{query:?}{}{filters}",
+        NO_MATCH_QUERY_MESSAGE_PREFIX,
+        NO_MATCH_QUERY_AND_METADATA_SEPARATOR
+    )]
+    NoMatchQueryAndMetadata {
+        /// Query that matched nothing.
+        query: String,
+        /// Metadata filters that matched nothing, formatted as `key=value`.
+        filters: String,
     },
     /// One or more devices failed during an all-device refresh.
     #[error("{failed} device(s) failed to refresh")]
@@ -90,7 +112,10 @@ impl CliError {
     /// Returns the exit code category for this failure.
     pub fn get_exit_code(&self) -> CommandExitCode {
         match self {
-            CliError::NoMatch { .. } | CliError::CheckFailed => CommandExitCode::Domain,
+            CliError::NoMatch { .. }
+            | CliError::NoMatchMetadata { .. }
+            | CliError::NoMatchQueryAndMetadata { .. }
+            | CliError::CheckFailed => CommandExitCode::Domain,
             CliError::Api(ApiError::Problem(problem))
                 if classify_problem(problem) == ProblemClass::Domain =>
             {

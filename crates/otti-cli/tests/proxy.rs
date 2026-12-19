@@ -57,6 +57,7 @@ fn build_device(transport: TransportConfig) -> InventoryDevice {
         name: TEST_NODE_PUBLIC_ID.to_owned(),
         kind: NODE_KIND_DEVICE.to_owned(),
         labels,
+        metadata: BTreeMap::new(),
         ttl_seconds: TEST_INVENTORY_TTL_SECONDS,
         transport,
     }
@@ -265,6 +266,93 @@ fn proxy_report_carries_proxy_fields_and_subject() {
         report.subject.metadata.get(PROXY_TRANSPORT_METADATA_KEY),
         Some(&serde_json::Value::String(TRANSPORT_NAME_SSH.to_owned()))
     );
+}
+
+#[test]
+fn proxy_report_carries_declared_device_metadata() {
+    let mut device = build_device(TransportConfig::Ssh {
+        destination: TEST_SSH_DESTINATION.to_owned(),
+    });
+    device.metadata.insert(
+        TEST_SECOND_METADATA_KEY.to_owned(),
+        TEST_SECOND_METADATA_VALUE.to_owned(),
+    );
+    let identity = build_identity(false);
+    let instance_id: Uuid = TEST_REPORT_INSTANCE_ID
+        .parse()
+        .expect("synthetic instance ID");
+    let sent_at = Timestamp(
+        OffsetDateTime::parse(TEST_REPORT_SENT_AT, &Rfc3339).expect("synthetic timestamp"),
+    );
+    let report = build_proxy_report(&device, &identity, instance_id, sent_at);
+    assert_eq!(
+        report
+            .subject
+            .metadata
+            .get(TEST_SECOND_METADATA_KEY)
+            .and_then(serde_json::Value::as_str),
+        Some(TEST_SECOND_METADATA_VALUE)
+    );
+    assert_eq!(
+        report.subject.metadata.get(PROXY_TRANSPORT_METADATA_KEY),
+        Some(&serde_json::Value::String(TRANSPORT_NAME_SSH.to_owned()))
+    );
+}
+
+#[test]
+fn proxy_transport_metadata_wins_over_declared_value() {
+    let mut device = build_device(TransportConfig::Ssh {
+        destination: TEST_SSH_DESTINATION.to_owned(),
+    });
+    device.metadata.insert(
+        PROXY_TRANSPORT_METADATA_KEY.to_owned(),
+        TRANSPORT_NAME_ADB.to_owned(),
+    );
+    let identity = build_identity(false);
+    let instance_id: Uuid = TEST_REPORT_INSTANCE_ID
+        .parse()
+        .expect("synthetic instance ID");
+    let sent_at = Timestamp(
+        OffsetDateTime::parse(TEST_REPORT_SENT_AT, &Rfc3339).expect("synthetic timestamp"),
+    );
+    let report = build_proxy_report(&device, &identity, instance_id, sent_at);
+    assert_eq!(
+        report.subject.metadata.get(PROXY_TRANSPORT_METADATA_KEY),
+        Some(&serde_json::Value::String(TRANSPORT_NAME_SSH.to_owned()))
+    );
+}
+
+#[test]
+fn declared_device_metadata_converts_values_and_skips_reserved() {
+    let declared = BTreeMap::from([
+        (
+            TEST_SECOND_METADATA_KEY.to_owned(),
+            TEST_SECOND_METADATA_VALUE.to_owned(),
+        ),
+        (
+            TEST_METADATA_KEY.to_owned(),
+            TEST_INVENTORY_ROLE_METADATA_VALUE.to_owned(),
+        ),
+        (
+            PROXY_TRANSPORT_METADATA_KEY.to_owned(),
+            TRANSPORT_NAME_ADB.to_owned(),
+        ),
+    ]);
+    let metadata = otti_api::convert_declared_metadata(&declared);
+    assert_eq!(metadata.len(), 2);
+    assert_eq!(
+        metadata.get(TEST_SECOND_METADATA_KEY),
+        Some(&serde_json::Value::String(
+            TEST_SECOND_METADATA_VALUE.to_owned()
+        ))
+    );
+    assert_eq!(
+        metadata.get(TEST_METADATA_KEY),
+        Some(&serde_json::Value::String(
+            TEST_INVENTORY_ROLE_METADATA_VALUE.to_owned()
+        ))
+    );
+    assert!(!metadata.contains_key(PROXY_TRANSPORT_METADATA_KEY));
 }
 
 #[test]

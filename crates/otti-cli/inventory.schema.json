@@ -43,6 +43,14 @@
           },
           "default": {}
         },
+        "metadata": {
+          "description": "Declared metadata key/value pairs of the subject node.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "default": {}
+        },
         "name": {
           "description": "Public ID and stable device name in the inventory.",
           "type": "string"

@@ -206,7 +206,8 @@ and [`crates/otti-agent/config.schema.json`](crates/otti-agent/config.schema.jso
 | `state_dir` | OS state dir for `otti-agent` | Holds `collect.token` and `identity`; default is `$XDG_STATE_HOME/otti-agent` or `~/.local/state/otti-agent`. |
 | `join_token` | none | Single-use token for first enrollment. |
 | `labels` | `{}` | `io.otti.*` labels on the self node; keys must start with `io.otti.`. |
-| `native_services` | `[]` | Services reported as children: `{name, labels}`; names must be non-empty and unique. |
+| `metadata` | `{}` | Declared metadata key/value pairs of the self node; values are strings and keys must not be empty or whitespace-only. |
+| `native_services` | `[]` | Services reported as children: `{name, labels, metadata}`; names must be non-empty and unique. |
 | `collectors` | `[]` | `{type: docker, socket?}` (default socket `/var/run/docker.sock`) or `{type: vmware_fusion, vmrun_path?}` (default `vmrun` on `PATH`; at most one). |
 | `heartbeat_interval_seconds` | `15` | Minimum `1`. |
 | `snapshot_interval_seconds` | `300` | Minimum `1`. |
@@ -226,6 +227,80 @@ differ. Token files are read as one trimmed token; whitespace inside the token
 is rejected. See [crates/otti-server/README.md](crates/otti-server/README.md)
 and [crates/otti-agent/README.md](crates/otti-agent/README.md) for token and
 state-directory details.
+
+## Metadata and filters
+
+### Declared node metadata
+
+Nodes carry a `metadata` JSON object. Values declared by an operator are
+strings, written in any of these places:
+
+- `metadata` on the agent subject and `metadata` on each `native_services`
+  entry in the agent config;
+- `metadata` on each `devices` entry in the agentless CLI inventory;
+- `io.otti.metadata.<key>` labels on any reported node, including agent and
+  native service `labels`, inventory `labels` and Docker Compose labels. The
+  label value becomes the metadata string value for `<key>`.
+
+Metadata keys must be non-empty and not whitespace-only; agent config and
+inventory files reject empty or whitespace-only keys. An
+`io.otti.metadata.` label with an empty or whitespace-only key raises a
+`label.malformed` violation. Declared metadata adds no label edges.
+
+Producer metadata owns the reserved prefixes `agent.`, `docker.` and `proxy.`
+Declarations under those prefixes are ignored, and producer values win over
+declared metadata on a collision. Otherwise declared `io.otti.metadata.<key>`
+labels win: when a label and config or inventory metadata declare the same
+non-reserved key, the label value overrides the config or inventory value and
+any reported metadata with that key. Stored report metadata is raw metadata;
+effective metadata, including keys declared by `io.otti.metadata.<key>` labels,
+is computed for the `core.max_metadata_bytes` size check when a report is
+stored and again when building the graph. A report whose effective metadata
+exceeds the limit (default `8192` bytes) is rejected with
+`413 metadata_too_large`. When a self-reporting VM merges with its host's VM
+child, the merged node is the VM subject and keeps the subject's metadata.
+
+Use `designation` and `access_scope` as conventions for common scheduling and
+policy queries, for example in agent config:
+
+```yaml
+metadata:
+  designation: synthetic-edge
+  access_scope: synthetic-internal
+```
+
+### Metadata filters
+
+`otti where` and `otti graph` accept repeatable `--metadata <key>=<value>`
+filters:
+
+```sh
+otti where host-a --metadata designation=synthetic-edge
+otti where --metadata designation=synthetic-edge --metadata access_scope=synthetic-internal
+otti graph --metadata designation=synthetic-edge
+```
+
+Filters match metadata values by exact JSON string equality; non-string JSON
+metadata never matches. Multiple filters are combined with AND. `otti where`
+combines filters with an optional query by intersecting both results, and
+leaves its human-readable output unchanged; use `--json` to print the API
+`NodeLookup` including node metadata. With no match, `otti where` exits with a
+domain error naming the query, the metadata filters, or both. `otti graph`
+returns the matching nodes, edges whose endpoints both match, and violations
+that concern a retained node or no node, while keeping the base graph revision
+and ETag. If nothing matches, the filtered graph is `200` with empty `nodes`,
+`edges` and `violations`.
+
+A filter key and value must not be empty, and duplicate keys are rejected.
+Malformed filters fail as usage errors before any API request. On the API,
+`GET /v1/nodes` and `GET /v1/graph` take repeatable
+`metadata.<key>=<value>` query parameters with the same exact-string AND
+semantics; `GET /v1/nodes` requires a non-empty `query`, at least one metadata
+filter, or both. Malformed percent-encoding in a query parameter key or metadata
+filter value, empty keys or values and duplicate decoded keys return
+`400 invalid_request`. See
+[crates/otti-server/README.md](crates/otti-server/README.md) for the read
+endpoint rules.
 
 ## Service units
 

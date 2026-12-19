@@ -3,6 +3,8 @@
 use otti_api::Liveness;
 use otti_api::constant::NODE_IDENTITY_HEX_LENGTH;
 
+pub use otti_api::constant::PROXY_TRANSPORT_METADATA_KEY;
+
 /// Program name of the CLI binary.
 pub const CLI_PROGRAM_NAME: &str = "otti";
 /// Environment variable holding the default server URL.
@@ -134,8 +136,6 @@ pub const PERMISSION_BITS_MASK: u32 = 0o777;
 /// Random bytes in a persisted weak proxy identity.
 pub const WEAK_IDENTITY_BYTES: usize = NODE_IDENTITY_HEX_LENGTH / 2;
 
-/// Metadata key carrying the proxy transport of a device node.
-pub const PROXY_TRANSPORT_METADATA_KEY: &str = "proxy.transport";
 /// Metadata value of the SSH transport.
 pub const TRANSPORT_NAME_SSH: &str = "ssh";
 /// Metadata value of the ADB transport.
@@ -305,12 +305,23 @@ pub const STATE_FILE_TEMP_RANDOM_BYTES: usize = 8;
 /// ADB mDNS service type accepted for probe targets.
 pub const ADB_MDNS_SERVICE_TYPE: &str = "_adb-tls-connect._tcp";
 
-/// Separator between label key and value in `--label` arguments.
-pub const LABEL_ARGUMENT_SEPARATOR: &str = "=";
+/// Separator between a key and value in CLI arguments and query parameters.
+pub const KEY_VALUE_SEPARATOR: &str = "=";
 /// Path value that selects standard input for label files.
 pub const STANDARD_INPUT_PATH: &str = "-";
 /// Prefix of a usage error for a malformed `--label` argument.
 pub const USAGE_INVALID_LABEL_ARGUMENT_PREFIX: &str = "invalid label argument: ";
+/// Prefix of a usage error for a malformed `--metadata` argument.
+pub const USAGE_INVALID_METADATA_ARGUMENT_PREFIX: &str = "invalid metadata argument: ";
+/// Prefix of a usage error for a repeated `--metadata` filter key.
+pub const USAGE_DUPLICATE_METADATA_FILTER_PREFIX: &str = "duplicate metadata filter: ";
+/// Prefix of the error message when a node lookup query matches no node.
+pub const NO_MATCH_QUERY_MESSAGE_PREFIX: &str = "no node matches query ";
+/// Prefix of the error message when a metadata-filtered node lookup matches no
+/// node.
+pub const NO_MATCH_METADATA_MESSAGE_PREFIX: &str = "no node matches metadata filters ";
+/// Separates the query from the metadata filters in a no-match error message.
+pub const NO_MATCH_QUERY_AND_METADATA_SEPARATOR: &str = " and metadata filters ";
 /// Prefix of a usage error for a malformed labels map file.
 pub const USAGE_INVALID_LABELS_MAP_PREFIX: &str = "invalid labels map: ";
 /// Usage error for a `check` invocation without labels input.

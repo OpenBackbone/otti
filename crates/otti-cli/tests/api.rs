@@ -8,8 +8,9 @@ use common::constant::*;
 use common::fake_server::ScriptedHttpServer;
 use otti_api::constant::{
     AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, GRAPH_PATH, IMPACT_PATH,
-    IMPACT_ROOT_PARAMETER, JOIN_TOKENS_PATH, NODES_PATH, NODES_QUERY_PARAMETER,
-    PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND, PROBLEM_CODE_INTERNAL, PROBLEM_CODE_UNAUTHORIZED,
+    IMPACT_ROOT_PARAMETER, JOIN_TOKENS_PATH, METADATA_FILTER_PARAMETER_PREFIX, NODES_PATH,
+    NODES_QUERY_PARAMETER, PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND, PROBLEM_CODE_INTERNAL,
+    PROBLEM_CODE_UNAUTHORIZED,
 };
 use otti_api::{Impact, JoinTokenCreateRequest, NodeLookup, Problem, TokenCreateResponse};
 use otti_cli::api::{
@@ -19,7 +20,9 @@ use otti_cli::api::{
 use otti_cli::constant::{
     AUTHORIZATION_HEADER_NAME, FALLBACK_PROBLEM_CODE, FALLBACK_PROBLEM_DETAIL_MAX_LENGTH,
     FALLBACK_PROBLEM_TITLE, HTTP_STATUS_CONFLICT, HTTP_STATUS_NOT_FOUND, HTTP_STATUS_UNAUTHORIZED,
+    KEY_VALUE_SEPARATOR,
 };
+use otti_cli::metadata_filter::{build_metadata_query_parameters, parse_metadata_filters};
 use url::Url;
 
 fn assert_bearer_authorization(request: &str) {
@@ -163,7 +166,7 @@ fn classify_http_error_uses_actual_http_status() {
 fn api_client_get_graph_returns_json() {
     let server = ScriptedHttpServer::start(vec![HTTP_GRAPH_OK_RESPONSE.to_vec()]);
     let client = ApiClient::new(server.get_url());
-    let graph = client.get_graph(TEST_ADMIN_TOKEN).expect("get graph");
+    let graph = client.get_graph(TEST_ADMIN_TOKEN, &[]).expect("get graph");
     let expected: serde_json::Value = serde_json::from_str(GRAPH_JSON).expect("graph fixture");
     assert_eq!(graph, expected);
 
@@ -180,7 +183,7 @@ fn api_client_lookup_nodes_sends_query_and_parses() {
     let server = ScriptedHttpServer::start(vec![HTTP_NODE_LOOKUP_OK_RESPONSE.to_vec()]);
     let client = ApiClient::new(server.get_url());
     let lookup = client
-        .lookup_nodes(TEST_ADMIN_TOKEN, TEST_QUERY)
+        .lookup_nodes(TEST_ADMIN_TOKEN, Some(TEST_QUERY), &[])
         .expect("lookup nodes");
     let expected: NodeLookup = serde_json::from_str(NODE_LOOKUP_JSON).expect("node lookup fixture");
     assert_eq!(lookup, expected);
@@ -251,7 +254,7 @@ fn api_client_lookup_nodes_percent_encodes_query() {
     let server = ScriptedHttpServer::start(vec![HTTP_NODE_LOOKUP_OK_RESPONSE.to_vec()]);
     let client = ApiClient::new(server.get_url());
     client
-        .lookup_nodes(TEST_ADMIN_TOKEN, ENCODED_QUERY_VALUE)
+        .lookup_nodes(TEST_ADMIN_TOKEN, Some(ENCODED_QUERY_VALUE), &[])
         .expect("lookup nodes");
 
     let requests = server.get_requests();
@@ -265,7 +268,7 @@ fn api_client_preserves_server_base_path() {
     let mut server_url = server.get_url();
     server_url.set_path(TEST_SERVER_BASE_PATH);
     let client = ApiClient::new(server_url);
-    client.get_graph(TEST_ADMIN_TOKEN).expect("get graph");
+    client.get_graph(TEST_ADMIN_TOKEN, &[]).expect("get graph");
 
     let requests = server.get_requests();
     assert_eq!(requests.len(), 1);
@@ -288,7 +291,7 @@ fn connection_error_redacts_url_credentials() {
         .expect("set password");
     let client = ApiClient::new(server_url);
     let error = client
-        .get_graph(TEST_ADMIN_TOKEN)
+        .get_graph(TEST_ADMIN_TOKEN, &[])
         .expect_err("connection failure");
     let ApiError::Connection(message) = error else {
         panic!("expected connection error");
@@ -308,7 +311,7 @@ fn api_client_does_not_follow_redirects_or_forward_token() {
     let redirect_server = ScriptedHttpServer::start(vec![redirect_response]);
     let client = ApiClient::new(redirect_server.get_url());
     let error = client
-        .get_graph(TEST_ADMIN_TOKEN)
+        .get_graph(TEST_ADMIN_TOKEN, &[])
         .expect_err("redirect not followed");
     match error {
         ApiError::Problem(problem) => assert_eq!(problem.status, HTTP_STATUS_TEMPORARY_REDIRECT),
@@ -318,4 +321,71 @@ fn api_client_does_not_follow_redirects_or_forward_token() {
     assert_eq!(redirect_requests.len(), 1);
     assert_bearer_authorization(&redirect_requests[0]);
     assert!(target_server.get_requests().is_empty());
+}
+
+#[test]
+fn api_client_lookup_nodes_encodes_query_and_filters() {
+    let server = ScriptedHttpServer::start(vec![HTTP_NODE_LOOKUP_OK_RESPONSE.to_vec()]);
+    let client = ApiClient::new(server.get_url());
+    let filters = parse_metadata_filters(&[TEST_METADATA_ARGUMENT.to_owned()]).expect("filters");
+    let lookup = client
+        .lookup_nodes(TEST_ADMIN_TOKEN, Some(TEST_QUERY), &filters)
+        .expect("lookup nodes with metadata");
+    let expected: NodeLookup = serde_json::from_str(NODE_LOOKUP_JSON).expect("node lookup fixture");
+    assert_eq!(lookup, expected);
+    let requests = server.get_requests();
+    assert_eq!(requests.len(), 1);
+    let request = &requests[0];
+    assert!(request.starts_with(HTTP_GET_METHOD_PREFIX));
+    assert!(request.contains(NODES_PATH));
+    assert!(request.contains(&[NODES_QUERY_PARAMETER, KEY_VALUE_SEPARATOR, TEST_QUERY].concat()));
+    assert!(request.contains(ENCODED_METADATA_FILTER));
+    assert_bearer_authorization(request);
+}
+
+#[test]
+fn api_client_lookup_nodes_allows_no_query_with_metadata_filters() {
+    let server = ScriptedHttpServer::start(vec![HTTP_NODE_LOOKUP_OK_RESPONSE.to_vec()]);
+    let client = ApiClient::new(server.get_url());
+    let filters = parse_metadata_filters(&[TEST_METADATA_ARGUMENT.to_owned()]).expect("filters");
+    client
+        .lookup_nodes(TEST_ADMIN_TOKEN, None, &filters)
+        .expect("metadata-only lookup");
+    let requests = server.get_requests();
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].contains(NODES_PATH));
+    assert!(!requests[0].contains(&[NODES_QUERY_PARAMETER, KEY_VALUE_SEPARATOR].concat()));
+    assert!(requests[0].contains(ENCODED_METADATA_FILTER));
+}
+
+#[test]
+fn api_client_get_graph_encodes_filters() {
+    let server = ScriptedHttpServer::start(vec![HTTP_GRAPH_OK_RESPONSE.to_vec()]);
+    let client = ApiClient::new(server.get_url());
+    let filters =
+        parse_metadata_filters(&[TEST_GRAPH_METADATA_ARGUMENT.to_owned()]).expect("filters");
+    let graph = client
+        .get_graph(TEST_ADMIN_TOKEN, &filters)
+        .expect("filtered graph");
+    let expected: serde_json::Value = serde_json::from_str(GRAPH_JSON).expect("graph fixture");
+    assert_eq!(graph, expected);
+    let requests = server.get_requests();
+    assert_eq!(requests.len(), 1);
+    let request = &requests[0];
+    assert!(request.starts_with(HTTP_GET_METHOD_PREFIX));
+    assert!(request.contains(GRAPH_PATH));
+    assert!(request.contains(ENCODED_GRAPH_METADATA_FILTER));
+    assert_bearer_authorization(request);
+}
+
+#[test]
+fn metadata_query_parameters_preserve_metadata_prefix_and_value() {
+    let filters = parse_metadata_filters(&[TEST_METADATA_ARGUMENT.to_owned()]).expect("filters");
+    assert_eq!(
+        build_metadata_query_parameters(&filters),
+        vec![(
+            [METADATA_FILTER_PARAMETER_PREFIX, TEST_METADATA_KEY].concat(),
+            TEST_METADATA_VALUE.to_owned()
+        )]
+    );
 }

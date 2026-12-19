@@ -82,6 +82,38 @@ otti-server backup <path> --config /etc/otti/server.yaml
 does not exist or if `<path>` already exists. The destination's parent
 directory must exist and be writable by the user running `otti-server backup`.
 
+## Metadata filtering
+
+`GET /v1/nodes` and `GET /v1/graph` accept repeatable
+`metadata.<key>=<value>` query parameters. Query keys and values are
+percent-decoded (`+` becomes a space) before matching; the suffix after
+`metadata.` is the node metadata key. Every filter must match by exact JSON
+string equality, and a non-string metadata value never matches.
+
+- `GET /v1/nodes` accepts an optional `query` parameter and optional metadata
+  filters, but requires a non-empty `query`, at least one metadata filter, or
+  both. The query lookup and metadata filters intersect. Matching nodes keep
+  the API `NodeLookup` shape and the base graph revision as the `ETag`; an
+  empty result is `200` with `nodes: []`.
+- `GET /v1/graph` without metadata filters returns the full graph. With one or
+  more filters it retains matching nodes, edges whose endpoints are both
+  retained, and violations whose `node` is retained or `null`. The filtered
+  response keeps the base graph `revision` and strong `ETag` (including
+  `If-None-Match` `304` handling); no matches is `200` with empty `nodes`,
+  `edges` and `violations`.
+
+Both endpoints return `400 invalid_request` for malformed percent-encoding in
+a query parameter key or a metadata filter value, invalid UTF-8 in a metadata
+filter, an empty metadata key or value, or a duplicate decoded metadata key.
+`GET /v1/nodes` also returns `400 invalid_request` for an empty `query` value
+or when neither `query` nor a metadata filter is present. Query parameters
+whose decoded key does not start with `metadata.` are not metadata filters.
+
+For example, `GET /v1/nodes?query=host-a&metadata.designation=synthetic-edge`
+looks up `host-a` and keeps it only when its `designation` is
+`synthetic-edge`, and `GET /v1/graph?metadata.access_scope=synthetic-internal`
+returns the matching subgraph.
+
 ## Service units
 
 The `units/` directory contains the systemd and launchd units. Both run the

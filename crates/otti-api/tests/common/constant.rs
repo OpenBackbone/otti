@@ -60,7 +60,5 @@ pub const SERVICE_REDIS: &str = "redis";
 pub const CONTAINER_REPLICAS: u32 = 3;
 /// Replicas of that service that run.
 pub const CONTAINER_RUNNING_REPLICAS: u32 = 2;
-/// Metadata key a Docker collector namespaces its facts under.
-pub const DOCKER_IMAGE_METADATA_KEY: &str = "docker.image";
 /// Container image the node tests report as metadata.
 pub const CONTAINER_IMAGE: &str = "app.example.test/web:1";

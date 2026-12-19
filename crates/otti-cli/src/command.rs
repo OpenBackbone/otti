@@ -8,9 +8,12 @@ use crate::agentless::{run_enroll, run_refresh};
 use crate::api::ApiClient;
 use crate::change::run_change;
 use crate::check::run_check;
-use crate::cli::{CommandLine, CommandLineCommand, ImpactOptions, JoinTokenOptions, WhereOptions};
+use crate::cli::{
+    CommandLine, CommandLineCommand, GraphOptions, ImpactOptions, JoinTokenOptions, WhereOptions,
+};
 use crate::config::{CliConfig, load_token, resolve_config};
 use crate::error::CliError;
+use crate::metadata_filter::{MetadataFilter, format_metadata_filters, parse_metadata_filters};
 use crate::output::{format_impact, format_join_token, format_node_lookup, format_pretty_json};
 
 /// Runs the parsed command line and writes command output to `output`.
@@ -20,7 +23,7 @@ pub fn run_command_line(command_line: CommandLine, output: &mut dyn Write) -> Re
     match &command_line.command {
         CommandLineCommand::Where(options) => run_where(options, &config, &client, output),
         CommandLineCommand::Impact(options) => run_impact(options, &config, &client, output),
-        CommandLineCommand::Graph => run_graph(&config, &client, output),
+        CommandLineCommand::Graph(options) => run_graph(options, &config, &client, output),
         CommandLineCommand::JoinToken(options) => run_join_token(options, &config, &client, output),
         CommandLineCommand::Enroll(options) => run_enroll(options, &config, &client, output),
         CommandLineCommand::Refresh(options) => run_refresh(options, &config, &client, output),
@@ -36,15 +39,33 @@ pub fn run_where(
     client: &ApiClient,
     output: &mut dyn Write,
 ) -> Result<(), CliError> {
+    let metadata_filters = parse_metadata_filters(&options.metadata)?;
     let token = load_token(&config.token_file)?;
-    let lookup = client.lookup_nodes(&token, &options.query)?;
+    let lookup = client.lookup_nodes(&token, options.query.as_deref(), &metadata_filters)?;
     if lookup.nodes.is_empty() {
-        return Err(CliError::NoMatch {
-            query: options.query.clone(),
-        });
+        return Err(build_no_match_error(
+            options.query.as_deref(),
+            &metadata_filters,
+        ));
     }
     let text = format_node_lookup(&lookup, options.json)?;
     write_output(output, &text)
+}
+
+/// Builds the no-match error for the query, metadata filters or both.
+fn build_no_match_error(query: Option<&str>, metadata_filters: &[MetadataFilter]) -> CliError {
+    match query {
+        Some(query) if metadata_filters.is_empty() => CliError::NoMatch {
+            query: query.to_owned(),
+        },
+        Some(query) => CliError::NoMatchQueryAndMetadata {
+            query: query.to_owned(),
+            filters: format_metadata_filters(metadata_filters),
+        },
+        None => CliError::NoMatchMetadata {
+            filters: format_metadata_filters(metadata_filters),
+        },
+    }
 }
 
 /// Runs the `impact` subcommand and writes affected nodes to `output`.
@@ -62,12 +83,14 @@ pub fn run_impact(
 
 /// Runs the `graph` subcommand and writes pretty API JSON to `output`.
 pub fn run_graph(
+    options: &GraphOptions,
     config: &CliConfig,
     client: &ApiClient,
     output: &mut dyn Write,
 ) -> Result<(), CliError> {
+    let metadata_filters = parse_metadata_filters(&options.metadata)?;
     let token = load_token(&config.token_file)?;
-    let graph = client.get_graph(&token)?;
+    let graph = client.get_graph(&token, &metadata_filters)?;
     let text = format_pretty_json(&graph)?;
     write_output(output, &text)
 }

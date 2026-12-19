@@ -30,7 +30,8 @@ Fields and defaults:
 | `state_dir` | OS state dir for `otti-agent` | Holds `collect.token` and `identity`; default is `$XDG_STATE_HOME/otti-agent` or `~/.local/state/otti-agent`. |
 | `join_token` | none | Single-use join token exchanged on first start. |
 | `labels` | `{}` | `io.otti.*` labels of the self node; keys must start with `io.otti.`. |
-| `native_services` | `[]` | `{name, labels}` entries reported as service children; names must be non-empty and unique. |
+| `metadata` | `{}` | Declared metadata key/value pairs of the self node; values are strings and keys must not be empty or whitespace-only. |
+| `native_services` | `[]` | `{name, labels, metadata}` entries reported as service children; names must be non-empty and unique. |
 | `collectors` | `[]` | `{type: docker, socket?}` or `{type: vmware_fusion, vmrun_path?}`; defaults are `/var/run/docker.sock` and `vmrun` on `PATH`, and at most one `vmware_fusion` collector is allowed. |
 | `heartbeat_interval_seconds` | `15` | Minimum `1`. |
 | `snapshot_interval_seconds` | `300` | Minimum `1`. |
@@ -42,6 +43,37 @@ otti-agent --config /etc/otti/agent.yaml
 ```
 
 On macOS use `/usr/local/etc/otti/agent.yaml`.
+
+## Metadata declarations
+
+`metadata` declares string key/value pairs on the agent's self subject node;
+`native_services[].metadata` declares them on each service child. Each value is
+reported as a JSON string. Keys must be non-empty and not whitespace-only;
+parsing rejects empty or whitespace-only keys with an invalid metadata key
+error.
+
+The agent always reports `agent.platform`. Declared metadata under the
+reserved producer prefixes `agent.`, `docker.` and `proxy.` is ignored, and
+producer values win on collision. `io.otti.metadata.<key>` labels declare
+metadata on any reported node, including the agent subject, native services
+and Compose containers; their string values become the metadata values. When a
+label and config or inventory metadata declare the same non-reserved key, the
+label value wins. Effective metadata, including keys declared by labels,
+counts toward the server's `core.max_metadata_bytes` limit.
+
+`designation` and `access_scope` are recommended conventions:
+
+```yaml
+metadata:
+  designation: synthetic-edge
+  access_scope: synthetic-internal
+native_services:
+  - name: backup-agent
+    labels:
+      io.otti.depends_on: host:host-a
+    metadata:
+      designation: synthetic-backup
+```
 
 ## Enrollment
 

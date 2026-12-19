@@ -5,6 +5,9 @@ devices:
     kind: device
     labels:
       io.otti.role: synthetic-proxy
+    # Declared node metadata key/value pairs; keys must not be empty or whitespace-only.
+    # role: synthetic-proxy
+    metadata: {}
     ttl_seconds: 86400
     transport:
       type: ssh

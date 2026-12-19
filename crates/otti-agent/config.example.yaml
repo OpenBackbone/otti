@@ -8,10 +8,14 @@ join_token: otti_00000000000000000000000000000000_000000000000000000000000000000
 labels:
   io.otti.route.web.host: app.example.test
   io.otti.route.web.via: ext:host-a/backup-agent
+# Declared node metadata key/value pairs; keys must not be empty or whitespace-only.
+# role: synthetic-example
+metadata: {}
 native_services:
   - name: backup-agent
     labels:
       io.otti.depends_on: host:host-a
+    metadata: {}
 collectors:
   - type: docker
   - type: vmware_fusion

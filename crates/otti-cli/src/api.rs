@@ -35,6 +35,7 @@ use crate::constant::{
     PROBLEM_CONFLICTS_SEPARATOR, PROBLEM_CONFLICTS_SUFFIX, SERVER_URL_CANNOT_BE_BASE_MESSAGE,
     URL_PATH_SEPARATOR,
 };
+use crate::metadata_filter::{MetadataFilter, build_metadata_query_parameters};
 
 /// Classification of an API problem that decides the CLI outcome.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -101,17 +102,38 @@ impl ApiClient {
         Self { agent, server_url }
     }
 
-    /// Returns the current graph from `GET /v1/graph`.
-    pub fn get_graph(&self, token: &str) -> Result<serde_json::Value, ApiError> {
-        let url = build_endpoint_url(&self.server_url, GRAPH_PATH);
+    /// Returns the current graph filtered by metadata filters through
+    /// `GET /v1/graph`, URL-encoding every filter value.
+    pub fn get_graph(
+        &self,
+        token: &str,
+        filters: &[MetadataFilter],
+    ) -> Result<serde_json::Value, ApiError> {
+        let mut url = build_endpoint_url(&self.server_url, GRAPH_PATH);
+        if !filters.is_empty() {
+            let mut pairs = url.query_pairs_mut();
+            append_metadata_filter_pairs(&mut pairs, filters);
+        }
         let response = send_get_request(&self.agent, &url, token)?;
         read_json_success(response)
     }
 
-    /// Looks up nodes matching `query` through `GET /v1/nodes`.
-    pub fn lookup_nodes(&self, token: &str, query: &str) -> Result<NodeLookup, ApiError> {
-        let url =
-            build_query_endpoint_url(&self.server_url, NODES_PATH, NODES_QUERY_PARAMETER, query);
+    /// Looks up nodes matching an optional `query` and all metadata filters
+    /// through `GET /v1/nodes`, URL-encoding every filter value.
+    pub fn lookup_nodes(
+        &self,
+        token: &str,
+        query: Option<&str>,
+        filters: &[MetadataFilter],
+    ) -> Result<NodeLookup, ApiError> {
+        let mut url = build_endpoint_url(&self.server_url, NODES_PATH);
+        if query.is_some() || !filters.is_empty() {
+            let mut pairs = url.query_pairs_mut();
+            if let Some(query) = query {
+                pairs.append_pair(NODES_QUERY_PARAMETER, query);
+            }
+            append_metadata_filter_pairs(&mut pairs, filters);
+        }
         let response = send_get_request(&self.agent, &url, token)?;
         read_json_success(response)
     }
@@ -351,6 +373,15 @@ fn build_query_endpoint_url(
     let mut url = build_endpoint_url(server_url, endpoint_path);
     url.query_pairs_mut().append_pair(parameter, value);
     url
+}
+
+fn append_metadata_filter_pairs(
+    pairs: &mut url::form_urlencoded::Serializer<'_, url::UrlQuery<'_>>,
+    filters: &[MetadataFilter],
+) {
+    for (parameter, value) in build_metadata_query_parameters(filters) {
+        pairs.append_pair(&parameter, &value);
+    }
 }
 
 fn build_bearer_authorization(token: &str) -> String {

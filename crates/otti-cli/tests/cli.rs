@@ -22,7 +22,8 @@ fn where_parses_query_and_json_flag() {
     let CommandLineCommand::Where(options) = command_line.command else {
         panic!("expected where subcommand");
     };
-    assert_eq!(options.query, TEST_QUERY);
+    assert_eq!(options.query.as_deref(), Some(TEST_QUERY));
+    assert!(options.metadata.is_empty());
     assert!(options.json);
 }
 
@@ -43,10 +44,63 @@ fn impact_parses_root_and_json_flag() {
 }
 
 #[test]
+fn where_parses_repeated_metadata_filters_without_query() {
+    let command_line = CommandLine::try_parse_from([
+        CLI_PROGRAM_NAME,
+        CLI_WHERE_COMMAND,
+        CLI_METADATA_FLAG,
+        TEST_METADATA_ARGUMENT,
+        CLI_METADATA_FLAG,
+        TEST_SECOND_METADATA_ARGUMENT,
+    ])
+    .expect("parse where metadata command");
+    let CommandLineCommand::Where(options) = command_line.command else {
+        panic!("expected where subcommand");
+    };
+    assert_eq!(options.query, None);
+    assert_eq!(
+        options.metadata,
+        vec![
+            TEST_METADATA_ARGUMENT.to_owned(),
+            TEST_SECOND_METADATA_ARGUMENT.to_owned(),
+        ]
+    );
+}
+
+#[test]
+fn where_requires_query_or_metadata_filter() {
+    let result = CommandLine::try_parse_from([CLI_PROGRAM_NAME, CLI_WHERE_COMMAND]);
+    assert!(result.is_err());
+}
+
+#[test]
+fn graph_parses_repeated_metadata_filters() {
+    let command_line = CommandLine::try_parse_from([
+        CLI_PROGRAM_NAME,
+        CLI_GRAPH_COMMAND,
+        CLI_METADATA_FLAG,
+        TEST_GRAPH_METADATA_ARGUMENT,
+        CLI_METADATA_FLAG,
+        TEST_SECOND_METADATA_ARGUMENT,
+    ])
+    .expect("parse graph metadata command");
+    let CommandLineCommand::Graph(options) = command_line.command else {
+        panic!("expected graph subcommand");
+    };
+    assert_eq!(
+        options.metadata,
+        vec![
+            TEST_GRAPH_METADATA_ARGUMENT.to_owned(),
+            TEST_SECOND_METADATA_ARGUMENT.to_owned(),
+        ]
+    );
+}
+
+#[test]
 fn graph_parses_without_options() {
     let command_line = CommandLine::try_parse_from([CLI_PROGRAM_NAME, CLI_GRAPH_COMMAND])
         .expect("parse graph command");
-    assert!(matches!(command_line.command, CommandLineCommand::Graph));
+    assert!(matches!(command_line.command, CommandLineCommand::Graph(_)));
     assert_eq!(command_line.server, None);
     assert_eq!(command_line.token_file, None);
 }

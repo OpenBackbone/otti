@@ -795,6 +795,17 @@
       "get": {
         "summary": "Returns the current graph as JSON with its revision as a strong `ETag`,\nor `304` when `If-None-Match` matches.",
         "operationId": "get_graph",
+        "parameters": [
+          {
+            "name": "metadata.<key>",
+            "in": "query",
+            "description": "Repeatable exact node metadata filter as metadata.<key>=<value>; every filter must match",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Current graph",
@@ -822,6 +833,16 @@
                   "type": "string"
                 },
                 "description": "Strong entity tag of the graph revision"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
               }
             }
           },
@@ -1560,8 +1581,17 @@
           {
             "name": "query",
             "in": "query",
-            "description": "Public ID or alias to look up",
-            "required": true,
+            "description": "Public ID or alias to look up; optional with a metadata filter",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "metadata.<key>",
+            "in": "query",
+            "description": "Repeatable exact node metadata filter as metadata.<key>=<value>; every filter must match",
+            "required": false,
             "schema": {
               "type": "string"
             }

@@ -337,7 +337,8 @@ struct ChangeOverrideRow {
 }
 
 fn check_metadata_size(node: &ReportedNode, max_metadata_bytes: u32) -> Result<(), StoreError> {
-    let metadata_json = serde_json::to_string(&node.metadata)?;
+    let metadata = otti_api::build_node_metadata(&node.metadata, &node.labels);
+    let metadata_json = serde_json::to_string(&metadata)?;
     if metadata_json.len() <= max_metadata_bytes as usize {
         return Ok(());
     }

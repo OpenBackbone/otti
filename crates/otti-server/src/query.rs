@@ -9,7 +9,7 @@ use crate::error::ServerError;
 
 /// Builds the `400 invalid_request` problem for a missing or malformed query
 /// string.
-fn build_invalid_query_error() -> ServerError {
+pub(crate) fn build_invalid_query_error() -> ServerError {
     ServerError::InvalidRequest(PROBLEM_DETAIL_INVALID_QUERY)
 }
 
@@ -22,7 +22,7 @@ fn decode_hex_pair(high: u8, low: u8) -> Option<u8> {
 
 /// Decodes one query component: `+` becomes a space and `%XX` escapes become
 /// bytes that must form UTF-8.
-fn decode_query_component(raw_component: &str) -> Option<String> {
+pub(crate) fn decode_query_component(raw_component: &str) -> Option<String> {
     let bytes = raw_component.as_bytes();
     let mut decoded = Vec::with_capacity(bytes.len());
     let mut index = 0;
@@ -50,18 +50,25 @@ fn decode_query_component(raw_component: &str) -> Option<String> {
     String::from_utf8(decoded).ok()
 }
 
-/// Returns the percent-decoded value of the required query parameter `name`,
-/// or an `invalid_request` problem when it is missing or malformed.
-pub fn get_required_query_parameter(
+/// Splits one raw query pair into its key and value, using an empty value when
+/// the pair has no separator.
+pub(crate) fn split_query_pair(pair: &str) -> (&str, &str) {
+    pair.split_once(QUERY_KEY_VALUE_SEPARATOR)
+        .unwrap_or((pair, EMPTY_QUERY_COMPONENT))
+}
+
+/// Returns the percent-decoded value of the optional query parameter `name`,
+/// or an `invalid_request` problem when it is malformed or repeated.
+pub fn get_optional_query_parameter(
     raw_query: Option<&str>,
     name: &str,
-) -> Result<String, ServerError> {
-    let raw_query = raw_query.ok_or_else(build_invalid_query_error)?;
+) -> Result<Option<String>, ServerError> {
+    let Some(raw_query) = raw_query else {
+        return Ok(None);
+    };
     let mut found = None;
     for pair in raw_query.split(QUERY_PARAMETER_SEPARATOR) {
-        let (raw_key, raw_value) = pair
-            .split_once(QUERY_KEY_VALUE_SEPARATOR)
-            .unwrap_or((pair, EMPTY_QUERY_COMPONENT));
+        let (raw_key, raw_value) = split_query_pair(pair);
         let key = decode_query_component(raw_key).ok_or_else(build_invalid_query_error)?;
         if key != name {
             continue;
@@ -72,5 +79,14 @@ pub fn get_required_query_parameter(
         let value = decode_query_component(raw_value).ok_or_else(build_invalid_query_error)?;
         found = Some(value);
     }
-    found.ok_or_else(build_invalid_query_error)
+    Ok(found)
+}
+
+/// Returns the percent-decoded value of the required query parameter `name`,
+/// or an `invalid_request` problem when it is missing or malformed.
+pub fn get_required_query_parameter(
+    raw_query: Option<&str>,
+    name: &str,
+) -> Result<String, ServerError> {
+    get_optional_query_parameter(raw_query, name)?.ok_or_else(build_invalid_query_error)
 }

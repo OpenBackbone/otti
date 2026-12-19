@@ -6,6 +6,17 @@
 pub const CONFIG_MINIMAL_YAML: &str = include_str!("../data/config_minimal.yaml");
 /// Config fixture overriding every field.
 pub const CONFIG_VALID_YAML: &str = include_str!("../data/config_valid.yaml");
+/// Config fixture declaring subject and native service metadata.
+pub const CONFIG_METADATA_YAML: &str = include_str!("../data/config_metadata.yaml");
+/// Config fixture declaring metadata on a native service only.
+pub const CONFIG_NATIVE_SERVICE_METADATA_YAML: &str =
+    include_str!("../data/config_native_service_metadata.yaml");
+/// Config fixture with an empty subject metadata key.
+pub const CONFIG_METADATA_EMPTY_KEY_YAML: &str =
+    include_str!("../data/config_metadata_empty_key.yaml");
+/// Config fixture with a whitespace-only native service metadata key.
+pub const CONFIG_NATIVE_SERVICE_METADATA_EMPTY_KEY_YAML: &str =
+    include_str!("../data/config_native_service_metadata_empty_key.yaml");
 /// Config fixture with a field outside the schema.
 pub const CONFIG_UNKNOWN_FIELD_YAML: &str = include_str!("../data/config_unknown_field.yaml");
 /// Config fixture with a format version the agent does not accept.
@@ -88,6 +99,24 @@ pub const TEST_HEARTBEAT_INTERVAL_SECONDS: u32 = 30;
 pub const TEST_SNAPSHOT_INTERVAL_SECONDS: u32 = 600;
 /// Config format value the mismatch fixture uses.
 pub const UNSUPPORTED_CONFIG_FORMAT: u32 = 2;
+/// Subject metadata key declared by metadata config fixtures.
+pub const TEST_SUBJECT_METADATA_KEY: &str = "role";
+/// Subject metadata value declared by metadata config fixtures.
+pub const TEST_SUBJECT_METADATA_VALUE: &str = "synthetic-hypervisor";
+/// Second subject metadata key declared by metadata config fixtures.
+pub const TEST_SUBJECT_METADATA_ENVIRONMENT_KEY: &str = "environment";
+/// Second subject metadata value declared by metadata config fixtures.
+pub const TEST_SUBJECT_METADATA_ENVIRONMENT_VALUE: &str = "test";
+/// Native service metadata key declared by metadata config fixtures.
+pub const TEST_NATIVE_SERVICE_METADATA_KEY: &str = "tier";
+/// Native service metadata value declared by metadata config fixtures.
+pub const TEST_NATIVE_SERVICE_METADATA_VALUE: &str = "synthetic-core";
+/// Empty metadata key rejected by metadata config fixtures.
+pub const TEST_EMPTY_METADATA_KEY: &str = "";
+/// Whitespace-only metadata key rejected by metadata config fixtures.
+pub const TEST_WHITESPACE_METADATA_KEY: &str = "   ";
+/// Declared platform value that must lose to producer metadata.
+pub const TEST_DECLARED_PLATFORM_OVERRIDE: &str = "declared-platform-loses";
 /// Config file name used for a path that does not exist.
 pub const MISSING_CONFIG_FILE_NAME: &str = "missing-agent.yaml";
 /// Instance identifier used by snapshot and loop tests.

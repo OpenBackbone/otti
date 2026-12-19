@@ -14,8 +14,10 @@ use otti_cli::cli::CommandLine;
 use otti_cli::command::run_command_line;
 use otti_cli::config::TokenError;
 use otti_cli::constant::{
-    HTTP_STATUS_CONFLICT, HTTP_STATUS_NOT_FOUND, HTTP_STATUS_UNAUTHORIZED, LINE_TERMINATOR,
-    OUTPUT_EDGE_DEPENDS_ON, OUTPUT_PATH_SEPARATOR, OUTPUT_STEP_SEPARATOR,
+    HTTP_STATUS_CONFLICT, HTTP_STATUS_NOT_FOUND, HTTP_STATUS_UNAUTHORIZED, KEY_VALUE_SEPARATOR,
+    LINE_TERMINATOR, NO_MATCH_METADATA_MESSAGE_PREFIX, NO_MATCH_QUERY_AND_METADATA_SEPARATOR,
+    NO_MATCH_QUERY_MESSAGE_PREFIX, OUTPUT_EDGE_DEPENDS_ON, OUTPUT_PATH_SEPARATOR,
+    OUTPUT_STEP_SEPARATOR,
 };
 use otti_cli::error::{CliError, CommandExitCode};
 
@@ -73,6 +75,131 @@ fn where_without_matches_returns_no_match() {
     );
     let error = result.expect_err("no matching node");
     assert!(matches!(error, CliError::NoMatch { query } if query == TEST_QUERY));
+}
+
+#[test]
+fn where_metadata_without_matches_returns_no_match_metadata() {
+    let (result, _output, requests) = run_scripted_command(
+        HTTP_NODE_LOOKUP_EMPTY_RESPONSE,
+        &[CLI_WHERE_COMMAND, CLI_METADATA_FLAG, TEST_METADATA_ARGUMENT],
+    );
+    let error = result.expect_err("no matching metadata node");
+    assert_eq!(error.get_exit_code(), CommandExitCode::Domain);
+    let expected_filters = [TEST_METADATA_KEY, KEY_VALUE_SEPARATOR, TEST_METADATA_VALUE].concat();
+    assert!(
+        matches!(&error, CliError::NoMatchMetadata { filters } if filters == &expected_filters),
+        "unexpected error: {error}"
+    );
+    assert_eq!(
+        error.to_string(),
+        [NO_MATCH_METADATA_MESSAGE_PREFIX, expected_filters.as_str()].concat()
+    );
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].contains(NODES_PATH));
+    assert!(requests[0].contains(ENCODED_METADATA_FILTER));
+}
+
+#[test]
+fn where_query_and_metadata_without_matches_names_both() {
+    let (result, _output, requests) = run_scripted_command(
+        HTTP_NODE_LOOKUP_EMPTY_RESPONSE,
+        &[
+            CLI_WHERE_COMMAND,
+            TEST_QUERY,
+            CLI_METADATA_FLAG,
+            TEST_METADATA_ARGUMENT,
+        ],
+    );
+    let error = result.expect_err("no matching query and metadata node");
+    assert_eq!(error.get_exit_code(), CommandExitCode::Domain);
+    let expected_filters = [TEST_METADATA_KEY, KEY_VALUE_SEPARATOR, TEST_METADATA_VALUE].concat();
+    assert!(
+        matches!(
+            &error,
+            CliError::NoMatchQueryAndMetadata { query, filters }
+                if query == TEST_QUERY && filters == &expected_filters
+        ),
+        "unexpected error: {error}"
+    );
+    assert_eq!(
+        error.to_string(),
+        format!(
+            "{}{:?}{}{}",
+            NO_MATCH_QUERY_MESSAGE_PREFIX,
+            TEST_QUERY,
+            NO_MATCH_QUERY_AND_METADATA_SEPARATOR,
+            expected_filters
+        )
+    );
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].contains(NODES_PATH));
+    assert!(requests[0].contains(ENCODED_METADATA_FILTER));
+}
+
+#[test]
+fn where_metadata_encodes_filters_and_returns_metadata_json() {
+    let (result, output, requests) = run_scripted_command(
+        HTTP_NODE_LOOKUP_OK_RESPONSE,
+        &[
+            CLI_WHERE_COMMAND,
+            CLI_METADATA_FLAG,
+            TEST_METADATA_ARGUMENT,
+            CLI_JSON_FLAG,
+        ],
+    );
+    result.expect("where metadata command");
+    let actual: serde_json::Value = serde_json::from_str(&output).expect("JSON output");
+    let expected: serde_json::Value =
+        serde_json::from_str(NODE_LOOKUP_JSON).expect("node lookup fixture");
+    assert_eq!(actual, expected);
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].contains(NODES_PATH));
+    assert!(requests[0].contains(ENCODED_METADATA_FILTER));
+}
+
+#[test]
+fn graph_metadata_encodes_filters() {
+    let (result, output, requests) = run_scripted_command(
+        HTTP_GRAPH_OK_RESPONSE,
+        &[
+            CLI_GRAPH_COMMAND,
+            CLI_METADATA_FLAG,
+            TEST_GRAPH_METADATA_ARGUMENT,
+        ],
+    );
+    result.expect("graph metadata command");
+    let actual: serde_json::Value = serde_json::from_str(&output).expect("JSON output");
+    let expected: serde_json::Value = serde_json::from_str(GRAPH_JSON).expect("graph fixture");
+    assert_eq!(actual, expected);
+    assert_eq!(requests.len(), 1);
+    assert!(requests[0].contains(GRAPH_PATH));
+    assert!(requests[0].contains(ENCODED_GRAPH_METADATA_FILTER));
+}
+
+#[test]
+fn invalid_metadata_filters_are_usage_errors_before_api_requests() {
+    let invalid_graph_arguments: [&[&str]; 5] = [
+        &[TEST_METADATA_KEY],
+        &[EMPTY_KEY_METADATA_ARGUMENT],
+        &[EMPTY_VALUE_METADATA_ARGUMENT],
+        &[TEST_METADATA_ARGUMENT, TEST_METADATA_ARGUMENT],
+        &[WHITESPACE_KEY_METADATA_ARGUMENT],
+    ];
+    for metadata_arguments in invalid_graph_arguments {
+        let mut trailing_arguments = vec![CLI_GRAPH_COMMAND];
+        for argument in metadata_arguments {
+            trailing_arguments.push(CLI_METADATA_FLAG);
+            trailing_arguments.push(argument);
+        }
+        let (result, _output, requests) =
+            run_scripted_command(HTTP_GRAPH_OK_RESPONSE, &trailing_arguments);
+        let error = result.expect_err("invalid metadata filter");
+        assert!(
+            matches!(error, CliError::Usage(_)),
+            "{metadata_arguments:?}"
+        );
+        assert!(requests.is_empty(), "{metadata_arguments:?}");
+    }
 }
 
 #[test]

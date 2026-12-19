@@ -5,7 +5,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use otti_api::constant::NODE_KIND_ROUTE;
+use otti_api::constant::{METADATA_LABEL_PREFIX, NODE_KIND_ROUTE};
 use otti_api::{EdgeKind, Node, NodeId, NodeState, Violation};
 use petgraph::Direction;
 use petgraph::stable_graph::{EdgeIndex, NodeIndex, StableDiGraph};
@@ -139,6 +139,10 @@ pub fn parse_labels(labels: &BTreeMap<String, String>) -> (Vec<Declaration>, Vec
                 &mut declarations,
                 &mut violations,
             );
+            continue;
+        }
+        if key.starts_with(METADATA_LABEL_PREFIX) {
+            parse_metadata_label(key, value, &mut violations);
             continue;
         }
         violations.push(build_raw_violation(
@@ -479,6 +483,19 @@ fn check_route_auxiliary_key(
     }
     let host_key = build_route_key(alias, HOST_KEY_SUFFIX);
     if !labels.contains_key(&host_key) {
+        violations.push(build_raw_violation(
+            RuleId::LabelMalformed,
+            key,
+            Some(value.to_owned()),
+        ));
+    }
+}
+
+/// Validates an `io.otti.metadata.<key>` label; metadata declarations add no
+/// label edges.
+fn parse_metadata_label(key: &str, value: &str, violations: &mut Vec<RawViolation>) {
+    let metadata_key = key.strip_prefix(METADATA_LABEL_PREFIX).unwrap_or_default();
+    if !otti_api::is_valid_metadata_key(metadata_key) {
         violations.push(build_raw_violation(
             RuleId::LabelMalformed,
             key,

@@ -149,6 +149,30 @@ pub const ADMIN_TOKEN_FILE_NAME: &str = "admin.token";
 /// Prefix of every Otti label key.
 pub const LABEL_PREFIX: &str = "io.otti.";
 
+/// Prefix of an Otti label that declares one node metadata key.
+pub const METADATA_LABEL_PREFIX: &str = "io.otti.metadata.";
+
+/// Prefix of a producer metadata key owned by the agent runtime.
+pub const METADATA_PRODUCER_PREFIX_AGENT: &str = "agent.";
+/// Prefix of a producer metadata key owned by the Docker collector.
+pub const METADATA_PRODUCER_PREFIX_DOCKER: &str = "docker.";
+/// Prefix of a producer metadata key owned by the agentless proxy.
+pub const METADATA_PRODUCER_PREFIX_PROXY: &str = "proxy.";
+/// Producer metadata prefixes whose keys always win over declared metadata.
+pub const METADATA_RESERVED_PREFIXES: [&str; 3] = [
+    METADATA_PRODUCER_PREFIX_AGENT,
+    METADATA_PRODUCER_PREFIX_DOCKER,
+    METADATA_PRODUCER_PREFIX_PROXY,
+];
+/// Prefix of a read endpoint query parameter that filters on node metadata.
+pub const METADATA_FILTER_PARAMETER_PREFIX: &str = "metadata.";
+/// Metadata key carrying the agent platform on the self subject node.
+pub const AGENT_PLATFORM_METADATA_KEY: &str = "agent.platform";
+/// Metadata key holding the image of a Compose service's deterministic replica.
+pub const DOCKER_IMAGE_METADATA_KEY: &str = "docker.image";
+/// Metadata key carrying the proxy transport of a device node.
+pub const PROXY_TRANSPORT_METADATA_KEY: &str = "proxy.transport";
+
 /// Path of the metadata endpoint in the `/v1` API.
 pub const META_PATH: &str = "/v1/meta";
 /// Path of the join endpoint in the `/v1` API.

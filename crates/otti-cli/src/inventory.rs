@@ -50,6 +50,9 @@ pub struct InventoryDeviceFile {
     /// `io.otti.*` labels of the subject node.
     #[serde(default)]
     pub labels: BTreeMap<String, String>,
+    /// Declared metadata key/value pairs of the subject node.
+    #[serde(default)]
+    pub metadata: BTreeMap<String, String>,
     /// Liveness TTL of the proxy report, in seconds; defaults to 86400.
     #[schemars(range(min = 1))]
     pub ttl_seconds: Option<u32>,
@@ -75,6 +78,8 @@ pub struct InventoryDevice {
     pub kind: String,
     /// `io.otti.*` labels of the subject node.
     pub labels: BTreeMap<String, String>,
+    /// Declared metadata key/value pairs of the subject node.
+    pub metadata: BTreeMap<String, String>,
     /// Liveness TTL of the proxy report, in seconds.
     pub ttl_seconds: u32,
     /// Transport used to probe the device.
@@ -126,6 +131,12 @@ pub enum InventoryError {
         key: String,
         /// The required label prefix.
         prefix: &'static str,
+    },
+    /// A metadata key is empty or whitespace-only.
+    #[error("inventory metadata key {key:?} must not be empty")]
+    InvalidMetadataKey {
+        /// The invalid metadata key.
+        key: String,
     },
     /// An inventory device TTL is not positive.
     #[error("inventory device {name:?} ttl_seconds must be at least 1")]
@@ -217,6 +228,7 @@ fn build_inventory_device(
         });
     }
     validate_label_keys(&file_device.labels)?;
+    validate_metadata_keys(&file_device.metadata)?;
     let ttl_seconds = resolve_ttl_seconds(&file_device.name, file_device.ttl_seconds)?;
     validate_transport(&file_device.name, &file_device.transport)?;
     Ok(InventoryDevice {
@@ -225,9 +237,19 @@ fn build_inventory_device(
             .kind
             .unwrap_or_else(|| NODE_KIND_DEVICE.to_owned()),
         labels: file_device.labels,
+        metadata: file_device.metadata,
         ttl_seconds,
         transport: file_device.transport,
     })
+}
+
+fn validate_metadata_keys(metadata: &BTreeMap<String, String>) -> Result<(), InventoryError> {
+    match otti_api::find_invalid_metadata_key(metadata.keys().map(String::as_str)) {
+        Some(key) => Err(InventoryError::InvalidMetadataKey {
+            key: key.to_owned(),
+        }),
+        None => Ok(()),
+    }
 }
 
 fn validate_label_keys(labels: &BTreeMap<String, String>) -> Result<(), InventoryError> {
