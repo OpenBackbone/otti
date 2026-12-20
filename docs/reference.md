@@ -1,0 +1,193 @@
+# Reference
+
+How to describe your infrastructure to Otti: the `io.otti.*` labels, node
+references, metadata, the agentless inventory and the CLI settings. For the
+HTTP API see [api.md](api.md); for server and agent configuration, service units
+and upgrades see the [server](../crates/otti-server/README.md) and
+[agent](../crates/otti-agent/README.md) READMEs.
+
+## Where nodes come from
+
+| Source | Nodes | Group |
+| --- | --- | --- |
+| `otti-agent` self node | the host itself (`kind: machine` or `vm`) | — |
+| `docker` collector | one node per Compose service, children of the host | Compose project |
+| `vmware_fusion` collector | one node per VM, children of the host | — |
+| `native_services` in the agent config | one node per service, children of the host | default group |
+| `otti enroll` / `otti refresh` with an inventory | agentless devices reported by a proxy (`kind: device` by default) | — |
+| `io.otti.route.*` labels | one `route` node per hostname | — |
+
+Public IDs are human names: `host-a`, `host-a/app/web` (host, group, node) or
+`app.example.test` (route). A VM that runs its own agent merges with its host's
+VM child; the host-side name stays as an alias.
+
+## Labels
+
+Labels are `io.otti.*` keys on Compose services, on the agent's self node and
+native services (`labels` in the agent config) and on inventory devices. They
+add edges to the graph; Otti never guesses a missing edge.
+
+| Label | Meaning |
+| --- | --- |
+| `io.otti.depends_on: <ref>[,<ref>...]` | This node depends on each reference. |
+| `io.otti.depends_on.<alias>.target: <ref>` | One named dependency. |
+| `io.otti.depends_on.<alias>.note: <text>` | Free text shown on that edge. |
+| `io.otti.route.<alias>.host: <hostname>` | This node serves `<hostname>`; needs `.via`. |
+| `io.otti.route.<alias>.via: <ref>[,<ref>...]` | Intermediaries the route passes through, e.g. a reverse proxy. |
+| `io.otti.route.<alias>.note: <text>` | Free text shown on the route. |
+| `io.otti.metadata.<key>: <value>` | A metadata string on this node (see below). |
+
+An alias is `[a-z][a-z0-9-]{0,30}`. Compose `depends_on` between services of the
+same project becomes `startup` edges automatically; a declared `depends_on` to
+the same target replaces it.
+
+```yaml
+# compose.yaml (synthetic)
+services:
+  web:
+    image: example/web
+    labels:
+      io.otti.depends_on.db.target: db
+      io.otti.depends_on.db.note: stores sessions
+      io.otti.route.public.host: app.example.test
+      io.otti.route.public.via: svc:edge-a/proxy/caddy
+      io.otti.metadata.designation: synthetic-web
+  db:
+    image: example/db
+```
+
+### References
+
+| Form | Resolves to |
+| --- | --- |
+| `<name>` | A node in the same group on the same host. |
+| `<group>/<name>` | A node in another group on the same host. |
+| `svc:<host>/<group>/<name>` | A Compose service on any host. |
+| `ext:<host>/<name>` | A node in the default group of a host, e.g. a native service. |
+| `host:<host>` | A host, by public ID or alias. |
+
+A reference that matches nothing raises `ref.dangling`; one that matches several
+nodes raises `ref.ambiguous`. Neither adds an edge.
+
+### Rules
+
+| Rule | Raised when | Default |
+| --- | --- | --- |
+| `label.malformed` | A label key or value breaks the grammar, e.g. a route `.host` without `.via`. | error |
+| `label.unknown_key` | An `io.otti.*` key is not in the table above. | warning |
+| `label.note_conflict` | Two declarations give different notes for the same target. | warning |
+| `ref.malformed` | A reference is not one of the forms above. | error |
+| `ref.unknown_kind` | A reference has a prefix other than `svc:`, `ext:` or `host:`. | error |
+| `ref.dangling` | A reference matches no node. | error |
+| `ref.ambiguous` | A reference matches more than one node. | error |
+| `route.duplicate_host` | Two nodes declare the same route hostname. | error |
+| `node.duplicate_name` | Two nodes share a public ID. | error |
+| `identity.conflict` | A strong host identity matches more than one node. | error |
+| `identity.proposed` | Two nodes look like the same machine by MAC address only. | warning |
+| `identity.weak` | A host has no machine ID and uses a random persisted identity. | warning |
+| `clock.skew` | An agent's clock differs from the server's by more than `core.clock_skew_seconds`. | warning |
+
+Change a rule's severity with `core.severities` in the server config (`error`,
+`warning` or `off`). Violations appear in `otti graph` and in the response of
+`otti check`.
+
+## Metadata
+
+Nodes carry a `metadata` JSON object. Values you declare are strings, written in
+any of these places:
+
+- `metadata` on the agent's self node and on each `native_services` entry;
+- `metadata` on each inventory device;
+- `io.otti.metadata.<key>` labels on any node.
+
+Keys must not be empty or whitespace-only. Keys starting with `agent.`,
+`docker.` or `proxy.` belong to the producers and are ignored when declared.
+When a label and a config or inventory entry declare the same key, the label
+wins. A node's effective metadata may not exceed `core.max_metadata_bytes`
+(default `8192`); a larger report is rejected with `413 metadata_too_large`.
+
+`designation` (what the node is for) and `access_scope` (who may reach it) are
+recommended conventions:
+
+```yaml
+metadata:
+  designation: synthetic-edge
+  access_scope: synthetic-internal
+```
+
+### Filters
+
+`otti where` and `otti graph` take repeatable `--metadata <key>=<value>` filters;
+the API takes `metadata.<key>=<value>` query parameters.
+
+```sh
+otti where --metadata designation=synthetic-edge
+otti where host-a --metadata access_scope=synthetic-internal
+otti graph --metadata designation=synthetic-edge
+```
+
+- Values match by exact string equality; several filters combine with AND.
+- `otti where` with a name and filters returns nodes that match both.
+- A filtered graph keeps matching nodes, edges between them and violations about
+  them or about no node, with the same revision as the full graph.
+- Empty keys or values and duplicate keys are usage errors (`400
+  invalid_request` on the API).
+
+## Agentless devices
+
+Devices that can't run an agent (phones, appliances, small boards) are reported
+by the `otti` CLI acting as a proxy. List them in an inventory file
+([example](../crates/otti-cli/inventory.example.yaml),
+[schema](../crates/otti-cli/inventory.schema.json)):
+
+```yaml
+format: 1
+devices:
+  - name: nas-a
+    ttl_seconds: 86400
+    transport:
+      type: ssh
+      destination: admin@nas-a.example.test
+  - name: phone-a
+    transport:
+      type: adb
+      target: mdns:adb-synthetic-0001
+```
+
+| Field | Default | Meaning |
+| --- | --- | --- |
+| `name` | required | Public ID of the device. |
+| `kind` | `device` | Node kind. |
+| `labels`, `metadata` | `{}` | As for any node. |
+| `ttl_seconds` | `86400` | How long a report counts as alive. |
+| `transport` | required | `{type: ssh, destination}` or `{type: adb, target}` (`mdns:<instance>` or `host:port`). |
+
+Enroll each device once with an admin token, then refresh on a schedule shorter
+than its TTL. Refresh uses only the per-device token that enrollment stored.
+
+```sh
+otti enroll nas-a --inventory inventory.yaml
+otti refresh --all --inventory inventory.yaml
+```
+
+## CLI settings
+
+The `otti` CLI reads flags, then environment variables, then defaults.
+
+| Flag | Environment | Default |
+| --- | --- | --- |
+| `--server` | `OTTI_SERVER` | `http://127.0.0.1:8787` |
+| `--token-file` | `OTTI_TOKEN_FILE` | `~/.local/state/otti/admin.token` |
+| `--state-dir` | `OTTI_STATE_DIR` | `~/.local/state/otti`; holds proxy tokens of agentless devices |
+
+The default token file does not follow `--state-dir`; set `--token-file` when
+they differ. `$XDG_STATE_HOME/otti` replaces `~/.local/state/otti` when set.
+`--json` on `where`, `impact`, `join-token`, `enroll`, `refresh`, `check` and
+`change` prints the API response for scripts and agents.
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | Success. |
+| `1` | A domain failure: no match, an unknown or ambiguous node, a change that is no longer open, or an error-severity violation from `otti check`. |
+| `2` | A usage error, a bad token, a server error or an unreachable server. |
+| `3` | `otti change open` overlaps an open change (`409 change_conflict`). |

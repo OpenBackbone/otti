@@ -7,8 +7,7 @@ is merged. A CI job extracts the `io.otti.*` labels from the changed Compose
 service and asks the Otti server's label checker (`POST /v1/check`) whether the
 candidate labels would add violations against the stored graph. The job fails
 on non-zero exit so broken references, malformed labels or conflicting labels
-are caught in review. The design record for this extension is in
-`homelab/Agents#98` §7.
+are caught in review.
 
 The check is read-only: the server evaluates candidate labels without storing a
 report or changing the graph. The CI token only needs the `read` scope. Create a
@@ -51,7 +50,7 @@ jobs:
 
       - name: Install otti CLI
         env:
-          OTTI_VERSION: 0.1.0
+          OTTI_VERSION: 0.2.1
         run: |
           base="https://github.com/OpenBackbone/otti/releases/download/v${OTTI_VERSION}"
           archive="otti-cli-x86_64-unknown-linux-musl.tar.xz"

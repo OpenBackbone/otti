@@ -99,7 +99,6 @@ codegen-units = 1
 strip = "symbols"
 
 # cargo-dist builds one profile per workspace and the server keeps panic
-# isolation (unwind), so the release profile stays unwind; decision in
-# homelab/Agents#98.
+# isolation (unwind), so the release profile stays unwind.
 [profile.dist]
 inherits = "release"
