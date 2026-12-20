@@ -1,7 +1,8 @@
 # otti-agent
 
 Agent that reports one host's nodes to an Otti server. See the repository
-[README](../../README.md) for the overview and quickstart.
+[README](../../README.md) for the overview and the
+[setup guide](../../skills/otti/setup.md) for a full walkthrough.
 
 ## Configuration
 
@@ -90,7 +91,7 @@ with a missing collect token error.
 ## Install
 
 Install the release archive `otti-agent-<target>.tar.xz` for
-`aarch64-apple-darwin`, `x86_64-unknown-linux-musl` or
+`aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-musl` or
 `aarch64-unknown-linux-musl`. The archive has a top-level directory named after
 the archive stem (for example `otti-agent-x86_64-unknown-linux-musl/`)
 containing the `otti-agent` binary, `README.md`, `LICENSE`, `config.example.yaml`

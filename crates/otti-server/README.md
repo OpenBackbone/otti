@@ -2,7 +2,7 @@
 
 HTTP server and SQLite store for Otti. It is the only crate that depends on
 `otti-core`. See the repository [README](../../README.md) for the overview and
-quickstart.
+the [setup guide](../../skills/otti/setup.md) for a full walkthrough.
 
 ## Configuration
 
@@ -227,7 +227,7 @@ docker volume create otti-server-state
 docker run -d --name otti-server \
   -p 127.0.0.1:8787:8787 \
   -v otti-server-state:/var/lib/otti \
-  ghcr.io/openbackbone/otti-server:0.1.0
+  ghcr.io/openbackbone/otti-server:0.2.1
 ```
 
 The container has no shell; `admin.token` is written at `/var/lib/otti/admin.token`
@@ -235,5 +235,5 @@ mode `0600` owned by `65532`. Mount a host directory at `/var/lib/otti` (owned
 by `65532` and writable) if you need direct access to the token file. To use a
 different config, bind-mount it read-only over `/etc/otti/server.yaml`; the
 entrypoint runs `/usr/local/bin/otti-server serve --config /etc/otti/server.yaml`.
-Images are tagged with the release version (for example `:0.1.0`) and, for
+Images are tagged with the release version (for example `:0.2.1`) and, for
 non-prerelease versions, `latest`.
