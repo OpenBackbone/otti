@@ -268,8 +268,6 @@ pub const PING_COUNT_OPTION: &str = "-c";
 pub const PING_COUNT_ARGUMENT: &str = "1";
 /// Option bounding how long ping waits for a reply.
 pub const PING_WAIT_OPTION: &str = "-W";
-/// Ping wait value on platforms whose wait option takes seconds.
-pub const PING_WAIT_SECONDS: u64 = REACHABILITY_PROBE_TIMEOUT_SECONDS;
 /// Ping wait value on platforms whose wait option takes milliseconds.
 pub const PING_WAIT_MILLISECONDS: u64 =
     REACHABILITY_PROBE_TIMEOUT_SECONDS * MILLISECONDS_PER_SECOND;

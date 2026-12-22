@@ -21,7 +21,7 @@ use otti_cli::constant::{
 #[cfg(target_os = "macos")]
 use otti_cli::constant::{PING_WAIT_MILLISECONDS, PING_WAIT_OPTION};
 #[cfg(target_os = "linux")]
-use otti_cli::constant::{PING_WAIT_OPTION, PING_WAIT_SECONDS};
+use otti_cli::constant::{PING_WAIT_OPTION, REACHABILITY_PROBE_TIMEOUT_SECONDS};
 use otti_cli::probe::{
     AdbProbe, PingProbe, ProbeCommand, ProbeError, ProbeObservation, SshProbe, TcpProbe,
     build_adb_mdns_services_command, build_adb_probe_command, build_ping_probe_command,
@@ -501,7 +501,7 @@ fn build_ping_probe_command_uses_linux_arguments() {
                 PING_COUNT_OPTION.to_owned(),
                 PING_COUNT_ARGUMENT.to_owned(),
                 PING_WAIT_OPTION.to_owned(),
-                PING_WAIT_SECONDS.to_string(),
+                REACHABILITY_PROBE_TIMEOUT_SECONDS.to_string(),
                 TEST_PING_IPV4_ADDRESS.to_owned(),
             ],
         }
@@ -515,7 +515,7 @@ fn build_ping_probe_command_uses_linux_arguments() {
                 PING_COUNT_OPTION.to_owned(),
                 PING_COUNT_ARGUMENT.to_owned(),
                 PING_WAIT_OPTION.to_owned(),
-                PING_WAIT_SECONDS.to_string(),
+                REACHABILITY_PROBE_TIMEOUT_SECONDS.to_string(),
                 TEST_PING_IPV6_ADDRESS.to_owned(),
             ],
         }

@@ -13,7 +13,8 @@ use common::fake_probe::{
 use common::{bind_loopback_listener, get_closed_loopback_port};
 use otti_api::constant::REPORT_FORMAT;
 use otti_api::{
-    IdentityKey, JoinRequest, JoinResponse, ReporterId, TokenCreateResponse, derive_node_identity,
+    IdentityKey, JoinRequest, JoinResponse, Report, ReporterId, TokenCreateResponse,
+    derive_node_identity,
 };
 use otti_cli::agentless::{
     AgentlessError, EnrollSummary, RefreshFailure, RefreshReport, RefreshSummary, enroll_device,
@@ -74,6 +75,19 @@ fn build_join_response(reporter_id: &str) -> JoinResponse {
 
 fn build_fake_api(join_response: JoinResponse) -> FakeProxyApi {
     FakeProxyApi::new(build_join_token_response(), join_response)
+}
+
+fn assert_reachability_report(report: &Report, mac_address: &str, transport_name: &str) {
+    assert_eq!(report.ttl_seconds, Some(TEST_NETWORK_FABRIC_TTL_SECONDS));
+    assert!(report.identity_weak);
+    assert_eq!(
+        report.subject.identity_keys,
+        vec![IdentityKey::MacAddress(mac_address.to_owned())]
+    );
+    assert_eq!(
+        report.subject.metadata.get(PROXY_TRANSPORT_METADATA_KEY),
+        Some(&serde_json::Value::String(transport_name.to_owned()))
+    );
 }
 
 fn get_mode(path: &Path) -> u32 {
@@ -614,22 +628,7 @@ fn enroll_and_refresh_ping_device_reports_mac_hint_with_weak_identity() {
     let report_calls = api.get_report_calls();
     assert_eq!(report_calls.len(), 1);
     let enroll_report = &report_calls[0].1;
-    assert_eq!(
-        enroll_report.ttl_seconds,
-        Some(TEST_NETWORK_FABRIC_TTL_SECONDS)
-    );
-    assert!(enroll_report.identity_weak);
-    assert_eq!(
-        enroll_report.subject.identity_keys,
-        vec![IdentityKey::MacAddress(TEST_PING_MAC_ADDRESS.to_owned())]
-    );
-    assert_eq!(
-        enroll_report
-            .subject
-            .metadata
-            .get(PROXY_TRANSPORT_METADATA_KEY),
-        Some(&serde_json::Value::String(TRANSPORT_NAME_PING.to_owned()))
-    );
+    assert_reachability_report(enroll_report, TEST_PING_MAC_ADDRESS, TRANSPORT_NAME_PING);
 
     let refreshed = refresh_device(
         &inventory_path,
@@ -646,22 +645,7 @@ fn enroll_and_refresh_ping_device_reports_mac_hint_with_weak_identity() {
     let report_calls = api.get_report_calls();
     assert_eq!(report_calls.len(), 2);
     let refresh_report = &report_calls[1].1;
-    assert_eq!(
-        refresh_report.ttl_seconds,
-        Some(TEST_NETWORK_FABRIC_TTL_SECONDS)
-    );
-    assert!(refresh_report.identity_weak);
-    assert_eq!(
-        refresh_report.subject.identity_keys,
-        vec![IdentityKey::MacAddress(TEST_PING_MAC_ADDRESS.to_owned())]
-    );
-    assert_eq!(
-        refresh_report
-            .subject
-            .metadata
-            .get(PROXY_TRANSPORT_METADATA_KEY),
-        Some(&serde_json::Value::String(TRANSPORT_NAME_PING.to_owned()))
-    );
+    assert_reachability_report(refresh_report, TEST_PING_MAC_ADDRESS, TRANSPORT_NAME_PING);
 }
 
 #[test]
@@ -689,18 +673,7 @@ fn enroll_and_refresh_tcp_device_reports_tcp_transport_metadata() {
     let report_calls = api.get_report_calls();
     assert_eq!(report_calls.len(), 1);
     let enroll_report = &report_calls[0].1;
-    assert!(enroll_report.identity_weak);
-    assert_eq!(
-        enroll_report.subject.identity_keys,
-        vec![IdentityKey::MacAddress(TEST_TCP_MAC_ADDRESS.to_owned())]
-    );
-    assert_eq!(
-        enroll_report
-            .subject
-            .metadata
-            .get(PROXY_TRANSPORT_METADATA_KEY),
-        Some(&serde_json::Value::String(TRANSPORT_NAME_TCP.to_owned()))
-    );
+    assert_reachability_report(enroll_report, TEST_TCP_MAC_ADDRESS, TRANSPORT_NAME_TCP);
 
     let refreshed = refresh_device(
         &inventory_path,
@@ -716,18 +689,7 @@ fn enroll_and_refresh_tcp_device_reports_tcp_transport_metadata() {
     let report_calls = api.get_report_calls();
     assert_eq!(report_calls.len(), 2);
     let refresh_report = &report_calls[1].1;
-    assert!(refresh_report.identity_weak);
-    assert_eq!(
-        refresh_report.subject.identity_keys,
-        vec![IdentityKey::MacAddress(TEST_TCP_MAC_ADDRESS.to_owned())]
-    );
-    assert_eq!(
-        refresh_report
-            .subject
-            .metadata
-            .get(PROXY_TRANSPORT_METADATA_KEY),
-        Some(&serde_json::Value::String(TRANSPORT_NAME_TCP.to_owned()))
-    );
+    assert_reachability_report(refresh_report, TEST_TCP_MAC_ADDRESS, TRANSPORT_NAME_TCP);
     drop(listener);
 }
 
@@ -912,14 +874,7 @@ fn refresh_all_isolates_failed_ping_and_refreshes_tcp() {
     assert!(!report.failed[0].message.is_empty());
     let report_calls = api.get_report_calls();
     assert_eq!(report_calls.len(), 1);
-    assert_eq!(
-        report_calls[0]
-            .1
-            .subject
-            .metadata
-            .get(PROXY_TRANSPORT_METADATA_KEY),
-        Some(&serde_json::Value::String(TRANSPORT_NAME_TCP.to_owned()))
-    );
+    assert_reachability_report(&report_calls[0].1, TEST_TCP_MAC_ADDRESS, TRANSPORT_NAME_TCP);
     drop(listener);
 }
 
@@ -943,16 +898,9 @@ fn refresh_all_isolates_failed_tcp_and_refreshes_ping() {
     assert!(!report.failed[0].message.is_empty());
     let report_calls = api.get_report_calls();
     assert_eq!(report_calls.len(), 1);
-    assert_eq!(
-        report_calls[0]
-            .1
-            .subject
-            .metadata
-            .get(PROXY_TRANSPORT_METADATA_KEY),
-        Some(&serde_json::Value::String(TRANSPORT_NAME_PING.to_owned()))
-    );
-    assert_eq!(
-        report_calls[0].1.subject.identity_keys,
-        vec![IdentityKey::MacAddress(TEST_PING_MAC_ADDRESS.to_owned())]
+    assert_reachability_report(
+        &report_calls[0].1,
+        TEST_PING_MAC_ADDRESS,
+        TRANSPORT_NAME_PING,
     );
 }
