@@ -10,13 +10,11 @@ use otti_cli::command_runner::{CommandError, ProbeCommand};
 use otti_cli::constant::{
     ARP_COMMAND, CAT_COMMAND, COMMAND_FAILED_MESSAGE_PREFIX, COMMAND_FAILED_MESSAGE_SEPARATOR,
     DISCOVER_SHOW_ALL_ARGUMENT, DISCOVER_SOURCE_DNS_RESOLVERS,
-    DISCOVER_SOURCE_IPV4_DEFAULT_GATEWAYS, DISCOVER_SOURCE_IPV4_NEIGHBOURS,
-    DISCOVER_SOURCE_IPV6_DEFAULT_GATEWAYS, DISCOVER_SOURCE_IPV6_NEIGHBOURS,
-    DISCOVER_WARNING_FAILURE_SEPARATOR, IP_COMMAND, IP_ROUTE_DEFAULT_ARGUMENTS,
-    IP4_NEIGH_ARGUMENTS, IP6_NEIGH_ARGUMENTS, IP6_ROUTE_DEFAULT_ARGUMENTS, NDP_COMMAND,
-    NETSTAT_COMMAND, NETSTAT_ROUTE_ARGUMENT, OUTPUT_FIELD_LABEL_SEPARATOR, RESOLV_CONF_PATH,
-    RESOLVECTL_COMMAND, RESOLVECTL_STATUS_ARGUMENT, ROUTE_COMMAND, ROUTE_NUMERIC_ARGUMENT,
-    SCUTIL_COMMAND, SCUTIL_DNS_ARGUMENT,
+    DISCOVER_SOURCE_IPV4_DEFAULT_GATEWAYS, DISCOVER_WARNING_FAILURE_SEPARATOR, IP_COMMAND,
+    IP_ROUTE_DEFAULT_ARGUMENTS, IP4_NEIGH_ARGUMENTS, IP6_NEIGH_ARGUMENTS,
+    IP6_ROUTE_DEFAULT_ARGUMENTS, NDP_COMMAND, NETSTAT_COMMAND, NETSTAT_ROUTE_ARGUMENT,
+    OUTPUT_FIELD_LABEL_SEPARATOR, RESOLV_CONF_PATH, RESOLVECTL_COMMAND, RESOLVECTL_STATUS_ARGUMENT,
+    ROUTE_COMMAND, ROUTE_NUMERIC_ARGUMENT, SCUTIL_COMMAND, SCUTIL_DNS_ARGUMENT,
 };
 use otti_cli::discover::{
     AddressFamily, DefaultGateway, DiscoverPlatform, DiscoverReport, Neighbour,
@@ -285,9 +283,12 @@ fn parse_neighbours_macos_parses_arp_and_ndp_fixtures() {
             AddressFamily::Ipv4,
         ),
     ];
-    assert_eq!(
-        parse_neighbours(DiscoverPlatform::Macos, DISCOVER_MACOS_ARP_AN_FIXTURE),
-        expected_arp
+    let arp_neighbours = parse_neighbours(DiscoverPlatform::Macos, DISCOVER_MACOS_ARP_AN_FIXTURE);
+    assert_eq!(arp_neighbours, expected_arp);
+    assert!(
+        !arp_neighbours
+            .iter()
+            .any(|neighbour| neighbour.address == DISCOVER_TEST_SUBNET_BROADCAST_ADDRESS)
     );
     let expected_ndp = vec![
         build_expected_neighbour(
@@ -361,9 +362,12 @@ fn parse_neighbours_linux_parses_ip_neigh_and_arp_fixtures() {
             AddressFamily::Ipv6,
         ),
     ];
-    assert_eq!(
-        parse_neighbours(DiscoverPlatform::Linux, DISCOVER_LINUX_IP_NEIGH_FIXTURE),
-        expected
+    let ip_neighbours = parse_neighbours(DiscoverPlatform::Linux, DISCOVER_LINUX_IP_NEIGH_FIXTURE);
+    assert_eq!(ip_neighbours, expected);
+    assert!(
+        !ip_neighbours
+            .iter()
+            .any(|neighbour| neighbour.address == DISCOVER_TEST_SUBNET_BROADCAST_ADDRESS)
     );
     let expected_arp = vec![
         build_expected_neighbour(
@@ -520,19 +524,19 @@ fn discover_host_facts_for_platform_records_one_warning_for_every_failed_source(
     assert!(report.default_gateways.is_empty());
     assert!(report.dns_resolvers.is_empty());
     assert!(report.neighbours.is_empty());
-    let expected_labels = [
-        DISCOVER_SOURCE_IPV4_DEFAULT_GATEWAYS,
-        DISCOVER_SOURCE_IPV6_DEFAULT_GATEWAYS,
-        DISCOVER_SOURCE_DNS_RESOLVERS,
-        DISCOVER_SOURCE_IPV4_NEIGHBOURS,
-        DISCOVER_SOURCE_IPV6_NEIGHBOURS,
-    ];
-    assert_eq!(report.warnings.len(), expected_labels.len());
-    for (warning, label) in report.warnings.iter().zip(expected_labels) {
+    assert_eq!(
+        report.warnings.len(),
+        DISCOVER_TEST_FAILED_SOURCE_LABELS.len()
+    );
+    for (warning, label) in report
+        .warnings
+        .iter()
+        .zip(DISCOVER_TEST_FAILED_SOURCE_LABELS)
+    {
         assert!(warning.starts_with(label));
         assert!(warning.contains(DISCOVER_TEST_SANITIZED_FAILURE_DETAIL));
         assert!(!warning.contains('\n'));
-        assert!(!warning.contains("probe command"));
+        assert!(!warning.contains(DISCOVER_TEST_UNEXPECTED_WARNING_TEXT));
     }
     assert_eq!(
         runner.get_commands(),
@@ -598,7 +602,7 @@ fn run_discover_with_runner_writes_json_report_and_fails_when_all_sources_fail()
             .get("warnings")
             .and_then(serde_json::Value::as_array)
             .map(Vec::len),
-        Some(5)
+        Some(DISCOVER_TEST_FAILED_SOURCE_LABELS.len())
     );
     assert_eq!(
         value

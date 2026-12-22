@@ -4,7 +4,7 @@ use std::collections::BTreeSet;
 use std::io::Write;
 use std::net::{IpAddr, Ipv4Addr};
 
-use otti_api::normalize_mac_address;
+use otti_api::{is_broadcast_or_multicast_mac_address, normalize_mac_address};
 use serde::{Deserialize, Serialize};
 
 use crate::cli::DiscoverOptions;
@@ -717,21 +717,19 @@ fn parse_arp_an_line(line: &str) -> Option<Neighbour> {
         .strip_prefix(DISCOVER_ARP_ADDRESS_PREFIX)?
         .strip_suffix(DISCOVER_ARP_ADDRESS_SUFFIX)?;
     let address = parse_discovered_address(address_token)?;
-    let at_index = fields
-        .iter()
-        .position(|field| *field == DISCOVER_AT_KEYWORD)?;
-    let mac_field = *fields.get(at_index + 1)?;
-    let on_offset = fields
-        .iter()
-        .skip(at_index + 2)
-        .position(|field| *field == DISCOVER_ON_KEYWORD)?;
-    let interface = *fields.get(at_index + 2 + on_offset + 1)?;
+    let mac_field = find_keyword_value(&fields, DISCOVER_AT_KEYWORD)?;
+    let interface = find_keyword_value(&fields, DISCOVER_ON_KEYWORD)?;
     if is_skipped_interface(interface) {
         return None;
     }
+    let mac_address = match parse_neighbour_mac_address(mac_field) {
+        NeighbourMacAddress::Group => return None,
+        NeighbourMacAddress::Usable(value) => Some(value),
+        NeighbourMacAddress::Unusable => None,
+    };
     Some(Neighbour {
         address: address.address,
-        mac_address: parse_optional_mac(mac_field),
+        mac_address,
         interface: interface.to_owned(),
         family: address.family,
     })
@@ -747,29 +745,11 @@ fn parse_ndp_line(line: &str) -> Option<Neighbour> {
     if is_skipped_interface(interface) {
         return None;
     }
-    Some(Neighbour {
-        address: address.address,
-        mac_address: parse_optional_mac(fields[1]),
-        interface: interface.to_owned(),
-        family: address.family,
-    })
-}
-
-fn parse_ip_neigh_line(line: &str) -> Option<Neighbour> {
-    let fields: Vec<&str> = line.split_whitespace().collect();
-    let address = parse_discovered_address(fields.first()?)?;
-    let dev_index = fields
-        .iter()
-        .position(|field| *field == DISCOVER_DEV_KEYWORD)?;
-    let interface = *fields.get(dev_index + 1)?;
-    if is_skipped_interface(interface) {
-        return None;
-    }
-    let mac_address = fields
-        .iter()
-        .position(|field| *field == DISCOVER_LLADDR_KEYWORD)
-        .and_then(|index| fields.get(index + 1))
-        .and_then(|field| parse_optional_mac(field));
+    let mac_address = match parse_neighbour_mac_address(fields[1]) {
+        NeighbourMacAddress::Group => return None,
+        NeighbourMacAddress::Usable(value) => Some(value),
+        NeighbourMacAddress::Unusable => None,
+    };
     Some(Neighbour {
         address: address.address,
         mac_address,
@@ -778,8 +758,47 @@ fn parse_ip_neigh_line(line: &str) -> Option<Neighbour> {
     })
 }
 
-fn parse_optional_mac(raw: &str) -> Option<String> {
-    normalize_mac_address(&pad_mac_address_octets(raw))
+fn parse_ip_neigh_line(line: &str) -> Option<Neighbour> {
+    let fields: Vec<&str> = line.split_whitespace().collect();
+    let address = parse_discovered_address(fields.first()?)?;
+    let interface = find_keyword_value(&fields, DISCOVER_DEV_KEYWORD)?;
+    if is_skipped_interface(interface) {
+        return None;
+    }
+    let mac_address = match find_keyword_value(&fields, DISCOVER_LLADDR_KEYWORD)
+        .map(parse_neighbour_mac_address)
+    {
+        Some(NeighbourMacAddress::Group) => return None,
+        Some(NeighbourMacAddress::Usable(value)) => Some(value),
+        Some(NeighbourMacAddress::Unusable) | None => None,
+    };
+    Some(Neighbour {
+        address: address.address,
+        mac_address,
+        interface: interface.to_owned(),
+        family: address.family,
+    })
+}
+
+/// Classification of a neighbour row's link-layer address.
+enum NeighbourMacAddress {
+    /// Broadcast or multicast link-layer pseudo entry to drop.
+    Group,
+    /// Normalized unicast MAC address to report.
+    Usable(String),
+    /// Incomplete, nil or malformed MAC address reported as absent.
+    Unusable,
+}
+
+fn parse_neighbour_mac_address(raw: &str) -> NeighbourMacAddress {
+    let padded = pad_mac_address_octets(raw);
+    if is_broadcast_or_multicast_mac_address(&padded) {
+        return NeighbourMacAddress::Group;
+    }
+    match normalize_mac_address(&padded) {
+        Some(value) => NeighbourMacAddress::Usable(value),
+        None => NeighbourMacAddress::Unusable,
+    }
 }
 
 fn pad_mac_address_octets(raw: &str) -> String {

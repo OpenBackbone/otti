@@ -38,7 +38,7 @@ pub use graph::{
 };
 pub use hash::{IdentityError, compute_snapshot_hash, derive_node_identity};
 pub use identity::{ConflictResolveRequest, IdentityLinkRequest};
-pub use mac::normalize_mac_address;
+pub use mac::{is_broadcast_or_multicast_mac_address, normalize_mac_address};
 pub use meta::Meta;
 pub use metadata::{
     MetadataFilter, build_node_metadata, convert_declared_metadata, find_invalid_metadata_key,

@@ -2,7 +2,11 @@
 
 //! Constants used only by the integration tests.
 
-use otti_cli::constant::{PATH_CURRENT_DIRECTORY, PATH_PARENT_DIRECTORY};
+use otti_cli::constant::{
+    DISCOVER_SOURCE_DNS_RESOLVERS, DISCOVER_SOURCE_IPV4_DEFAULT_GATEWAYS,
+    DISCOVER_SOURCE_IPV4_NEIGHBOURS, DISCOVER_SOURCE_IPV6_DEFAULT_GATEWAYS,
+    DISCOVER_SOURCE_IPV6_NEIGHBOURS, PATH_CURRENT_DIRECTORY, PATH_PARENT_DIRECTORY,
+};
 
 /// Node lookup response fixture with one matching node.
 pub const NODE_LOOKUP_JSON: &str = include_str!("../data/node_lookup.json");
@@ -764,3 +768,15 @@ pub const DISCOVER_TEST_SANITIZED_FAILURE_DETAIL: &str =
     "synthetic discovery failure second detail";
 /// Synthetic fallback failure detail used by discovery warning tests.
 pub const DISCOVER_TEST_FALLBACK_FAILURE_DETAIL: &str = "synthetic fallback failure";
+/// Failed discovery source labels expected in warning order.
+pub const DISCOVER_TEST_FAILED_SOURCE_LABELS: [&str; 5] = [
+    DISCOVER_SOURCE_IPV4_DEFAULT_GATEWAYS,
+    DISCOVER_SOURCE_IPV6_DEFAULT_GATEWAYS,
+    DISCOVER_SOURCE_DNS_RESOLVERS,
+    DISCOVER_SOURCE_IPV4_NEIGHBOURS,
+    DISCOVER_SOURCE_IPV6_NEIGHBOURS,
+];
+/// Unexpected legacy warning text that discovery warnings must not contain.
+pub const DISCOVER_TEST_UNEXPECTED_WARNING_TEXT: &str = "probe command";
+/// Subnet broadcast address of discovery neighbour fixtures.
+pub const DISCOVER_TEST_SUBNET_BROADCAST_ADDRESS: &str = "192.0.2.255";

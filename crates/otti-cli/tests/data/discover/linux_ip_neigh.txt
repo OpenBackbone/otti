@@ -1,8 +1,9 @@
 192.0.2.30 dev eth0 lladdr 02:00:00:aa:bb:30 REACHABLE
 192.0.2.31 dev eth0  FAILED
-192.0.2.32 dev eth1 lladdr 2:0:0:aa:bb:32 STALE
+192.0.2.32 dev eth1 lladdr 02:00:00:aa:bb:32 STALE
 224.0.0.251 dev eth0 lladdr 01:00:5e:00:00:fb STALE
 255.255.255.255 dev eth0 lladdr ff:ff:ff:ff:ff:ff PERMANENT
+192.0.2.255 dev eth0 lladdr ff:ff:ff:ff:ff:ff REACHABLE
 ff02::1 dev eth0 lladdr 33:33:00:00:00:01 router PERMANENT
 192.0.2.34 dev lo lladdr 02:00:00:aa:bb:34 REACHABLE
 192.0.2.35 dev eth0 lladdr <incomplete> INCOMPLETE

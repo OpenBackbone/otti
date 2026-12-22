@@ -1,12 +1,12 @@
 Neighbor                                Linklayer Address  Netif Expire    St Flgs Prbs
-fe80::30%en0                            02:00:00:aa:bb:33    en0 permanent R
-ff02::1%en0                             33:33:00:00:00:01    en0 permanent R
-2001:db8:1::30                          02:00:00:aa:bb:30    en0 23h59m41s S
-2001:db8:1::31                          (incomplete)         en0 23h59m41s S
-fe80::31%lo0                            (incomplete)         lo0 permanent R
-fe80::32%awdl0                          02:00:00:aa:bb:35    awdl0 permanent R
-fe80::33%llw0                           02:00:00:aa:bb:36    llw0 permanent R
-2001:db8:1::30                          02:00:00:aa:bb:30    en0 23h59m41s S
-2001:db8:1::32                          <incomplete>         en1 23h59m41s S
-fe80::34%en0                            02:00:00:aa:bb:34    en0 23h59m41s S
+fe80::30%en0                            2:0:0:aa:bb:33    en0 permanent R
+ff02::1%en0                             33:33:0:0:0:1     en0 permanent R
+2001:db8:1::30                          2:0:0:aa:bb:30    en0 23h59m41s S
+2001:db8:1::31                          (incomplete)      en0 23h59m41s S
+fe80::31%lo0                            (incomplete)      lo0 permanent R
+fe80::32%awdl0                          2:0:0:aa:bb:35    awdl0 permanent R
+fe80::33%llw0                           2:0:0:aa:bb:36    llw0 permanent R
+2001:db8:1::30                          2:0:0:aa:bb:30    en0 23h59m41s S
+2001:db8:1::32                          <incomplete>      en1 23h59m41s S
+fe80::34%en0                            2:0:0:aa:bb:34    en0 23h59m41s S
 not ndp output
