@@ -8,6 +8,7 @@ input_file: crates/otti-core/tests/fixtures/impact/ingress_failure.yaml
     "entries": [
       {
         "node": "route:api.example.test",
+        "public_id": "api.example.test",
         "path": [
           {
             "edge": "route_via",
@@ -17,6 +18,7 @@ input_file: crates/otti-core/tests/fixtures/impact/ingress_failure.yaml
       },
       {
         "node": "route:app.example.test",
+        "public_id": "app.example.test",
         "path": [
           {
             "edge": "route_via",

@@ -43,6 +43,13 @@
           },
           "default": {}
         },
+        "mac_address": {
+          "description": "Optional MAC address used only as an identity hint, normalized with\n`otti_api::normalize_mac_address`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "metadata": {
           "description": "Declared metadata key/value pairs of the subject node.",
           "type": "object",
@@ -114,6 +121,52 @@
           "required": [
             "type",
             "target"
+          ]
+        },
+        {
+          "description": "Fixed reachability probe over ICMP echo to an IP literal.",
+          "type": "object",
+          "properties": {
+            "address": {
+              "description": "IP literal to ping.",
+              "type": "string"
+            },
+            "type": {
+              "type": "string",
+              "const": "ping"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "address"
+          ]
+        },
+        {
+          "description": "Fixed reachability probe over TCP to an IP literal and port.",
+          "type": "object",
+          "properties": {
+            "address": {
+              "description": "IP literal to connect to.",
+              "type": "string"
+            },
+            "port": {
+              "description": "TCP port to connect to.",
+              "type": "integer",
+              "format": "uint16",
+              "maximum": 65535,
+              "minimum": 1
+            },
+            "type": {
+              "type": "string",
+              "const": "tcp"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "type",
+            "address",
+            "port"
           ]
         }
       ]

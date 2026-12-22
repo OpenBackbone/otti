@@ -2,6 +2,7 @@
   "entries": [
     {
       "node": "node-2",
+      "public_id": "host-a/app/web",
       "path": [
         {"edge": "depends_on", "node": "node-2"}
       ]

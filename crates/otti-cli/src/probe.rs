@@ -1,4 +1,5 @@
-//! Fixed SSH and ADB probes and their output parsers.
+//! Fixed SSH, ADB, ping and TCP probes, their output parsers and the shared
+//! bounded command runner.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Read};
@@ -27,10 +28,11 @@ use crate::constant::{
     TARGET_OPTION_PREFIX,
 };
 
-/// Command line passed to the system binary of a probe.
+/// Command line passed to a system binary used by a probe or discovery
+/// command.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProbeCommand {
-    /// Program name, `ssh` or `adb`.
+    /// Program name, e.g. `ssh`, `adb`, `ping` or a discovery command.
     pub program: String,
     /// Arguments passed to the program.
     pub arguments: Vec<String>,
@@ -47,13 +49,15 @@ pub struct CommandOutput {
     pub stderr: String,
 }
 
-/// Runner seam that executes probe commands without exposing probe logic.
+/// Runner seam that executes bounded probe and discovery commands without
+/// exposing command logic.
 pub trait CommandRunner: Send + Sync {
     /// Runs `program` with `arguments` and returns its captured output.
     fn run(&self, program: &str, arguments: &[String]) -> Result<CommandOutput, ProbeError>;
 }
 
-/// Command runner that executes system binaries with null stdin.
+/// Command runner that executes system binaries with null stdin under the
+/// shared command timeout.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SystemCommandRunner;
 
@@ -182,6 +186,20 @@ pub enum ProbeError {
         /// The rejected target.
         value: String,
     },
+    /// The ping target is not an IP literal.
+    #[error("invalid ping address {value:?}")]
+    InvalidPingAddress {
+        /// The rejected address.
+        value: String,
+    },
+    /// The TCP target address is not an IP literal or its port is invalid.
+    #[error("invalid TCP target {address:?}:{port}")]
+    InvalidTcpTarget {
+        /// The rejected address.
+        address: String,
+        /// The rejected port.
+        port: u16,
+    },
     /// The ADB mDNS service listing has no entry for the instance.
     #[error("ADB mDNS instance {instance:?} was not found")]
     MdnsInstanceNotFound {
@@ -244,6 +262,41 @@ impl<'a> AdbProbe<'a> {
     }
 }
 
+/// Fixed ping reachability probe using the system `ping` or `ping6` binary.
+/// Identity and reports reuse `derive_proxy_reporter_identity` and
+/// `collect_identity_keys`; the probe only needs to add a declared MAC hint to
+/// the returned observation.
+pub struct PingProbe<'a> {
+    runner: &'a dyn CommandRunner,
+}
+
+impl<'a> PingProbe<'a> {
+    /// Builds a ping probe that runs commands through `runner`.
+    pub fn new(runner: &'a dyn CommandRunner) -> Self {
+        Self { runner }
+    }
+
+    /// Probes `address` and returns an observation on success.
+    pub fn probe(&self, address: &str) -> Result<ProbeObservation, ProbeError> {
+        let _ = (self.runner, address);
+        todo!("probe an IP literal with ping or ping6")
+    }
+}
+
+/// Fixed TCP reachability probe using a bounded connection attempt. Identity
+/// and reports reuse `derive_proxy_reporter_identity` and
+/// `collect_identity_keys`; the probe only needs to add a declared MAC hint to
+/// the returned observation.
+pub struct TcpProbe;
+
+impl TcpProbe {
+    /// Probes `address` and `port` and returns an observation on success.
+    pub fn probe(&self, address: &str, port: u16) -> Result<ProbeObservation, ProbeError> {
+        let _ = (address, port);
+        todo!("probe a TCP target with a bounded connection attempt")
+    }
+}
+
 /// Validates a single SSH destination argument.
 pub fn validate_ssh_destination(destination: &str) -> Result<(), ProbeError> {
     if destination.is_empty()
@@ -276,6 +329,18 @@ pub fn validate_adb_target(target: &str) -> Result<(), ProbeError> {
     Err(ProbeError::InvalidAdbTarget {
         value: target.to_owned(),
     })
+}
+
+/// Validates a ping target as an IPv4 or IPv6 literal.
+pub fn validate_ping_address(address: &str) -> Result<(), ProbeError> {
+    let _ = address;
+    todo!("validate a ping target as an IP literal")
+}
+
+/// Validates a TCP target as an IP literal with a nonzero port.
+pub fn validate_tcp_target(address: &str, port: u16) -> Result<(), ProbeError> {
+    let _ = (address, port);
+    todo!("validate a TCP target address and port")
 }
 
 /// Builds the fixed SSH probe command for a validated destination.

@@ -3,7 +3,8 @@
 use std::io::Write;
 
 use otti_api::{
-    Change, ChangeOpenRequest, ChangeRenewRequest, ChangeState, ChangeTouch, Timestamp,
+    BlastRadiusSource, Change, ChangeOpenRequest, ChangeOpenResponse, ChangeRenewRequest,
+    ChangeState, ChangeTouch, Timestamp,
 };
 use time::format_description::well_known::Rfc3339;
 
@@ -73,6 +74,23 @@ pub fn format_change(change: &Change, json: bool) -> Result<String, CliError> {
     }
     let block = format_change_block(change)?;
     Ok([block.as_str(), LINE_TERMINATOR].concat())
+}
+
+/// Formats an opened change with its grouped blast radius as pretty JSON or a
+/// human-readable change block followed by the radius section.
+pub fn format_change_open_response(
+    response: &ChangeOpenResponse,
+    json: bool,
+) -> Result<String, CliError> {
+    let _ = (response, json);
+    todo!("format the opened change and its grouped blast radius")
+}
+
+/// Formats one blast-radius source and its affected entries, reusing the
+/// existing impact path formatting.
+pub fn format_blast_radius_source(source: &BlastRadiusSource) -> String {
+    let _ = source;
+    todo!("format one blast-radius source")
 }
 
 /// Formats effective-open changes as pretty JSON or human-readable blocks.

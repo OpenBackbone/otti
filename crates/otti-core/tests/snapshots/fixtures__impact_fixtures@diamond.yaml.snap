@@ -8,6 +8,7 @@ input_file: crates/otti-core/tests/fixtures/impact/diamond.yaml
     "entries": [
       {
         "node": "host-a#container:app/a",
+        "public_id": "host-a/app/a",
         "path": [
           {
             "edge": "startup",
@@ -17,6 +18,7 @@ input_file: crates/otti-core/tests/fixtures/impact/diamond.yaml
       },
       {
         "node": "host-a#container:app/b",
+        "public_id": "host-a/app/b",
         "path": [
           {
             "edge": "startup",
@@ -26,6 +28,7 @@ input_file: crates/otti-core/tests/fixtures/impact/diamond.yaml
       },
       {
         "node": "host-a#container:app/c",
+        "public_id": "host-a/app/c",
         "path": [
           {
             "edge": "startup",

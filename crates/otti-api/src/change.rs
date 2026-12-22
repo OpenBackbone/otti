@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::{NodeId, Timestamp};
+use crate::{ImpactEntry, NodeId, Timestamp};
 
 /// Lifecycle state of a coordination change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
@@ -53,6 +53,28 @@ pub struct Change {
     pub override_reason: Option<String>,
     /// IDs of open changes this change overrode.
     pub overrides: Vec<String>,
+}
+
+/// Blast radius grouped under one touched source node.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct BlastRadiusSource {
+    /// Internal ID of the touched node whose failure causes this radius.
+    pub node: NodeId,
+    /// Public ID of the touched node.
+    pub public_id: String,
+    /// Affected nodes ordered by public ID and internal ID.
+    pub entries: Vec<ImpactEntry>,
+}
+
+/// Response of `POST /v1/changes`: the opened change with its grouped blast
+/// radius.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
+pub struct ChangeOpenResponse {
+    /// The opened change.
+    #[serde(flatten)]
+    pub change: Change,
+    /// Blast radius of the touched nodes, grouped by touched source.
+    pub blast_radius: Vec<BlastRadiusSource>,
 }
 
 /// Request to open a coordination change.

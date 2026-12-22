@@ -8,6 +8,7 @@ input_file: crates/otti-core/tests/fixtures/impact/ordering.yaml
     "entries": [
       {
         "node": "host-a#container:app/zebra",
+        "public_id": "host-a/app/zebra",
         "path": [
           {
             "edge": "hosts",
@@ -17,6 +18,7 @@ input_file: crates/otti-core/tests/fixtures/impact/ordering.yaml
       },
       {
         "node": "host-a#service:alpha",
+        "public_id": "host-a/default/alpha",
         "path": [
           {
             "edge": "hosts",
@@ -26,6 +28,7 @@ input_file: crates/otti-core/tests/fixtures/impact/ordering.yaml
       },
       {
         "node": "host-a#vm:vm-a1",
+        "public_id": "host-a/default/vm-a1",
         "path": [
           {
             "edge": "hosts",
@@ -35,6 +38,7 @@ input_file: crates/otti-core/tests/fixtures/impact/ordering.yaml
       },
       {
         "node": "host-a#vm:vm-b2",
+        "public_id": "host-a/default/vm-b2",
         "path": [
           {
             "edge": "hosts",

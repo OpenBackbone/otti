@@ -107,6 +107,8 @@ pub struct Impact {
 pub struct ImpactEntry {
     /// The affected node.
     pub node: NodeId,
+    /// Public ID of the affected node.
+    pub public_id: String,
     /// Shortest path from the root to `node`, starting with the root's first
     /// neighbor.
     pub path: Vec<PathStep>,

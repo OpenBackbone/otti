@@ -388,6 +388,9 @@ fn probe_device(
     match &device.transport {
         TransportConfig::Ssh { destination } => SshProbe::new(runner).probe(destination),
         TransportConfig::Adb { target } => AdbProbe::new(runner).probe(target),
+        TransportConfig::Ping { .. } | TransportConfig::Tcp { .. } => {
+            todo!("probe ping and TCP reachability transports")
+        }
     }
 }
 
