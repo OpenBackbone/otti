@@ -56,6 +56,7 @@ fn build_device(transport: TransportConfig) -> InventoryDevice {
     InventoryDevice {
         name: TEST_NODE_PUBLIC_ID.to_owned(),
         kind: NODE_KIND_DEVICE.to_owned(),
+        mac_address: None,
         labels,
         metadata: BTreeMap::new(),
         ttl_seconds: TEST_INVENTORY_TTL_SECONDS,

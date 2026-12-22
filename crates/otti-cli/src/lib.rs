@@ -64,10 +64,10 @@ pub use output::{format_impact, format_join_token, format_node_lookup, format_pr
 pub use probe::{
     AdbProbe, CommandOutput, CommandRunner, PingProbe, ProbeCommand, ProbeError, ProbeObservation,
     SshProbe, SystemCommandRunner, TcpProbe, build_adb_mdns_services_command,
-    build_adb_probe_command, build_ssh_probe_command, parse_adb_getprop_output,
-    parse_adb_probe_output, parse_mac_address_lines, parse_machine_id, parse_product_uuid,
-    parse_serial, parse_ssh_probe_output, resolve_adb_mdns_target, validate_adb_target,
-    validate_ping_address, validate_ssh_destination, validate_tcp_target,
+    build_adb_probe_command, build_ping_probe_command, build_ssh_probe_command,
+    parse_adb_getprop_output, parse_adb_probe_output, parse_mac_address_lines, parse_machine_id,
+    parse_product_uuid, parse_serial, parse_ssh_probe_output, resolve_adb_mdns_target,
+    validate_adb_target, validate_ping_address, validate_ssh_destination, validate_tcp_target,
 };
 pub use proxy::{
     ProxyReporterIdentity, ProxyState, ProxyStateError, build_proxy_report,

@@ -63,3 +63,12 @@ pub fn build_success_output(stdout: &str) -> CommandOutput {
         stderr: String::new(),
     }
 }
+
+/// Builds an unsuccessful command output with `stderr`.
+pub fn build_failure_output(stderr: &str) -> CommandOutput {
+    CommandOutput {
+        success: false,
+        stdout: String::new(),
+        stderr: stderr.to_owned(),
+    }
+}

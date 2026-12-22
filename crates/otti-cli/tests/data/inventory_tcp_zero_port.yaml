@@ -1,0 +1,7 @@
+format: 1
+devices:
+  - name: tcp-a
+    transport:
+      type: tcp
+      address: 192.0.2.20
+      port: 0

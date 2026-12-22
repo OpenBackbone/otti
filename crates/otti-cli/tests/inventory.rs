@@ -65,9 +65,149 @@ fn valid_inventory_resolves_devices() {
 fn example_inventory_parses() {
     let inventory = parse_inventory(EXAMPLE_INVENTORY_YAML).expect("example inventory");
     assert_eq!(inventory.format, INVENTORY_FORMAT);
-    assert_eq!(inventory.devices.len(), 2);
+    assert_eq!(inventory.devices.len(), 4);
     assert_eq!(inventory.devices[0].name, TEST_NODE_PUBLIC_ID);
     assert_eq!(inventory.devices[1].name, TEST_ADB_DEVICE_NAME);
+    assert_eq!(inventory.devices[2].name, TEST_PING_DEVICE_NAME);
+    assert_eq!(
+        inventory.devices[2].mac_address.as_deref(),
+        Some(TEST_PING_MAC_ADDRESS)
+    );
+    assert_eq!(
+        inventory.devices[2].ttl_seconds,
+        TEST_NETWORK_FABRIC_TTL_SECONDS
+    );
+    assert_eq!(
+        inventory.devices[2].transport,
+        TransportConfig::Ping {
+            address: TEST_PING_IPV4_ADDRESS.to_owned(),
+        }
+    );
+    assert_eq!(inventory.devices[3].name, TEST_TCP_DEVICE_NAME);
+    assert_eq!(
+        inventory.devices[3].mac_address.as_deref(),
+        Some(TEST_TCP_MAC_ADDRESS)
+    );
+    assert_eq!(
+        inventory.devices[3].transport,
+        TransportConfig::Tcp {
+            address: TEST_TCP_IPV6_ADDRESS.to_owned(),
+            port: TEST_TCP_PORT,
+        }
+    );
+}
+
+#[test]
+fn reachability_inventory_normalizes_mac_hints_and_resolves_transports() {
+    let inventory = parse_inventory(INVENTORY_REACHABILITY_YAML).expect("reachability inventory");
+    assert_eq!(inventory.devices.len(), 4);
+    let ping_device = &inventory.devices[0];
+    assert_eq!(ping_device.name, TEST_PING_DEVICE_NAME);
+    assert_eq!(ping_device.kind, NODE_KIND_DEVICE);
+    assert_eq!(
+        ping_device.mac_address.as_deref(),
+        Some(TEST_PING_MAC_ADDRESS)
+    );
+    assert_eq!(ping_device.ttl_seconds, TEST_NETWORK_FABRIC_TTL_SECONDS);
+    assert_eq!(
+        ping_device.transport,
+        TransportConfig::Ping {
+            address: TEST_PING_IPV4_ADDRESS.to_owned(),
+        }
+    );
+    let tcp_device = &inventory.devices[1];
+    assert_eq!(tcp_device.name, TEST_TCP_DEVICE_NAME);
+    assert_eq!(
+        tcp_device.mac_address.as_deref(),
+        Some(TEST_TCP_MAC_ADDRESS)
+    );
+    assert_eq!(
+        tcp_device.transport,
+        TransportConfig::Tcp {
+            address: TEST_TCP_IPV6_ADDRESS.to_owned(),
+            port: TEST_TCP_PORT,
+        }
+    );
+    let ping6_device = &inventory.devices[2];
+    assert_eq!(ping6_device.name, TEST_PING6_DEVICE_NAME);
+    assert_eq!(ping6_device.mac_address, None);
+    assert_eq!(
+        ping6_device.transport,
+        TransportConfig::Ping {
+            address: TEST_PING_IPV6_ADDRESS.to_owned(),
+        }
+    );
+    let tcp4_device = &inventory.devices[3];
+    assert_eq!(tcp4_device.name, TEST_TCP4_DEVICE_NAME);
+    assert_eq!(tcp4_device.mac_address, None);
+    assert_eq!(
+        tcp4_device.transport,
+        TransportConfig::Tcp {
+            address: TEST_TCP_IPV4_ADDRESS.to_owned(),
+            port: TEST_TCP4_PORT,
+        }
+    );
+}
+
+#[test]
+fn invalid_mac_address_is_rejected() {
+    let error = parse_inventory(INVENTORY_INVALID_MAC_YAML).expect_err("invalid MAC");
+    assert!(matches!(
+        error,
+        InventoryError::InvalidMacAddress { name, value }
+            if name == TEST_PING_DEVICE_NAME && value == TEST_INVALID_MAC_ADDRESS
+    ));
+}
+
+#[test]
+fn unusable_mac_address_is_rejected() {
+    let error = parse_inventory(INVENTORY_UNUSABLE_MAC_YAML).expect_err("unusable MAC");
+    assert!(matches!(
+        error,
+        InventoryError::InvalidMacAddress { name, value }
+            if name == TEST_PING_DEVICE_NAME && value == TEST_UNUSABLE_MAC_ADDRESS
+    ));
+}
+
+#[test]
+fn invalid_ping_addresses_are_rejected() {
+    let cases = [
+        (INVENTORY_PING_HOSTNAME_YAML, TEST_PING_DEVICE_NAME),
+        (INVENTORY_PING_EMPTY_ADDRESS_YAML, TEST_PING_DEVICE_NAME),
+        (
+            INVENTORY_PING_WHITESPACE_ADDRESS_YAML,
+            TEST_PING_DEVICE_NAME,
+        ),
+    ];
+    for (yaml, expected_name) in cases {
+        let error = parse_inventory(yaml).expect_err(expected_name);
+        assert!(matches!(
+            error,
+            InventoryError::InvalidTransport { name, .. } if name == expected_name
+        ));
+    }
+}
+
+#[test]
+fn invalid_tcp_targets_are_rejected() {
+    let cases = [
+        (INVENTORY_TCP_ZERO_PORT_YAML, TEST_TCP_DEVICE_NAME),
+        (INVENTORY_TCP_HOSTNAME_YAML, TEST_TCP_DEVICE_NAME),
+    ];
+    for (yaml, expected_name) in cases {
+        let error = parse_inventory(yaml).expect_err(expected_name);
+        assert!(matches!(
+            error,
+            InventoryError::InvalidTransport { name, .. } if name == expected_name
+        ));
+    }
+}
+
+#[test]
+fn unknown_transport_field_is_rejected() {
+    let error = parse_inventory(INVENTORY_UNKNOWN_TRANSPORT_FIELD_YAML)
+        .expect_err("unknown transport field");
+    assert!(matches!(error, InventoryError::Parse(_)));
 }
 
 #[test]

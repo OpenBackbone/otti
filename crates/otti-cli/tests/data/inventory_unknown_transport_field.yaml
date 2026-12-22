@@ -1,0 +1,7 @@
+format: 1
+devices:
+  - name: ping-a
+    transport:
+      type: ping
+      address: 192.0.2.20
+      interval_seconds: 5

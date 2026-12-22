@@ -1,0 +1,7 @@
+format: 1
+devices:
+  - name: host-a
+    mac_address: 02:00:00:cc:dd:09
+    transport:
+      type: ssh
+      destination: host-a.example.test

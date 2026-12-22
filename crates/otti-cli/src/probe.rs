@@ -3,6 +3,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Read};
+use std::net::{IpAddr, SocketAddr, TcpStream};
 use std::process::{Command, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread;
@@ -18,15 +19,21 @@ use crate::constant::{
     ADB_MDNS_SERVICES_FIELD_SEPARATOR, ADB_MDNS_TARGET_PREFIX, ADB_PORT_MAX, ADB_PORT_MIN,
     ADB_PROPERTY_BRACKET_CLOSE, ADB_PROPERTY_BRACKET_OPEN, ADB_PROPERTY_KEY_VALUE_SEPARATOR,
     ADB_PROPERTY_MODEL, ADB_PROPERTY_SERIAL, ADB_SELECT_DEVICE_FLAG, ADB_SHELL_COMMAND,
+    PING_COMMAND, PING_COUNT_ARGUMENT, PING_COUNT_OPTION, PING6_COMMAND,
     PROBE_COMMAND_FAILED_EMPTY_STDERR_MESSAGE, PROBE_COMMAND_TIMEOUT_MESSAGE_PREFIX,
     PROBE_COMMAND_TIMEOUT_SECONDS, PROBE_OUTPUT_FIELD_SEPARATOR, PROBE_PIPE_MISSING_MESSAGE,
     PROBE_PIPE_READER_DISCONNECTED_MESSAGE, PROBE_PROCESS_POLL_INTERVAL_MILLISECONDS,
-    SERIAL_PLACEHOLDER_VALUES, SSH_BATCH_MODE_OPTION, SSH_COMMAND, SSH_CONNECT_TIMEOUT_OPTION,
-    SSH_OPTION_FLAG, SSH_OUTPUT_MAC_KEY, SSH_OUTPUT_MACHINE_ID_KEY, SSH_OUTPUT_OTTI_AGENT_KEY,
-    SSH_OUTPUT_OTTI_AGENT_PRESENT_VALUE, SSH_OUTPUT_PRODUCT_SERIAL_KEY,
-    SSH_OUTPUT_PRODUCT_UUID_KEY, SSH_PROBE_SCRIPT, SSH_STRICT_HOST_KEY_CHECKING_OPTION,
-    TARGET_OPTION_PREFIX,
+    REACHABILITY_PROBE_TIMEOUT_SECONDS, SERIAL_PLACEHOLDER_VALUES, SSH_BATCH_MODE_OPTION,
+    SSH_COMMAND, SSH_CONNECT_TIMEOUT_OPTION, SSH_OPTION_FLAG, SSH_OUTPUT_MAC_KEY,
+    SSH_OUTPUT_MACHINE_ID_KEY, SSH_OUTPUT_OTTI_AGENT_KEY, SSH_OUTPUT_OTTI_AGENT_PRESENT_VALUE,
+    SSH_OUTPUT_PRODUCT_SERIAL_KEY, SSH_OUTPUT_PRODUCT_UUID_KEY, SSH_PROBE_SCRIPT,
+    SSH_STRICT_HOST_KEY_CHECKING_OPTION, TARGET_OPTION_PREFIX,
 };
+
+#[cfg(target_os = "macos")]
+use crate::constant::{PING_WAIT_MILLISECONDS, PING_WAIT_OPTION};
+#[cfg(not(target_os = "macos"))]
+use crate::constant::{PING_WAIT_OPTION, PING_WAIT_SECONDS};
 
 /// Command line passed to a system binary used by a probe or discovery
 /// command.
@@ -153,7 +160,7 @@ fn build_timeout_error(program: &str) -> ProbeError {
 }
 
 /// Evidence read from one device by a probe.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct ProbeObservation {
     /// Machine ID text read from the device, if any.
     pub machine_id: Option<String>,
@@ -214,6 +221,17 @@ pub enum ProbeError {
         /// Failure details from the runner or process.
         message: String,
     },
+    /// A TCP reachability probe could not connect to its target.
+    #[error("TCP probe to {address:?}:{port} failed: {source}")]
+    TcpConnectFailed {
+        /// The target address.
+        address: String,
+        /// The target port.
+        port: u16,
+        /// The underlying connection error.
+        #[source]
+        source: std::io::Error,
+    },
     /// Spawning a probe process failed.
     #[error("probe I/O error: {0}")]
     Io(#[from] std::io::Error),
@@ -262,10 +280,8 @@ impl<'a> AdbProbe<'a> {
     }
 }
 
-/// Fixed ping reachability probe using the system `ping` or `ping6` binary.
-/// Identity and reports reuse `derive_proxy_reporter_identity` and
-/// `collect_identity_keys`; the probe only needs to add a declared MAC hint to
-/// the returned observation.
+/// Fixed ping/ping6 reachability probe using the system `ping` or `ping6`
+/// binary.
 pub struct PingProbe<'a> {
     runner: &'a dyn CommandRunner,
 }
@@ -278,22 +294,28 @@ impl<'a> PingProbe<'a> {
 
     /// Probes `address` and returns an observation on success.
     pub fn probe(&self, address: &str) -> Result<ProbeObservation, ProbeError> {
-        let _ = (self.runner, address);
-        todo!("probe an IP literal with ping or ping6")
+        let command = build_ping_probe_command(address)?;
+        run_probe_command(self.runner, &command)?;
+        Ok(ProbeObservation::default())
     }
 }
 
-/// Fixed TCP reachability probe using a bounded connection attempt. Identity
-/// and reports reuse `derive_proxy_reporter_identity` and
-/// `collect_identity_keys`; the probe only needs to add a declared MAC hint to
-/// the returned observation.
+/// Fixed bounded TCP reachability probe using a connection attempt.
 pub struct TcpProbe;
 
 impl TcpProbe {
     /// Probes `address` and `port` and returns an observation on success.
     pub fn probe(&self, address: &str, port: u16) -> Result<ProbeObservation, ProbeError> {
-        let _ = (address, port);
-        todo!("probe a TCP target with a bounded connection attempt")
+        let target = build_tcp_target(address, port)?;
+        let timeout = Duration::from_secs(REACHABILITY_PROBE_TIMEOUT_SECONDS);
+        TcpStream::connect_timeout(&target, timeout).map_err(|source| {
+            ProbeError::TcpConnectFailed {
+                address: address.to_owned(),
+                port,
+                source,
+            }
+        })?;
+        Ok(ProbeObservation::default())
     }
 }
 
@@ -333,14 +355,60 @@ pub fn validate_adb_target(target: &str) -> Result<(), ProbeError> {
 
 /// Validates a ping target as an IPv4 or IPv6 literal.
 pub fn validate_ping_address(address: &str) -> Result<(), ProbeError> {
-    let _ = address;
-    todo!("validate a ping target as an IP literal")
+    parse_ping_ip_address(address).map(|_| ())
 }
 
 /// Validates a TCP target as an IP literal with a nonzero port.
 pub fn validate_tcp_target(address: &str, port: u16) -> Result<(), ProbeError> {
-    let _ = (address, port);
-    todo!("validate a TCP target address and port")
+    build_tcp_target(address, port).map(|_| ())
+}
+
+fn parse_ping_ip_address(address: &str) -> Result<IpAddr, ProbeError> {
+    address
+        .parse::<IpAddr>()
+        .map_err(|_| ProbeError::InvalidPingAddress {
+            value: address.to_owned(),
+        })
+}
+
+fn build_tcp_target(address: &str, port: u16) -> Result<SocketAddr, ProbeError> {
+    match (address.parse::<IpAddr>(), port != 0) {
+        (Ok(ip_address), true) => Ok(SocketAddr::new(ip_address, port)),
+        _ => Err(ProbeError::InvalidTcpTarget {
+            address: address.to_owned(),
+            port,
+        }),
+    }
+}
+
+/// Builds the fixed ping reachability probe command for an IP literal.
+pub fn build_ping_probe_command(address: &str) -> Result<ProbeCommand, ProbeError> {
+    let ip_address = parse_ping_ip_address(address)?;
+    let program = match ip_address {
+        IpAddr::V4(_) => PING_COMMAND,
+        IpAddr::V6(_) => PING6_COMMAND,
+    };
+    let mut arguments = vec![PING_COUNT_OPTION.to_owned(), PING_COUNT_ARGUMENT.to_owned()];
+    append_ping_wait_arguments(&mut arguments, &ip_address);
+    arguments.push(address.to_owned());
+    Ok(ProbeCommand {
+        program: program.to_owned(),
+        arguments,
+    })
+}
+
+#[cfg(target_os = "macos")]
+fn append_ping_wait_arguments(arguments: &mut Vec<String>, ip_address: &IpAddr) {
+    if ip_address.is_ipv4() {
+        arguments.push(PING_WAIT_OPTION.to_owned());
+        arguments.push(PING_WAIT_MILLISECONDS.to_string());
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn append_ping_wait_arguments(arguments: &mut Vec<String>, _ip_address: &IpAddr) {
+    arguments.push(PING_WAIT_OPTION.to_owned());
+    arguments.push(PING_WAIT_SECONDS.to_string());
 }
 
 /// Builds the fixed SSH probe command for a validated destination.

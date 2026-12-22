@@ -2,26 +2,32 @@
 
 mod common;
 
+use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use common::constant::*;
 use common::fake_api::{FakeApiCall, FakeProxyApi};
-use common::fake_probe::{FakeCommandResponse, FakeCommandRunner, build_success_output};
+use common::fake_probe::{
+    FakeCommandResponse, FakeCommandRunner, build_failure_output, build_success_output,
+};
 use otti_api::constant::REPORT_FORMAT;
-use otti_api::{JoinRequest, JoinResponse, ReporterId, TokenCreateResponse, derive_node_identity};
+use otti_api::{
+    IdentityKey, JoinRequest, JoinResponse, ReporterId, TokenCreateResponse, derive_node_identity,
+};
 use otti_cli::agentless::{
     AgentlessError, EnrollSummary, RefreshFailure, RefreshReport, RefreshSummary, enroll_device,
     format_enroll_summary, format_refresh_report, refresh_all_devices, refresh_device,
 };
 use otti_cli::constant::{
     ADB_COMMAND, ADB_GETPROP_COMMAND, ADB_SELECT_DEVICE_FLAG, ADB_SHELL_COMMAND,
-    DEFAULT_INVENTORY_TTL_SECONDS, PRIVATE_FILE_MODE, PROXY_DIRECTORY_NAME,
+    DEFAULT_INVENTORY_TTL_SECONDS, PING_COMMAND, PRIVATE_FILE_MODE, PROXY_DIRECTORY_NAME,
     PROXY_IDENTITY_FILE_SUFFIX, PROXY_REPORT_SEQUENCE, PROXY_TOKEN_FILE_SUFFIX,
-    PROXY_TRANSPORT_METADATA_KEY, SSH_COMMAND, TRANSPORT_NAME_ADB, TRANSPORT_NAME_SSH,
+    PROXY_TRANSPORT_METADATA_KEY, SSH_COMMAND, TRANSPORT_NAME_ADB, TRANSPORT_NAME_PING,
+    TRANSPORT_NAME_SSH, TRANSPORT_NAME_TCP,
 };
 use otti_cli::inventory::InventoryError;
-use otti_cli::probe::ProbeError;
+use otti_cli::probe::{ProbeError, build_ping_probe_command};
 use otti_cli::proxy::ProxyState;
 
 fn write_inventory(directory: &Path, yaml: &str) -> PathBuf {
@@ -40,6 +46,26 @@ fn write_stored_collect_token(state_dir: &Path, device_name: &str, token: &str) 
         std::fs::Permissions::from_mode(PRIVATE_FILE_MODE),
     )
     .expect("set token permissions");
+}
+
+fn write_loopback_inventory(directory: &Path, port: u16) -> PathBuf {
+    let yaml = INVENTORY_TCP_LOOPBACK_TEMPLATE_YAML
+        .replace(INVENTORY_TCP_PORT_PLACEHOLDER, &port.to_string());
+    write_inventory(directory, &yaml)
+}
+
+fn create_weak_identity(state_dir: &Path, device_name: &str) -> String {
+    let state = ProxyState::open(state_dir).expect("open proxy state");
+    state
+        .load_or_create_weak_identity(device_name)
+        .expect("weak identity")
+}
+
+fn read_stored_collect_token(state_dir: &Path, device_name: &str) -> String {
+    let token_path = state_dir
+        .join(PROXY_DIRECTORY_NAME)
+        .join(format!("{device_name}{PROXY_TOKEN_FILE_SUFFIX}"));
+    std::fs::read_to_string(token_path).expect("read stored collect token")
 }
 
 fn build_join_token_response() -> TokenCreateResponse {
@@ -188,12 +214,7 @@ fn enroll_device_with_no_strong_source_persists_weak_identity() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let inventory_path = write_inventory(temp_dir.path(), INVENTORY_VALID_YAML);
     let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
-    let weak_reporter = {
-        let state = ProxyState::open(&state_dir).expect("open proxy state");
-        state
-            .load_or_create_weak_identity(TEST_NODE_PUBLIC_ID)
-            .expect("weak identity")
-    };
+    let weak_reporter = create_weak_identity(&state_dir, TEST_NODE_PUBLIC_ID);
     let api = build_fake_api(build_join_response(&weak_reporter));
     let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_success_output(
         SSH_PROBE_OUTPUT_PLACEHOLDERS_FIXTURE,
@@ -557,4 +578,390 @@ fn enroll_invalid_device_name_fails_before_probe_or_api() {
     ));
     assert!(api.get_calls().is_empty());
     assert!(runner.get_commands().is_empty());
+}
+
+#[test]
+fn enroll_and_refresh_ping_device_reports_mac_hint_with_weak_identity() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let inventory_path = write_inventory(temp_dir.path(), INVENTORY_REACHABILITY_YAML);
+    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let weak_reporter = create_weak_identity(&state_dir, TEST_PING_DEVICE_NAME);
+    let api = build_fake_api(build_join_response(&weak_reporter));
+    let success_output = build_success_output("");
+    let runner = FakeCommandRunner::new(vec![
+        FakeCommandResponse::Output(success_output.clone()),
+        FakeCommandResponse::Output(success_output),
+    ]);
+    let summary = enroll_device(
+        &inventory_path,
+        TEST_PING_DEVICE_NAME,
+        TEST_ADMIN_TOKEN,
+        &state_dir,
+        &api,
+        &runner,
+    )
+    .expect("enroll ping device");
+    assert_eq!(summary.name, TEST_PING_DEVICE_NAME);
+    assert_eq!(summary.reporter_id, weak_reporter);
+    assert!(summary.identity_weak);
+    assert_eq!(
+        read_stored_collect_token(&state_dir, TEST_PING_DEVICE_NAME),
+        TEST_COLLECT_TOKEN
+    );
+    let commands = runner.get_commands();
+    assert_eq!(commands.len(), 1);
+    assert_eq!(
+        commands[0],
+        build_ping_probe_command(TEST_PING_IPV4_ADDRESS).expect("ping command")
+    );
+    let report_calls = api.get_report_calls();
+    assert_eq!(report_calls.len(), 1);
+    let enroll_report = &report_calls[0].1;
+    assert_eq!(
+        enroll_report.ttl_seconds,
+        Some(TEST_NETWORK_FABRIC_TTL_SECONDS)
+    );
+    assert!(enroll_report.identity_weak);
+    assert_eq!(
+        enroll_report.subject.identity_keys,
+        vec![IdentityKey::MacAddress(TEST_PING_MAC_ADDRESS.to_owned())]
+    );
+    assert_eq!(
+        enroll_report
+            .subject
+            .metadata
+            .get(PROXY_TRANSPORT_METADATA_KEY),
+        Some(&serde_json::Value::String(TRANSPORT_NAME_PING.to_owned()))
+    );
+
+    let refreshed = refresh_device(
+        &inventory_path,
+        TEST_PING_DEVICE_NAME,
+        &state_dir,
+        &api,
+        &runner,
+    )
+    .expect("refresh ping device");
+    assert_eq!(refreshed.name, TEST_PING_DEVICE_NAME);
+    assert_eq!(refreshed.reporter_id, weak_reporter);
+    assert!(refreshed.identity_weak);
+    assert_eq!(runner.get_commands().len(), 2);
+    let report_calls = api.get_report_calls();
+    assert_eq!(report_calls.len(), 2);
+    let refresh_report = &report_calls[1].1;
+    assert_eq!(
+        refresh_report.ttl_seconds,
+        Some(TEST_NETWORK_FABRIC_TTL_SECONDS)
+    );
+    assert!(refresh_report.identity_weak);
+    assert_eq!(
+        refresh_report.subject.identity_keys,
+        vec![IdentityKey::MacAddress(TEST_PING_MAC_ADDRESS.to_owned())]
+    );
+    assert_eq!(
+        refresh_report
+            .subject
+            .metadata
+            .get(PROXY_TRANSPORT_METADATA_KEY),
+        Some(&serde_json::Value::String(TRANSPORT_NAME_PING.to_owned()))
+    );
+}
+
+#[test]
+fn enroll_and_refresh_tcp_device_reports_tcp_transport_metadata() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
+        .expect("bind loopback listener");
+    let port = listener.local_addr().expect("listener address").port();
+    let inventory_path = write_loopback_inventory(temp_dir.path(), port);
+    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let weak_reporter = create_weak_identity(&state_dir, TEST_TCP_DEVICE_NAME);
+    let api = build_fake_api(build_join_response(&weak_reporter));
+    let runner = FakeCommandRunner::new(Vec::new());
+    let summary = enroll_device(
+        &inventory_path,
+        TEST_TCP_DEVICE_NAME,
+        TEST_ADMIN_TOKEN,
+        &state_dir,
+        &api,
+        &runner,
+    )
+    .expect("enroll TCP device");
+    assert_eq!(summary.name, TEST_TCP_DEVICE_NAME);
+    assert_eq!(summary.reporter_id, weak_reporter);
+    assert!(summary.identity_weak);
+    assert!(runner.get_commands().is_empty());
+    let report_calls = api.get_report_calls();
+    assert_eq!(report_calls.len(), 1);
+    let enroll_report = &report_calls[0].1;
+    assert!(enroll_report.identity_weak);
+    assert_eq!(
+        enroll_report.subject.identity_keys,
+        vec![IdentityKey::MacAddress(TEST_TCP_MAC_ADDRESS.to_owned())]
+    );
+    assert_eq!(
+        enroll_report
+            .subject
+            .metadata
+            .get(PROXY_TRANSPORT_METADATA_KEY),
+        Some(&serde_json::Value::String(TRANSPORT_NAME_TCP.to_owned()))
+    );
+
+    let refreshed = refresh_device(
+        &inventory_path,
+        TEST_TCP_DEVICE_NAME,
+        &state_dir,
+        &api,
+        &runner,
+    )
+    .expect("refresh TCP device");
+    assert_eq!(refreshed.reporter_id, weak_reporter);
+    assert!(refreshed.identity_weak);
+    assert!(runner.get_commands().is_empty());
+    let report_calls = api.get_report_calls();
+    assert_eq!(report_calls.len(), 2);
+    let refresh_report = &report_calls[1].1;
+    assert!(refresh_report.identity_weak);
+    assert_eq!(
+        refresh_report.subject.identity_keys,
+        vec![IdentityKey::MacAddress(TEST_TCP_MAC_ADDRESS.to_owned())]
+    );
+    assert_eq!(
+        refresh_report
+            .subject
+            .metadata
+            .get(PROXY_TRANSPORT_METADATA_KEY),
+        Some(&serde_json::Value::String(TRANSPORT_NAME_TCP.to_owned()))
+    );
+    drop(listener);
+}
+
+#[test]
+fn declared_mac_hint_merges_with_ssh_probe_mac_addresses() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let inventory_path = write_inventory(temp_dir.path(), INVENTORY_SSH_MAC_HINT_YAML);
+    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let expected_reporter =
+        derive_node_identity(TEST_MACHINE_ID.as_bytes()).expect("derived reporter ID");
+    let api = build_fake_api(build_join_response(&expected_reporter));
+    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_success_output(
+        SSH_PROBE_OUTPUT_FIXTURE,
+    ))]);
+    let summary = enroll_device(
+        &inventory_path,
+        TEST_NODE_PUBLIC_ID,
+        TEST_ADMIN_TOKEN,
+        &state_dir,
+        &api,
+        &runner,
+    )
+    .expect("enroll SSH device with MAC hint");
+    assert_eq!(summary.reporter_id, expected_reporter);
+    assert!(!summary.identity_weak);
+    let report_calls = api.get_report_calls();
+    assert_eq!(report_calls.len(), 1);
+    assert_eq!(
+        report_calls[0].1.subject.identity_keys,
+        vec![
+            IdentityKey::SmbiosUuid(TEST_PRODUCT_UUID.parse().expect("synthetic UUID")),
+            IdentityKey::Serial(TEST_PRODUCT_SERIAL.to_owned()),
+            IdentityKey::MacAddress(TEST_MAC_ADDRESS_ONE.to_owned()),
+            IdentityKey::MacAddress(TEST_MAC_ADDRESS_TWO.to_owned()),
+            IdentityKey::MacAddress(TEST_SSH_HINT_MAC_ADDRESS.to_owned()),
+        ]
+    );
+}
+
+#[test]
+fn failed_ping_enroll_stores_no_token_and_calls_no_api() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let inventory_path = write_inventory(temp_dir.path(), INVENTORY_REACHABILITY_YAML);
+    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
+    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_failure_output(
+        TEST_PROBE_FAILURE_MESSAGE,
+    ))]);
+    let error = enroll_device(
+        &inventory_path,
+        TEST_PING_DEVICE_NAME,
+        TEST_ADMIN_TOKEN,
+        &state_dir,
+        &api,
+        &runner,
+    )
+    .expect_err("failed ping enroll");
+    assert!(matches!(
+        error,
+        AgentlessError::Probe(ProbeError::CommandFailed { program, .. }) if program == PING_COMMAND
+    ));
+    assert!(api.get_calls().is_empty());
+    let token_path = state_dir.join(PROXY_DIRECTORY_NAME).join(format!(
+        "{}{PROXY_TOKEN_FILE_SUFFIX}",
+        TEST_PING_DEVICE_NAME
+    ));
+    assert!(!token_path.exists());
+}
+
+#[test]
+fn failed_tcp_enroll_stores_no_token_and_calls_no_api() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
+        .expect("bind loopback listener");
+    let port = listener.local_addr().expect("listener address").port();
+    drop(listener);
+    let inventory_path = write_loopback_inventory(temp_dir.path(), port);
+    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
+    let runner = FakeCommandRunner::new(Vec::new());
+    let error = enroll_device(
+        &inventory_path,
+        TEST_TCP_DEVICE_NAME,
+        TEST_ADMIN_TOKEN,
+        &state_dir,
+        &api,
+        &runner,
+    )
+    .expect_err("failed TCP enroll");
+    assert!(matches!(
+        error,
+        AgentlessError::Probe(ProbeError::TcpConnectFailed { port: failed_port, .. })
+            if failed_port == port
+    ));
+    assert!(api.get_calls().is_empty());
+    let token_path = state_dir
+        .join(PROXY_DIRECTORY_NAME)
+        .join(format!("{}{PROXY_TOKEN_FILE_SUFFIX}", TEST_TCP_DEVICE_NAME));
+    assert!(!token_path.exists());
+}
+
+#[test]
+fn failed_ping_refresh_keeps_token_and_sends_no_report() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let inventory_path = write_inventory(temp_dir.path(), INVENTORY_REACHABILITY_YAML);
+    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    write_stored_collect_token(&state_dir, TEST_PING_DEVICE_NAME, TEST_COLLECT_TOKEN);
+    let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
+    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_failure_output(
+        TEST_PROBE_FAILURE_MESSAGE,
+    ))]);
+    let error = refresh_device(
+        &inventory_path,
+        TEST_PING_DEVICE_NAME,
+        &state_dir,
+        &api,
+        &runner,
+    )
+    .expect_err("failed ping refresh");
+    assert!(matches!(
+        error,
+        AgentlessError::Probe(ProbeError::CommandFailed { program, .. }) if program == PING_COMMAND
+    ));
+    assert!(api.get_calls().is_empty());
+    assert_eq!(
+        read_stored_collect_token(&state_dir, TEST_PING_DEVICE_NAME),
+        TEST_COLLECT_TOKEN
+    );
+}
+
+#[test]
+fn failed_tcp_refresh_keeps_token_and_sends_no_report() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
+        .expect("bind loopback listener");
+    let port = listener.local_addr().expect("listener address").port();
+    drop(listener);
+    let inventory_path = write_loopback_inventory(temp_dir.path(), port);
+    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    write_stored_collect_token(&state_dir, TEST_TCP_DEVICE_NAME, TEST_COLLECT_TOKEN);
+    let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
+    let runner = FakeCommandRunner::new(Vec::new());
+    let error = refresh_device(
+        &inventory_path,
+        TEST_TCP_DEVICE_NAME,
+        &state_dir,
+        &api,
+        &runner,
+    )
+    .expect_err("failed TCP refresh");
+    assert!(matches!(
+        error,
+        AgentlessError::Probe(ProbeError::TcpConnectFailed { port: failed_port, .. })
+            if failed_port == port
+    ));
+    assert!(api.get_calls().is_empty());
+    assert_eq!(
+        read_stored_collect_token(&state_dir, TEST_TCP_DEVICE_NAME),
+        TEST_COLLECT_TOKEN
+    );
+}
+
+#[test]
+fn refresh_all_isolates_failed_ping_and_refreshes_tcp() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
+        .expect("bind loopback listener");
+    let port = listener.local_addr().expect("listener address").port();
+    let inventory_path = write_loopback_inventory(temp_dir.path(), port);
+    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    write_stored_collect_token(&state_dir, TEST_PING_DEVICE_NAME, TEST_COLLECT_TOKEN);
+    write_stored_collect_token(&state_dir, TEST_TCP_DEVICE_NAME, TEST_COLLECT_TOKEN);
+    let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
+    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_failure_output(
+        TEST_PROBE_FAILURE_MESSAGE,
+    ))]);
+    let report = refresh_all_devices(&inventory_path, &state_dir, &api, &runner)
+        .expect("refresh all with failed ping");
+    assert_eq!(report.refreshed.len(), 1);
+    assert_eq!(report.refreshed[0].name, TEST_TCP_DEVICE_NAME);
+    assert_eq!(report.failed.len(), 1);
+    assert_eq!(report.failed[0].name, TEST_PING_DEVICE_NAME);
+    assert!(!report.failed[0].message.is_empty());
+    let report_calls = api.get_report_calls();
+    assert_eq!(report_calls.len(), 1);
+    assert_eq!(
+        report_calls[0]
+            .1
+            .subject
+            .metadata
+            .get(PROXY_TRANSPORT_METADATA_KEY),
+        Some(&serde_json::Value::String(TRANSPORT_NAME_TCP.to_owned()))
+    );
+    drop(listener);
+}
+
+#[test]
+fn refresh_all_isolates_failed_tcp_and_refreshes_ping() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
+        .expect("bind loopback listener");
+    let port = listener.local_addr().expect("listener address").port();
+    drop(listener);
+    let inventory_path = write_loopback_inventory(temp_dir.path(), port);
+    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    write_stored_collect_token(&state_dir, TEST_PING_DEVICE_NAME, TEST_COLLECT_TOKEN);
+    write_stored_collect_token(&state_dir, TEST_TCP_DEVICE_NAME, TEST_COLLECT_TOKEN);
+    let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
+    let runner =
+        FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_success_output(""))]);
+    let report = refresh_all_devices(&inventory_path, &state_dir, &api, &runner)
+        .expect("refresh all with failed TCP");
+    assert_eq!(report.refreshed.len(), 1);
+    assert_eq!(report.refreshed[0].name, TEST_PING_DEVICE_NAME);
+    assert_eq!(report.failed.len(), 1);
+    assert_eq!(report.failed[0].name, TEST_TCP_DEVICE_NAME);
+    assert!(!report.failed[0].message.is_empty());
+    let report_calls = api.get_report_calls();
+    assert_eq!(report_calls.len(), 1);
+    assert_eq!(
+        report_calls[0]
+            .1
+            .subject
+            .metadata
+            .get(PROXY_TRANSPORT_METADATA_KEY),
+        Some(&serde_json::Value::String(TRANSPORT_NAME_PING.to_owned()))
+    );
+    assert_eq!(
+        report_calls[0].1.subject.identity_keys,
+        vec![IdentityKey::MacAddress(TEST_PING_MAC_ADDRESS.to_owned())]
+    );
 }

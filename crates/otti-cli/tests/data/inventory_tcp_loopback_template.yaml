@@ -1,0 +1,15 @@
+format: 1
+devices:
+  - name: ping-a
+    mac_address: 02-00-00-AA-BB-03
+    ttl_seconds: 900
+    transport:
+      type: ping
+      address: 192.0.2.20
+  - name: tcp-a
+    mac_address: 02:00:00:AA:BB:04
+    ttl_seconds: 900
+    transport:
+      type: tcp
+      address: 127.0.0.1
+      port: {{PORT}}

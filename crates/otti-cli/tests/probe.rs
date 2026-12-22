@@ -1,22 +1,33 @@
-//! Fixed SSH and ADB probe command construction, validation and parsers.
+//! Fixed SSH, ADB, ping and TCP probes, command construction, validation and
+//! parsers.
 
 mod common;
 
+use std::net::{Ipv4Addr, SocketAddr, TcpListener};
+
 use common::constant::*;
-use common::fake_probe::{FakeCommandResponse, FakeCommandRunner, build_success_output};
+use common::fake_probe::{
+    FakeCommandResponse, FakeCommandRunner, build_failure_output, build_success_output,
+};
 use otti_api::constant::UNINITIALIZED_MACHINE_ID;
 use otti_cli::constant::{
     ADB_COMMAND, ADB_GETPROP_COMMAND, ADB_MDNS_SERVICES_ARGUMENTS, ADB_MDNS_TARGET_PREFIX,
     ADB_PROPERTY_MODEL, ADB_PROPERTY_SERIAL, ADB_SELECT_DEVICE_FLAG, ADB_SHELL_COMMAND,
+    LINE_TERMINATOR, PING_COMMAND, PING_COUNT_ARGUMENT, PING_COUNT_OPTION, PING6_COMMAND,
     SERIAL_PLACEHOLDER_VALUES, SSH_BATCH_MODE_OPTION, SSH_COMMAND, SSH_CONNECT_TIMEOUT_OPTION,
     SSH_OPTION_FLAG, SSH_PROBE_SCRIPT, SSH_STRICT_HOST_KEY_CHECKING_OPTION,
 };
+#[cfg(target_os = "macos")]
+use otti_cli::constant::{PING_WAIT_MILLISECONDS, PING_WAIT_OPTION};
+#[cfg(target_os = "linux")]
+use otti_cli::constant::{PING_WAIT_OPTION, PING_WAIT_SECONDS};
 use otti_cli::probe::{
-    AdbProbe, ProbeCommand, ProbeError, SshProbe, build_adb_mdns_services_command,
-    build_adb_probe_command, build_ssh_probe_command, parse_adb_getprop_output,
-    parse_adb_probe_output, parse_mac_address_lines, parse_machine_id, parse_product_uuid,
-    parse_serial, parse_ssh_probe_output, resolve_adb_mdns_target, validate_adb_target,
-    validate_ssh_destination,
+    AdbProbe, PingProbe, ProbeCommand, ProbeError, ProbeObservation, SshProbe, TcpProbe,
+    build_adb_mdns_services_command, build_adb_probe_command, build_ping_probe_command,
+    build_ssh_probe_command, parse_adb_getprop_output, parse_adb_probe_output,
+    parse_mac_address_lines, parse_machine_id, parse_product_uuid, parse_serial,
+    parse_ssh_probe_output, resolve_adb_mdns_target, validate_adb_target, validate_ping_address,
+    validate_ssh_destination, validate_tcp_target,
 };
 use uuid::Uuid;
 
@@ -374,4 +385,237 @@ fn resolve_adb_mdns_target_accepts_trailing_dot_service_type() {
         .as_deref(),
         Some(TEST_ADB_RESOLVED_TARGET)
     );
+}
+
+#[test]
+fn validate_ping_address_accepts_ipv4_and_ipv6_literals() {
+    validate_ping_address(TEST_PING_IPV4_ADDRESS).expect("IPv4 ping address");
+    validate_ping_address(TEST_PING_IPV6_ADDRESS).expect("IPv6 ping address");
+    validate_ping_address(TEST_TCP_IPV4_ADDRESS).expect("second IPv4 ping address");
+    validate_ping_address(TEST_TCP_IPV6_ADDRESS).expect("second IPv6 ping address");
+}
+
+#[test]
+fn validate_ping_address_rejects_non_literals() {
+    let invalid_addresses = [
+        TEST_SSH_DESTINATION.to_owned(),
+        String::new(),
+        "   ".to_owned(),
+        PING_COUNT_OPTION.to_owned(),
+        format!(
+            "{}{}",
+            TEST_PING_IPV4_ADDRESS, TEST_PROBE_ADDRESS_WHITESPACE
+        ),
+        format!(
+            "{}{}",
+            TEST_PROBE_ADDRESS_WHITESPACE, TEST_PING_IPV4_ADDRESS
+        ),
+        format!("{}{}", TEST_PING_IPV4_ADDRESS, LINE_TERMINATOR),
+    ];
+    for address in invalid_addresses {
+        let error = validate_ping_address(&address).expect_err(&address);
+        assert!(
+            matches!(error, ProbeError::InvalidPingAddress { value } if value == address),
+            "unexpected error for {address:?}"
+        );
+    }
+}
+
+#[test]
+fn validate_tcp_target_accepts_ip_literals_and_valid_ports() {
+    validate_tcp_target(TEST_PING_IPV4_ADDRESS, TEST_TCP_PORT).expect("IPv4 TCP target");
+    validate_tcp_target(TEST_TCP_IPV6_ADDRESS, TEST_TCP_PORT).expect("IPv6 TCP target");
+    validate_tcp_target(TEST_TCP_IPV4_ADDRESS, TEST_TCP4_PORT).expect("second IPv4 TCP target");
+}
+
+#[test]
+fn validate_tcp_target_rejects_invalid_addresses_and_zero_port() {
+    let invalid_targets = [
+        (TEST_SSH_DESTINATION.to_owned(), TEST_TCP_PORT),
+        (String::new(), TEST_TCP_PORT),
+        (
+            format!(
+                "{}{}",
+                TEST_PROBE_ADDRESS_WHITESPACE, TEST_PING_IPV4_ADDRESS
+            ),
+            TEST_TCP_PORT,
+        ),
+        (TEST_PING_IPV4_ADDRESS.to_owned(), 0),
+        (TEST_TCP_IPV6_ADDRESS.to_owned(), 0),
+    ];
+    for (address, port) in invalid_targets {
+        let error = validate_tcp_target(&address, port).expect_err(&address);
+        assert!(
+            matches!(
+                error,
+                ProbeError::InvalidTcpTarget {
+                    address: ref rejected_address,
+                    port: rejected_port,
+                } if rejected_address == &address && rejected_port == port
+            ),
+            "unexpected error for {address:?}:{port}"
+        );
+    }
+}
+
+#[cfg(target_os = "macos")]
+#[test]
+fn build_ping_probe_command_uses_macos_arguments() {
+    let ipv4_command = build_ping_probe_command(TEST_PING_IPV4_ADDRESS).expect("IPv4 ping command");
+    assert_eq!(
+        ipv4_command,
+        ProbeCommand {
+            program: PING_COMMAND.to_owned(),
+            arguments: vec![
+                PING_COUNT_OPTION.to_owned(),
+                PING_COUNT_ARGUMENT.to_owned(),
+                PING_WAIT_OPTION.to_owned(),
+                PING_WAIT_MILLISECONDS.to_string(),
+                TEST_PING_IPV4_ADDRESS.to_owned(),
+            ],
+        }
+    );
+    let ipv6_command = build_ping_probe_command(TEST_PING_IPV6_ADDRESS).expect("IPv6 ping command");
+    assert_eq!(
+        ipv6_command,
+        ProbeCommand {
+            program: PING6_COMMAND.to_owned(),
+            arguments: vec![
+                PING_COUNT_OPTION.to_owned(),
+                PING_COUNT_ARGUMENT.to_owned(),
+                TEST_PING_IPV6_ADDRESS.to_owned(),
+            ],
+        }
+    );
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn build_ping_probe_command_uses_linux_arguments() {
+    let ipv4_command = build_ping_probe_command(TEST_PING_IPV4_ADDRESS).expect("IPv4 ping command");
+    assert_eq!(
+        ipv4_command,
+        ProbeCommand {
+            program: PING_COMMAND.to_owned(),
+            arguments: vec![
+                PING_COUNT_OPTION.to_owned(),
+                PING_COUNT_ARGUMENT.to_owned(),
+                PING_WAIT_OPTION.to_owned(),
+                PING_WAIT_SECONDS.to_string(),
+                TEST_PING_IPV4_ADDRESS.to_owned(),
+            ],
+        }
+    );
+    let ipv6_command = build_ping_probe_command(TEST_PING_IPV6_ADDRESS).expect("IPv6 ping command");
+    assert_eq!(
+        ipv6_command,
+        ProbeCommand {
+            program: PING6_COMMAND.to_owned(),
+            arguments: vec![
+                PING_COUNT_OPTION.to_owned(),
+                PING_COUNT_ARGUMENT.to_owned(),
+                PING_WAIT_OPTION.to_owned(),
+                PING_WAIT_SECONDS.to_string(),
+                TEST_PING_IPV6_ADDRESS.to_owned(),
+            ],
+        }
+    );
+}
+
+#[test]
+fn ping_probe_runs_fixed_command_and_returns_empty_observation() {
+    let runner =
+        FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_success_output(""))]);
+    let observation = PingProbe::new(&runner)
+        .probe(TEST_PING_IPV4_ADDRESS)
+        .expect("ping probe");
+    assert_eq!(observation, ProbeObservation::default());
+    let commands = runner.get_commands();
+    assert_eq!(commands.len(), 1);
+    assert_eq!(
+        commands[0],
+        build_ping_probe_command(TEST_PING_IPV4_ADDRESS).expect("ping command")
+    );
+}
+
+#[test]
+fn ping_probe_reports_command_failure() {
+    let output_runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(
+        build_failure_output(TEST_PROBE_FAILURE_MESSAGE),
+    )]);
+    let error = PingProbe::new(&output_runner)
+        .probe(TEST_PING_IPV4_ADDRESS)
+        .expect_err("ping command failure");
+    assert!(matches!(
+        error,
+        ProbeError::CommandFailed { program, message }
+            if program == PING_COMMAND && message == TEST_PROBE_FAILURE_MESSAGE
+    ));
+    let failure_runner = FakeCommandRunner::new(vec![FakeCommandResponse::Failure(
+        ProbeError::CommandFailed {
+            program: PING_COMMAND.to_owned(),
+            message: TEST_PROBE_FAILURE_MESSAGE.to_owned(),
+        },
+    )]);
+    let error = PingProbe::new(&failure_runner)
+        .probe(TEST_PING_IPV4_ADDRESS)
+        .expect_err("runner failure");
+    assert!(matches!(
+        error,
+        ProbeError::CommandFailed { program, message }
+            if program == PING_COMMAND && message == TEST_PROBE_FAILURE_MESSAGE
+    ));
+}
+
+#[test]
+fn ping_probe_rejects_invalid_address_without_running_command() {
+    let runner = FakeCommandRunner::new(Vec::new());
+    let error = PingProbe::new(&runner)
+        .probe(TEST_SSH_DESTINATION)
+        .expect_err("invalid ping address");
+    assert!(matches!(error, ProbeError::InvalidPingAddress { .. }));
+    assert!(runner.get_commands().is_empty());
+}
+
+#[test]
+fn tcp_probe_connects_to_loopback_listener() {
+    let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
+        .expect("bind loopback listener");
+    let port = listener.local_addr().expect("listener address").port();
+    let address = Ipv4Addr::LOCALHOST.to_string();
+    let observation = TcpProbe.probe(&address, port).expect("TCP probe");
+    assert_eq!(observation, ProbeObservation::default());
+    drop(listener);
+}
+
+#[test]
+fn tcp_probe_reports_connection_failure() {
+    let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
+        .expect("bind loopback listener");
+    let port = listener.local_addr().expect("listener address").port();
+    drop(listener);
+    let address = Ipv4Addr::LOCALHOST.to_string();
+    let error = TcpProbe
+        .probe(&address, port)
+        .expect_err("closed loopback port");
+    assert!(matches!(
+        error,
+        ProbeError::TcpConnectFailed {
+            address: rejected_address,
+            port: rejected_port,
+            ..
+        } if rejected_address == address && rejected_port == port
+    ));
+}
+
+#[test]
+fn tcp_probe_rejects_invalid_target_before_connecting() {
+    let error = TcpProbe
+        .probe(TEST_SSH_DESTINATION, TEST_TCP_PORT)
+        .expect_err("invalid TCP address");
+    assert!(matches!(error, ProbeError::InvalidTcpTarget { .. }));
+    let error = TcpProbe
+        .probe(TEST_PING_IPV4_ADDRESS, 0)
+        .expect_err("zero TCP port");
+    assert!(matches!(error, ProbeError::InvalidTcpTarget { .. }));
 }
