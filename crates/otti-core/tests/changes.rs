@@ -344,7 +344,7 @@ fn compute_blast_radius_sources_reuses_impact_paths() {
     let database_node = build_host_node_id(Some(HOST_A_DB_KEY));
     let web_node = build_host_node_id(Some(HOST_A_WEB_KEY));
 
-    let sources = compute_blast_radius_sources(&model, &[database_node.clone()]);
+    let sources = compute_blast_radius_sources(&model, std::slice::from_ref(&database_node));
     assert_eq!(
         sources,
         vec![BlastRadiusSource {
