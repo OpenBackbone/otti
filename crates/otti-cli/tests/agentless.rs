@@ -2,7 +2,6 @@
 
 mod common;
 
-use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
@@ -11,6 +10,7 @@ use common::fake_api::{FakeApiCall, FakeProxyApi};
 use common::fake_probe::{
     FakeCommandResponse, FakeCommandRunner, build_failure_output, build_success_output,
 };
+use common::{bind_loopback_listener, get_closed_loopback_port};
 use otti_api::constant::REPORT_FORMAT;
 use otti_api::{
     IdentityKey, JoinRequest, JoinResponse, ReporterId, TokenCreateResponse, derive_node_identity,
@@ -59,13 +59,6 @@ fn create_weak_identity(state_dir: &Path, device_name: &str) -> String {
     state
         .load_or_create_weak_identity(device_name)
         .expect("weak identity")
-}
-
-fn read_stored_collect_token(state_dir: &Path, device_name: &str) -> String {
-    let token_path = state_dir
-        .join(PROXY_DIRECTORY_NAME)
-        .join(format!("{device_name}{PROXY_TOKEN_FILE_SUFFIX}"));
-    std::fs::read_to_string(token_path).expect("read stored collect token")
 }
 
 fn build_join_token_response() -> TokenCreateResponse {
@@ -604,9 +597,13 @@ fn enroll_and_refresh_ping_device_reports_mac_hint_with_weak_identity() {
     assert_eq!(summary.name, TEST_PING_DEVICE_NAME);
     assert_eq!(summary.reporter_id, weak_reporter);
     assert!(summary.identity_weak);
+    let state = ProxyState::open(&state_dir).expect("open proxy state");
     assert_eq!(
-        read_stored_collect_token(&state_dir, TEST_PING_DEVICE_NAME),
-        TEST_COLLECT_TOKEN
+        state
+            .load_collect_token(TEST_PING_DEVICE_NAME)
+            .expect("load collect token")
+            .as_deref(),
+        Some(TEST_COLLECT_TOKEN)
     );
     let commands = runner.get_commands();
     assert_eq!(commands.len(), 1);
@@ -670,9 +667,7 @@ fn enroll_and_refresh_ping_device_reports_mac_hint_with_weak_identity() {
 #[test]
 fn enroll_and_refresh_tcp_device_reports_tcp_transport_metadata() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
-    let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
-        .expect("bind loopback listener");
-    let port = listener.local_addr().expect("listener address").port();
+    let (listener, port) = bind_loopback_listener();
     let inventory_path = write_loopback_inventory(temp_dir.path(), port);
     let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
     let weak_reporter = create_weak_identity(&state_dir, TEST_TCP_DEVICE_NAME);
@@ -795,20 +790,16 @@ fn failed_ping_enroll_stores_no_token_and_calls_no_api() {
         AgentlessError::Probe(ProbeError::CommandFailed { program, .. }) if program == PING_COMMAND
     ));
     assert!(api.get_calls().is_empty());
-    let token_path = state_dir.join(PROXY_DIRECTORY_NAME).join(format!(
-        "{}{PROXY_TOKEN_FILE_SUFFIX}",
-        TEST_PING_DEVICE_NAME
-    ));
+    let token_path = ProxyState::open(&state_dir)
+        .expect("open proxy state")
+        .get_token_path(TEST_PING_DEVICE_NAME);
     assert!(!token_path.exists());
 }
 
 #[test]
 fn failed_tcp_enroll_stores_no_token_and_calls_no_api() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
-    let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
-        .expect("bind loopback listener");
-    let port = listener.local_addr().expect("listener address").port();
-    drop(listener);
+    let port = get_closed_loopback_port();
     let inventory_path = write_loopback_inventory(temp_dir.path(), port);
     let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
     let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
@@ -828,9 +819,9 @@ fn failed_tcp_enroll_stores_no_token_and_calls_no_api() {
             if failed_port == port
     ));
     assert!(api.get_calls().is_empty());
-    let token_path = state_dir
-        .join(PROXY_DIRECTORY_NAME)
-        .join(format!("{}{PROXY_TOKEN_FILE_SUFFIX}", TEST_TCP_DEVICE_NAME));
+    let token_path = ProxyState::open(&state_dir)
+        .expect("open proxy state")
+        .get_token_path(TEST_TCP_DEVICE_NAME);
     assert!(!token_path.exists());
 }
 
@@ -857,19 +848,20 @@ fn failed_ping_refresh_keeps_token_and_sends_no_report() {
         AgentlessError::Probe(ProbeError::CommandFailed { program, .. }) if program == PING_COMMAND
     ));
     assert!(api.get_calls().is_empty());
+    let state = ProxyState::open(&state_dir).expect("open proxy state");
     assert_eq!(
-        read_stored_collect_token(&state_dir, TEST_PING_DEVICE_NAME),
-        TEST_COLLECT_TOKEN
+        state
+            .load_collect_token(TEST_PING_DEVICE_NAME)
+            .expect("load collect token")
+            .as_deref(),
+        Some(TEST_COLLECT_TOKEN)
     );
 }
 
 #[test]
 fn failed_tcp_refresh_keeps_token_and_sends_no_report() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
-    let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
-        .expect("bind loopback listener");
-    let port = listener.local_addr().expect("listener address").port();
-    drop(listener);
+    let port = get_closed_loopback_port();
     let inventory_path = write_loopback_inventory(temp_dir.path(), port);
     let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
     write_stored_collect_token(&state_dir, TEST_TCP_DEVICE_NAME, TEST_COLLECT_TOKEN);
@@ -889,18 +881,20 @@ fn failed_tcp_refresh_keeps_token_and_sends_no_report() {
             if failed_port == port
     ));
     assert!(api.get_calls().is_empty());
+    let state = ProxyState::open(&state_dir).expect("open proxy state");
     assert_eq!(
-        read_stored_collect_token(&state_dir, TEST_TCP_DEVICE_NAME),
-        TEST_COLLECT_TOKEN
+        state
+            .load_collect_token(TEST_TCP_DEVICE_NAME)
+            .expect("load collect token")
+            .as_deref(),
+        Some(TEST_COLLECT_TOKEN)
     );
 }
 
 #[test]
 fn refresh_all_isolates_failed_ping_and_refreshes_tcp() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
-    let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
-        .expect("bind loopback listener");
-    let port = listener.local_addr().expect("listener address").port();
+    let (listener, port) = bind_loopback_listener();
     let inventory_path = write_loopback_inventory(temp_dir.path(), port);
     let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
     write_stored_collect_token(&state_dir, TEST_PING_DEVICE_NAME, TEST_COLLECT_TOKEN);
@@ -932,10 +926,7 @@ fn refresh_all_isolates_failed_ping_and_refreshes_tcp() {
 #[test]
 fn refresh_all_isolates_failed_tcp_and_refreshes_ping() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
-    let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
-        .expect("bind loopback listener");
-    let port = listener.local_addr().expect("listener address").port();
-    drop(listener);
+    let port = get_closed_loopback_port();
     let inventory_path = write_loopback_inventory(temp_dir.path(), port);
     let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
     write_stored_collect_token(&state_dir, TEST_PING_DEVICE_NAME, TEST_COLLECT_TOKEN);

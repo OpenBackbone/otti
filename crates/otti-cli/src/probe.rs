@@ -363,6 +363,7 @@ pub fn validate_tcp_target(address: &str, port: u16) -> Result<(), ProbeError> {
     build_tcp_target(address, port).map(|_| ())
 }
 
+/// Parses a ping address as an IP literal.
 fn parse_ping_ip_address(address: &str) -> Result<IpAddr, ProbeError> {
     address
         .parse::<IpAddr>()
@@ -371,6 +372,7 @@ fn parse_ping_ip_address(address: &str) -> Result<IpAddr, ProbeError> {
         })
 }
 
+/// Builds a socket address from an IP literal and a nonzero port.
 fn build_tcp_target(address: &str, port: u16) -> Result<SocketAddr, ProbeError> {
     match (address.parse::<IpAddr>(), port != 0) {
         (Ok(ip_address), true) => Ok(SocketAddr::new(ip_address, port)),
@@ -397,6 +399,7 @@ pub fn build_ping_probe_command(address: &str) -> Result<ProbeCommand, ProbeErro
     })
 }
 
+/// Appends the macOS ping wait option for IPv4 targets.
 #[cfg(target_os = "macos")]
 fn append_ping_wait_arguments(arguments: &mut Vec<String>, ip_address: &IpAddr) {
     if ip_address.is_ipv4() {
@@ -405,6 +408,7 @@ fn append_ping_wait_arguments(arguments: &mut Vec<String>, ip_address: &IpAddr) 
     }
 }
 
+/// Appends the non-macOS ping wait option.
 #[cfg(not(target_os = "macos"))]
 fn append_ping_wait_arguments(arguments: &mut Vec<String>, _ip_address: &IpAddr) {
     arguments.push(PING_WAIT_OPTION.to_owned());

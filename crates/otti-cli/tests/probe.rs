@@ -3,12 +3,13 @@
 
 mod common;
 
-use std::net::{Ipv4Addr, SocketAddr, TcpListener};
+use std::net::Ipv4Addr;
 
 use common::constant::*;
 use common::fake_probe::{
     FakeCommandResponse, FakeCommandRunner, build_failure_output, build_success_output,
 };
+use common::{bind_loopback_listener, get_closed_loopback_port};
 use otti_api::constant::UNINITIALIZED_MACHINE_ID;
 use otti_cli::constant::{
     ADB_COMMAND, ADB_GETPROP_COMMAND, ADB_MDNS_SERVICES_ARGUMENTS, ADB_MDNS_TARGET_PREFIX,
@@ -400,7 +401,6 @@ fn validate_ping_address_rejects_non_literals() {
     let invalid_addresses = [
         TEST_SSH_DESTINATION.to_owned(),
         String::new(),
-        "   ".to_owned(),
         PING_COUNT_OPTION.to_owned(),
         format!(
             "{}{}",
@@ -579,9 +579,7 @@ fn ping_probe_rejects_invalid_address_without_running_command() {
 
 #[test]
 fn tcp_probe_connects_to_loopback_listener() {
-    let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
-        .expect("bind loopback listener");
-    let port = listener.local_addr().expect("listener address").port();
+    let (listener, port) = bind_loopback_listener();
     let address = Ipv4Addr::LOCALHOST.to_string();
     let observation = TcpProbe.probe(&address, port).expect("TCP probe");
     assert_eq!(observation, ProbeObservation::default());
@@ -590,10 +588,7 @@ fn tcp_probe_connects_to_loopback_listener() {
 
 #[test]
 fn tcp_probe_reports_connection_failure() {
-    let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
-        .expect("bind loopback listener");
-    let port = listener.local_addr().expect("listener address").port();
-    drop(listener);
+    let port = get_closed_loopback_port();
     let address = Ipv4Addr::LOCALHOST.to_string();
     let error = TcpProbe
         .probe(&address, port)

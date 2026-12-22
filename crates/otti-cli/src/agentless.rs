@@ -396,6 +396,8 @@ fn probe_device(
     Ok(observation)
 }
 
+/// Adds the inventory's declared MAC address to the observation, keeping the
+/// list sorted and unique.
 fn merge_declared_mac_address(observation: &mut ProbeObservation, mac_address: Option<&str>) {
     let Some(mac_address) = mac_address else {
         return;
