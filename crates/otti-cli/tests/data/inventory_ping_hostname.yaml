@@ -1,0 +1,6 @@
+format: 1
+devices:
+  - name: ping-a
+    transport:
+      type: ping
+      address: host-a.example.test

@@ -23,7 +23,8 @@ use crate::inventory::{
 };
 use crate::output::format_pretty_json;
 use crate::probe::{
-    AdbProbe, CommandRunner, ProbeError, ProbeObservation, SshProbe, SystemCommandRunner,
+    AdbProbe, CommandRunner, PingProbe, ProbeError, ProbeObservation, SshProbe,
+    SystemCommandRunner, TcpProbe,
 };
 use crate::proxy::{
     ProxyReporterIdentity, ProxyState, ProxyStateError, build_proxy_report,
@@ -385,13 +386,25 @@ fn probe_device(
     device: &InventoryDevice,
     runner: &dyn CommandRunner,
 ) -> Result<ProbeObservation, ProbeError> {
-    match &device.transport {
-        TransportConfig::Ssh { destination } => SshProbe::new(runner).probe(destination),
-        TransportConfig::Adb { target } => AdbProbe::new(runner).probe(target),
-        TransportConfig::Ping { .. } | TransportConfig::Tcp { .. } => {
-            todo!("probe ping and TCP reachability transports")
-        }
-    }
+    let mut observation = match &device.transport {
+        TransportConfig::Ssh { destination } => SshProbe::new(runner).probe(destination)?,
+        TransportConfig::Adb { target } => AdbProbe::new(runner).probe(target)?,
+        TransportConfig::Ping { address } => PingProbe::new(runner).probe(address)?,
+        TransportConfig::Tcp { address, port } => TcpProbe.probe(address, *port)?,
+    };
+    merge_declared_mac_address(&mut observation, device.mac_address.as_deref());
+    Ok(observation)
+}
+
+/// Adds the inventory's declared MAC address to the observation, keeping the
+/// list sorted and unique.
+fn merge_declared_mac_address(observation: &mut ProbeObservation, mac_address: Option<&str>) {
+    let Some(mac_address) = mac_address else {
+        return;
+    };
+    observation.mac_addresses.push(mac_address.to_owned());
+    observation.mac_addresses.sort();
+    observation.mac_addresses.dedup();
 }
 
 fn exchange_join_token(

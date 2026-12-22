@@ -1,0 +1,23 @@
+format: 1
+devices:
+  - name: ping-a
+    mac_address: 02-00-00-AA-BB-03
+    ttl_seconds: 900
+    transport:
+      type: ping
+      address: 192.0.2.20
+  - name: tcp-a
+    mac_address: 02:00:00:AA:BB:04
+    transport:
+      type: tcp
+      address: 2001:db8::20
+      port: 443
+  - name: ping6-a
+    transport:
+      type: ping
+      address: 2001:db8::21
+  - name: tcp4-a
+    transport:
+      type: tcp
+      address: 192.0.2.21
+      port: 80

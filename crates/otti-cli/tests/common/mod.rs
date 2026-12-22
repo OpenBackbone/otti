@@ -7,6 +7,7 @@ pub mod fake_api;
 pub mod fake_probe;
 pub mod fake_server;
 
+use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::path::{Path, PathBuf};
 
 use clap::Parser;
@@ -15,6 +16,22 @@ use otti_cli::cli::CommandLine;
 use otti_cli::constant::CLI_PROGRAM_NAME;
 
 use crate::common::constant::{ADMIN_TOKEN_FILE_CONTENT, CLI_SERVER_FLAG, CLI_TOKEN_FILE_FLAG};
+
+/// Binds an IPv4 loopback listener on an ephemeral port and returns it with its
+/// port.
+pub fn bind_loopback_listener() -> (TcpListener, u16) {
+    let listener = TcpListener::bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))
+        .expect("bind loopback listener");
+    let port = listener.local_addr().expect("listener address").port();
+    (listener, port)
+}
+
+/// Returns an IPv4 loopback port with no listening socket.
+pub fn get_closed_loopback_port() -> u16 {
+    let (listener, port) = bind_loopback_listener();
+    drop(listener);
+    port
+}
 
 /// Writes the synthetic admin token fixture into `directory` and returns its
 /// path.

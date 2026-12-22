@@ -152,15 +152,46 @@ devices:
     transport:
       type: adb
       target: mdns:adb-synthetic-0001
+  - name: switch-a
+    mac_address: 02:00:00:aa:bb:03
+    ttl_seconds: 900
+    transport:
+      type: ping
+      address: 192.0.2.20
+  - name: router-a
+    ttl_seconds: 900
+    transport:
+      type: tcp
+      address: 2001:db8::20
+      port: 443
 ```
 
 | Field | Default | Meaning |
 | --- | --- | --- |
 | `name` | required | Public ID of the device. |
 | `kind` | `device` | Node kind. |
+| `mac_address` | — | Optional MAC address used only as an identity hint; normalized to `aa:bb:cc:dd:ee:ff` and rejected when invalid, nil, broadcast or multicast. |
 | `labels`, `metadata` | `{}` | As for any node. |
 | `ttl_seconds` | `86400` | How long a report counts as alive. |
-| `transport` | required | `{type: ssh, destination}` or `{type: adb, target}` (`mdns:<instance>` or `host:port`). |
+| `transport` | required | `{type: ssh, destination}`, `{type: adb, target}` (`mdns:<instance>` or `host:port`), `{type: ping, address}` or `{type: tcp, address, port}`. |
+
+The ping and TCP transports check reachability only. Their `address` must be an
+IPv4 or IPv6 literal; hostnames, empty or whitespace addresses and option-like
+strings are rejected. TCP `port` must be between 1 and 65535. Ping and TCP wait
+up to 3 seconds for a reply or connection (the ping command is also bounded at
+30 seconds; macOS IPv4 uses `-W 3000` and Linux `-W 3`, while macOS IPv6 relies
+on the command bound). They read no identity fields from the device: a declared
+`mac_address` becomes a weak identity key (`IdentityKey::MacAddress`) on the
+reported subject, and without a machine ID or serial the proxy keeps its stable
+persisted weak reporter identity.
+
+A failed probe sends no report. A failed enrollment probe calls no API and
+stores no collect token; a failed refresh keeps the stored token and sends
+nothing; `otti refresh --all` records the failed device and continues with the
+others. A device whose last report is older than `ttl_seconds` expires to
+`unknown`; a failed check never refreshes its TTL. For devices on a network
+fabric that can disappear between checks, use a short TTL such as `900` (five
+minutes of refresh interval gives about three refresh intervals before expiry).
 
 Enroll each device once with an admin token, then refresh on a schedule shorter
 than its TTL. Refresh uses only the per-device token that enrollment stored.

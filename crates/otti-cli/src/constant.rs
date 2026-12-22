@@ -254,6 +254,23 @@ pub const TARGET_OPTION_PREFIX: &str = "-";
 pub const PROBE_COMMAND_FAILED_EMPTY_STDERR_MESSAGE: &str = "command exited unsuccessfully";
 /// Time limit of one probe command, in seconds.
 pub const PROBE_COMMAND_TIMEOUT_SECONDS: u64 = 30;
+/// Timeout of one reachability probe attempt, in seconds.
+pub const REACHABILITY_PROBE_TIMEOUT_SECONDS: u64 = 3;
+/// Milliseconds in one second.
+pub const MILLISECONDS_PER_SECOND: u64 = 1000;
+/// Program of the fixed IPv4 ping reachability probe.
+pub const PING_COMMAND: &str = "ping";
+/// Program of the fixed IPv6 ping reachability probe.
+pub const PING6_COMMAND: &str = "ping6";
+/// Option passing the echo request count to ping.
+pub const PING_COUNT_OPTION: &str = "-c";
+/// Echo request count passed to ping.
+pub const PING_COUNT_ARGUMENT: &str = "1";
+/// Option bounding how long ping waits for a reply.
+pub const PING_WAIT_OPTION: &str = "-W";
+/// Ping wait value on platforms whose wait option takes milliseconds.
+pub const PING_WAIT_MILLISECONDS: u64 =
+    REACHABILITY_PROBE_TIMEOUT_SECONDS * MILLISECONDS_PER_SECOND;
 /// Failure message prefix when a probe command exceeds its time limit.
 pub const PROBE_COMMAND_TIMEOUT_MESSAGE_PREFIX: &str = "probe command timed out";
 /// Poll interval while waiting for a bounded probe process to exit, in

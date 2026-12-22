@@ -246,6 +246,69 @@ pub const INVENTORY_EMPTY_TARGET_YAML: &str = include_str!("../data/inventory_em
 pub const INVENTORY_PARSE_ERROR_YAML: &str = include_str!("../data/inventory_parse_error.yaml");
 /// Synthetic example inventory committed with the crate.
 pub const EXAMPLE_INVENTORY_YAML: &str = include_str!("../../inventory.example.yaml");
+/// Valid inventory fixture with ping, TCP, IPv6 and MAC hint fields.
+pub const INVENTORY_REACHABILITY_YAML: &str = include_str!("../data/inventory_reachability.yaml");
+/// Inventory fixture with a malformed MAC address.
+pub const INVENTORY_INVALID_MAC_YAML: &str = include_str!("../data/inventory_invalid_mac.yaml");
+/// Inventory fixture with a nil, unusable MAC address.
+pub const INVENTORY_UNUSABLE_MAC_YAML: &str = include_str!("../data/inventory_unusable_mac.yaml");
+/// Inventory fixture with a hostname as ping address.
+pub const INVENTORY_PING_HOSTNAME_YAML: &str = include_str!("../data/inventory_ping_hostname.yaml");
+/// Inventory fixture with an empty ping address.
+pub const INVENTORY_PING_EMPTY_ADDRESS_YAML: &str =
+    include_str!("../data/inventory_ping_empty_address.yaml");
+/// Inventory fixture with a whitespace-prefixed ping address.
+pub const INVENTORY_PING_WHITESPACE_ADDRESS_YAML: &str =
+    include_str!("../data/inventory_ping_whitespace_address.yaml");
+/// Inventory fixture with TCP port zero.
+pub const INVENTORY_TCP_ZERO_PORT_YAML: &str = include_str!("../data/inventory_tcp_zero_port.yaml");
+/// Inventory fixture with a hostname as TCP address.
+pub const INVENTORY_TCP_HOSTNAME_YAML: &str = include_str!("../data/inventory_tcp_hostname.yaml");
+/// Inventory fixture with an unknown transport field.
+pub const INVENTORY_UNKNOWN_TRANSPORT_FIELD_YAML: &str =
+    include_str!("../data/inventory_unknown_transport_field.yaml");
+/// Inventory template with a ping device and a loopback TCP device.
+pub const INVENTORY_TCP_LOOPBACK_TEMPLATE_YAML: &str =
+    include_str!("../data/inventory_tcp_loopback_template.yaml");
+/// Placeholder of the loopback TCP port in inventory templates.
+pub const INVENTORY_TCP_PORT_PLACEHOLDER: &str = "{{PORT}}";
+/// Inventory fixture with a declared MAC hint for an SSH device.
+pub const INVENTORY_SSH_MAC_HINT_YAML: &str = include_str!("../data/inventory_ssh_mac_hint.yaml");
+
+/// Device name of the ping inventory fixtures.
+pub const TEST_PING_DEVICE_NAME: &str = "ping-a";
+/// Device name of the IPv6 ping inventory fixture.
+pub const TEST_PING6_DEVICE_NAME: &str = "ping6-a";
+/// Device name of the TCP inventory fixtures.
+pub const TEST_TCP_DEVICE_NAME: &str = "tcp-a";
+/// Device name of the IPv4 TCP inventory fixture.
+pub const TEST_TCP4_DEVICE_NAME: &str = "tcp4-a";
+/// IPv4 literal used by ping fixtures and tests.
+pub const TEST_PING_IPV4_ADDRESS: &str = "192.0.2.20";
+/// IPv6 literal used by ping fixtures and tests.
+pub const TEST_PING_IPV6_ADDRESS: &str = "2001:db8::21";
+/// IPv4 literal used by TCP fixtures and tests.
+pub const TEST_TCP_IPV4_ADDRESS: &str = "192.0.2.21";
+/// IPv6 literal used by TCP fixtures and tests.
+pub const TEST_TCP_IPV6_ADDRESS: &str = "2001:db8::20";
+/// TCP port used by TCP fixtures and tests.
+pub const TEST_TCP_PORT: u16 = 443;
+/// IPv4 TCP port used by TCP fixtures and tests.
+pub const TEST_TCP4_PORT: u16 = 80;
+/// Normalized synthetic MAC address declared by ping fixtures.
+pub const TEST_PING_MAC_ADDRESS: &str = "02:00:00:aa:bb:03";
+/// Normalized synthetic MAC address declared by TCP fixtures.
+pub const TEST_TCP_MAC_ADDRESS: &str = "02:00:00:aa:bb:04";
+/// Malformed synthetic MAC address rejected by inventory parsing.
+pub const TEST_INVALID_MAC_ADDRESS: &str = "zz:00:00:aa:bb:03";
+/// Unusable nil synthetic MAC address rejected by inventory parsing.
+pub const TEST_UNUSABLE_MAC_ADDRESS: &str = "00:00:00:00:00:00";
+/// Synthetic MAC hint used by SSH MAC hint tests.
+pub const TEST_SSH_HINT_MAC_ADDRESS: &str = "02:00:00:cc:dd:09";
+/// Short network-fabric TTL used by reachability fixtures, in seconds.
+pub const TEST_NETWORK_FABRIC_TTL_SECONDS: u32 = 900;
+/// Single space used to build whitespace-padded probe addresses.
+pub const TEST_PROBE_ADDRESS_WHITESPACE: &str = " ";
 
 /// Path of the committed inventory schema, relative to the crate root.
 pub const INVENTORY_SCHEMA_FILE_PATH: &str =

@@ -4,6 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use otti_api::constant::{LABEL_PREFIX, NODE_KIND_DEVICE};
+use otti_api::normalize_mac_address;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -62,8 +63,6 @@ pub struct InventoryDeviceFile {
     pub name: String,
     /// Optional MAC address used only as an identity hint, normalized with
     /// `otti_api::normalize_mac_address`.
-    // `InventoryDevice` will carry the normalized `Option<String>` in the
-    // implementation PR.
     pub mac_address: Option<String>,
     /// Kind of the subject node; defaults to `device`.
     pub kind: Option<String>,
@@ -96,6 +95,8 @@ pub struct InventoryDevice {
     pub name: String,
     /// Kind of the subject node.
     pub kind: String,
+    /// Normalized MAC address used only as an identity hint.
+    pub mac_address: Option<String>,
     /// `io.otti.*` labels of the subject node.
     pub labels: BTreeMap<String, String>,
     /// Declared metadata key/value pairs of the subject node.
@@ -259,11 +260,13 @@ fn build_inventory_device(
     validate_metadata_keys(&file_device.metadata)?;
     let ttl_seconds = resolve_ttl_seconds(&file_device.name, file_device.ttl_seconds)?;
     validate_transport(&file_device.name, &file_device.transport)?;
+    let mac_address = resolve_mac_address(&file_device.name, file_device.mac_address)?;
     Ok(InventoryDevice {
         name: file_device.name,
         kind: file_device
             .kind
             .unwrap_or_else(|| NODE_KIND_DEVICE.to_owned()),
+        mac_address,
         labels: file_device.labels,
         metadata: file_device.metadata,
         ttl_seconds,
@@ -300,6 +303,21 @@ fn resolve_ttl_seconds(device_name: &str, configured: Option<u32>) -> Result<u32
         });
     }
     Ok(ttl_seconds)
+}
+
+fn resolve_mac_address(
+    device_name: &str,
+    configured: Option<String>,
+) -> Result<Option<String>, InventoryError> {
+    let Some(value) = configured else {
+        return Ok(None);
+    };
+    normalize_mac_address(&value)
+        .map(Some)
+        .ok_or_else(|| InventoryError::InvalidMacAddress {
+            name: device_name.to_owned(),
+            value,
+        })
 }
 
 fn validate_transport(

@@ -1,0 +1,7 @@
+format: 1
+devices:
+  - name: tcp-a
+    transport:
+      type: tcp
+      address: host-a.example.test
+      port: 443
