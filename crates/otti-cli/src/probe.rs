@@ -9,10 +9,7 @@ use otti_api::constant::UNINITIALIZED_MACHINE_ID;
 use otti_api::{normalize_mac_address, normalize_smbios_uuid};
 use uuid::Uuid;
 
-pub use crate::command_runner::{
-    CommandError, CommandOutput, CommandRunner, ProbeCommand, SystemCommandRunner,
-    run_checked_command,
-};
+use crate::command_runner::{CommandError, CommandRunner, ProbeCommand, run_checked_command};
 use crate::constant::{
     ADB_COMMAND, ADB_GETPROP_COMMAND, ADB_HOST_PORT_SEPARATOR, ADB_MDNS_SERVICE_TRAILING_DOT,
     ADB_MDNS_SERVICE_TYPE, ADB_MDNS_SERVICES_ARGUMENTS, ADB_MDNS_SERVICES_FIELD_COUNT,
@@ -27,6 +24,7 @@ use crate::constant::{
     SSH_OUTPUT_PRODUCT_UUID_KEY, SSH_PROBE_SCRIPT, SSH_STRICT_HOST_KEY_CHECKING_OPTION,
     TARGET_OPTION_PREFIX,
 };
+use crate::ip::parse_ip_literal;
 
 #[cfg(target_os = "macos")]
 use crate::constant::PING_WAIT_MILLISECONDS;
@@ -227,11 +225,6 @@ pub fn validate_tcp_target(address: &str, port: u16) -> Result<(), ProbeError> {
     build_tcp_target(address, port).map(|_| ())
 }
 
-/// Parses an IP address literal.
-fn parse_ip_literal(address: &str) -> Option<IpAddr> {
-    address.parse::<IpAddr>().ok()
-}
-
 /// Parses a ping address as an IP literal.
 fn parse_ping_ip_address(address: &str) -> Result<IpAddr, ProbeError> {
     parse_ip_literal(address).ok_or_else(|| ProbeError::InvalidPingAddress {
@@ -260,10 +253,7 @@ pub fn build_ping_probe_command(address: &str) -> Result<ProbeCommand, ProbeErro
     let mut arguments = vec![PING_COUNT_OPTION.to_owned(), PING_COUNT_ARGUMENT.to_owned()];
     append_ping_wait_arguments(&mut arguments, &ip_address);
     arguments.push(address.to_owned());
-    Ok(ProbeCommand {
-        program: program.to_owned(),
-        arguments,
-    })
+    Ok(ProbeCommand::new(program, arguments))
 }
 
 /// Appends the ping wait option for the platform's ping implementation.
@@ -289,27 +279,24 @@ fn select_ping_wait_value(_ip_address: &IpAddr) -> Option<u64> {
 /// Builds the fixed SSH probe command for a validated destination.
 pub fn build_ssh_probe_command(destination: &str) -> Result<ProbeCommand, ProbeError> {
     validate_ssh_destination(destination)?;
-    Ok(ProbeCommand {
-        program: SSH_COMMAND.to_owned(),
-        arguments: vec![
-            SSH_OPTION_FLAG.to_owned(),
-            SSH_BATCH_MODE_OPTION.to_owned(),
-            SSH_OPTION_FLAG.to_owned(),
-            SSH_STRICT_HOST_KEY_CHECKING_OPTION.to_owned(),
-            SSH_OPTION_FLAG.to_owned(),
-            SSH_CONNECT_TIMEOUT_OPTION.to_owned(),
-            destination.to_owned(),
-            SSH_PROBE_SCRIPT.to_owned(),
+    Ok(ProbeCommand::new(
+        SSH_COMMAND,
+        [
+            SSH_OPTION_FLAG,
+            SSH_BATCH_MODE_OPTION,
+            SSH_OPTION_FLAG,
+            SSH_STRICT_HOST_KEY_CHECKING_OPTION,
+            SSH_OPTION_FLAG,
+            SSH_CONNECT_TIMEOUT_OPTION,
+            destination,
+            SSH_PROBE_SCRIPT,
         ],
-    })
+    ))
 }
 
 /// Builds the fixed `adb mdns services` listing command.
 pub fn build_adb_mdns_services_command() -> ProbeCommand {
-    ProbeCommand {
-        program: ADB_COMMAND.to_owned(),
-        arguments: ADB_MDNS_SERVICES_ARGUMENTS.map(str::to_owned).to_vec(),
-    }
+    ProbeCommand::new(ADB_COMMAND, ADB_MDNS_SERVICES_ARGUMENTS)
 }
 
 /// Builds the fixed ADB property read command for a resolved `host:port`.
@@ -321,15 +308,15 @@ pub fn build_adb_probe_command(resolved_target: &str) -> Result<ProbeCommand, Pr
             value: resolved_target.to_owned(),
         });
     }
-    Ok(ProbeCommand {
-        program: ADB_COMMAND.to_owned(),
-        arguments: vec![
-            ADB_SELECT_DEVICE_FLAG.to_owned(),
-            resolved_target.to_owned(),
-            ADB_SHELL_COMMAND.to_owned(),
-            ADB_GETPROP_COMMAND.to_owned(),
+    Ok(ProbeCommand::new(
+        ADB_COMMAND,
+        [
+            ADB_SELECT_DEVICE_FLAG,
+            resolved_target,
+            ADB_SHELL_COMMAND,
+            ADB_GETPROP_COMMAND,
         ],
-    })
+    ))
 }
 
 /// Resolves an ADB mDNS instance to its `host:port` from `adb mdns services`

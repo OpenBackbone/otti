@@ -11,13 +11,10 @@ fe80::53
 neighbours:
 192.0.2.30 en0 ipv4 02:00:00:aa:bb:30
 192.0.2.31 en0 ipv4 (none)
-192.0.2.32 en1 ipv4 02:00:00:aa:bb:32
-192.0.2.33 en0 ipv4 (none)
-192.0.2.34 en0 ipv4 (none)
-192.0.2.35 en0 ipv4 (none)
+192.0.2.33 en1 ipv4 02:00:00:aa:bb:33
 2001:db8:1::30 en0 ipv6 02:00:00:aa:bb:30
 2001:db8:1::31 en0 ipv6 (none)
 2001:db8:1::32 en1 ipv6 (none)
-fe80::30 en0 ipv6 02:00:00:aa:bb:33
+fe80::34 en0 ipv6 02:00:00:aa:bb:34
 warnings:
 (none)

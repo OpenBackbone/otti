@@ -37,27 +37,9 @@
       "family": "ipv4"
     },
     {
-      "address": "192.0.2.32",
-      "mac_address": "02:00:00:aa:bb:32",
-      "interface": "en1",
-      "family": "ipv4"
-    },
-    {
       "address": "192.0.2.33",
-      "mac_address": null,
-      "interface": "en0",
-      "family": "ipv4"
-    },
-    {
-      "address": "192.0.2.34",
-      "mac_address": null,
-      "interface": "en0",
-      "family": "ipv4"
-    },
-    {
-      "address": "192.0.2.35",
-      "mac_address": null,
-      "interface": "en0",
+      "mac_address": "02:00:00:aa:bb:33",
+      "interface": "en1",
       "family": "ipv4"
     },
     {
@@ -79,8 +61,8 @@
       "family": "ipv6"
     },
     {
-      "address": "fe80::30",
-      "mac_address": "02:00:00:aa:bb:33",
+      "address": "fe80::34",
+      "mac_address": "02:00:00:aa:bb:34",
       "interface": "en0",
       "family": "ipv6"
     }

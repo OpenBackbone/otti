@@ -217,9 +217,9 @@ On macOS it reads `netstat -rn`, `scutil --dns`, `arp -an` and `ndp -an`; on
 Linux it reads `ip route show default` (fallback `route -n`), `ip -6 route show
 default`, `resolvectl status` (fallback reading `/etc/resolv.conf` with
 `cat /etc/resolv.conf`), `ip -4 neigh show` (fallback `arp -an`) and `ip -6
-neigh show`. Loopback, `awdl*` and `llw*` interfaces and link-layer pseudo
-entries are omitted; a neighbour with an incomplete or unusable MAC address is
-still reported with `mac_address: null`. Each failed source adds one warning
+neigh show`. Loopback, `awdl*` and `llw*` interfaces plus permanent, multicast
+and broadcast pseudo entries are omitted; a neighbour with an incomplete or
+unusable MAC address is still reported with `mac_address: null`. Each failed source adds one warning
 and other sources still report; if every source fails, the report with warnings
 is still printed and the command exits `1`.
 

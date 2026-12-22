@@ -368,6 +368,8 @@ pub const DISCOVER_NETSTAT_INTERNET_SECTION: &str = "Internet:";
 pub const DISCOVER_NETSTAT_INTERNET6_SECTION: &str = "Internet6:";
 /// Keyword of a default route row.
 pub const DISCOVER_DEFAULT_ROUTE_KEYWORD: &str = "default";
+/// Expire or scope marker of a permanent neighbour entry.
+pub const DISCOVER_PERMANENT_KEYWORD: &str = "permanent";
 /// Keyword before a gateway address in `ip route` output.
 pub const DISCOVER_VIA_KEYWORD: &str = "via";
 /// Keyword before an interface name in Linux network output.
@@ -392,7 +394,7 @@ pub const DISCOVER_RESOLVECTL_CURRENT_DNS_SERVER_PREFIX: &str = "Current DNS Ser
 pub const DISCOVER_RESOLV_CONF_NAMESERVER_KEYWORD: &str = "nameserver";
 /// Comment markers ignored in `/etc/resolv.conf` and DNS field values.
 pub const DISCOVER_RESOLV_CONF_COMMENT_MARKERS: [char; 2] = ['#', ';'];
-/// Character separating IPv4 octets or IPv6 hextets.
+/// Colon separating MAC octets, IPv6 hextets or a `scutil` value.
 pub const DISCOVER_COLON_SEPARATOR: char = ':';
 /// Character separating an IPv6 link-local zone suffix from its address.
 pub const DISCOVER_IPV6_ZONE_SEPARATOR: char = '%';

@@ -8,6 +8,8 @@ Link 2 (eth0)
 Current DNS Server: 198.51.100.53
        DNS Servers: 198.51.100.53 2001:0db8:1:0::53
                     198.51.100.54
+                    127.0.0.53
+Fallback DNS Servers: 203.0.113.53 2001:db8:ffff::53
         DNS Domain: example.test
 
 Link 3 (eth1)

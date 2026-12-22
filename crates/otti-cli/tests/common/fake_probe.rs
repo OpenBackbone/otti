@@ -5,7 +5,7 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
-use otti_cli::probe::{CommandError, CommandOutput, CommandRunner, ProbeCommand};
+use otti_cli::command_runner::{CommandError, CommandOutput, CommandRunner, ProbeCommand};
 
 /// One scripted response of the fake command runner.
 pub enum FakeCommandResponse {
@@ -39,10 +39,7 @@ impl FakeCommandRunner {
 
 impl CommandRunner for FakeCommandRunner {
     fn run(&self, program: &str, arguments: &[String]) -> Result<CommandOutput, CommandError> {
-        let command = ProbeCommand {
-            program: program.to_owned(),
-            arguments: arguments.to_vec(),
-        };
+        let command = ProbeCommand::new(program, arguments.to_vec());
         self.commands.lock().expect("commands lock").push(command);
         match self.responses.lock().expect("responses lock").pop_front() {
             Some(FakeCommandResponse::Output(output)) => Ok(output),

@@ -12,6 +12,7 @@ use uuid::Uuid;
 
 use crate::api::{ApiClient, ApiError};
 use crate::cli::{EnrollOptions, RefreshOptions};
+use crate::command_runner::{CommandRunner, SystemCommandRunner};
 use crate::config::{CliConfig, load_token};
 use crate::constant::{
     LINE_TERMINATOR, OUTPUT_FIELD_SEPARATOR, OUTPUT_REFRESH_FAILED_PREFIX, OUTPUT_REFRESHED_PREFIX,
@@ -22,10 +23,7 @@ use crate::inventory::{
     load_inventory,
 };
 use crate::output::format_pretty_json;
-use crate::probe::{
-    AdbProbe, CommandRunner, PingProbe, ProbeError, ProbeObservation, SshProbe,
-    SystemCommandRunner, TcpProbe,
-};
+use crate::probe::{AdbProbe, PingProbe, ProbeError, ProbeObservation, SshProbe, TcpProbe};
 use crate::proxy::{
     ProxyReporterIdentity, ProxyState, ProxyStateError, build_proxy_report,
     derive_proxy_reporter_identity,

@@ -15,6 +15,7 @@ pub mod constant;
 pub mod discover;
 pub mod error;
 pub mod inventory;
+mod ip;
 pub mod metadata_filter;
 pub mod output;
 pub mod probe;

@@ -24,20 +24,14 @@ fn run_test_script(script: &str, timeout: Duration) -> Result<CommandOutput, Com
 }
 
 fn build_test_script_command(script: &str) -> ProbeCommand {
-    ProbeCommand {
-        program: COMMAND_TEST_SHELL_PROGRAM.to_owned(),
-        arguments: vec![
-            COMMAND_TEST_SHELL_COMMAND_FLAG.to_owned(),
-            script.to_owned(),
-        ],
-    }
+    ProbeCommand::new(
+        COMMAND_TEST_SHELL_PROGRAM,
+        [COMMAND_TEST_SHELL_COMMAND_FLAG, script],
+    )
 }
 
 fn build_test_command() -> ProbeCommand {
-    ProbeCommand {
-        program: COMMAND_TEST_SHELL_PROGRAM.to_owned(),
-        arguments: Vec::new(),
-    }
+    ProbeCommand::new(COMMAND_TEST_SHELL_PROGRAM, Vec::<&str>::new())
 }
 
 fn assert_timeout_failure(error: &CommandError) {

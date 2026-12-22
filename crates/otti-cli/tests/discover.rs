@@ -26,13 +26,6 @@ use otti_cli::discover::{
 };
 use otti_cli::error::{CliError, CommandExitCode};
 
-fn build_expected_command(program: &str, arguments: &[&str]) -> ProbeCommand {
-    ProbeCommand {
-        program: program.to_owned(),
-        arguments: arguments.iter().map(|value| (*value).to_owned()).collect(),
-    }
-}
-
 fn build_expected_gateway(gateway: &str, interface: &str, family: AddressFamily) -> DefaultGateway {
     DefaultGateway {
         gateway: gateway.to_owned(),
@@ -134,10 +127,10 @@ fn build_expected_second_warning() -> String {
 #[test]
 fn build_discover_commands_macos_lists_read_only_commands_in_order() {
     let expected = vec![
-        build_expected_command(NETSTAT_COMMAND, &[NETSTAT_ROUTE_ARGUMENT]),
-        build_expected_command(SCUTIL_COMMAND, &[SCUTIL_DNS_ARGUMENT]),
-        build_expected_command(ARP_COMMAND, &[DISCOVER_SHOW_ALL_ARGUMENT]),
-        build_expected_command(NDP_COMMAND, &[DISCOVER_SHOW_ALL_ARGUMENT]),
+        ProbeCommand::new(NETSTAT_COMMAND, [NETSTAT_ROUTE_ARGUMENT]),
+        ProbeCommand::new(SCUTIL_COMMAND, [SCUTIL_DNS_ARGUMENT]),
+        ProbeCommand::new(ARP_COMMAND, [DISCOVER_SHOW_ALL_ARGUMENT]),
+        ProbeCommand::new(NDP_COMMAND, [DISCOVER_SHOW_ALL_ARGUMENT]),
     ];
     assert_eq!(build_discover_commands(DiscoverPlatform::Macos), expected);
 }
@@ -145,14 +138,14 @@ fn build_discover_commands_macos_lists_read_only_commands_in_order() {
 #[test]
 fn build_discover_commands_linux_lists_commands_and_fallbacks_in_order() {
     let expected = vec![
-        build_expected_command(IP_COMMAND, &IP_ROUTE_DEFAULT_ARGUMENTS),
-        build_expected_command(ROUTE_COMMAND, &[ROUTE_NUMERIC_ARGUMENT]),
-        build_expected_command(IP_COMMAND, &IP6_ROUTE_DEFAULT_ARGUMENTS),
-        build_expected_command(RESOLVECTL_COMMAND, &[RESOLVECTL_STATUS_ARGUMENT]),
-        build_expected_command(CAT_COMMAND, &[RESOLV_CONF_PATH]),
-        build_expected_command(IP_COMMAND, &IP4_NEIGH_ARGUMENTS),
-        build_expected_command(ARP_COMMAND, &[DISCOVER_SHOW_ALL_ARGUMENT]),
-        build_expected_command(IP_COMMAND, &IP6_NEIGH_ARGUMENTS),
+        ProbeCommand::new(IP_COMMAND, IP_ROUTE_DEFAULT_ARGUMENTS),
+        ProbeCommand::new(ROUTE_COMMAND, [ROUTE_NUMERIC_ARGUMENT]),
+        ProbeCommand::new(IP_COMMAND, IP6_ROUTE_DEFAULT_ARGUMENTS),
+        ProbeCommand::new(RESOLVECTL_COMMAND, [RESOLVECTL_STATUS_ARGUMENT]),
+        ProbeCommand::new(CAT_COMMAND, [RESOLV_CONF_PATH]),
+        ProbeCommand::new(IP_COMMAND, IP4_NEIGH_ARGUMENTS),
+        ProbeCommand::new(ARP_COMMAND, [DISCOVER_SHOW_ALL_ARGUMENT]),
+        ProbeCommand::new(IP_COMMAND, IP6_NEIGH_ARGUMENTS),
     ];
     assert_eq!(build_discover_commands(DiscoverPlatform::Linux), expected);
 }
@@ -249,19 +242,25 @@ fn parse_dns_resolvers_macos_parses_fixture() {
 #[test]
 fn parse_dns_resolvers_linux_parses_resolvectl_and_resolv_conf() {
     let resolvectl_expected = vec![
+        "127.0.0.53".to_owned(),
         "198.51.100.53".to_owned(),
         "198.51.100.54".to_owned(),
         "2001:db8:1::53".to_owned(),
         "fe80::53".to_owned(),
         "fe80::54".to_owned(),
     ];
-    assert_eq!(
-        parse_dns_resolvers(
-            DiscoverPlatform::Linux,
-            DISCOVER_LINUX_RESOLVECTL_STATUS_FIXTURE
-        ),
-        resolvectl_expected
+    let resolvectl_resolvers = parse_dns_resolvers(
+        DiscoverPlatform::Linux,
+        DISCOVER_LINUX_RESOLVECTL_STATUS_FIXTURE,
     );
+    assert_eq!(resolvectl_resolvers, resolvectl_expected);
+    for fallback in ["203.0.113.53", "2001:db8:ffff::53"] {
+        assert!(
+            !resolvectl_resolvers
+                .iter()
+                .any(|resolver| resolver == fallback)
+        );
+    }
     let resolv_conf_expected = vec!["198.51.100.53".to_owned(), "2001:db8:1::53".to_owned()];
     assert_eq!(
         parse_dns_resolvers(DiscoverPlatform::Linux, DISCOVER_LINUX_RESOLV_CONF_FIXTURE),
@@ -280,14 +279,11 @@ fn parse_neighbours_macos_parses_arp_and_ndp_fixtures() {
         ),
         build_expected_neighbour("192.0.2.31", None, "en0", AddressFamily::Ipv4),
         build_expected_neighbour(
-            "192.0.2.32",
-            Some("02:00:00:aa:bb:32"),
+            "192.0.2.33",
+            Some("02:00:00:aa:bb:33"),
             "en1",
             AddressFamily::Ipv4,
         ),
-        build_expected_neighbour("192.0.2.33", None, "en0", AddressFamily::Ipv4),
-        build_expected_neighbour("192.0.2.34", None, "en0", AddressFamily::Ipv4),
-        build_expected_neighbour("192.0.2.35", None, "en0", AddressFamily::Ipv4),
     ];
     assert_eq!(
         parse_neighbours(DiscoverPlatform::Macos, DISCOVER_MACOS_ARP_AN_FIXTURE),
@@ -303,8 +299,8 @@ fn parse_neighbours_macos_parses_arp_and_ndp_fixtures() {
         build_expected_neighbour("2001:db8:1::31", None, "en0", AddressFamily::Ipv6),
         build_expected_neighbour("2001:db8:1::32", None, "en1", AddressFamily::Ipv6),
         build_expected_neighbour(
-            "fe80::30",
-            Some("02:00:00:aa:bb:33"),
+            "fe80::34",
+            Some("02:00:00:aa:bb:34"),
             "en0",
             AddressFamily::Ipv6,
         ),
@@ -331,7 +327,6 @@ fn parse_neighbours_linux_parses_ip_neigh_and_arp_fixtures() {
             "eth1",
             AddressFamily::Ipv4,
         ),
-        build_expected_neighbour("192.0.2.33", None, "eth0", AddressFamily::Ipv4),
         build_expected_neighbour("192.0.2.35", None, "eth0", AddressFamily::Ipv4),
         build_expected_neighbour(
             "192.0.2.36",
@@ -435,11 +430,11 @@ fn discover_host_facts_for_platform_linux_skips_fallbacks_after_primary_success(
     let report = discover_host_facts_for_platform(DiscoverPlatform::Linux, &runner);
     assert!(report.warnings.is_empty());
     let expected_commands = vec![
-        build_expected_command(IP_COMMAND, &IP_ROUTE_DEFAULT_ARGUMENTS),
-        build_expected_command(IP_COMMAND, &IP6_ROUTE_DEFAULT_ARGUMENTS),
-        build_expected_command(RESOLVECTL_COMMAND, &[RESOLVECTL_STATUS_ARGUMENT]),
-        build_expected_command(IP_COMMAND, &IP4_NEIGH_ARGUMENTS),
-        build_expected_command(IP_COMMAND, &IP6_NEIGH_ARGUMENTS),
+        ProbeCommand::new(IP_COMMAND, IP_ROUTE_DEFAULT_ARGUMENTS),
+        ProbeCommand::new(IP_COMMAND, IP6_ROUTE_DEFAULT_ARGUMENTS),
+        ProbeCommand::new(RESOLVECTL_COMMAND, [RESOLVECTL_STATUS_ARGUMENT]),
+        ProbeCommand::new(IP_COMMAND, IP4_NEIGH_ARGUMENTS),
+        ProbeCommand::new(IP_COMMAND, IP6_NEIGH_ARGUMENTS),
     ];
     assert_eq!(runner.get_commands(), expected_commands);
     assert_eq!(

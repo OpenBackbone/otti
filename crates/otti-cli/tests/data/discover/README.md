@@ -3,8 +3,9 @@
 All addresses, MAC addresses and interface names are documentation-only
 synthetic values. The macOS fixtures follow the layout of `netstat -rn`,
 `scutil --dns`, `arp -an` and `ndp -an` captured on macOS, with synthetic values
-and added malformed, duplicate, incomplete, loopback, AWDL and LLW cases. The
-commands match the macOS manuals: [`netstat(1)`](https://keith.github.io/xcode-man-pages/netstat.1.html),
+and added malformed, duplicate, incomplete, permanent, multicast/broadcast
+pseudo, loopback, AWDL and LLW cases. The commands match the macOS manuals:
+[`netstat(1)`](https://keith.github.io/xcode-man-pages/netstat.1.html),
 [`scutil(1)`](https://keith.github.io/xcode-man-pages/scutil.1.html),
 [`arp(8)`](https://keith.github.io/xcode-man-pages/arp.8.html) and
 [`ndp(8)`](https://keith.github.io/xcode-man-pages/ndp.8.html).
@@ -22,5 +23,5 @@ net-tools (`route -n`, `arp -an`), systemd-resolved (`resolvectl status`) and
 rather than captured on a Linux host in this environment.
 `linux_gateways_parser.txt` combines rows from the three supported gateway
 formats to cover the parser, and `linux_ip_neigh.txt` adds hyphenated and
-Cisco-dotted MAC spellings, malformed lines, duplicates, incomplete entries and
-skipped loopback interfaces.
+Cisco-dotted MAC spellings, malformed lines, duplicates, incomplete entries,
+multicast/broadcast pseudo entries and skipped loopback interfaces.

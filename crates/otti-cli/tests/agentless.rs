@@ -20,6 +20,7 @@ use otti_cli::agentless::{
     AgentlessError, EnrollSummary, RefreshFailure, RefreshReport, RefreshSummary, enroll_device,
     format_enroll_summary, format_refresh_report, refresh_all_devices, refresh_device,
 };
+use otti_cli::command_runner::CommandError;
 use otti_cli::constant::{
     ADB_COMMAND, ADB_GETPROP_COMMAND, ADB_SELECT_DEVICE_FLAG, ADB_SHELL_COMMAND,
     DEFAULT_INVENTORY_TTL_SECONDS, PING_COMMAND, PRIVATE_FILE_MODE, PROXY_DIRECTORY_NAME,
@@ -28,7 +29,7 @@ use otti_cli::constant::{
     TRANSPORT_NAME_SSH, TRANSPORT_NAME_TCP,
 };
 use otti_cli::inventory::InventoryError;
-use otti_cli::probe::{CommandError, ProbeError, build_ping_probe_command};
+use otti_cli::probe::{ProbeError, build_ping_probe_command};
 use otti_cli::proxy::ProxyState;
 
 fn write_inventory(directory: &Path, yaml: &str) -> PathBuf {

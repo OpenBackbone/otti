@@ -23,6 +23,20 @@ pub struct ProbeCommand {
     pub arguments: Vec<String>,
 }
 
+impl ProbeCommand {
+    /// Builds a command for `program` with `arguments`.
+    pub fn new<I, S>(program: &str, arguments: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        Self {
+            program: program.to_owned(),
+            arguments: arguments.into_iter().map(Into::into).collect(),
+        }
+    }
+}
+
 /// Captured output of one bounded command.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct CommandOutput {

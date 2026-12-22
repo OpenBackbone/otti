@@ -2,7 +2,7 @@
 
 use std::collections::BTreeSet;
 use std::io::Write;
-use std::net::IpAddr;
+use std::net::{IpAddr, Ipv4Addr};
 
 use otti_api::normalize_mac_address;
 use serde::{Deserialize, Serialize};
@@ -18,10 +18,11 @@ use crate::constant::{
     DISCOVER_LEGACY_DEFAULT_DESTINATION, DISCOVER_LLADDR_KEYWORD, DISCOVER_LLW_INTERFACE_PREFIX,
     DISCOVER_LOOPBACK_INTERFACE_PREFIX, DISCOVER_MAC_OCTET_COUNT, DISCOVER_MAC_OCTET_PADDING_DIGIT,
     DISCOVER_NETSTAT_INTERNET_SECTION, DISCOVER_NETSTAT_INTERNET6_SECTION, DISCOVER_ON_KEYWORD,
-    DISCOVER_RESOLV_CONF_COMMENT_MARKERS, DISCOVER_RESOLV_CONF_NAMESERVER_KEYWORD,
-    DISCOVER_RESOLVECTL_CURRENT_DNS_SERVER_PREFIX, DISCOVER_RESOLVECTL_DNS_SERVERS_PREFIX,
-    DISCOVER_SCUTIL_NAMESERVER_PREFIX, DISCOVER_SCUTIL_NAMESERVER_SUFFIX,
-    DISCOVER_SHOW_ALL_ARGUMENT, DISCOVER_SOURCE_DEFAULT_GATEWAYS, DISCOVER_SOURCE_DNS_RESOLVERS,
+    DISCOVER_PERMANENT_KEYWORD, DISCOVER_RESOLV_CONF_COMMENT_MARKERS,
+    DISCOVER_RESOLV_CONF_NAMESERVER_KEYWORD, DISCOVER_RESOLVECTL_CURRENT_DNS_SERVER_PREFIX,
+    DISCOVER_RESOLVECTL_DNS_SERVERS_PREFIX, DISCOVER_SCUTIL_NAMESERVER_PREFIX,
+    DISCOVER_SCUTIL_NAMESERVER_SUFFIX, DISCOVER_SHOW_ALL_ARGUMENT,
+    DISCOVER_SOURCE_DEFAULT_GATEWAYS, DISCOVER_SOURCE_DNS_RESOLVERS,
     DISCOVER_SOURCE_IPV4_DEFAULT_GATEWAYS, DISCOVER_SOURCE_IPV4_NEIGHBOURS,
     DISCOVER_SOURCE_IPV6_DEFAULT_GATEWAYS, DISCOVER_SOURCE_IPV6_NEIGHBOURS, DISCOVER_VIA_KEYWORD,
     DISCOVER_WARNING_FAILURE_SEPARATOR, IP_COMMAND, IP_ROUTE_DEFAULT_ARGUMENTS,
@@ -35,6 +36,7 @@ use crate::constant::{
     ROUTE_COMMAND, ROUTE_NUMERIC_ARGUMENT, SCUTIL_COMMAND, SCUTIL_DNS_ARGUMENT,
 };
 use crate::error::CliError;
+use crate::ip::parse_ip_literal;
 use crate::output::{format_pretty_json, join_output_lines};
 
 /// Operating system platform whose discovery commands are used.
@@ -269,34 +271,22 @@ fn build_macos_discover_sources() -> Vec<DiscoverSource> {
         DiscoverSource::new(
             DISCOVER_SOURCE_DEFAULT_GATEWAYS,
             DiscoverSourceKind::DefaultGateways,
-            vec![build_discover_command(
-                NETSTAT_COMMAND,
-                &[NETSTAT_ROUTE_ARGUMENT],
-            )],
+            vec![ProbeCommand::new(NETSTAT_COMMAND, [NETSTAT_ROUTE_ARGUMENT])],
         ),
         DiscoverSource::new(
             DISCOVER_SOURCE_DNS_RESOLVERS,
             DiscoverSourceKind::DnsResolvers,
-            vec![build_discover_command(
-                SCUTIL_COMMAND,
-                &[SCUTIL_DNS_ARGUMENT],
-            )],
+            vec![ProbeCommand::new(SCUTIL_COMMAND, [SCUTIL_DNS_ARGUMENT])],
         ),
         DiscoverSource::new(
             DISCOVER_SOURCE_IPV4_NEIGHBOURS,
             DiscoverSourceKind::Neighbours,
-            vec![build_discover_command(
-                ARP_COMMAND,
-                &[DISCOVER_SHOW_ALL_ARGUMENT],
-            )],
+            vec![ProbeCommand::new(ARP_COMMAND, [DISCOVER_SHOW_ALL_ARGUMENT])],
         ),
         DiscoverSource::new(
             DISCOVER_SOURCE_IPV6_NEIGHBOURS,
             DiscoverSourceKind::Neighbours,
-            vec![build_discover_command(
-                NDP_COMMAND,
-                &[DISCOVER_SHOW_ALL_ARGUMENT],
-            )],
+            vec![ProbeCommand::new(NDP_COMMAND, [DISCOVER_SHOW_ALL_ARGUMENT])],
         ),
     ]
 }
@@ -307,55 +297,42 @@ fn build_linux_discover_sources() -> Vec<DiscoverSource> {
             DISCOVER_SOURCE_IPV4_DEFAULT_GATEWAYS,
             DiscoverSourceKind::DefaultGateways,
             vec![
-                build_discover_command(IP_COMMAND, &IP_ROUTE_DEFAULT_ARGUMENTS),
-                build_discover_command(ROUTE_COMMAND, &[ROUTE_NUMERIC_ARGUMENT]),
+                ProbeCommand::new(IP_COMMAND, IP_ROUTE_DEFAULT_ARGUMENTS),
+                ProbeCommand::new(ROUTE_COMMAND, [ROUTE_NUMERIC_ARGUMENT]),
             ],
         ),
         DiscoverSource::new(
             DISCOVER_SOURCE_IPV6_DEFAULT_GATEWAYS,
             DiscoverSourceKind::DefaultGateways,
-            vec![build_discover_command(
-                IP_COMMAND,
-                &IP6_ROUTE_DEFAULT_ARGUMENTS,
-            )],
+            vec![ProbeCommand::new(IP_COMMAND, IP6_ROUTE_DEFAULT_ARGUMENTS)],
         ),
         DiscoverSource::new(
             DISCOVER_SOURCE_DNS_RESOLVERS,
             DiscoverSourceKind::DnsResolvers,
             vec![
-                build_discover_command(RESOLVECTL_COMMAND, &[RESOLVECTL_STATUS_ARGUMENT]),
-                build_discover_command(CAT_COMMAND, &[RESOLV_CONF_PATH]),
+                ProbeCommand::new(RESOLVECTL_COMMAND, [RESOLVECTL_STATUS_ARGUMENT]),
+                ProbeCommand::new(CAT_COMMAND, [RESOLV_CONF_PATH]),
             ],
         ),
         DiscoverSource::new(
             DISCOVER_SOURCE_IPV4_NEIGHBOURS,
             DiscoverSourceKind::Neighbours,
             vec![
-                build_discover_command(IP_COMMAND, &IP4_NEIGH_ARGUMENTS),
-                build_discover_command(ARP_COMMAND, &[DISCOVER_SHOW_ALL_ARGUMENT]),
+                ProbeCommand::new(IP_COMMAND, IP4_NEIGH_ARGUMENTS),
+                ProbeCommand::new(ARP_COMMAND, [DISCOVER_SHOW_ALL_ARGUMENT]),
             ],
         ),
         DiscoverSource::new(
             DISCOVER_SOURCE_IPV6_NEIGHBOURS,
             DiscoverSourceKind::Neighbours,
-            vec![build_discover_command(IP_COMMAND, &IP6_NEIGH_ARGUMENTS)],
+            vec![ProbeCommand::new(IP_COMMAND, IP6_NEIGH_ARGUMENTS)],
         ),
     ]
 }
 
-fn build_discover_command(program: &str, arguments: &[&str]) -> ProbeCommand {
-    ProbeCommand {
-        program: program.to_owned(),
-        arguments: arguments
-            .iter()
-            .map(|argument| (*argument).to_owned())
-            .collect(),
-    }
-}
-
 fn discover_sources(platform: DiscoverPlatform, runner: &dyn CommandRunner) -> DiscoverOutcome {
     let mut gateways = Vec::new();
-    let mut dns_resolvers = Vec::new();
+    let mut dns_resolvers = BTreeSet::new();
     let mut neighbours = Vec::new();
     let mut warnings = Vec::new();
     let mut any_source_succeeded = false;
@@ -381,14 +358,12 @@ fn discover_sources(platform: DiscoverPlatform, runner: &dyn CommandRunner) -> D
         }
     }
     sort_and_deduplicate_gateways(&mut gateways);
-    let dns_resolvers = dns_resolvers.into_iter().collect::<BTreeSet<_>>();
-    let dns_resolvers = dns_resolvers.into_iter().collect();
     sort_and_deduplicate_neighbours(&mut neighbours);
     DiscoverOutcome {
         report: DiscoverReport {
             platform,
             default_gateways: gateways,
-            dns_resolvers,
+            dns_resolvers: dns_resolvers.into_iter().collect(),
             neighbours,
             warnings,
         },
@@ -508,7 +483,7 @@ fn parse_macos_default_gateway_line(line: &str) -> Option<DefaultGateway> {
     if fields.len() < 4 || fields[0] != DISCOVER_DEFAULT_ROUTE_KEYWORD {
         return None;
     }
-    let gateway = parse_discover_gateway(fields[1])?;
+    let gateway = parse_discovered_address(fields[1])?;
     let interface = fields[3];
     if is_skipped_interface(interface) {
         return None;
@@ -539,7 +514,7 @@ fn parse_linux_ip_route_default_line(line: &str) -> Option<DefaultGateway> {
     }
     let gateway_token = find_keyword_value(&fields, DISCOVER_VIA_KEYWORD)?;
     let interface = find_keyword_value(&fields, DISCOVER_DEV_KEYWORD)?;
-    let gateway = parse_discover_gateway(gateway_token)?;
+    let gateway = parse_discovered_address(gateway_token)?;
     if is_skipped_interface(interface) {
         return None;
     }
@@ -555,7 +530,7 @@ fn parse_linux_legacy_route_default_line(line: &str) -> Option<DefaultGateway> {
     if fields.len() < 3 || fields[0] != DISCOVER_LEGACY_DEFAULT_DESTINATION {
         return None;
     }
-    let gateway = parse_discover_gateway(fields[1])?;
+    let gateway = parse_discovered_address(fields[1])?;
     let interface = fields[fields.len() - 1];
     if is_skipped_interface(interface) {
         return None;
@@ -574,16 +549,20 @@ fn find_keyword_value<'a>(fields: &[&'a str], keyword: &str) -> Option<&'a str> 
         .map(|pair| pair[1])
 }
 
-struct DiscoveredGateway {
+struct DiscoveredAddress {
     address: String,
     family: AddressFamily,
 }
 
-fn parse_discover_gateway(raw: &str) -> Option<DiscoveredGateway> {
+fn parse_discovered_address(raw: &str) -> Option<DiscoveredAddress> {
     let ip_address = parse_usable_ip(raw)?;
-    Some(DiscoveredGateway {
+    let family = match ip_address {
+        IpAddr::V4(_) => AddressFamily::Ipv4,
+        IpAddr::V6(_) => AddressFamily::Ipv6,
+    };
+    Some(DiscoveredAddress {
         address: ip_address.to_string(),
-        family: get_address_family(ip_address),
+        family,
     })
 }
 
@@ -603,7 +582,7 @@ fn parse_macos_nameserver_line(line: &str) -> Option<String> {
         .trim()
         .strip_prefix(DISCOVER_COLON_SEPARATOR)?
         .trim();
-    canonicalize_ip_literal(value)
+    parse_discovered_address_text(value)
 }
 
 fn collect_linux_dns_resolvers(output: &str, resolvers: &mut BTreeSet<String>) {
@@ -626,7 +605,7 @@ fn collect_linux_dns_resolvers(output: &str, resolvers: &mut BTreeSet<String>) {
             in_resolvectl_dns_list = true;
             continue;
         }
-        if in_resolvectl_dns_list && add_dns_values(trimmed, resolvers) {
+        if in_resolvectl_dns_list && add_resolvectl_continuation_values(trimmed, resolvers) {
             continue;
         }
         in_resolvectl_dns_list = false;
@@ -643,7 +622,7 @@ fn parse_resolv_conf_nameserver_line(line: &str) -> Option<String> {
     if fields.first().copied() != Some(DISCOVER_RESOLV_CONF_NAMESERVER_KEYWORD) {
         return None;
     }
-    canonicalize_ip_literal(fields.get(1)?)
+    parse_discovered_address_text(fields.get(1)?)
 }
 
 fn parse_resolvectl_dns_value(line: &str) -> Option<&str> {
@@ -656,12 +635,28 @@ fn add_dns_values(text: &str, resolvers: &mut BTreeSet<String>) -> bool {
     let without_comment = strip_resolv_conf_comment(text);
     let mut added = false;
     for token in without_comment.split_whitespace() {
-        if let Some(resolver) = canonicalize_ip_literal(token) {
+        if let Some(resolver) = parse_discovered_address_text(token) {
             resolvers.insert(resolver);
             added = true;
         }
     }
     added
+}
+
+fn add_resolvectl_continuation_values(text: &str, resolvers: &mut BTreeSet<String>) -> bool {
+    let without_comment = strip_resolv_conf_comment(text);
+    let mut parsed_values = Vec::new();
+    for token in without_comment.split_whitespace() {
+        let Some(resolver) = parse_discovered_address_text(token) else {
+            return false;
+        };
+        parsed_values.push(resolver);
+    }
+    if parsed_values.is_empty() {
+        return false;
+    }
+    resolvers.extend(parsed_values);
+    true
 }
 
 fn strip_resolv_conf_comment(line: &str) -> &str {
@@ -674,34 +669,30 @@ fn strip_resolv_conf_comment(line: &str) -> &str {
     &line[..end]
 }
 
-fn canonicalize_ip_literal(raw: &str) -> Option<String> {
-    parse_ip_literal(raw).map(|ip_address| ip_address.to_string())
+fn parse_discovered_address_text(raw: &str) -> Option<String> {
+    parse_discovered_address(raw).map(|address| address.address)
 }
 
 fn parse_usable_ip(raw: &str) -> Option<IpAddr> {
-    let ip_address = parse_ip_literal(raw)?;
-    (!ip_address.is_unspecified()).then_some(ip_address)
+    let ip_address = parse_discover_ip(raw)?;
+    let is_usable = !ip_address.is_unspecified()
+        && !ip_address.is_multicast()
+        && ip_address != IpAddr::V4(Ipv4Addr::BROADCAST);
+    is_usable.then_some(ip_address)
 }
 
-fn parse_ip_literal(raw: &str) -> Option<IpAddr> {
+fn parse_discover_ip(raw: &str) -> Option<IpAddr> {
     let trimmed = raw.trim();
     if trimmed.is_empty() {
         return None;
     }
-    strip_ipv6_zone(trimmed).parse::<IpAddr>().ok()
+    parse_ip_literal(strip_ipv6_zone(trimmed))
 }
 
 fn strip_ipv6_zone(raw: &str) -> &str {
     match raw.split_once(DISCOVER_IPV6_ZONE_SEPARATOR) {
         Some((address, _zone)) if address.contains(DISCOVER_COLON_SEPARATOR) => address,
         _ => raw,
-    }
-}
-
-fn get_address_family(ip_address: IpAddr) -> AddressFamily {
-    match ip_address {
-        IpAddr::V4(_) => AddressFamily::Ipv4,
-        IpAddr::V6(_) => AddressFamily::Ipv6,
     }
 }
 
@@ -715,6 +706,9 @@ fn parse_linux_neighbour_line(line: &str) -> Option<Neighbour> {
 
 fn parse_arp_an_line(line: &str) -> Option<Neighbour> {
     let fields: Vec<&str> = line.split_whitespace().collect();
+    if fields.contains(&DISCOVER_PERMANENT_KEYWORD) {
+        return None;
+    }
     let address_field = fields.iter().skip(1).find(|field| {
         field.starts_with(DISCOVER_ARP_ADDRESS_PREFIX)
             && field.ends_with(DISCOVER_ARP_ADDRESS_SUFFIX)
@@ -722,7 +716,7 @@ fn parse_arp_an_line(line: &str) -> Option<Neighbour> {
     let address_token = address_field
         .strip_prefix(DISCOVER_ARP_ADDRESS_PREFIX)?
         .strip_suffix(DISCOVER_ARP_ADDRESS_SUFFIX)?;
-    let address = parse_neighbour_address(address_token)?;
+    let address = parse_discovered_address(address_token)?;
     let at_index = fields
         .iter()
         .position(|field| *field == DISCOVER_AT_KEYWORD)?;
@@ -745,10 +739,10 @@ fn parse_arp_an_line(line: &str) -> Option<Neighbour> {
 
 fn parse_ndp_line(line: &str) -> Option<Neighbour> {
     let fields: Vec<&str> = line.split_whitespace().collect();
-    if fields.len() < 3 || fields[1] == DISCOVER_DEV_KEYWORD {
+    if fields.len() < 3 || fields.get(3).copied() == Some(DISCOVER_PERMANENT_KEYWORD) {
         return None;
     }
-    let address = parse_neighbour_address(fields[0])?;
+    let address = parse_discovered_address(fields[0])?;
     let interface = fields[2];
     if is_skipped_interface(interface) {
         return None;
@@ -763,7 +757,7 @@ fn parse_ndp_line(line: &str) -> Option<Neighbour> {
 
 fn parse_ip_neigh_line(line: &str) -> Option<Neighbour> {
     let fields: Vec<&str> = line.split_whitespace().collect();
-    let address = parse_neighbour_address(fields.first()?)?;
+    let address = parse_discovered_address(fields.first()?)?;
     let dev_index = fields
         .iter()
         .position(|field| *field == DISCOVER_DEV_KEYWORD)?;
@@ -781,19 +775,6 @@ fn parse_ip_neigh_line(line: &str) -> Option<Neighbour> {
         mac_address,
         interface: interface.to_owned(),
         family: address.family,
-    })
-}
-
-struct DiscoveredNeighbourAddress {
-    address: String,
-    family: AddressFamily,
-}
-
-fn parse_neighbour_address(raw: &str) -> Option<DiscoveredNeighbourAddress> {
-    let ip_address = parse_usable_ip(raw)?;
-    Some(DiscoveredNeighbourAddress {
-        address: ip_address.to_string(),
-        family: get_address_family(ip_address),
     })
 }
 
