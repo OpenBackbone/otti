@@ -28,8 +28,8 @@ mod token;
 pub mod yaml;
 
 pub use change::{
-    BlastRadiusEntry, BlastRadiusNode, BlastRadiusSource, Change, ChangeOpenRequest,
-    ChangeOpenResponse, ChangeRenewRequest, ChangeState, ChangeTouch,
+    BlastRadiusSource, Change, ChangeOpenRequest, ChangeOpenResponse, ChangeRenewRequest,
+    ChangeState, ChangeTouch,
 };
 pub use constant::REPORT_FORMAT;
 pub use graph::{

@@ -7,10 +7,7 @@ use petgraph::Direction;
 use petgraph::stable_graph::{NodeIndex, StableDiGraph};
 use petgraph::visit::EdgeRef;
 
-pub use otti_api::{
-    BlastRadiusEntry, BlastRadiusNode, BlastRadiusSource, Impact, ImpactEntry, ImpactError,
-    PathStep,
-};
+pub use otti_api::{BlastRadiusSource, Impact, ImpactEntry, ImpactError, PathStep};
 
 use crate::model::{EdgeWeight, Model};
 
@@ -85,8 +82,8 @@ pub fn compute_blast_radius(model: &Model, roots: &[NodeId]) -> BTreeSet<NodeId>
 /// Computes the impact of each root node, grouped per touched source and
 /// excluding every touched root from each source's entries. The implementation
 /// reuses the existing impact walk and shortest-path reconstruction
-/// (`collect_impact_entries`, `build_impact_path`) and wraps each returned
-/// [`ImpactEntry`] in a [`BlastRadiusEntry`].
+/// (`collect_impact_entries`, `build_impact_path`) and groups each touched
+/// source's existing [`ImpactEntry`] values directly.
 pub fn compute_blast_radius_sources(model: &Model, roots: &[NodeId]) -> Vec<BlastRadiusSource> {
     let _ = (model, roots);
     todo!("group each touched source's impact into blast radius sources")
@@ -113,8 +110,13 @@ fn collect_impact_entries(model: &Model, root_index: NodeIndex) -> Vec<ImpactEnt
                 },
             );
             let node = graph[neighbor.index].id.clone();
+            let public_id = graph[neighbor.index].public_id.clone();
             let path = build_impact_path(graph, &parents, neighbor.index);
-            entries.push(ImpactEntry { node, path });
+            entries.push(ImpactEntry {
+                node,
+                public_id,
+                path,
+            });
             queue.push_back(neighbor.index);
         }
     }

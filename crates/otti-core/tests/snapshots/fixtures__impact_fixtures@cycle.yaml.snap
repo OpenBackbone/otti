@@ -8,6 +8,7 @@ input_file: crates/otti-core/tests/fixtures/impact/cycle.yaml
     "entries": [
       {
         "node": "host-a#container:app/api",
+        "public_id": "host-a/app/api",
         "path": [
           {
             "edge": "startup",
@@ -21,6 +22,7 @@ input_file: crates/otti-core/tests/fixtures/impact/cycle.yaml
       },
       {
         "node": "host-a#container:app/db",
+        "public_id": "host-a/app/db",
         "path": [
           {
             "edge": "startup",

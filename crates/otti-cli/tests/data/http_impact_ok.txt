@@ -1,12 +1,13 @@
 HTTP/1.1 200 OK
 Content-Type: application/json
-Content-Length: 132
+Content-Length: 169
 Connection: close
 
 {
   "entries": [
     {
       "node": "node-2",
+      "public_id": "host-a/app/web",
       "path": [
         {"edge": "depends_on", "node": "node-2"}
       ]

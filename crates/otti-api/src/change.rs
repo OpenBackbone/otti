@@ -55,33 +55,15 @@ pub struct Change {
     pub overrides: Vec<String>,
 }
 
-/// A node referenced by its internal ID and public ID.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct BlastRadiusNode {
-    /// Internal ID of the node.
-    pub node: NodeId,
-    /// Public ID of the node.
-    pub public_id: String,
-}
-
-/// One affected node in the blast radius of a touched source, wrapping the
-/// existing impact entry with its public ID.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
-pub struct BlastRadiusEntry {
-    /// The affected node and its shortest path.
-    #[serde(flatten)]
-    pub impact: ImpactEntry,
-    /// Public ID of the affected node.
-    pub public_id: String,
-}
-
 /// Blast radius grouped under one touched source node.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct BlastRadiusSource {
-    /// Touched node whose failure causes this radius.
-    pub source: BlastRadiusNode,
+    /// Internal ID of the touched node whose failure causes this radius.
+    pub node: NodeId,
+    /// Public ID of the touched node.
+    pub public_id: String,
     /// Affected nodes ordered by public ID and internal ID.
-    pub entries: Vec<BlastRadiusEntry>,
+    pub entries: Vec<ImpactEntry>,
 }
 
 /// Response of `POST /v1/changes`: the opened change with its grouped blast

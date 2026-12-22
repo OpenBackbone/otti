@@ -2427,6 +2427,7 @@
         "description": "One node affected by the root's failure.",
         "required": [
           "node",
+          "public_id",
           "path"
         ],
         "properties": {
@@ -2440,6 +2441,10 @@
               "$ref": "#/components/schemas/PathStep"
             },
             "description": "Shortest path from the root to `node`, starting with the root's first\nneighbor."
+          },
+          "public_id": {
+            "type": "string",
+            "description": "Public ID of the affected node."
           }
         }
       },
