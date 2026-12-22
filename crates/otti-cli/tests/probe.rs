@@ -23,8 +23,8 @@ use otti_cli::constant::{PING_WAIT_MILLISECONDS, PING_WAIT_OPTION};
 #[cfg(target_os = "linux")]
 use otti_cli::constant::{PING_WAIT_OPTION, REACHABILITY_PROBE_TIMEOUT_SECONDS};
 use otti_cli::probe::{
-    AdbProbe, PingProbe, ProbeCommand, ProbeError, ProbeObservation, SshProbe, TcpProbe,
-    build_adb_mdns_services_command, build_adb_probe_command, build_ping_probe_command,
+    AdbProbe, CommandError, PingProbe, ProbeCommand, ProbeError, ProbeObservation, SshProbe,
+    TcpProbe, build_adb_mdns_services_command, build_adb_probe_command, build_ping_probe_command,
     build_ssh_probe_command, parse_adb_getprop_output, parse_adb_probe_output,
     parse_mac_address_lines, parse_machine_id, parse_product_uuid, parse_serial,
     parse_ssh_probe_output, resolve_adb_mdns_target, validate_adb_target, validate_ping_address,
@@ -347,17 +347,15 @@ fn adb_probe_rejects_missing_mdns_instance() {
 
 #[test]
 fn ssh_probe_reports_command_failure() {
-    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Failure(
-        ProbeError::CommandFailed {
-            program: SSH_COMMAND.to_owned(),
-            message: "synthetic failure".to_owned(),
-        },
-    )]);
+    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Failure(CommandError::Failed {
+        program: SSH_COMMAND.to_owned(),
+        message: "synthetic failure".to_owned(),
+    })]);
     let probe = SshProbe::new(&runner);
     let error = probe
         .probe(TEST_SSH_DESTINATION)
         .expect_err("probe failure");
-    assert!(matches!(error, ProbeError::CommandFailed { .. }));
+    assert!(matches!(error, ProbeError::Command(_)));
 }
 
 #[test]
@@ -548,21 +546,20 @@ fn ping_probe_reports_command_failure() {
         .expect_err("ping command failure");
     assert!(matches!(
         error,
-        ProbeError::CommandFailed { program, message }
+        ProbeError::Command(CommandError::Failed { program, message })
             if program == PING_COMMAND && message == TEST_PROBE_FAILURE_MESSAGE
     ));
-    let failure_runner = FakeCommandRunner::new(vec![FakeCommandResponse::Failure(
-        ProbeError::CommandFailed {
+    let failure_runner =
+        FakeCommandRunner::new(vec![FakeCommandResponse::Failure(CommandError::Failed {
             program: PING_COMMAND.to_owned(),
             message: TEST_PROBE_FAILURE_MESSAGE.to_owned(),
-        },
-    )]);
+        })]);
     let error = PingProbe::new(&failure_runner)
         .probe(TEST_PING_IPV4_ADDRESS)
         .expect_err("runner failure");
     assert!(matches!(
         error,
-        ProbeError::CommandFailed { program, message }
+        ProbeError::Command(CommandError::Failed { program, message })
             if program == PING_COMMAND && message == TEST_PROBE_FAILURE_MESSAGE
     ));
 }

@@ -28,7 +28,7 @@ use otti_cli::constant::{
     TRANSPORT_NAME_SSH, TRANSPORT_NAME_TCP,
 };
 use otti_cli::inventory::InventoryError;
-use otti_cli::probe::{ProbeError, build_ping_probe_command};
+use otti_cli::probe::{CommandError, ProbeError, build_ping_probe_command};
 use otti_cli::proxy::ProxyState;
 
 fn write_inventory(directory: &Path, yaml: &str) -> PathBuf {
@@ -435,12 +435,10 @@ fn failed_probe_leaves_previous_report_untouched() {
     let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
     write_stored_collect_token(&state_dir, TEST_NODE_PUBLIC_ID, TEST_COLLECT_TOKEN);
     let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
-    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Failure(
-        ProbeError::CommandFailed {
-            program: SSH_COMMAND.to_owned(),
-            message: TEST_PROBE_FAILURE_MESSAGE.to_owned(),
-        },
-    )]);
+    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Failure(CommandError::Failed {
+        program: SSH_COMMAND.to_owned(),
+        message: TEST_PROBE_FAILURE_MESSAGE.to_owned(),
+    })]);
     let error = refresh_device(
         &inventory_path,
         TEST_NODE_PUBLIC_ID,
@@ -470,7 +468,7 @@ fn refresh_all_devices_collects_failures() {
     let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
     let runner = FakeCommandRunner::new(vec![
         FakeCommandResponse::Output(build_success_output(SSH_PROBE_OUTPUT_FIXTURE)),
-        FakeCommandResponse::Failure(ProbeError::CommandFailed {
+        FakeCommandResponse::Failure(CommandError::Failed {
             program: ADB_COMMAND.to_owned(),
             message: TEST_PROBE_FAILURE_MESSAGE.to_owned(),
         }),
@@ -749,7 +747,8 @@ fn failed_ping_enroll_stores_no_token_and_calls_no_api() {
     .expect_err("failed ping enroll");
     assert!(matches!(
         error,
-        AgentlessError::Probe(ProbeError::CommandFailed { program, .. }) if program == PING_COMMAND
+        AgentlessError::Probe(ProbeError::Command(CommandError::Failed { program, .. }))
+            if program == PING_COMMAND
     ));
     assert!(api.get_calls().is_empty());
     let token_path = ProxyState::open(&state_dir)
@@ -807,7 +806,8 @@ fn failed_ping_refresh_keeps_token_and_sends_no_report() {
     .expect_err("failed ping refresh");
     assert!(matches!(
         error,
-        AgentlessError::Probe(ProbeError::CommandFailed { program, .. }) if program == PING_COMMAND
+        AgentlessError::Probe(ProbeError::Command(CommandError::Failed { program, .. }))
+            if program == PING_COMMAND
     ));
     assert!(api.get_calls().is_empty());
     let state = ProxyState::open(&state_dir).expect("open proxy state");

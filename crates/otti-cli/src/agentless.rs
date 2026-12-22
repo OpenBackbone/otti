@@ -293,7 +293,7 @@ pub fn run_enroll(
     output: &mut dyn Write,
 ) -> Result<(), CliError> {
     let admin_token = load_token(&config.token_file)?;
-    let runner = SystemCommandRunner;
+    let runner = SystemCommandRunner::default();
     let summary = enroll_device(
         &options.inventory,
         &options.name,
@@ -313,7 +313,7 @@ pub fn run_refresh(
     client: &ApiClient,
     output: &mut dyn Write,
 ) -> Result<(), CliError> {
-    let runner = SystemCommandRunner;
+    let runner = SystemCommandRunner::default();
     match (options.name.as_deref(), options.all) {
         (Some(name), false) => {
             let summary =

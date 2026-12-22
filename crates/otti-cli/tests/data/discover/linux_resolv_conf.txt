@@ -1,0 +1,7 @@
+# Generated synthetic resolv.conf
+search example.test
+nameserver 198.51.100.53
+nameserver 198.51.100.53 # duplicate
+nameserver 2001:0db8:1:0::53
+nameserver not-an-ip
+options edns0

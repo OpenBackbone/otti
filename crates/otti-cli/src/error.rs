@@ -7,8 +7,8 @@ use crate::api::{ApiError, ProblemClass, classify_problem};
 
 use crate::config::{ConfigError, TokenError};
 use crate::constant::{
-    EXIT_CODE_CONFLICT, EXIT_CODE_DOMAIN, EXIT_CODE_FAILURE, EXIT_CODE_SUCCESS,
-    NO_MATCH_METADATA_MESSAGE_PREFIX, NO_MATCH_QUERY_AND_METADATA_SEPARATOR,
+    DISCOVER_FAILED_MESSAGE, EXIT_CODE_CONFLICT, EXIT_CODE_DOMAIN, EXIT_CODE_FAILURE,
+    EXIT_CODE_SUCCESS, NO_MATCH_METADATA_MESSAGE_PREFIX, NO_MATCH_QUERY_AND_METADATA_SEPARATOR,
     NO_MATCH_QUERY_MESSAGE_PREFIX,
 };
 
@@ -88,6 +88,9 @@ pub enum CliError {
     /// The label check found at least one error-severity violation.
     #[error("label check found error-severity violations")]
     CheckFailed,
+    /// Every host network discovery source failed.
+    #[error("{}", DISCOVER_FAILED_MESSAGE)]
+    DiscoverFailed,
     /// The command input was malformed or incomplete.
     #[error("{0}")]
     Usage(String),
@@ -115,7 +118,8 @@ impl CliError {
             CliError::NoMatch { .. }
             | CliError::NoMatchMetadata { .. }
             | CliError::NoMatchQueryAndMetadata { .. }
-            | CliError::CheckFailed => CommandExitCode::Domain,
+            | CliError::CheckFailed
+            | CliError::DiscoverFailed => CommandExitCode::Domain,
             CliError::Api(ApiError::Problem(problem))
                 if classify_problem(problem) == ProblemClass::Domain =>
             {

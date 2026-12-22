@@ -1,0 +1,12 @@
+? (192.0.2.30) at 2:0:0:aa:bb:30 on en0 ifscope [ethernet]
+? (192.0.2.31) at (incomplete) on en0 ifscope [ethernet]
+? (192.0.2.32) at 2:0:0:aa:bb:32 on en1 ifscope permanent [ethernet]
+? (192.0.2.33) at 1:0:5e:0:0:1 on en0 ifscope [ethernet]
+? (192.0.2.34) at ff:ff:ff:ff:ff:ff on en0 ifscope [ethernet]
+? (192.0.2.35) at 0:0:0:0:0:0 on en0 ifscope [ethernet]
+? (192.0.2.36) at 2:0:0:aa:bb:36 on lo0 ifscope [ethernet]
+? (192.0.2.37) at 2:0:0:aa:bb:37 on awdl0 ifscope [ethernet]
+? (192.0.2.38) at 2:0:0:aa:bb:38 on llw0 ifscope [ethernet]
+? (192.0.2.30) at 2:0:0:aa:bb:30 on en0 ifscope [ethernet]
+not an arp line
+? (not-an-ip) at 2:0:0:aa:bb:39 on en0 ifscope [ethernet]

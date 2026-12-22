@@ -688,3 +688,79 @@ pub const CLI_CHANGE_ABANDON_COMMAND: &str = "abandon";
 pub const HTTP_REQUEST_LINE_VERSION_SUFFIX: &str = " HTTP/1.1";
 /// Terminator of an HTTP/1.1 request line.
 pub const HTTP_REQUEST_LINE_TERMINATOR: &str = "\r\n";
+
+/// Timeout used by bounded command runner timeout tests, in milliseconds.
+pub const COMMAND_TEST_TIMEOUT_MILLISECONDS: u64 = 200;
+/// Timeout used by successful bounded command runner tests, in milliseconds.
+pub const COMMAND_TEST_COMPLETION_TIMEOUT_MILLISECONDS: u64 = 10_000;
+/// Shell program used by bounded command runner tests.
+pub const COMMAND_TEST_SHELL_PROGRAM: &str = "/bin/sh";
+/// Flag that passes a command string to the test shell.
+pub const COMMAND_TEST_SHELL_COMMAND_FLAG: &str = "-c";
+/// Shell script printing success output in bounded command runner tests.
+pub const COMMAND_TEST_SUCCESS_SCRIPT: &str = "printf 'bounded-command-success'";
+/// Output expected from the bounded command runner success script.
+pub const COMMAND_TEST_SUCCESS_OUTPUT: &str = "bounded-command-success";
+/// Shell script hanging longer than the bounded command runner timeout.
+pub const COMMAND_TEST_HUNG_SCRIPT: &str = "sleep 5";
+/// Shell script whose background descendant keeps the output pipe open.
+pub const COMMAND_TEST_DESCENDANT_SCRIPT: &str = "sleep 5 &";
+/// Shell script writing stderr and exiting unsuccessfully.
+pub const COMMAND_TEST_FAILURE_SCRIPT: &str = "printf 'bounded-command-failure' >&2; exit 1";
+/// Stderr expected from the bounded command runner failure script.
+pub const COMMAND_TEST_FAILURE_STDERR: &str = "bounded-command-failure";
+/// Shell script exiting unsuccessfully without stderr.
+pub const COMMAND_TEST_EMPTY_FAILURE_SCRIPT: &str = "exit 1";
+/// Synthetic missing program used to test command spawn failures.
+pub const COMMAND_TEST_MISSING_PROGRAM: &str = "otti-synthetic-missing-command";
+/// Synthetic I/O error message used to test command error display.
+pub const COMMAND_TEST_IO_ERROR_MESSAGE: &str = "synthetic command I/O error";
+
+/// macOS `netstat -rn` discovery fixture.
+pub const DISCOVER_MACOS_NETSTAT_RN_FIXTURE: &str =
+    include_str!("../data/discover/macos_netstat_rn.txt");
+/// macOS `scutil --dns` discovery fixture.
+pub const DISCOVER_MACOS_SCUTIL_DNS_FIXTURE: &str =
+    include_str!("../data/discover/macos_scutil_dns.txt");
+/// macOS `arp -an` discovery fixture.
+pub const DISCOVER_MACOS_ARP_AN_FIXTURE: &str = include_str!("../data/discover/macos_arp_an.txt");
+/// macOS `ndp -an` discovery fixture.
+pub const DISCOVER_MACOS_NDP_AN_FIXTURE: &str = include_str!("../data/discover/macos_ndp_an.txt");
+/// Linux `ip route show default` discovery fixture.
+pub const DISCOVER_LINUX_IP_ROUTE_DEFAULT_FIXTURE: &str =
+    include_str!("../data/discover/linux_ip_route_default.txt");
+/// Linux `ip -6 route show default` discovery fixture.
+pub const DISCOVER_LINUX_IP_ROUTE6_DEFAULT_FIXTURE: &str =
+    include_str!("../data/discover/linux_ip_route6_default.txt");
+/// Linux `route -n` discovery fixture.
+pub const DISCOVER_LINUX_ROUTE_N_FIXTURE: &str = include_str!("../data/discover/linux_route_n.txt");
+/// Linux gateway parser fixture combining iproute2 and net-tools formats.
+pub const DISCOVER_LINUX_GATEWAYS_PARSER_FIXTURE: &str =
+    include_str!("../data/discover/linux_gateways_parser.txt");
+/// Linux `resolvectl status` discovery fixture.
+pub const DISCOVER_LINUX_RESOLVECTL_STATUS_FIXTURE: &str =
+    include_str!("../data/discover/linux_resolvectl_status.txt");
+/// Linux `/etc/resolv.conf` discovery fixture.
+pub const DISCOVER_LINUX_RESOLV_CONF_FIXTURE: &str =
+    include_str!("../data/discover/linux_resolv_conf.txt");
+/// Linux `ip neigh` discovery fixture combining IPv4 and IPv6 rows.
+pub const DISCOVER_LINUX_IP_NEIGH_FIXTURE: &str =
+    include_str!("../data/discover/linux_ip_neigh.txt");
+/// Linux `arp -an` discovery fixture.
+pub const DISCOVER_LINUX_ARP_AN_FIXTURE: &str = include_str!("../data/discover/linux_arp_an.txt");
+/// Expected human-readable full macOS discovery report fixture.
+pub const DISCOVER_REPORT_HUMAN_FIXTURE: &str =
+    include_str!("../data/discover/discover_report_human.txt");
+/// Expected human-readable empty Linux discovery report fixture.
+pub const DISCOVER_REPORT_EMPTY_HUMAN_FIXTURE: &str =
+    include_str!("../data/discover/discover_report_empty_human.txt");
+/// Expected JSON full macOS discovery report fixture.
+pub const DISCOVER_REPORT_JSON_FIXTURE: &str =
+    include_str!("../data/discover/discover_report.json");
+/// Synthetic multiline failure detail used to test warning sanitization.
+pub const DISCOVER_TEST_FAILURE_DETAIL: &str = "synthetic discovery failure\n  second detail";
+/// Sanitized form of the synthetic multiline failure detail.
+pub const DISCOVER_TEST_SANITIZED_FAILURE_DETAIL: &str =
+    "synthetic discovery failure second detail";
+/// Synthetic fallback failure detail used by discovery warning tests.
+pub const DISCOVER_TEST_FALLBACK_FAILURE_DETAIL: &str = "synthetic fallback failure";

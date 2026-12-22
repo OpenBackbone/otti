@@ -1,0 +1,89 @@
+{
+  "platform": "macos",
+  "default_gateways": [
+    {
+      "gateway": "198.51.100.1",
+      "interface": "en0",
+      "family": "ipv4"
+    },
+    {
+      "gateway": "2001:db8:1::1",
+      "interface": "utun0",
+      "family": "ipv6"
+    },
+    {
+      "gateway": "fe80::1",
+      "interface": "en0",
+      "family": "ipv6"
+    }
+  ],
+  "dns_resolvers": [
+    "198.51.100.53",
+    "198.51.100.54",
+    "2001:db8:1::53",
+    "fe80::53"
+  ],
+  "neighbours": [
+    {
+      "address": "192.0.2.30",
+      "mac_address": "02:00:00:aa:bb:30",
+      "interface": "en0",
+      "family": "ipv4"
+    },
+    {
+      "address": "192.0.2.31",
+      "mac_address": null,
+      "interface": "en0",
+      "family": "ipv4"
+    },
+    {
+      "address": "192.0.2.32",
+      "mac_address": "02:00:00:aa:bb:32",
+      "interface": "en1",
+      "family": "ipv4"
+    },
+    {
+      "address": "192.0.2.33",
+      "mac_address": null,
+      "interface": "en0",
+      "family": "ipv4"
+    },
+    {
+      "address": "192.0.2.34",
+      "mac_address": null,
+      "interface": "en0",
+      "family": "ipv4"
+    },
+    {
+      "address": "192.0.2.35",
+      "mac_address": null,
+      "interface": "en0",
+      "family": "ipv4"
+    },
+    {
+      "address": "2001:db8:1::30",
+      "mac_address": "02:00:00:aa:bb:30",
+      "interface": "en0",
+      "family": "ipv6"
+    },
+    {
+      "address": "2001:db8:1::31",
+      "mac_address": null,
+      "interface": "en0",
+      "family": "ipv6"
+    },
+    {
+      "address": "2001:db8:1::32",
+      "mac_address": null,
+      "interface": "en1",
+      "family": "ipv6"
+    },
+    {
+      "address": "fe80::30",
+      "mac_address": "02:00:00:aa:bb:33",
+      "interface": "en0",
+      "family": "ipv6"
+    }
+  ],
+  "warnings": []
+}

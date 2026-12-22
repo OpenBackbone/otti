@@ -1,0 +1,16 @@
+Global
+       Protocols: -LLMNR -mDNS -DNSOverTLS DNSSEC=no/unsupported
+resolv.conf mode: stub
+
+Link 2 (eth0)
+    Current Scopes: DNS
+         Protocols: +DefaultRoute +LLMNR -mDNS -DNSOverTLS DNSSEC=no/unsupported
+Current DNS Server: 198.51.100.53
+       DNS Servers: 198.51.100.53 2001:0db8:1:0::53
+                    198.51.100.54
+        DNS Domain: example.test
+
+Link 3 (eth1)
+Current DNS Server: fe80::53%eth1
+       DNS Servers: not-an-ip 198.51.100.53 ; comment
+                    fe80::54%eth1

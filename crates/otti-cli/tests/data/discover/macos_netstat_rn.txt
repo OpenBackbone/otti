@@ -1,0 +1,26 @@
+Routing tables
+
+Internet:
+Destination        Gateway            Flags               Netif Expire
+default            198.51.100.1       UGScg                 en0
+default            198.51.100.1       UGScg                 en0
+default            0.0.0.0            UGScg                 en0
+default            link#14            UGScg                 en0
+default            198.51.100.254     UGScg                 lo0
+default            198.51.100.253     UGScg                 awdl0
+default            198.51.100.252     UGScg                 llw0
+198.51.100.0/24    link#14            USc                   en0
+192.0.2.30         192.0.2.30         UHLWI                 en0
+127                127.0.0.1          UCS                   lo0
+not a route line
+
+Internet6:
+Destination                             Gateway                                 Flags               Netif Expire
+default                                 fe80::1%en0                             UGcIg               en0
+default                                 2001:0db8:1:0::1%utun0                  UGcIg               utun0
+default                                 fe80::2%awdl0                           UGcIg               awdl0
+default                                 ::                                      UGcIg               en0
+default                                 link#14                                 UGcIg               en0
+default                                 fe80::3%lo0                             UGcIg               lo0
+fe80::%en0/64                           link#14                                 UCI                 en0
+ff00::/8                                link#14                                 UmCI                en0

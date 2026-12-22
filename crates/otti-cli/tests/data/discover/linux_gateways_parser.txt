@@ -1,0 +1,17 @@
+default via 198.51.100.1 dev eth0 proto dhcp src 198.51.100.20 metric 100
+default via 198.51.100.10 dev eth1 proto dhcp metric 200
+default via 0.0.0.0 dev eth0
+default via :: dev eth0
+default via link#14 dev eth0
+default via 2001:0db8:1:0::1 dev eth0 proto ra metric 1024 pref medium
+default via fe80::1%eth0 dev eth0 proto ra metric 1024 pref medium
+default via 198.51.100.11 dev lo
+default via 198.51.100.12 dev awdl0
+default via 198.51.100.13 dev llw0
+default dev ppp0 scope link
+Kernel IP routing table
+Destination     Gateway         Genmask         Flags Metric Ref    Use Iface
+0.0.0.0         198.51.100.20   0.0.0.0         UG    100    0        0 eth0
+0.0.0.0         198.51.100.20   0.0.0.0         UG    100    0        0 eth0
+198.51.100.0    0.0.0.0         255.255.255.0   U     100    0        0 eth0
+0.0.0.0         0.0.0.0         0.0.0.0         UG    0      0        0 eth0

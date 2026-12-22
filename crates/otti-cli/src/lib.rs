@@ -9,6 +9,7 @@ pub mod change;
 pub mod check;
 pub mod cli;
 pub mod command;
+pub mod command_runner;
 pub mod config;
 pub mod constant;
 pub mod discover;
@@ -43,13 +44,18 @@ pub use cli::{
     JoinTokenOptions, RefreshOptions, WhereOptions,
 };
 pub use command::{run_command_line, run_graph, run_impact, run_join_token, run_where};
+pub use command_runner::{
+    CommandError, CommandOutput, CommandRunner, ProbeCommand, SystemCommandRunner,
+    run_checked_command,
+};
 pub use config::{
     CliConfig, ConfigError, TokenError, load_token, resolve_config, resolve_config_with_environment,
 };
 pub use discover::{
     AddressFamily, DefaultGateway, DiscoverPlatform, DiscoverReport, Neighbour,
-    build_discover_commands, discover_host_facts, format_discover_report, parse_default_gateways,
-    parse_dns_resolvers, parse_neighbours, resolve_discover_platform, run_discover,
+    build_discover_commands, discover_host_facts, discover_host_facts_for_platform,
+    format_discover_report, parse_default_gateways, parse_dns_resolvers, parse_neighbours,
+    resolve_discover_platform, run_discover, run_discover_with_runner,
 };
 pub use error::{CliError, CommandExitCode};
 pub use inventory::{
@@ -62,12 +68,12 @@ pub use metadata_filter::{
 };
 pub use output::{format_impact, format_join_token, format_node_lookup, format_pretty_json};
 pub use probe::{
-    AdbProbe, CommandOutput, CommandRunner, PingProbe, ProbeCommand, ProbeError, ProbeObservation,
-    SshProbe, SystemCommandRunner, TcpProbe, build_adb_mdns_services_command,
-    build_adb_probe_command, build_ping_probe_command, build_ssh_probe_command,
-    parse_adb_getprop_output, parse_adb_probe_output, parse_mac_address_lines, parse_machine_id,
-    parse_product_uuid, parse_serial, parse_ssh_probe_output, resolve_adb_mdns_target,
-    validate_adb_target, validate_ping_address, validate_ssh_destination, validate_tcp_target,
+    AdbProbe, PingProbe, ProbeError, ProbeObservation, SshProbe, TcpProbe,
+    build_adb_mdns_services_command, build_adb_probe_command, build_ping_probe_command,
+    build_ssh_probe_command, parse_adb_getprop_output, parse_adb_probe_output,
+    parse_mac_address_lines, parse_machine_id, parse_product_uuid, parse_serial,
+    parse_ssh_probe_output, resolve_adb_mdns_target, validate_adb_target, validate_ping_address,
+    validate_ssh_destination, validate_tcp_target,
 };
 pub use proxy::{
     ProxyReporterIdentity, ProxyState, ProxyStateError, build_proxy_report,

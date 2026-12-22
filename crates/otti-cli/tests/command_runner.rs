@@ -1,0 +1,174 @@
+//! Bounded system command runner and shared command error behavior.
+
+mod common;
+
+use std::io;
+use std::time::Duration;
+
+use common::constant::*;
+use common::fake_probe::{
+    FakeCommandResponse, FakeCommandRunner, build_failure_output, build_success_output,
+};
+use otti_cli::command_runner::{
+    CommandError, CommandOutput, CommandRunner, ProbeCommand, SystemCommandRunner,
+    run_checked_command,
+};
+use otti_cli::constant::{
+    COMMAND_FAILED_EMPTY_STDERR_MESSAGE, COMMAND_FAILED_MESSAGE_PREFIX,
+    COMMAND_FAILED_MESSAGE_SEPARATOR, COMMAND_IO_ERROR_PREFIX, COMMAND_TIMEOUT_MESSAGE_PREFIX,
+};
+
+fn run_test_script(script: &str, timeout: Duration) -> Result<CommandOutput, CommandError> {
+    let command = build_test_script_command(script);
+    SystemCommandRunner::with_timeout(timeout).run(&command.program, &command.arguments)
+}
+
+fn build_test_script_command(script: &str) -> ProbeCommand {
+    ProbeCommand {
+        program: COMMAND_TEST_SHELL_PROGRAM.to_owned(),
+        arguments: vec![
+            COMMAND_TEST_SHELL_COMMAND_FLAG.to_owned(),
+            script.to_owned(),
+        ],
+    }
+}
+
+fn build_test_command() -> ProbeCommand {
+    ProbeCommand {
+        program: COMMAND_TEST_SHELL_PROGRAM.to_owned(),
+        arguments: Vec::new(),
+    }
+}
+
+fn assert_timeout_failure(error: &CommandError) {
+    assert!(matches!(
+        error,
+        CommandError::Failed { program, message }
+            if program == COMMAND_TEST_SHELL_PROGRAM
+                && message.starts_with(COMMAND_TIMEOUT_MESSAGE_PREFIX)
+    ));
+}
+
+#[test]
+fn bounded_command_returns_stdout_on_success() {
+    let timeout = Duration::from_millis(COMMAND_TEST_COMPLETION_TIMEOUT_MILLISECONDS);
+    let output = run_test_script(COMMAND_TEST_SUCCESS_SCRIPT, timeout).expect("bounded output");
+    assert!(output.success);
+    assert_eq!(output.stdout, COMMAND_TEST_SUCCESS_OUTPUT);
+    assert!(output.stderr.is_empty());
+}
+
+#[test]
+fn bounded_command_times_out_hung_command() {
+    let timeout = Duration::from_millis(COMMAND_TEST_TIMEOUT_MILLISECONDS);
+    let error = run_test_script(COMMAND_TEST_HUNG_SCRIPT, timeout).expect_err("timeout");
+    assert_timeout_failure(&error);
+}
+
+#[test]
+fn bounded_command_times_out_when_descendant_holds_pipe() {
+    let timeout = Duration::from_millis(COMMAND_TEST_TIMEOUT_MILLISECONDS);
+    let error = run_test_script(COMMAND_TEST_DESCENDANT_SCRIPT, timeout).expect_err("timeout");
+    assert_timeout_failure(&error);
+}
+
+#[test]
+fn bounded_command_returns_unsuccessful_output_on_nonzero_exit() {
+    let timeout = Duration::from_millis(COMMAND_TEST_COMPLETION_TIMEOUT_MILLISECONDS);
+    let output =
+        run_test_script(COMMAND_TEST_FAILURE_SCRIPT, timeout).expect("unsuccessful output");
+    assert!(!output.success);
+    assert!(output.stdout.is_empty());
+    assert_eq!(output.stderr, COMMAND_TEST_FAILURE_STDERR);
+}
+
+#[test]
+fn run_checked_command_converts_unsuccessful_real_output() {
+    let timeout = Duration::from_millis(COMMAND_TEST_COMPLETION_TIMEOUT_MILLISECONDS);
+    let runner = SystemCommandRunner::with_timeout(timeout);
+    let command = build_test_script_command(COMMAND_TEST_FAILURE_SCRIPT);
+    let error = run_checked_command(&runner, &command).expect_err("failure");
+    assert!(matches!(
+        &error,
+        CommandError::Failed { program, message }
+            if program == COMMAND_TEST_SHELL_PROGRAM && message == COMMAND_TEST_FAILURE_STDERR
+    ));
+    let expected_display = [
+        COMMAND_FAILED_MESSAGE_PREFIX,
+        COMMAND_TEST_SHELL_PROGRAM,
+        COMMAND_FAILED_MESSAGE_SEPARATOR,
+        COMMAND_TEST_FAILURE_STDERR,
+    ]
+    .concat();
+    assert_eq!(error.to_string(), expected_display);
+}
+
+#[test]
+fn run_checked_command_uses_empty_stderr_message_when_missing() {
+    let timeout = Duration::from_millis(COMMAND_TEST_COMPLETION_TIMEOUT_MILLISECONDS);
+    let runner = SystemCommandRunner::with_timeout(timeout);
+    let command = build_test_script_command(COMMAND_TEST_EMPTY_FAILURE_SCRIPT);
+    let error = run_checked_command(&runner, &command).expect_err("failure");
+    assert!(matches!(
+        &error,
+        CommandError::Failed { program, message }
+            if program == COMMAND_TEST_SHELL_PROGRAM
+                && message == COMMAND_FAILED_EMPTY_STDERR_MESSAGE
+    ));
+}
+
+#[test]
+fn bounded_command_reports_spawn_io_error() {
+    let error = SystemCommandRunner::default()
+        .run(COMMAND_TEST_MISSING_PROGRAM, &[])
+        .expect_err("missing program");
+    assert!(matches!(error, CommandError::Io(_)));
+    assert!(error.to_string().starts_with(COMMAND_IO_ERROR_PREFIX));
+}
+
+#[test]
+fn command_error_io_display_uses_generic_prefix() {
+    let error = CommandError::Io(io::Error::other(COMMAND_TEST_IO_ERROR_MESSAGE));
+    let expected_display = [COMMAND_IO_ERROR_PREFIX, COMMAND_TEST_IO_ERROR_MESSAGE].concat();
+    assert_eq!(error.to_string(), expected_display);
+}
+
+#[test]
+fn run_checked_command_returns_stdout_on_success() {
+    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_success_output(
+        COMMAND_TEST_SUCCESS_OUTPUT,
+    ))]);
+    let command = build_test_command();
+    let stdout = run_checked_command(&runner, &command).expect("checked output");
+    assert_eq!(stdout, COMMAND_TEST_SUCCESS_OUTPUT);
+    assert_eq!(runner.get_commands(), vec![command]);
+}
+
+#[test]
+fn run_checked_command_converts_unsuccessful_output() {
+    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_failure_output(
+        COMMAND_TEST_FAILURE_STDERR,
+    ))]);
+    let command = build_test_command();
+    let error = run_checked_command(&runner, &command).expect_err("failure output");
+    assert!(matches!(
+        error,
+        CommandError::Failed { program, message }
+            if program == COMMAND_TEST_SHELL_PROGRAM && message == COMMAND_TEST_FAILURE_STDERR
+    ));
+}
+
+#[test]
+fn run_checked_command_propagates_runner_failure() {
+    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Failure(CommandError::Failed {
+        program: COMMAND_TEST_SHELL_PROGRAM.to_owned(),
+        message: COMMAND_TEST_FAILURE_STDERR.to_owned(),
+    })]);
+    let command = build_test_command();
+    let error = run_checked_command(&runner, &command).expect_err("runner failure");
+    assert!(matches!(
+        error,
+        CommandError::Failed { program, message }
+            if program == COMMAND_TEST_SHELL_PROGRAM && message == COMMAND_TEST_FAILURE_STDERR
+    ));
+}

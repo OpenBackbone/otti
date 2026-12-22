@@ -5,14 +5,14 @@
 use std::collections::VecDeque;
 use std::sync::Mutex;
 
-use otti_cli::probe::{CommandOutput, CommandRunner, ProbeCommand, ProbeError};
+use otti_cli::probe::{CommandError, CommandOutput, CommandRunner, ProbeCommand};
 
 /// One scripted response of the fake command runner.
 pub enum FakeCommandResponse {
     /// The command succeeds with this output.
     Output(CommandOutput),
     /// The command fails with this error.
-    Failure(ProbeError),
+    Failure(CommandError),
 }
 
 /// Fake command runner that records every command and answers from a scripted
@@ -38,7 +38,7 @@ impl FakeCommandRunner {
 }
 
 impl CommandRunner for FakeCommandRunner {
-    fn run(&self, program: &str, arguments: &[String]) -> Result<CommandOutput, ProbeError> {
+    fn run(&self, program: &str, arguments: &[String]) -> Result<CommandOutput, CommandError> {
         let command = ProbeCommand {
             program: program.to_owned(),
             arguments: arguments.to_vec(),
@@ -47,7 +47,7 @@ impl CommandRunner for FakeCommandRunner {
         match self.responses.lock().expect("responses lock").pop_front() {
             Some(FakeCommandResponse::Output(output)) => Ok(output),
             Some(FakeCommandResponse::Failure(error)) => Err(error),
-            None => Err(ProbeError::CommandFailed {
+            None => Err(CommandError::Failed {
                 program: program.to_owned(),
                 message: "no scripted response".to_owned(),
             }),
