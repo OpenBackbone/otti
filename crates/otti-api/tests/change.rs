@@ -4,8 +4,8 @@ mod common;
 
 use common::constant::*;
 use otti_api::{
-    Change, ChangeOpenRequest, ChangeRenewRequest, ChangeState, ChangeTouch, NodeId, Problem,
-    Timestamp,
+    BlastRadiusSource, Change, ChangeOpenRequest, ChangeOpenResponse, ChangeRenewRequest,
+    ChangeState, ChangeTouch, EdgeKind, ImpactEntry, NodeId, PathStep, Problem, Timestamp,
 };
 
 fn build_change_open_request() -> ChangeOpenRequest {
@@ -47,6 +47,43 @@ fn change_open_request_round_trips_with_every_field() {
     let text = serde_json::to_string(&request).expect("serializes");
     let round_tripped: ChangeOpenRequest = serde_json::from_str(&text).expect("valid request");
     assert_eq!(round_tripped, request);
+}
+
+#[test]
+fn change_open_response_flattens_change_and_round_trips_blast_radius() {
+    let response: ChangeOpenResponse =
+        serde_json::from_str(CHANGE_OPEN_RESPONSE_JSON).expect("valid change open response");
+    let opened_at = Timestamp(time::OffsetDateTime::UNIX_EPOCH);
+    assert_eq!(response.change.id, CHANGE_ID);
+    assert_eq!(response.change.intent, CHANGE_INTENT);
+    assert_eq!(response.change.actor, CHANGE_ACTOR);
+    assert_eq!(response.change.owner_token_id, CHANGE_OWNER_TOKEN_ID);
+    assert_eq!(response.change.opened_at, opened_at);
+    assert_eq!(
+        response.blast_radius,
+        vec![BlastRadiusSource {
+            node: NodeId(CHANGE_NODE_ID.to_owned()),
+            public_id: CHANGE_SOURCE_PUBLIC_ID.to_owned(),
+            entries: vec![ImpactEntry {
+                node: NodeId(CHANGE_ENTRY_NODE_ID.to_owned()),
+                public_id: CHANGE_ENTRY_PUBLIC_ID.to_owned(),
+                path: vec![PathStep {
+                    edge: EdgeKind::DependsOn,
+                    node: NodeId(CHANGE_ENTRY_NODE_ID.to_owned()),
+                }],
+            }],
+        }]
+    );
+
+    let wire = serde_json::to_value(&response).expect("serializes");
+    assert_eq!(
+        wire.get(CHANGE_ID_KEY),
+        Some(&serde_json::Value::String(CHANGE_ID.to_owned()))
+    );
+    assert!(wire.get(BLAST_RADIUS_KEY).is_some());
+    let round_tripped: ChangeOpenResponse =
+        serde_json::from_value(wire).expect("valid round-trip response");
+    assert_eq!(round_tripped, response);
 }
 
 #[test]

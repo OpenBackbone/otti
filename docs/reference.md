@@ -183,7 +183,9 @@ The `otti` CLI reads flags, then environment variables, then defaults.
 The default token file does not follow `--state-dir`; set `--token-file` when
 they differ. `$XDG_STATE_HOME/otti` replaces `~/.local/state/otti` when set.
 `--json` on `where`, `impact`, `join-token`, `enroll`, `refresh`, `check` and
-`change` prints the API response for scripts and agents.
+`change` prints the API response for scripts and agents. `otti change open`
+includes the grouped `blast_radius` in both human and JSON output; check it for
+the host or network path you depend on before touching anything.
 
 | Exit code | Meaning |
 | --- | --- |

@@ -85,8 +85,29 @@ pub fn compute_blast_radius(model: &Model, roots: &[NodeId]) -> BTreeSet<NodeId>
 /// (`collect_impact_entries`, `build_impact_path`) and groups each touched
 /// source's existing [`ImpactEntry`] values directly.
 pub fn compute_blast_radius_sources(model: &Model, roots: &[NodeId]) -> Vec<BlastRadiusSource> {
-    let _ = (model, roots);
-    todo!("group each touched source's impact into blast radius sources")
+    let touched_roots: BTreeSet<&NodeId> = roots.iter().collect();
+    let unique_roots: BTreeSet<NodeId> = roots.iter().cloned().collect();
+    let mut sources = Vec::new();
+    for root in unique_roots {
+        let Some(root_index) = model.get_node_index(&root) else {
+            continue;
+        };
+        let Some(root_node) = model.get_node(&root) else {
+            continue;
+        };
+        let entries = collect_impact_entries(model, root_index)
+            .into_iter()
+            .filter(|entry| !touched_roots.contains(&entry.node))
+            .collect();
+        sources.push(BlastRadiusSource {
+            node: root,
+            public_id: root_node.public_id.clone(),
+            entries,
+        });
+    }
+    sources
+        .sort_by(|left, right| (&left.public_id, &left.node).cmp(&(&right.public_id, &right.node)));
+    sources
 }
 
 /// Collects every node reachable from `root_index`, each with its shortest path.

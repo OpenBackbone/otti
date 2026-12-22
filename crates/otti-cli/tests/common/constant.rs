@@ -443,6 +443,8 @@ pub const TEST_LABEL_UNKNOWN_VALUE: &str = "unknown";
 
 /// Change fixture in the open state with overrides.
 pub const CHANGE_OPEN_JSON: &str = include_str!("../data/change_open.json");
+/// Change open response fixture with grouped blast radius.
+pub const CHANGE_OPEN_RESPONSE_JSON: &str = include_str!("../data/change_open_response.json");
 /// Change fixture after a lease renewal.
 pub const CHANGE_RENEWED_JSON: &str = include_str!("../data/change_renewed.json");
 /// Change fixture in the closed state.
@@ -531,6 +533,10 @@ pub const TEST_CHANGE_RENEWED_LEASE_SECONDS: u32 = 600;
 pub const TEST_CHANGE_OVERRIDDEN_ID: &str = "chg-0000";
 /// Override reason in the open change fixture.
 pub const TEST_CHANGE_OVERRIDE_REASON: &str = "approved maintenance window";
+/// Internal node ID of the open change blast-radius entry.
+pub const TEST_CHANGE_BLAST_RADIUS_ENTRY_NODE_ID: &str = "node-5";
+/// Public ID of the open change blast-radius entry.
+pub const TEST_CHANGE_BLAST_RADIUS_ENTRY_PUBLIC_ID: &str = "host-a/app/web";
 /// ID of the closed change fixture.
 pub const TEST_CHANGE_CLOSED_ID: &str = "chg-0002";
 /// Intent of the closed change fixture.

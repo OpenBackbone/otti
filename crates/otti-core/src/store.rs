@@ -5,9 +5,9 @@ use std::sync::{Mutex, MutexGuard};
 
 use otti_api::constant::{TOKEN_FIELD_SEPARATOR, TOKEN_PREFIX};
 use otti_api::{
-    Change, ChangeOpenRequest, ChangeState, ChangeTouch, Heartbeat, HeartbeatReply, NodeId,
-    REPORT_FORMAT, Report, ReportedNode, ReporterId, Timestamp, TokenScope, TokenSummary,
-    compute_snapshot_hash,
+    Change, ChangeOpenRequest, ChangeOpenResponse, ChangeState, ChangeTouch, Heartbeat,
+    HeartbeatReply, NodeId, REPORT_FORMAT, Report, ReportedNode, ReporterId, Timestamp, TokenScope,
+    TokenSummary, compute_snapshot_hash,
 };
 use rusqlite::{Connection, OptionalExtension, Transaction, TransactionBehavior, params};
 use rusqlite_migration::{HookError, HookResult, M, Migrations};
@@ -1294,17 +1294,15 @@ impl Store {
 
     /// Opens a coordination change atomically with the store's core
     /// configuration, resolving its touches, refusing overlaps with
-    /// effective-open changes and recording any overrides.
-    ///
-    /// The #183 implementation PR changes the return type to
-    /// [`otti_api::ChangeOpenResponse`] with the computed blast radius.
+    /// effective-open changes, recording any overrides and returning the
+    /// grouped blast radius computed from the same model.
     pub fn open_change(
         &self,
         request: &ChangeOpenRequest,
         owner_token_id: &str,
         now: Timestamp,
         server_boot: Timestamp,
-    ) -> Result<Change, StoreError> {
+    ) -> Result<ChangeOpenResponse, StoreError> {
         validate_change_request(request)?;
         let lease_seconds = request
             .lease_seconds
@@ -1337,9 +1335,14 @@ impl Store {
         insert_change_row(&transaction, &row)?;
         insert_change_touches(&transaction, &row.id, &touches)?;
         insert_change_overrides(&transaction, &row.id, &conflicts)?;
+        let roots: Vec<NodeId> = touches.iter().map(|touch| touch.node.clone()).collect();
+        let blast_radius = query::compute_blast_radius_sources(&model, &roots);
         let change = build_change(row, touches, conflicts, now);
         transaction.commit()?;
-        Ok(change)
+        Ok(ChangeOpenResponse {
+            change,
+            blast_radius,
+        })
     }
 
     /// Lists the changes that are effectively open at `now`, ordered by ID.

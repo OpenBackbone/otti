@@ -15,11 +15,11 @@ use otti_api::constant::{
     PROBLEM_CODE_CHANGE_TOUCH_AMBIGUOUS, PROBLEM_CODE_CHANGE_TOUCH_NOT_FOUND,
     PROBLEM_CODE_FORBIDDEN,
 };
-use otti_api::{Change, ChangeOpenRequest, ChangeRenewRequest, Problem};
+use otti_api::{Change, ChangeOpenRequest, ChangeOpenResponse, ChangeRenewRequest, Problem};
 use otti_cli::api::{ApiClient, ApiError, ProblemClass, classify_problem};
 use otti_cli::change::{
     build_change_open_request, build_change_renew_request, format_change, format_change_list,
-    run_change,
+    format_change_open_response, run_change,
 };
 use otti_cli::cli::{
     ChangeAbandonOptions, ChangeCloseOptions, ChangeCommand, ChangeListOptions, ChangeOpenOptions,
@@ -28,18 +28,24 @@ use otti_cli::cli::{
 use otti_cli::config::CliConfig;
 use otti_cli::constant::{
     AUTHORIZATION_HEADER_NAME, CHANGE_ID_PATH_PLACEHOLDER, CLI_PROGRAM_NAME, EXIT_CODE_CONFLICT,
-    EXIT_CODE_FAILURE, LINE_TERMINATOR, OUTPUT_CHANGE_ACTOR_LABEL, OUTPUT_CHANGE_BLOCK_SEPARATOR,
-    OUTPUT_CHANGE_CLOSED_LABEL, OUTPUT_CHANGE_EXPIRES_LABEL, OUTPUT_CHANGE_FIELD_LABEL_SEPARATOR,
-    OUTPUT_CHANGE_ID_LABEL, OUTPUT_CHANGE_INTENT_LABEL, OUTPUT_CHANGE_OPENED_LABEL,
-    OUTPUT_CHANGE_OVERRIDE_LABEL, OUTPUT_CHANGE_OVERRIDE_REASON_LABEL, OUTPUT_CHANGE_STATE_CLOSED,
-    OUTPUT_CHANGE_STATE_LABEL, OUTPUT_CHANGE_STATE_OPEN, OUTPUT_CHANGE_TOUCH_LABEL,
-    OUTPUT_PATH_SEPARATOR, PATH_PARENT_DIRECTORY, PROBLEM_CONFLICTS_PREFIX,
+    EXIT_CODE_FAILURE, LINE_TERMINATOR, OUTPUT_CHANGE_ACTOR_LABEL,
+    OUTPUT_CHANGE_BLAST_RADIUS_LABEL, OUTPUT_CHANGE_BLAST_RADIUS_SOURCE_LABEL,
+    OUTPUT_CHANGE_BLOCK_SEPARATOR, OUTPUT_CHANGE_CLOSED_LABEL, OUTPUT_CHANGE_EXPIRES_LABEL,
+    OUTPUT_CHANGE_FIELD_LABEL_SEPARATOR, OUTPUT_CHANGE_ID_LABEL, OUTPUT_CHANGE_INTENT_LABEL,
+    OUTPUT_CHANGE_OPENED_LABEL, OUTPUT_CHANGE_OVERRIDE_LABEL, OUTPUT_CHANGE_OVERRIDE_REASON_LABEL,
+    OUTPUT_CHANGE_STATE_CLOSED, OUTPUT_CHANGE_STATE_LABEL, OUTPUT_CHANGE_STATE_OPEN,
+    OUTPUT_CHANGE_TOUCH_LABEL, OUTPUT_EDGE_DEPENDS_ON, OUTPUT_PATH_SEPARATOR,
+    OUTPUT_STEP_SEPARATOR, PATH_PARENT_DIRECTORY, PROBLEM_CONFLICTS_PREFIX,
     USAGE_INVALID_CHANGE_ID_PREFIX,
 };
 use otti_cli::error::{CliError, CommandExitCode};
 
 fn parse_change(fixture: &str) -> Change {
     serde_json::from_str(fixture).expect("change fixture")
+}
+
+fn parse_change_open_response(fixture: &str) -> ChangeOpenResponse {
+    serde_json::from_str(fixture).expect("change open response fixture")
 }
 
 fn parse_change_options(arguments: &[&str]) -> ChangeOptions {
@@ -241,6 +247,38 @@ fn build_closed_human_block() -> String {
 
 fn build_open_human_output() -> String {
     build_human_output(&build_open_human_block())
+}
+
+fn build_open_response_human_output() -> String {
+    let source = [
+        OUTPUT_CHANGE_BLAST_RADIUS_SOURCE_LABEL,
+        OUTPUT_CHANGE_FIELD_LABEL_SEPARATOR,
+        TEST_CHANGE_TOUCH_TEXT,
+        OUTPUT_PATH_SEPARATOR,
+        TEST_CHANGE_TOUCH_NODE_ID,
+    ]
+    .concat();
+    let entry = [
+        TEST_CHANGE_BLAST_RADIUS_ENTRY_NODE_ID,
+        OUTPUT_PATH_SEPARATOR,
+        OUTPUT_EDGE_DEPENDS_ON,
+        OUTPUT_STEP_SEPARATOR,
+        TEST_CHANGE_BLAST_RADIUS_ENTRY_NODE_ID,
+    ]
+    .concat();
+    let section = [
+        [OUTPUT_CHANGE_BLAST_RADIUS_LABEL, OUTPUT_STEP_SEPARATOR].concat(),
+        source,
+        entry,
+    ]
+    .join(LINE_TERMINATOR);
+    [
+        build_open_human_block().as_str(),
+        LINE_TERMINATOR,
+        section.as_str(),
+        LINE_TERMINATOR,
+    ]
+    .concat()
 }
 
 fn build_renewed_human_output() -> String {
@@ -547,10 +585,18 @@ fn api_client_open_change_posts_request_and_parses_response() {
     let server = ScriptedHttpServer::start(vec![HTTP_CHANGE_OPEN_CREATED_RESPONSE.to_vec()]);
     let client = ApiClient::new(server.get_url());
     let request = build_test_change_open_request();
-    let change = client
+    let response = client
         .open_change(TEST_ADMIN_TOKEN, &request)
         .expect("open change");
-    assert_eq!(change, parse_change(CHANGE_OPEN_JSON));
+    assert_eq!(
+        response,
+        parse_change_open_response(CHANGE_OPEN_RESPONSE_JSON)
+    );
+    assert_eq!(response.blast_radius.len(), 1);
+    assert_eq!(
+        response.blast_radius[0].entries[0].public_id,
+        TEST_CHANGE_BLAST_RADIUS_ENTRY_PUBLIC_ID
+    );
 
     let requests = server.get_requests();
     assert_eq!(requests.len(), 1);
@@ -818,6 +864,27 @@ fn format_change_json_prints_change() {
 }
 
 #[test]
+fn format_change_open_response_json_prints_full_response() {
+    let response = parse_change_open_response(CHANGE_OPEN_RESPONSE_JSON);
+    let output = format_change_open_response(&response, true).expect("format JSON");
+    let actual: serde_json::Value = serde_json::from_str(&output).expect("JSON output");
+    let expected: serde_json::Value =
+        serde_json::from_str(CHANGE_OPEN_RESPONSE_JSON).expect("response fixture");
+    assert_eq!(actual, expected);
+    assert!(actual.get(OUTPUT_CHANGE_BLAST_RADIUS_LABEL).is_some());
+}
+
+#[test]
+fn format_change_open_response_human_appends_blast_radius_section() {
+    let response = parse_change_open_response(CHANGE_OPEN_RESPONSE_JSON);
+    let output = format_change_open_response(&response, false).expect("format human output");
+    assert_eq!(output, build_open_response_human_output());
+    assert!(output.starts_with(&build_open_human_output()));
+    assert!(output.contains(OUTPUT_CHANGE_BLAST_RADIUS_SOURCE_LABEL));
+    assert!(output.contains(TEST_CHANGE_BLAST_RADIUS_ENTRY_NODE_ID));
+}
+
+#[test]
 fn format_change_human_prints_block_with_id_first() {
     let change = parse_change(CHANGE_OPEN_JSON);
     let output = format_change(&change, false).expect("format human output");
@@ -877,7 +944,7 @@ fn run_change_open_human_writes_change_and_posts_request() {
     let (result, output, requests) =
         run_scripted_change(HTTP_CHANGE_OPEN_CREATED_RESPONSE, options);
     result.expect("open change");
-    assert_eq!(output, build_open_human_output());
+    assert_eq!(output, build_open_response_human_output());
     let first_line = output.lines().next().expect("change output has a line");
     assert_eq!(
         first_line,
@@ -899,8 +966,12 @@ fn run_change_open_json_writes_change() {
     result.expect("open change");
     let actual: serde_json::Value = serde_json::from_str(&output).expect("JSON output");
     let expected: serde_json::Value =
-        serde_json::from_str(CHANGE_OPEN_JSON).expect("change fixture");
+        serde_json::from_str(CHANGE_OPEN_RESPONSE_JSON).expect("change open response fixture");
     assert_eq!(actual, expected);
+    assert_eq!(
+        actual.get(OUTPUT_CHANGE_BLAST_RADIUS_LABEL),
+        expected.get(OUTPUT_CHANGE_BLAST_RADIUS_LABEL)
+    );
     assert_eq!(requests.len(), 1);
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, CHANGES_PATH);
 }

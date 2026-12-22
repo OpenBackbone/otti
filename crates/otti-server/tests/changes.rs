@@ -21,7 +21,8 @@ use otti_api::constant::{
     PROBLEM_CODE_CHANGE_TOUCH_NOT_FOUND, PROBLEM_CODE_FORBIDDEN, PROBLEM_CODE_INVALID_REQUEST,
 };
 use otti_api::{
-    Change, ChangeOpenRequest, ChangeRenewRequest, ChangeState, Problem, Report, TokenScope,
+    BlastRadiusSource, Change, ChangeOpenRequest, ChangeOpenResponse, ChangeRenewRequest,
+    ChangeState, EdgeKind, ImpactEntry, PathStep, Problem, Report, TokenScope,
 };
 use otti_core::constant::DEFAULT_MAX_CHANGE_LEASE_SECONDS;
 use otti_core::identifiers::build_node_id;
@@ -113,7 +114,11 @@ fn build_change_uri(template: &str, change_id: &str) -> String {
     template.replace(PATH_ID_PLACEHOLDER, change_id)
 }
 
-async fn open_change_ok(router: &Router, token: &str, request: &ChangeOpenRequest) -> Change {
+async fn open_change_response_ok(
+    router: &Router,
+    token: &str,
+    request: &ChangeOpenRequest,
+) -> ChangeOpenResponse {
     let response = send_api_request(
         router.clone(),
         Method::POST,
@@ -124,7 +129,32 @@ async fn open_change_ok(router: &Router, token: &str, request: &ChangeOpenReques
     .await;
     let (status, _, body) = read_response(response).await;
     assert_eq!(status, StatusCode::CREATED);
-    serde_json::from_slice(&body).expect("change JSON")
+    serde_json::from_slice(&body).expect("change open response JSON")
+}
+
+async fn open_change_ok(router: &Router, token: &str, request: &ChangeOpenRequest) -> Change {
+    open_change_response_ok(router, token, request).await.change
+}
+
+fn assert_plain_change_body(body: &[u8]) -> Change {
+    let wire: serde_json::Value = serde_json::from_slice(body).expect("plain change JSON");
+    assert!(
+        wire.get(CHANGE_BLAST_RADIUS_JSON_KEY).is_none(),
+        "plain change responses must not include blast_radius"
+    );
+    serde_json::from_value(wire).expect("plain change")
+}
+
+fn assert_plain_changes_body(body: &[u8]) -> Vec<Change> {
+    let wire: serde_json::Value = serde_json::from_slice(body).expect("plain changes JSON");
+    let changes = wire.as_array().expect("changes JSON array");
+    for change in changes {
+        assert!(
+            change.get(CHANGE_BLAST_RADIUS_JSON_KEY).is_none(),
+            "change list responses must not include blast_radius"
+        );
+    }
+    serde_json::from_value(wire).expect("plain changes")
 }
 
 async fn fetch_change(router: &Router, token: &str, change_id: &str) -> Change {
@@ -132,7 +162,7 @@ async fn fetch_change(router: &Router, token: &str, change_id: &str) -> Change {
     let response = send_api_request(router.clone(), Method::GET, &uri, Some(token), None).await;
     let (status, _, body) = read_response(response).await;
     assert_eq!(status, StatusCode::OK);
-    serde_json::from_slice(&body).expect("change JSON")
+    assert_plain_change_body(&body)
 }
 
 async fn fetch_changes(router: &Router, token: &str) -> (String, Vec<Change>) {
@@ -147,7 +177,7 @@ async fn fetch_changes(router: &Router, token: &str) -> (String, Vec<Change>) {
         .to_str()
         .expect("text ETag")
         .to_owned();
-    let changes = serde_json::from_slice(&body).expect("changes JSON");
+    let changes = assert_plain_changes_body(&body);
     (entity_tag, changes)
 }
 
@@ -218,6 +248,53 @@ async fn open_change_returns_created_and_conflict_lists_conflicts() {
 }
 
 #[tokio::test]
+async fn open_change_returns_flattened_change_and_grouped_blast_radius() {
+    let context = build_context();
+    let request = build_open_request(CHANGE_INTENT, &[HOST_A_CHILD_DB_PUBLIC_ID], None, None);
+    let response = send_api_request(
+        context.router.clone(),
+        Method::POST,
+        CHANGES_PATH,
+        Some(&context.write_token),
+        Some(serialize_request(&request)),
+    )
+    .await;
+    let (status, _, body) = read_response(response).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let wire: serde_json::Value = serde_json::from_slice(&body).expect("open response JSON");
+    assert!(wire.get(CHANGE_ID_JSON_KEY).is_some());
+    assert!(wire.get(CHANGE_NESTED_JSON_KEY).is_none());
+    assert!(wire.get(CHANGE_BLAST_RADIUS_JSON_KEY).is_some());
+    let response: ChangeOpenResponse = serde_json::from_value(wire).expect("change open response");
+    let stored = fetch_change(&context.router, &context.read_token, &response.change.id).await;
+    assert_eq!(stored, response.change);
+
+    let database_node = build_node_id(
+        &build_test_reporter_id(TEST_MACHINE_ID),
+        Some(HOST_A_CHILD_DB_KEY),
+    );
+    let web_node = build_node_id(
+        &build_test_reporter_id(TEST_MACHINE_ID),
+        Some(HOST_A_CHILD_WEB_KEY),
+    );
+    assert_eq!(
+        response.blast_radius,
+        vec![BlastRadiusSource {
+            node: database_node,
+            public_id: HOST_A_CHILD_DB_PUBLIC_ID.to_owned(),
+            entries: vec![ImpactEntry {
+                node: web_node.clone(),
+                public_id: HOST_A_CHILD_WEB_PUBLIC_ID.to_owned(),
+                path: vec![PathStep {
+                    edge: EdgeKind::DependsOn,
+                    node: web_node,
+                }],
+            }],
+        }]
+    );
+}
+
+#[tokio::test]
 async fn concurrent_overlapping_opens_create_exactly_one_change() {
     let context = build_context();
     let mut handles = Vec::new();
@@ -237,8 +314,9 @@ async fn concurrent_overlapping_opens_create_exactly_one_change() {
             let (status, _, body) = read_response(response).await;
             match status {
                 StatusCode::CREATED => {
-                    let change: Change = serde_json::from_slice(&body).expect("change JSON");
-                    Some(change)
+                    let response: ChangeOpenResponse =
+                        serde_json::from_slice(&body).expect("change open response JSON");
+                    Some(response.change)
                 }
                 StatusCode::CONFLICT => {
                     let problem: Problem = serde_json::from_slice(&body).expect("problem JSON");
@@ -564,7 +642,7 @@ async fn owner_renews_closes_and_abandons_open_changes() {
     .await;
     let (status, _, body) = read_response(response).await;
     assert_eq!(status, StatusCode::OK);
-    let renewed: Change = serde_json::from_slice(&body).expect("change JSON");
+    let renewed = assert_plain_change_body(&body);
     assert_eq!(renewed.lease_seconds, CHANGE_RENEWED_LEASE_SECONDS);
 
     let response = post_change_action(
@@ -577,7 +655,7 @@ async fn owner_renews_closes_and_abandons_open_changes() {
     .await;
     let (status, _, body) = read_response(response).await;
     assert_eq!(status, StatusCode::OK);
-    let closed: Change = serde_json::from_slice(&body).expect("change JSON");
+    let closed = assert_plain_change_body(&body);
     assert_eq!(closed.state, ChangeState::Closed);
     assert_eq!(
         closed.closed_at,
@@ -619,7 +697,7 @@ async fn owner_renews_closes_and_abandons_open_changes() {
     .await;
     let (status, _, body) = read_response(response).await;
     assert_eq!(status, StatusCode::OK);
-    let abandoned: Change = serde_json::from_slice(&body).expect("change JSON");
+    let abandoned = assert_plain_change_body(&body);
     assert_eq!(abandoned.state, ChangeState::Abandoned);
     assert_eq!(
         abandoned.closed_at,

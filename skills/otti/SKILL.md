@@ -36,7 +36,10 @@ labels in CI: [declarations.md](declarations.md).
      --touch <node> [--touch <node>...] --lease-seconds <expected duration> --json
    ```
 
-   Keep the returned change ID.
+   Keep the returned change ID and check its `blast_radius`. If the radius
+   includes the host or network path you rely on to act (your host, gateway,
+   DNS, proxy or mesh path), tell the user before touching anything, expect to
+   lose connectivity, and do not assume you can act after that point.
 5. **Do the work.** Run `otti change renew <id> --lease-seconds <n>` before the
    lease runs out on long work. A lapsed lease frees the radius for others.
 6. **Verify.** Check that the nodes you touched are `alive` again (`otti where`)

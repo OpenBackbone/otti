@@ -117,12 +117,14 @@ curl -H "Authorization: Bearer $TOKEN" \
   "entries": [
     {
       "node": "55c647ac9d25f5b09dec8466b9490436#service:dns",
+      "public_id": "gateway/default/dns",
       "path": [
         { "edge": "hosts", "node": "55c647ac9d25f5b09dec8466b9490436#service:dns" }
       ]
     },
     {
       "node": "route:app.example.test",
+      "public_id": "app.example.test",
       "path": [
         { "edge": "hosts", "node": "55c647ac9d25f5b09dec8466b9490436#service:proxy" },
         { "edge": "route_destination", "node": "route:app.example.test" }
@@ -143,7 +145,7 @@ abandons it, or when its lease runs out.
 | --- | --- | --- |
 | `GET /v1/changes` | read | Lists open changes. |
 | `GET /v1/changes/{id}` | read | Shows one change in any state. |
-| `POST /v1/changes` | write | Opens a change; `201` with the change, or `409`. |
+| `POST /v1/changes` | write | Opens a change; `201` with the change and its grouped blast radius, or `409`. |
 | `POST /v1/changes/{id}/renew` | write | Extends the lease (owner or admin). |
 | `POST /v1/changes/{id}/close` | write | Marks the work done (owner or admin). |
 | `POST /v1/changes/{id}/abandon` | write | Releases the change without finishing (owner or admin). |
@@ -152,6 +154,46 @@ abandons it, or when its lease runs out.
 curl -H "Authorization: Bearer $WRITE_TOKEN" -H 'Content-Type: application/json' \
   -d '{"intent":"upgrade gateway firmware","actor":"agent-a","touches":["gateway"],"lease_seconds":1800}' \
   http://127.0.0.1:8787/v1/changes
+```
+
+`201` returns the change fields flattened at the top level plus `blast_radius`
+grouped by touched source. Each source lists its affected nodes with the
+shortest path from the source; every touched node is excluded from every
+source's entries. Other change endpoints return the plain change without
+`blast_radius`.
+
+```json
+{
+  "id": "5ea89876-e0a9-4364-a53e-e257a71e595d",
+  "intent": "upgrade gateway firmware",
+  "actor": "agent-a",
+  "state": "open",
+  "touches": [
+    { "text": "gateway", "node": "55c647ac9d25f5b09dec8466b9490436" }
+  ],
+  "owner_token_id": "0123456789abcdef0123456789abcdef",
+  "opened_at": "2026-01-01T00:00:00Z",
+  "expires_at": "2026-01-01T01:00:00Z",
+  "lease_seconds": 3600,
+  "closed_at": null,
+  "override_reason": null,
+  "overrides": [],
+  "blast_radius": [
+    {
+      "node": "55c647ac9d25f5b09dec8466b9490436",
+      "public_id": "gateway",
+      "entries": [
+        {
+          "node": "55c647ac9d25f5b09dec8466b9490436#service:proxy",
+          "public_id": "gateway/default/proxy",
+          "path": [
+            { "edge": "hosts", "node": "55c647ac9d25f5b09dec8466b9490436#service:proxy" }
+          ]
+        }
+      ]
+    }
+  ]
+}
 ```
 
 | Field | Required | Meaning |

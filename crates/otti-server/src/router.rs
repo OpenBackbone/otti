@@ -7,12 +7,12 @@ use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use otti_api::constant::API_VERSION;
 use otti_api::{
-    Change, ChangeOpenRequest, ChangeRenewRequest, ChangeState, ChangeTouch,
-    ConflictResolveRequest, Edge, EdgeKind, Graph, Heartbeat, HeartbeatReply, IdentityKey,
-    IdentityLinkRequest, Impact, ImpactEntry, JoinRequest, JoinResponse, JoinTokenCreateRequest,
-    LabelCheckRequest, LabelCheckResponse, Leaving, Liveness, Meta, Node, NodeLookup, NodeState,
-    PathStep, Problem, Report, ReportedNode, Severity, TokenCreateRequest, TokenCreateResponse,
-    TokenScope, TokenSummary, Violation,
+    BlastRadiusSource, Change, ChangeOpenRequest, ChangeOpenResponse, ChangeRenewRequest,
+    ChangeState, ChangeTouch, ConflictResolveRequest, Edge, EdgeKind, Graph, Heartbeat,
+    HeartbeatReply, IdentityKey, IdentityLinkRequest, Impact, ImpactEntry, JoinRequest,
+    JoinResponse, JoinTokenCreateRequest, LabelCheckRequest, LabelCheckResponse, Leaving, Liveness,
+    Meta, Node, NodeLookup, NodeState, PathStep, Problem, Report, ReportedNode, Severity,
+    TokenCreateRequest, TokenCreateResponse, TokenScope, TokenSummary, Violation,
 };
 use utoipa::OpenApi as _;
 use utoipa::openapi::OpenApi;
@@ -75,6 +75,8 @@ use crate::token_routes::{
         ChangeState,
         ChangeTouch,
         ChangeOpenRequest,
+        ChangeOpenResponse,
+        BlastRadiusSource,
         ChangeRenewRequest,
         TokenScope,
         TokenSummary,

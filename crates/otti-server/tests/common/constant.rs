@@ -349,5 +349,18 @@ pub const T_CHANGE_EXPIRED_SECONDS: i64 = FIXED_NOW_SECONDS + CHANGE_SHORT_LEASE
 pub const CONCURRENT_CHANGE_OPEN_COUNT: usize = 20;
 /// Change ID that matches no stored change.
 pub const MISSING_CHANGE_ID: &str = "missing-change";
+/// JSON key of a change's ID.
+pub const CHANGE_ID_JSON_KEY: &str = "id";
+/// JSON key of the nested change object that flattened responses must omit.
+pub const CHANGE_NESTED_JSON_KEY: &str = "change";
+/// JSON key holding the grouped blast radius.
+pub const CHANGE_BLAST_RADIUS_JSON_KEY: &str = "blast_radius";
+/// JSON pointer to the `201` response schema of `POST /v1/changes`.
+pub const CHANGE_OPEN_RESPONSE_SCHEMA_POINTER: &str =
+    "/paths/~1v1~1changes/post/responses/201/content/application~1json/schema/$ref";
+/// OpenAPI schema name of the opened change response.
+pub const CHANGE_OPEN_RESPONSE_SCHEMA: &str = "ChangeOpenResponse";
+/// OpenAPI schema name of a grouped blast radius source.
+pub const BLAST_RADIUS_SOURCE_SCHEMA: &str = "BlastRadiusSource";
 /// Placeholder of the change ID in path templates.
 pub const PATH_ID_PLACEHOLDER: &str = "{id}";

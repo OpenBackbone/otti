@@ -15,6 +15,8 @@ pub const CHANGE_OPEN_JSON: &str = include_str!("../data/change_open.json");
 /// `change_open_unknown_field.json`: a change open request with an unknown field.
 pub const CHANGE_OPEN_UNKNOWN_FIELD_JSON: &str =
     include_str!("../data/change_open_unknown_field.json");
+/// `change_open_response.json`: an opened change with grouped blast radius.
+pub const CHANGE_OPEN_RESPONSE_JSON: &str = include_str!("../data/change_open_response.json");
 /// `change_renew.json`: a change renewal request with an explicit lease.
 pub const CHANGE_RENEW_JSON: &str = include_str!("../data/change_renew.json");
 /// `change_renew_unknown_field.json`: a renewal request with an unknown field.
@@ -43,6 +45,16 @@ pub const CHANGE_ID: &str = "change-1";
 pub const CHANGE_OWNER_TOKEN_ID: &str = "owner-token";
 /// Internal node ID of the constructed change touch.
 pub const CHANGE_NODE_ID: &str = "reporter-a#container:app/db";
+/// Public ID of the constructed change touch source.
+pub const CHANGE_SOURCE_PUBLIC_ID: &str = "host-a/app/db";
+/// Internal node ID of the blast radius entry.
+pub const CHANGE_ENTRY_NODE_ID: &str = "reporter-a#container:app/web";
+/// Public ID of the blast radius entry.
+pub const CHANGE_ENTRY_PUBLIC_ID: &str = "host-a/app/web";
+/// JSON key holding the grouped blast radius.
+pub const BLAST_RADIUS_KEY: &str = "blast_radius";
+/// JSON key holding the flattened change fields.
+pub const CHANGE_ID_KEY: &str = "id";
 /// Kind a collector may send that the API does not name; the wire stays a string.
 pub const NODE_KIND_ROUTER: &str = "router";
 

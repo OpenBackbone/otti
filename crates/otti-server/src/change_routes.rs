@@ -6,7 +6,7 @@ use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::Response;
 use otti_api::constant::PROBLEM_CONTENT_TYPE;
-use otti_api::{Change, ChangeOpenRequest, ChangeRenewRequest, Problem};
+use otti_api::{Change, ChangeOpenRequest, ChangeOpenResponse, ChangeRenewRequest, Problem};
 use otti_core::revision::compute_change_revision;
 
 use crate::auth::{Caller, Scope};
@@ -69,7 +69,7 @@ pub async fn list_changes(
     path = "/v1/changes",
     request_body = ChangeOpenRequest,
     responses(
-        (status = 201, description = "Opened coordination change", body = Change),
+        (status = 201, description = "Opened coordination change with grouped blast radius", body = ChangeOpenResponse),
         (status = 400, description = CHANGE_BAD_REQUEST_DESCRIPTION, body = Problem, content_type = PROBLEM_CONTENT_TYPE),
         (status = 401, description = PROBLEM_TITLE_UNAUTHORIZED, body = Problem, content_type = PROBLEM_CONTENT_TYPE),
         (status = 403, description = PROBLEM_TITLE_FORBIDDEN, body = Problem, content_type = PROBLEM_CONTENT_TYPE),
@@ -84,16 +84,16 @@ pub async fn open_change(
     State(state): State<AppState>,
     caller: Caller,
     ApiJson(request): ApiJson<ChangeOpenRequest>,
-) -> Result<(StatusCode, Json<Change>), ServerError> {
+) -> Result<(StatusCode, Json<ChangeOpenResponse>), ServerError> {
     caller.require_scope(&Scope::Write)?;
     let owner_token_id = caller.token_id;
     let now = state.get_now();
     let server_boot = state.server_boot;
-    let change = run_store_operation(state.store.clone(), move |store| {
+    let response = run_store_operation(state.store.clone(), move |store| {
         store.open_change(&request, &owner_token_id, now, server_boot)
     })
     .await?;
-    Ok((StatusCode::CREATED, Json(change)))
+    Ok((StatusCode::CREATED, Json(response)))
 }
 
 /// Returns one change with its effective state. Requires the read scope.
