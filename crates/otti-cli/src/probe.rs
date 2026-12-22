@@ -2,17 +2,14 @@
 //! bounded command runner.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::{self, Read};
 use std::net::{IpAddr, SocketAddr, TcpStream};
-use std::process::{Command, Stdio};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
-use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use otti_api::constant::UNINITIALIZED_MACHINE_ID;
 use otti_api::{normalize_mac_address, normalize_smbios_uuid};
 use uuid::Uuid;
 
+use crate::command_runner::{CommandError, CommandRunner, ProbeCommand, run_checked_command};
 use crate::constant::{
     ADB_COMMAND, ADB_GETPROP_COMMAND, ADB_HOST_PORT_SEPARATOR, ADB_MDNS_SERVICE_TRAILING_DOT,
     ADB_MDNS_SERVICE_TYPE, ADB_MDNS_SERVICES_ARGUMENTS, ADB_MDNS_SERVICES_FIELD_COUNT,
@@ -20,142 +17,17 @@ use crate::constant::{
     ADB_PROPERTY_BRACKET_CLOSE, ADB_PROPERTY_BRACKET_OPEN, ADB_PROPERTY_KEY_VALUE_SEPARATOR,
     ADB_PROPERTY_MODEL, ADB_PROPERTY_SERIAL, ADB_SELECT_DEVICE_FLAG, ADB_SHELL_COMMAND,
     PING_COMMAND, PING_COUNT_ARGUMENT, PING_COUNT_OPTION, PING_WAIT_OPTION, PING6_COMMAND,
-    PROBE_COMMAND_FAILED_EMPTY_STDERR_MESSAGE, PROBE_COMMAND_TIMEOUT_MESSAGE_PREFIX,
-    PROBE_COMMAND_TIMEOUT_SECONDS, PROBE_OUTPUT_FIELD_SEPARATOR, PROBE_PIPE_MISSING_MESSAGE,
-    PROBE_PIPE_READER_DISCONNECTED_MESSAGE, PROBE_PROCESS_POLL_INTERVAL_MILLISECONDS,
-    REACHABILITY_PROBE_TIMEOUT_SECONDS, SERIAL_PLACEHOLDER_VALUES, SSH_BATCH_MODE_OPTION,
-    SSH_COMMAND, SSH_CONNECT_TIMEOUT_OPTION, SSH_OPTION_FLAG, SSH_OUTPUT_MAC_KEY,
-    SSH_OUTPUT_MACHINE_ID_KEY, SSH_OUTPUT_OTTI_AGENT_KEY, SSH_OUTPUT_OTTI_AGENT_PRESENT_VALUE,
-    SSH_OUTPUT_PRODUCT_SERIAL_KEY, SSH_OUTPUT_PRODUCT_UUID_KEY, SSH_PROBE_SCRIPT,
-    SSH_STRICT_HOST_KEY_CHECKING_OPTION, TARGET_OPTION_PREFIX,
+    PROBE_OUTPUT_FIELD_SEPARATOR, REACHABILITY_PROBE_TIMEOUT_SECONDS, SERIAL_PLACEHOLDER_VALUES,
+    SSH_BATCH_MODE_OPTION, SSH_COMMAND, SSH_CONNECT_TIMEOUT_OPTION, SSH_OPTION_FLAG,
+    SSH_OUTPUT_MAC_KEY, SSH_OUTPUT_MACHINE_ID_KEY, SSH_OUTPUT_OTTI_AGENT_KEY,
+    SSH_OUTPUT_OTTI_AGENT_PRESENT_VALUE, SSH_OUTPUT_PRODUCT_SERIAL_KEY,
+    SSH_OUTPUT_PRODUCT_UUID_KEY, SSH_PROBE_SCRIPT, SSH_STRICT_HOST_KEY_CHECKING_OPTION,
+    TARGET_OPTION_PREFIX,
 };
+use crate::ip::parse_ip_literal;
 
 #[cfg(target_os = "macos")]
 use crate::constant::PING_WAIT_MILLISECONDS;
-
-/// Command line passed to a system binary used by a probe or discovery
-/// command.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ProbeCommand {
-    /// Program name, e.g. `ssh`, `adb`, `ping` or a discovery command.
-    pub program: String,
-    /// Arguments passed to the program.
-    pub arguments: Vec<String>,
-}
-
-/// Captured output of one probe command.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct CommandOutput {
-    /// Whether the process exited successfully.
-    pub success: bool,
-    /// Captured standard output.
-    pub stdout: String,
-    /// Captured standard error.
-    pub stderr: String,
-}
-
-/// Runner seam that executes bounded probe and discovery commands without
-/// exposing command logic.
-pub trait CommandRunner: Send + Sync {
-    /// Runs `program` with `arguments` and returns its captured output.
-    fn run(&self, program: &str, arguments: &[String]) -> Result<CommandOutput, ProbeError>;
-}
-
-/// Command runner that executes system binaries with null stdin under the
-/// shared command timeout.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct SystemCommandRunner;
-
-impl CommandRunner for SystemCommandRunner {
-    fn run(&self, program: &str, arguments: &[String]) -> Result<CommandOutput, ProbeError> {
-        run_bounded_command(
-            program,
-            arguments,
-            Duration::from_secs(PROBE_COMMAND_TIMEOUT_SECONDS),
-        )
-    }
-}
-
-fn run_bounded_command(
-    program: &str,
-    arguments: &[String],
-    timeout: Duration,
-) -> Result<CommandOutput, ProbeError> {
-    let deadline = Instant::now() + timeout;
-    let mut child = Command::new(program)
-        .args(arguments)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()?;
-    let stdout_receiver = spawn_pipe_reader(child.stdout.take())?;
-    let stderr_receiver = spawn_pipe_reader(child.stderr.take())?;
-    let status = wait_for_child(&mut child, program, deadline)?;
-    let stdout = receive_pipe_output(stdout_receiver, program, deadline)?;
-    let stderr = receive_pipe_output(stderr_receiver, program, deadline)?;
-    Ok(CommandOutput {
-        success: status.success(),
-        stdout: String::from_utf8_lossy(&stdout).into_owned(),
-        stderr: String::from_utf8_lossy(&stderr).into_owned(),
-    })
-}
-
-fn spawn_pipe_reader<T: Read + Send + 'static>(
-    pipe: Option<T>,
-) -> Result<Receiver<io::Result<Vec<u8>>>, ProbeError> {
-    let mut pipe =
-        pipe.ok_or_else(|| ProbeError::Io(io::Error::other(PROBE_PIPE_MISSING_MESSAGE)))?;
-    let (sender, receiver) = mpsc::channel();
-    thread::spawn(move || {
-        let mut contents = Vec::new();
-        let result = pipe.read_to_end(&mut contents).map(|_| contents);
-        let _ = sender.send(result);
-    });
-    Ok(receiver)
-}
-
-fn wait_for_child(
-    child: &mut std::process::Child,
-    program: &str,
-    deadline: Instant,
-) -> Result<std::process::ExitStatus, ProbeError> {
-    loop {
-        if let Some(status) = child.try_wait()? {
-            return Ok(status);
-        }
-        if Instant::now() >= deadline {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(build_timeout_error(program));
-        }
-        thread::sleep(Duration::from_millis(
-            PROBE_PROCESS_POLL_INTERVAL_MILLISECONDS,
-        ));
-    }
-}
-
-fn receive_pipe_output(
-    receiver: Receiver<io::Result<Vec<u8>>>,
-    program: &str,
-    deadline: Instant,
-) -> Result<Vec<u8>, ProbeError> {
-    let remaining = deadline.saturating_duration_since(Instant::now());
-    match receiver.recv_timeout(remaining) {
-        Ok(Ok(contents)) => Ok(contents),
-        Ok(Err(source)) => Err(ProbeError::Io(source)),
-        Err(RecvTimeoutError::Timeout) => Err(build_timeout_error(program)),
-        Err(RecvTimeoutError::Disconnected) => Err(ProbeError::Io(io::Error::other(
-            PROBE_PIPE_READER_DISCONNECTED_MESSAGE,
-        ))),
-    }
-}
-
-fn build_timeout_error(program: &str) -> ProbeError {
-    ProbeError::CommandFailed {
-        program: program.to_owned(),
-        message: PROBE_COMMAND_TIMEOUT_MESSAGE_PREFIX.to_owned(),
-    }
-}
 
 /// Evidence read from one device by a probe.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -211,14 +83,9 @@ pub enum ProbeError {
         /// The instance that was not listed.
         instance: String,
     },
-    /// A probe command exited unsuccessfully or could not be run.
-    #[error("probe command {program} failed: {message}")]
-    CommandFailed {
-        /// The program that failed.
-        program: String,
-        /// Failure details from the runner or process.
-        message: String,
-    },
+    /// A command run by the probe failed.
+    #[error(transparent)]
+    Command(#[from] CommandError),
     /// A TCP reachability probe could not connect to its target.
     #[error("TCP probe to {address:?}:{port} failed: {source}")]
     TcpConnectFailed {
@@ -230,9 +97,6 @@ pub enum ProbeError {
         #[source]
         source: std::io::Error,
     },
-    /// Spawning a probe process failed.
-    #[error("probe I/O error: {0}")]
-    Io(#[from] std::io::Error),
 }
 
 /// Fixed SSH probe using the system `ssh` binary.
@@ -249,7 +113,7 @@ impl<'a> SshProbe<'a> {
     /// Probes `destination` and returns the parsed observation.
     pub fn probe(&self, destination: &str) -> Result<ProbeObservation, ProbeError> {
         let command = build_ssh_probe_command(destination)?;
-        let stdout = run_probe_command(self.runner, &command)?;
+        let stdout = run_checked_command(self.runner, &command)?;
         Ok(parse_ssh_probe_output(&stdout))
     }
 }
@@ -273,7 +137,7 @@ impl<'a> AdbProbe<'a> {
             None => target.to_owned(),
         };
         let command = build_adb_probe_command(&resolved_target)?;
-        let stdout = run_probe_command(self.runner, &command)?;
+        let stdout = run_checked_command(self.runner, &command)?;
         Ok(parse_adb_probe_output(&stdout))
     }
 }
@@ -293,7 +157,7 @@ impl<'a> PingProbe<'a> {
     /// Probes `address` and returns an observation on success.
     pub fn probe(&self, address: &str) -> Result<ProbeObservation, ProbeError> {
         let command = build_ping_probe_command(address)?;
-        run_probe_command(self.runner, &command)?;
+        run_checked_command(self.runner, &command)?;
         Ok(ProbeObservation::default())
     }
 }
@@ -361,11 +225,6 @@ pub fn validate_tcp_target(address: &str, port: u16) -> Result<(), ProbeError> {
     build_tcp_target(address, port).map(|_| ())
 }
 
-/// Parses an IP address literal.
-fn parse_ip_literal(address: &str) -> Option<IpAddr> {
-    address.parse::<IpAddr>().ok()
-}
-
 /// Parses a ping address as an IP literal.
 fn parse_ping_ip_address(address: &str) -> Result<IpAddr, ProbeError> {
     parse_ip_literal(address).ok_or_else(|| ProbeError::InvalidPingAddress {
@@ -394,10 +253,7 @@ pub fn build_ping_probe_command(address: &str) -> Result<ProbeCommand, ProbeErro
     let mut arguments = vec![PING_COUNT_OPTION.to_owned(), PING_COUNT_ARGUMENT.to_owned()];
     append_ping_wait_arguments(&mut arguments, &ip_address);
     arguments.push(address.to_owned());
-    Ok(ProbeCommand {
-        program: program.to_owned(),
-        arguments,
-    })
+    Ok(ProbeCommand::new(program, arguments))
 }
 
 /// Appends the ping wait option for the platform's ping implementation.
@@ -423,27 +279,24 @@ fn select_ping_wait_value(_ip_address: &IpAddr) -> Option<u64> {
 /// Builds the fixed SSH probe command for a validated destination.
 pub fn build_ssh_probe_command(destination: &str) -> Result<ProbeCommand, ProbeError> {
     validate_ssh_destination(destination)?;
-    Ok(ProbeCommand {
-        program: SSH_COMMAND.to_owned(),
-        arguments: vec![
-            SSH_OPTION_FLAG.to_owned(),
-            SSH_BATCH_MODE_OPTION.to_owned(),
-            SSH_OPTION_FLAG.to_owned(),
-            SSH_STRICT_HOST_KEY_CHECKING_OPTION.to_owned(),
-            SSH_OPTION_FLAG.to_owned(),
-            SSH_CONNECT_TIMEOUT_OPTION.to_owned(),
-            destination.to_owned(),
-            SSH_PROBE_SCRIPT.to_owned(),
+    Ok(ProbeCommand::new(
+        SSH_COMMAND,
+        [
+            SSH_OPTION_FLAG,
+            SSH_BATCH_MODE_OPTION,
+            SSH_OPTION_FLAG,
+            SSH_STRICT_HOST_KEY_CHECKING_OPTION,
+            SSH_OPTION_FLAG,
+            SSH_CONNECT_TIMEOUT_OPTION,
+            destination,
+            SSH_PROBE_SCRIPT,
         ],
-    })
+    ))
 }
 
 /// Builds the fixed `adb mdns services` listing command.
 pub fn build_adb_mdns_services_command() -> ProbeCommand {
-    ProbeCommand {
-        program: ADB_COMMAND.to_owned(),
-        arguments: ADB_MDNS_SERVICES_ARGUMENTS.map(str::to_owned).to_vec(),
-    }
+    ProbeCommand::new(ADB_COMMAND, ADB_MDNS_SERVICES_ARGUMENTS)
 }
 
 /// Builds the fixed ADB property read command for a resolved `host:port`.
@@ -455,15 +308,15 @@ pub fn build_adb_probe_command(resolved_target: &str) -> Result<ProbeCommand, Pr
             value: resolved_target.to_owned(),
         });
     }
-    Ok(ProbeCommand {
-        program: ADB_COMMAND.to_owned(),
-        arguments: vec![
-            ADB_SELECT_DEVICE_FLAG.to_owned(),
-            resolved_target.to_owned(),
-            ADB_SHELL_COMMAND.to_owned(),
-            ADB_GETPROP_COMMAND.to_owned(),
+    Ok(ProbeCommand::new(
+        ADB_COMMAND,
+        [
+            ADB_SELECT_DEVICE_FLAG,
+            resolved_target,
+            ADB_SHELL_COMMAND,
+            ADB_GETPROP_COMMAND,
         ],
-    })
+    ))
 }
 
 /// Resolves an ADB mDNS instance to its `host:port` from `adb mdns services`
@@ -619,30 +472,10 @@ fn is_valid_explicit_adb_target(target: &str) -> bool {
 
 fn resolve_mdns_instance(runner: &dyn CommandRunner, instance: &str) -> Result<String, ProbeError> {
     let command = build_adb_mdns_services_command();
-    let stdout = run_probe_command(runner, &command)?;
+    let stdout = run_checked_command(runner, &command)?;
     resolve_adb_mdns_target(&stdout, instance).ok_or_else(|| ProbeError::MdnsInstanceNotFound {
         instance: instance.to_owned(),
     })
-}
-
-fn run_probe_command(
-    runner: &dyn CommandRunner,
-    command: &ProbeCommand,
-) -> Result<String, ProbeError> {
-    let output = runner.run(&command.program, &command.arguments)?;
-    if !output.success {
-        let trimmed_stderr = output.stderr.trim();
-        let message = if trimmed_stderr.is_empty() {
-            PROBE_COMMAND_FAILED_EMPTY_STDERR_MESSAGE.to_owned()
-        } else {
-            trimmed_stderr.to_owned()
-        };
-        return Err(ProbeError::CommandFailed {
-            program: command.program.clone(),
-            message,
-        });
-    }
-    Ok(output.stdout)
 }
 
 fn parse_adb_property_line(line: &str) -> Option<(String, String)> {
@@ -660,55 +493,4 @@ fn parse_adb_property_line(line: &str) -> Option<(String, String)> {
         .strip_prefix(ADB_PROPERTY_BRACKET_OPEN)?;
     let value = after_value_open.strip_suffix(ADB_PROPERTY_BRACKET_CLOSE)?;
     Some((key.trim().to_owned(), value.trim().to_owned()))
-}
-
-#[cfg(test)]
-mod tests {
-    use std::time::Duration;
-
-    use super::*;
-    use crate::constant::{
-        PROBE_COMMAND_TIMEOUT_MESSAGE_PREFIX, PROBE_TEST_COMPLETION_TIMEOUT_MILLISECONDS,
-        PROBE_TEST_DESCENDANT_SCRIPT, PROBE_TEST_HUNG_SCRIPT, PROBE_TEST_SHELL_COMMAND_FLAG,
-        PROBE_TEST_SHELL_PROGRAM, PROBE_TEST_SUCCESS_OUTPUT, PROBE_TEST_SUCCESS_SCRIPT,
-        PROBE_TEST_TIMEOUT_MILLISECONDS,
-    };
-
-    fn run_test_script(script: &str, timeout: Duration) -> Result<CommandOutput, ProbeError> {
-        let arguments = [PROBE_TEST_SHELL_COMMAND_FLAG.to_owned(), script.to_owned()];
-        run_bounded_command(PROBE_TEST_SHELL_PROGRAM, &arguments, timeout)
-    }
-
-    #[test]
-    fn bounded_command_returns_stdout_on_success() {
-        let timeout = Duration::from_millis(PROBE_TEST_COMPLETION_TIMEOUT_MILLISECONDS);
-        let output = run_test_script(PROBE_TEST_SUCCESS_SCRIPT, timeout).expect("bounded output");
-        assert!(output.success);
-        assert_eq!(output.stdout, PROBE_TEST_SUCCESS_OUTPUT);
-        assert!(output.stderr.is_empty());
-    }
-
-    #[test]
-    fn bounded_command_times_out_hung_command() {
-        let timeout = Duration::from_millis(PROBE_TEST_TIMEOUT_MILLISECONDS);
-        let error = run_test_script(PROBE_TEST_HUNG_SCRIPT, timeout).expect_err("timeout");
-        assert_timeout_failure(&error);
-    }
-
-    #[test]
-    fn bounded_command_times_out_when_descendant_holds_pipe() {
-        let timeout = Duration::from_millis(PROBE_TEST_TIMEOUT_MILLISECONDS);
-        let error = run_test_script(PROBE_TEST_DESCENDANT_SCRIPT, timeout).expect_err("timeout");
-        assert_timeout_failure(&error);
-    }
-
-    fn assert_timeout_failure(error: &ProbeError) {
-        match error {
-            ProbeError::CommandFailed { program, message } => {
-                assert_eq!(program, PROBE_TEST_SHELL_PROGRAM);
-                assert!(message.starts_with(PROBE_COMMAND_TIMEOUT_MESSAGE_PREFIX));
-            }
-            other => panic!("unexpected probe error: {other:?}"),
-        }
-    }
 }

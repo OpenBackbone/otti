@@ -1,9 +1,10 @@
 # Reference
 
 How to describe your infrastructure to Otti: the `io.otti.*` labels, node
-references, metadata, the agentless inventory and the CLI settings. For the
-HTTP API see [api.md](api.md); for server and agent configuration, service units
-and upgrades see the [server](../crates/otti-server/README.md) and
+references, metadata, host discovery, the agentless inventory and the CLI
+settings. For the HTTP API see [api.md](api.md); for server and agent
+configuration, service units and upgrades see the
+[server](../crates/otti-server/README.md) and
 [agent](../crates/otti-agent/README.md) READMEs.
 
 ## Where nodes come from
@@ -64,7 +65,7 @@ services:
 | `<group>/<name>` | A node in another group on the same host. |
 | `svc:<host>/<group>/<name>` | A Compose service on any host. |
 | `ext:<host>/<name>` | A node in the default group of a host, e.g. a native service. |
-| `host:<host>` | A host, by public ID or alias. |
+| `host:<host>` | Any node by public ID or alias, regardless of kind, e.g. a host or an agentless device (`host:router-a`). |
 
 A reference that matches nothing raises `ref.dangling`; one that matches several
 nodes raises `ref.ambiguous`. Neither adds an edge.
@@ -201,6 +202,27 @@ otti enroll nas-a --inventory inventory.yaml
 otti refresh --all --inventory inventory.yaml
 ```
 
+## Host discovery
+
+`otti discover` reads the local host's network tables and prints default
+gateways, DNS resolvers and cached neighbours without scanning, changing
+anything, or needing a token or server. `--json` prints the same report as JSON.
+
+```sh
+otti discover
+otti discover --json
+```
+
+On macOS it reads `netstat -rn`, `scutil --dns`, `arp -an` and `ndp -an`; on
+Linux it reads `ip route show default` (fallback `route -n`), `ip -6 route show
+default`, `resolvectl status` (fallback reading `/etc/resolv.conf` with
+`cat /etc/resolv.conf`), `ip -4 neigh show` (fallback `arp -an`) and `ip -6
+neigh show`. Loopback, `awdl*` and `llw*` interfaces plus permanent, multicast
+and broadcast pseudo entries are omitted; a neighbour with an incomplete or
+unusable MAC address is still reported with `mac_address: null`. Each failed source adds one warning
+and other sources still report; if every source fails, the report with warnings
+is still printed and the command exits `1`.
+
 ## CLI settings
 
 The `otti` CLI reads flags, then environment variables, then defaults.
@@ -213,14 +235,15 @@ The `otti` CLI reads flags, then environment variables, then defaults.
 
 The default token file does not follow `--state-dir`; set `--token-file` when
 they differ. `$XDG_STATE_HOME/otti` replaces `~/.local/state/otti` when set.
-`--json` on `where`, `impact`, `join-token`, `enroll`, `refresh`, `check` and
-`change` prints the API response for scripts and agents. `otti change open`
-includes the grouped `blast_radius` in both human and JSON output; check it for
-the host or network path you depend on before touching anything.
+`--json` on `where`, `impact`, `join-token`, `enroll`, `refresh`, `check`,
+`discover` and `change` prints JSON output for scripts and agents.
+`otti change open` includes the grouped `blast_radius` in both human and JSON
+output; check it for the host or network path you depend on before touching
+anything.
 
 | Exit code | Meaning |
 | --- | --- |
 | `0` | Success. |
-| `1` | A domain failure: no match, an unknown or ambiguous node, a change that is no longer open, or an error-severity violation from `otti check`. |
+| `1` | A domain failure: no match, an unknown or ambiguous node, a change that is no longer open, an error-severity violation from `otti check`, or every host discovery source failing. |
 | `2` | A usage error, a bad token, a server error or an unreachable server. |
 | `3` | `otti change open` overlaps an open change (`409 change_conflict`). |

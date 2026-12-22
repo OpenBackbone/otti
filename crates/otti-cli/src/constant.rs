@@ -250,10 +250,10 @@ pub const LOWERCASE_HEX_LAST_BYTE: u8 = b'f';
 /// SSH destination or ADB target prefix that starts an unsafe option
 /// argument.
 pub const TARGET_OPTION_PREFIX: &str = "-";
-/// Failure message used when a probe command exits without stderr.
-pub const PROBE_COMMAND_FAILED_EMPTY_STDERR_MESSAGE: &str = "command exited unsuccessfully";
-/// Time limit of one probe command, in seconds.
-pub const PROBE_COMMAND_TIMEOUT_SECONDS: u64 = 30;
+/// Failure message used when a command exits without stderr.
+pub const COMMAND_FAILED_EMPTY_STDERR_MESSAGE: &str = "command exited unsuccessfully";
+/// Time limit of one bounded command, in seconds.
+pub const COMMAND_TIMEOUT_SECONDS: u64 = 30;
 /// Timeout of one reachability probe attempt, in seconds.
 pub const REACHABILITY_PROBE_TIMEOUT_SECONDS: u64 = 3;
 /// Milliseconds in one second.
@@ -271,41 +271,147 @@ pub const PING_WAIT_OPTION: &str = "-W";
 /// Ping wait value on platforms whose wait option takes milliseconds.
 pub const PING_WAIT_MILLISECONDS: u64 =
     REACHABILITY_PROBE_TIMEOUT_SECONDS * MILLISECONDS_PER_SECOND;
-/// Failure message prefix when a probe command exceeds its time limit.
-pub const PROBE_COMMAND_TIMEOUT_MESSAGE_PREFIX: &str = "probe command timed out";
-/// Poll interval while waiting for a bounded probe process to exit, in
-/// milliseconds.
-pub const PROBE_PROCESS_POLL_INTERVAL_MILLISECONDS: u64 = 10;
-/// Error message when a spawned probe process lacks an expected output pipe.
-pub const PROBE_PIPE_MISSING_MESSAGE: &str = "probe output pipe is missing";
-/// Error message when a probe output pipe reader disconnects without a result.
-pub const PROBE_PIPE_READER_DISCONNECTED_MESSAGE: &str = "probe output pipe reader disconnected";
+/// Failure message prefix when a command exceeds its time limit.
+pub const COMMAND_TIMEOUT_MESSAGE_PREFIX: &str = "command timed out";
+/// Poll interval while waiting for a bounded process to exit, in milliseconds.
+pub const COMMAND_PROCESS_POLL_INTERVAL_MILLISECONDS: u64 = 10;
+/// Error message when a spawned process lacks an expected output pipe.
+pub const COMMAND_PIPE_MISSING_MESSAGE: &str = "command output pipe is missing";
+/// Error message when an output pipe reader disconnects without a result.
+pub const COMMAND_PIPE_READER_DISCONNECTED_MESSAGE: &str =
+    "command output pipe reader disconnected";
+/// Prefix of the display text of a failed command.
+pub const COMMAND_FAILED_MESSAGE_PREFIX: &str = "command ";
+/// Separator between the program name and failure detail in a failed command.
+pub const COMMAND_FAILED_MESSAGE_SEPARATOR: &str = " failed: ";
+/// Prefix of the display text of a command I/O error.
+pub const COMMAND_IO_ERROR_PREFIX: &str = "command I/O error: ";
+/// Message when every discovery source failed.
+pub const DISCOVER_FAILED_MESSAGE: &str = "all host discovery sources failed";
 
-/// Timeout used by bounded probe command unit tests, in milliseconds.
-#[cfg(test)]
-pub const PROBE_TEST_TIMEOUT_MILLISECONDS: u64 = 200;
-/// Timeout used by successful bounded probe command unit tests, in
-/// milliseconds.
-#[cfg(test)]
-pub const PROBE_TEST_COMPLETION_TIMEOUT_MILLISECONDS: u64 = 10_000;
-/// Shell program used by bounded probe command unit tests.
-#[cfg(test)]
-pub const PROBE_TEST_SHELL_PROGRAM: &str = "/bin/sh";
-/// Flag that passes a command string to the probe test shell.
-#[cfg(test)]
-pub const PROBE_TEST_SHELL_COMMAND_FLAG: &str = "-c";
-/// Shell script printing success output in probe timeout unit tests.
-#[cfg(test)]
-pub const PROBE_TEST_SUCCESS_SCRIPT: &str = "printf 'bounded-probe-success'";
-/// Output expected from the probe timeout success script.
-#[cfg(test)]
-pub const PROBE_TEST_SUCCESS_OUTPUT: &str = "bounded-probe-success";
-/// Shell script hanging longer than the probe timeout.
-#[cfg(test)]
-pub const PROBE_TEST_HUNG_SCRIPT: &str = "sleep 5";
-/// Shell script whose background descendant keeps the output pipe open.
-#[cfg(test)]
-pub const PROBE_TEST_DESCENDANT_SCRIPT: &str = "sleep 5 &";
+/// Program reading the routing table with `netstat`.
+pub const NETSTAT_COMMAND: &str = "netstat";
+/// Argument of `netstat` printing the routing table as IP addresses.
+pub const NETSTAT_ROUTE_ARGUMENT: &str = "-rn";
+/// Program reading the macOS DNS configuration.
+pub const SCUTIL_COMMAND: &str = "scutil";
+/// Argument of `scutil` printing the DNS configuration.
+pub const SCUTIL_DNS_ARGUMENT: &str = "--dns";
+/// Program reading the ARP neighbour table.
+pub const ARP_COMMAND: &str = "arp";
+/// Program reading the IPv6 neighbour discovery table on macOS.
+pub const NDP_COMMAND: &str = "ndp";
+/// Argument of `arp` and `ndp` listing every neighbour numerically.
+pub const DISCOVER_SHOW_ALL_ARGUMENT: &str = "-an";
+/// Program reading routing and neighbour tables on Linux.
+pub const IP_COMMAND: &str = "ip";
+/// Arguments of `ip` printing IPv4 default routes.
+pub const IP_ROUTE_DEFAULT_ARGUMENTS: [&str; 3] = ["route", "show", "default"];
+/// Arguments of `ip` printing IPv6 default routes.
+pub const IP6_ROUTE_DEFAULT_ARGUMENTS: [&str; 4] = ["-6", "route", "show", "default"];
+/// Arguments of `ip` printing IPv4 neighbours.
+pub const IP4_NEIGH_ARGUMENTS: [&str; 3] = ["-4", "neigh", "show"];
+/// Arguments of `ip` printing IPv6 neighbours.
+pub const IP6_NEIGH_ARGUMENTS: [&str; 3] = ["-6", "neigh", "show"];
+/// Legacy program printing the IPv4 routing table on Linux.
+pub const ROUTE_COMMAND: &str = "route";
+/// Argument of `route` printing host names numerically.
+pub const ROUTE_NUMERIC_ARGUMENT: &str = "-n";
+/// Program reading the systemd-resolved DNS configuration.
+pub const RESOLVECTL_COMMAND: &str = "resolvectl";
+/// Argument of `resolvectl` printing resolver status.
+pub const RESOLVECTL_STATUS_ARGUMENT: &str = "status";
+/// Program printing the resolv.conf file.
+pub const CAT_COMMAND: &str = "cat";
+/// Path of the Linux resolver configuration file.
+pub const RESOLV_CONF_PATH: &str = "/etc/resolv.conf";
+
+/// Source label of macOS default gateways.
+pub const DISCOVER_SOURCE_DEFAULT_GATEWAYS: &str = "default gateways";
+/// Source label of Linux IPv4 default gateways.
+pub const DISCOVER_SOURCE_IPV4_DEFAULT_GATEWAYS: &str = "IPv4 default gateways";
+/// Source label of Linux IPv6 default gateways.
+pub const DISCOVER_SOURCE_IPV6_DEFAULT_GATEWAYS: &str = "IPv6 default gateways";
+/// Source label of DNS resolvers.
+pub const DISCOVER_SOURCE_DNS_RESOLVERS: &str = "DNS resolvers";
+/// Source label of IPv4 neighbours.
+pub const DISCOVER_SOURCE_IPV4_NEIGHBOURS: &str = "IPv4 neighbours";
+/// Source label of IPv6 neighbours.
+pub const DISCOVER_SOURCE_IPV6_NEIGHBOURS: &str = "IPv6 neighbours";
+
+/// Section label of the platform in human-readable discovery output.
+pub const OUTPUT_DISCOVER_PLATFORM_LABEL: &str = "platform";
+/// Section label of default gateways in human-readable discovery output.
+pub const OUTPUT_DISCOVER_DEFAULT_GATEWAYS_LABEL: &str = "default_gateways";
+/// Section label of DNS resolvers in human-readable discovery output.
+pub const OUTPUT_DISCOVER_DNS_RESOLVERS_LABEL: &str = "dns_resolvers";
+/// Section label of neighbours in human-readable discovery output.
+pub const OUTPUT_DISCOVER_NEIGHBOURS_LABEL: &str = "neighbours";
+/// Section label of warnings in human-readable discovery output.
+pub const OUTPUT_DISCOVER_WARNINGS_LABEL: &str = "warnings";
+/// Placeholder for an empty discovery section or a missing neighbour MAC.
+pub const OUTPUT_DISCOVER_NONE_PLACEHOLDER: &str = "(none)";
+/// Human-readable name of the macOS discovery platform.
+pub const OUTPUT_DISCOVER_PLATFORM_MACOS: &str = "macos";
+/// Human-readable name of the Linux discovery platform.
+pub const OUTPUT_DISCOVER_PLATFORM_LINUX: &str = "linux";
+/// Human-readable name of the IPv4 address family.
+pub const OUTPUT_DISCOVER_FAMILY_IPV4: &str = "ipv4";
+/// Human-readable name of the IPv6 address family.
+pub const OUTPUT_DISCOVER_FAMILY_IPV6: &str = "ipv6";
+/// Separator between failure details of one discovery source warning.
+pub const DISCOVER_WARNING_FAILURE_SEPARATOR: &str = "; ";
+
+/// Routing table section heading for IPv4 on macOS.
+pub const DISCOVER_NETSTAT_INTERNET_SECTION: &str = "Internet:";
+/// Routing table section heading for IPv6 on macOS.
+pub const DISCOVER_NETSTAT_INTERNET6_SECTION: &str = "Internet6:";
+/// Keyword of a default route row.
+pub const DISCOVER_DEFAULT_ROUTE_KEYWORD: &str = "default";
+/// Expire or scope marker of a permanent neighbour entry.
+pub const DISCOVER_PERMANENT_KEYWORD: &str = "permanent";
+/// Keyword before a gateway address in `ip route` output.
+pub const DISCOVER_VIA_KEYWORD: &str = "via";
+/// Keyword before an interface name in Linux network output.
+pub const DISCOVER_DEV_KEYWORD: &str = "dev";
+/// Keyword before a link-layer address in `ip neigh` output.
+pub const DISCOVER_LLADDR_KEYWORD: &str = "lladdr";
+/// Keyword before a link-layer address in `arp -an` output.
+pub const DISCOVER_AT_KEYWORD: &str = "at";
+/// Keyword before an interface name in `arp -an` output.
+pub const DISCOVER_ON_KEYWORD: &str = "on";
+/// Destination of the default row in legacy `route -n` output.
+pub const DISCOVER_LEGACY_DEFAULT_DESTINATION: &str = "0.0.0.0";
+/// Prefix of a `scutil --dns` nameserver field.
+pub const DISCOVER_SCUTIL_NAMESERVER_PREFIX: &str = "nameserver[";
+/// Suffix of the `scutil --dns` nameserver field index.
+pub const DISCOVER_SCUTIL_NAMESERVER_SUFFIX: &str = "]";
+/// Field label of DNS servers in `resolvectl status` output.
+pub const DISCOVER_RESOLVECTL_DNS_SERVERS_PREFIX: &str = "DNS Servers:";
+/// Field label of the current DNS server in `resolvectl status` output.
+pub const DISCOVER_RESOLVECTL_CURRENT_DNS_SERVER_PREFIX: &str = "Current DNS Server:";
+/// Keyword of a resolver line in `/etc/resolv.conf`.
+pub const DISCOVER_RESOLV_CONF_NAMESERVER_KEYWORD: &str = "nameserver";
+/// Comment markers ignored in `/etc/resolv.conf` and DNS field values.
+pub const DISCOVER_RESOLV_CONF_COMMENT_MARKERS: [char; 2] = ['#', ';'];
+/// Colon separating MAC octets, IPv6 hextets or a `scutil` value.
+pub const DISCOVER_COLON_SEPARATOR: char = ':';
+/// Character separating an IPv6 link-local zone suffix from its address.
+pub const DISCOVER_IPV6_ZONE_SEPARATOR: char = '%';
+/// Prefix of loopback interface names skipped in discovery.
+pub const DISCOVER_LOOPBACK_INTERFACE_PREFIX: &str = "lo";
+/// Prefix of AWDL interface names skipped in discovery.
+pub const DISCOVER_AWDL_INTERFACE_PREFIX: &str = "awdl";
+/// Prefix of LLW interface names skipped in discovery.
+pub const DISCOVER_LLW_INTERFACE_PREFIX: &str = "llw";
+/// Opening delimiter of an ARP neighbour address field.
+pub const DISCOVER_ARP_ADDRESS_PREFIX: &str = "(";
+/// Closing delimiter of an ARP neighbour address field.
+pub const DISCOVER_ARP_ADDRESS_SUFFIX: &str = ")";
+/// Number of colon-separated octets in a MAC address.
+pub const DISCOVER_MAC_OCTET_COUNT: usize = 6;
+/// Digit inserted before a single-digit MAC octet.
+pub const DISCOVER_MAC_OCTET_PADDING_DIGIT: char = '0';
 
 /// Human-readable prefix of a refreshed device line.
 pub const OUTPUT_REFRESHED_PREFIX: &str = "refreshed";
@@ -354,8 +460,8 @@ pub const OUTPUT_SEVERITY_ERROR: &str = "error";
 /// Human-readable output label of a warning-severity violation.
 pub const OUTPUT_SEVERITY_WARNING: &str = "warning";
 
-/// Separates a field label from its value in human-readable change output.
-pub const OUTPUT_CHANGE_FIELD_LABEL_SEPARATOR: &str = ": ";
+/// Separator between a human-readable output label and its value.
+pub const OUTPUT_FIELD_LABEL_SEPARATOR: &str = ": ";
 /// Separator between human-readable change blocks.
 pub const OUTPUT_CHANGE_BLOCK_SEPARATOR: &str = "\n\n";
 /// Label of the change ID line.

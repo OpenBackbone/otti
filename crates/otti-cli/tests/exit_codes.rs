@@ -95,6 +95,12 @@ fn timestamp_format_error_has_failure_exit_code() {
 }
 
 #[test]
+fn discover_failed_error_has_domain_exit_code() {
+    let error = CliError::DiscoverFailed;
+    assert_eq!(error.get_exit_code(), CommandExitCode::Domain);
+}
+
+#[test]
 fn agentless_error_has_failure_exit_code() {
     let error = CliError::Agentless(AgentlessError::DeviceNotFound {
         name: TEST_NODE_PUBLIC_ID.to_owned(),

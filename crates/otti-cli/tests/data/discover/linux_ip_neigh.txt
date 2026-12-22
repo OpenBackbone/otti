@@ -1,0 +1,19 @@
+192.0.2.30 dev eth0 lladdr 02:00:00:aa:bb:30 REACHABLE
+192.0.2.31 dev eth0  FAILED
+192.0.2.32 dev eth1 lladdr 02:00:00:aa:bb:32 STALE
+224.0.0.251 dev eth0 lladdr 01:00:5e:00:00:fb STALE
+255.255.255.255 dev eth0 lladdr ff:ff:ff:ff:ff:ff PERMANENT
+192.0.2.255 dev eth0 lladdr ff:ff:ff:ff:ff:ff REACHABLE
+ff02::1 dev eth0 lladdr 33:33:00:00:00:01 router PERMANENT
+192.0.2.34 dev lo lladdr 02:00:00:aa:bb:34 REACHABLE
+192.0.2.35 dev eth0 lladdr <incomplete> INCOMPLETE
+192.0.2.39 dev eth0 lladdr 02-00-00-aa-bb-39 REACHABLE
+192.0.2.40 dev eth0 lladdr 0200.00aa.bb40 REACHABLE
+192.0.2.30 dev eth0 lladdr 02:00:00:aa:bb:30 REACHABLE
+2001:db8:1::30 dev eth0 lladdr 02:00:00:aa:bb:33 router REACHABLE
+fe80::30%eth0 dev eth0 lladdr 02:00:00:aa:bb:33 STALE
+2001:db8:1::31 dev eth0  INCOMPLETE
+not ip neighbour output
+? (192.0.2.36) at 02:00:00:aa:bb:36 [ether] on eth0
+? (192.0.2.37) at <incomplete> on eth1
+? (192.0.2.38) at 02:00:00:aa:bb:38 [ether] on lo

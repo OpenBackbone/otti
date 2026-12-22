@@ -1,0 +1,9 @@
+platform: linux
+default_gateways:
+(none)
+dns_resolvers:
+(none)
+neighbours:
+(none)
+warnings:
+(none)

@@ -46,7 +46,7 @@ fn convert_to_output_error(error: serde_json::Error) -> CliError {
     CliError::Io(std::io::Error::other(error))
 }
 
-fn join_output_lines(lines: &[String]) -> String {
+pub(crate) fn join_output_lines(lines: &[String]) -> String {
     if lines.is_empty() {
         return String::new();
     }

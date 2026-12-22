@@ -113,10 +113,37 @@ and start it. On first start the agent exchanges the join token for
 `<state_dir>/collect.token`; then remove `join_token` from the config. A VM
 that runs its own agent uses `kind: vm`.
 
-## 5. Agentless devices
+## 5. Agentless devices and the network
 
-On a machine that can reach the devices over SSH or ADB and runs `otti`, write
-an inventory:
+Find devices to report without an agent from a LAN host, without scanning. On a
+host on the network that runs `otti` (no token or server needed):
+
+```sh
+otti discover
+otti discover --json
+```
+
+`otti discover` reads the host's local routing, DNS and neighbour tables and
+changes nothing. Read the default gateways (usually the router), DNS resolvers
+and cached neighbours; an entry without a MAC address is still listed with
+`mac_address: null`. Neighbours with a MAC address are devices that talked to
+the host recently; pick the ones worth tracking (router, switch, NAS, printer,
+phone) from this list. Run `otti discover` again when a device is missing; a
+sleeping phone appears after it uses the network. No port scan is needed.
+
+Choose a transport per device:
+
+- SSH or ADB when you can reach it that way;
+- `ping` for always-on appliances with a stable address (router, switch, NAS);
+- `tcp` when ping is blocked but a known TCP port answers (for example 443 or 22).
+
+On a network fabric devices disappear and come back, so keep the ping/TCP TTL
+short and refresh more often than the TTL: `ttl_seconds: 900` with a refresh
+every five minutes gives about three intervals before a device expires to
+`unknown`. Copy `mac_address` from `otti discover` where available so the
+device has a stable weak identity hint.
+
+Write an inventory:
 
 ```yaml
 format: 1
@@ -129,18 +156,68 @@ devices:
     transport:
       type: adb
       target: mdns:adb-synthetic-0001
+  - name: router-a
+    mac_address: 02:00:00:aa:bb:03
+    ttl_seconds: 900
+    transport:
+      type: ping
+      address: 192.0.2.20
+  - name: printer-a
+    mac_address: 02:00:00:aa:bb:04
+    ttl_seconds: 900
+    transport:
+      type: tcp
+      address: 2001:db8::20
+      port: 443
 ```
 
 Enroll each device once with the admin token, then schedule a refresh (cron,
-systemd timer or launchd) more often than `ttl_seconds` (default 86400):
+systemd timer or launchd) every five minutes for the 900-second TTL:
 
 ```sh
 otti enroll nas-a --inventory inventory.yaml
+otti enroll router-a --inventory inventory.yaml
 otti refresh --all --inventory inventory.yaml
 ```
 
 Refresh uses the per-device tokens enrollment stored in `--state-dir`; it
 doesn't need the admin token.
+
+### Declare network edges
+
+Otti never guesses an edge; declare what depends on what:
+
+- on a host self node, add labels to the agent config above
+
+  ```yaml
+  labels:
+    io.otti.depends_on: host:router-a
+  ```
+
+- on an inventory device, add `labels` to its entry
+
+  ```yaml
+  labels:
+    io.otti.depends_on: host:router-a
+  ```
+
+- on a Compose service, add the same label under the service in `compose.yaml`.
+
+`host:<device-public-id>` resolves any node by public ID or alias regardless
+of kind, so `host:router-a` works for an agentless `kind: device` as well as a
+host. Read exact public IDs from `otti where` or `otti graph`.
+
+The target device must exist in the graph first (enroll/refresh it). Preview
+the edge without writing anything:
+
+```sh
+otti check --host host-a --label 'io.otti.depends_on=host:router-a' --json
+```
+
+Exit `0` means no errors; fix `ref.dangling` (target missing) or `ref.ambiguous`
+before writing the label. After you apply the label and the agent reports or
+`otti refresh` runs, verify that `otti graph` shows the edge and
+`otti impact router-a` lists the dependent host or service.
 
 ## 6. Declare dependencies and routes
 

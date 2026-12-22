@@ -11,6 +11,7 @@ use common::fake_probe::{
 };
 use common::{bind_loopback_listener, get_closed_loopback_port};
 use otti_api::constant::UNINITIALIZED_MACHINE_ID;
+use otti_cli::command_runner::{CommandError, ProbeCommand};
 use otti_cli::constant::{
     ADB_COMMAND, ADB_GETPROP_COMMAND, ADB_MDNS_SERVICES_ARGUMENTS, ADB_MDNS_TARGET_PREFIX,
     ADB_PROPERTY_MODEL, ADB_PROPERTY_SERIAL, ADB_SELECT_DEVICE_FLAG, ADB_SHELL_COMMAND,
@@ -23,7 +24,7 @@ use otti_cli::constant::{PING_WAIT_MILLISECONDS, PING_WAIT_OPTION};
 #[cfg(target_os = "linux")]
 use otti_cli::constant::{PING_WAIT_OPTION, REACHABILITY_PROBE_TIMEOUT_SECONDS};
 use otti_cli::probe::{
-    AdbProbe, PingProbe, ProbeCommand, ProbeError, ProbeObservation, SshProbe, TcpProbe,
+    AdbProbe, PingProbe, ProbeError, ProbeObservation, SshProbe, TcpProbe,
     build_adb_mdns_services_command, build_adb_probe_command, build_ping_probe_command,
     build_ssh_probe_command, parse_adb_getprop_output, parse_adb_probe_output,
     parse_mac_address_lines, parse_machine_id, parse_product_uuid, parse_serial,
@@ -240,43 +241,40 @@ fn validate_adb_target_rejects_malformed_values() {
 #[test]
 fn build_ssh_probe_command_uses_fixed_options_and_script() {
     let command = build_ssh_probe_command(TEST_SSH_DESTINATION).expect("ssh command");
-    let expected = ProbeCommand {
-        program: SSH_COMMAND.to_owned(),
-        arguments: vec![
-            SSH_OPTION_FLAG.to_owned(),
-            SSH_BATCH_MODE_OPTION.to_owned(),
-            SSH_OPTION_FLAG.to_owned(),
-            SSH_STRICT_HOST_KEY_CHECKING_OPTION.to_owned(),
-            SSH_OPTION_FLAG.to_owned(),
-            SSH_CONNECT_TIMEOUT_OPTION.to_owned(),
-            TEST_SSH_DESTINATION.to_owned(),
-            SSH_PROBE_SCRIPT.to_owned(),
+    let expected = ProbeCommand::new(
+        SSH_COMMAND,
+        [
+            SSH_OPTION_FLAG,
+            SSH_BATCH_MODE_OPTION,
+            SSH_OPTION_FLAG,
+            SSH_STRICT_HOST_KEY_CHECKING_OPTION,
+            SSH_OPTION_FLAG,
+            SSH_CONNECT_TIMEOUT_OPTION,
+            TEST_SSH_DESTINATION,
+            SSH_PROBE_SCRIPT,
         ],
-    };
+    );
     assert_eq!(command, expected);
 }
 
 #[test]
 fn build_adb_mdns_services_command_is_fixed() {
-    let expected = ProbeCommand {
-        program: ADB_COMMAND.to_owned(),
-        arguments: ADB_MDNS_SERVICES_ARGUMENTS.map(str::to_owned).to_vec(),
-    };
+    let expected = ProbeCommand::new(ADB_COMMAND, ADB_MDNS_SERVICES_ARGUMENTS);
     assert_eq!(build_adb_mdns_services_command(), expected);
 }
 
 #[test]
 fn build_adb_probe_command_selects_target_and_reads_getprop() {
     let command = build_adb_probe_command(TEST_ADB_RESOLVED_TARGET).expect("adb command");
-    let expected = ProbeCommand {
-        program: ADB_COMMAND.to_owned(),
-        arguments: vec![
-            ADB_SELECT_DEVICE_FLAG.to_owned(),
-            TEST_ADB_RESOLVED_TARGET.to_owned(),
-            ADB_SHELL_COMMAND.to_owned(),
-            ADB_GETPROP_COMMAND.to_owned(),
+    let expected = ProbeCommand::new(
+        ADB_COMMAND,
+        [
+            ADB_SELECT_DEVICE_FLAG,
+            TEST_ADB_RESOLVED_TARGET,
+            ADB_SHELL_COMMAND,
+            ADB_GETPROP_COMMAND,
         ],
-    };
+    );
     assert_eq!(command, expected);
 }
 
@@ -347,17 +345,15 @@ fn adb_probe_rejects_missing_mdns_instance() {
 
 #[test]
 fn ssh_probe_reports_command_failure() {
-    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Failure(
-        ProbeError::CommandFailed {
-            program: SSH_COMMAND.to_owned(),
-            message: "synthetic failure".to_owned(),
-        },
-    )]);
+    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Failure(CommandError::Failed {
+        program: SSH_COMMAND.to_owned(),
+        message: "synthetic failure".to_owned(),
+    })]);
     let probe = SshProbe::new(&runner);
     let error = probe
         .probe(TEST_SSH_DESTINATION)
         .expect_err("probe failure");
-    assert!(matches!(error, ProbeError::CommandFailed { .. }));
+    assert!(matches!(error, ProbeError::Command(_)));
 }
 
 #[test]
@@ -464,28 +460,28 @@ fn build_ping_probe_command_uses_macos_arguments() {
     let ipv4_command = build_ping_probe_command(TEST_PING_IPV4_ADDRESS).expect("IPv4 ping command");
     assert_eq!(
         ipv4_command,
-        ProbeCommand {
-            program: PING_COMMAND.to_owned(),
-            arguments: vec![
+        ProbeCommand::new(
+            PING_COMMAND,
+            vec![
                 PING_COUNT_OPTION.to_owned(),
                 PING_COUNT_ARGUMENT.to_owned(),
                 PING_WAIT_OPTION.to_owned(),
                 PING_WAIT_MILLISECONDS.to_string(),
                 TEST_PING_IPV4_ADDRESS.to_owned(),
             ],
-        }
+        )
     );
     let ipv6_command = build_ping_probe_command(TEST_PING_IPV6_ADDRESS).expect("IPv6 ping command");
     assert_eq!(
         ipv6_command,
-        ProbeCommand {
-            program: PING6_COMMAND.to_owned(),
-            arguments: vec![
+        ProbeCommand::new(
+            PING6_COMMAND,
+            vec![
                 PING_COUNT_OPTION.to_owned(),
                 PING_COUNT_ARGUMENT.to_owned(),
                 TEST_PING_IPV6_ADDRESS.to_owned(),
             ],
-        }
+        )
     );
 }
 
@@ -495,30 +491,30 @@ fn build_ping_probe_command_uses_linux_arguments() {
     let ipv4_command = build_ping_probe_command(TEST_PING_IPV4_ADDRESS).expect("IPv4 ping command");
     assert_eq!(
         ipv4_command,
-        ProbeCommand {
-            program: PING_COMMAND.to_owned(),
-            arguments: vec![
+        ProbeCommand::new(
+            PING_COMMAND,
+            vec![
                 PING_COUNT_OPTION.to_owned(),
                 PING_COUNT_ARGUMENT.to_owned(),
                 PING_WAIT_OPTION.to_owned(),
                 REACHABILITY_PROBE_TIMEOUT_SECONDS.to_string(),
                 TEST_PING_IPV4_ADDRESS.to_owned(),
             ],
-        }
+        )
     );
     let ipv6_command = build_ping_probe_command(TEST_PING_IPV6_ADDRESS).expect("IPv6 ping command");
     assert_eq!(
         ipv6_command,
-        ProbeCommand {
-            program: PING6_COMMAND.to_owned(),
-            arguments: vec![
+        ProbeCommand::new(
+            PING6_COMMAND,
+            vec![
                 PING_COUNT_OPTION.to_owned(),
                 PING_COUNT_ARGUMENT.to_owned(),
                 PING_WAIT_OPTION.to_owned(),
                 REACHABILITY_PROBE_TIMEOUT_SECONDS.to_string(),
                 TEST_PING_IPV6_ADDRESS.to_owned(),
             ],
-        }
+        )
     );
 }
 
@@ -548,21 +544,20 @@ fn ping_probe_reports_command_failure() {
         .expect_err("ping command failure");
     assert!(matches!(
         error,
-        ProbeError::CommandFailed { program, message }
+        ProbeError::Command(CommandError::Failed { program, message })
             if program == PING_COMMAND && message == TEST_PROBE_FAILURE_MESSAGE
     ));
-    let failure_runner = FakeCommandRunner::new(vec![FakeCommandResponse::Failure(
-        ProbeError::CommandFailed {
+    let failure_runner =
+        FakeCommandRunner::new(vec![FakeCommandResponse::Failure(CommandError::Failed {
             program: PING_COMMAND.to_owned(),
             message: TEST_PROBE_FAILURE_MESSAGE.to_owned(),
-        },
-    )]);
+        })]);
     let error = PingProbe::new(&failure_runner)
         .probe(TEST_PING_IPV4_ADDRESS)
         .expect_err("runner failure");
     assert!(matches!(
         error,
-        ProbeError::CommandFailed { program, message }
+        ProbeError::Command(CommandError::Failed { program, message })
             if program == PING_COMMAND && message == TEST_PROBE_FAILURE_MESSAGE
     ));
 }
