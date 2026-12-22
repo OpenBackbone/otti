@@ -1,4 +1,5 @@
-//! Fixed SSH and ADB probes and their output parsers.
+//! Fixed SSH, ADB, ping and TCP probes, their output parsers and the shared
+//! bounded command runner.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{self, Read};
@@ -27,10 +28,11 @@ use crate::constant::{
     TARGET_OPTION_PREFIX,
 };
 
-/// Command line passed to the system binary of a probe.
+/// Command line passed to a system binary used by a probe or discovery
+/// command.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProbeCommand {
-    /// Program name, `ssh` or `adb`.
+    /// Program name, e.g. `ssh`, `adb`, `ping` or a discovery command.
     pub program: String,
     /// Arguments passed to the program.
     pub arguments: Vec<String>,
@@ -47,13 +49,15 @@ pub struct CommandOutput {
     pub stderr: String,
 }
 
-/// Runner seam that executes probe commands without exposing probe logic.
+/// Runner seam that executes bounded probe and discovery commands without
+/// exposing command logic.
 pub trait CommandRunner: Send + Sync {
     /// Runs `program` with `arguments` and returns its captured output.
     fn run(&self, program: &str, arguments: &[String]) -> Result<CommandOutput, ProbeError>;
 }
 
-/// Command runner that executes system binaries with null stdin.
+/// Command runner that executes system binaries with null stdin under the
+/// shared command timeout.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SystemCommandRunner;
 

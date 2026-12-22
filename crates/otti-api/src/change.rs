@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 use utoipa::ToSchema;
 
-use crate::{NodeId, PathStep, Timestamp};
+use crate::{ImpactEntry, NodeId, Timestamp};
 
 /// Lifecycle state of a coordination change.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, ToSchema)]
@@ -64,16 +64,15 @@ pub struct BlastRadiusNode {
     pub public_id: String,
 }
 
-/// One affected node in the blast radius of a touched source.
+/// One affected node in the blast radius of a touched source, wrapping the
+/// existing impact entry with its public ID.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct BlastRadiusEntry {
-    /// Internal ID of the affected node.
-    pub node: NodeId,
+    /// The affected node and its shortest path.
+    #[serde(flatten)]
+    pub impact: ImpactEntry,
     /// Public ID of the affected node.
     pub public_id: String,
-    /// Shortest path from the source to the node, starting with the source's
-    /// first neighbor.
-    pub path: Vec<PathStep>,
 }
 
 /// Blast radius grouped under one touched source node.

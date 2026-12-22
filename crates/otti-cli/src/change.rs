@@ -86,7 +86,8 @@ pub fn format_change_open_response(
     todo!("format the opened change and its grouped blast radius")
 }
 
-/// Formats one blast-radius source and its affected entries.
+/// Formats one blast-radius source and its affected entries, reusing the
+/// existing impact path formatting.
 pub fn format_blast_radius_source(source: &BlastRadiusSource) -> String {
     let _ = source;
     todo!("format one blast-radius source")

@@ -85,7 +85,8 @@ pub fn compute_blast_radius(model: &Model, roots: &[NodeId]) -> BTreeSet<NodeId>
 /// Computes the impact of each root node, grouped per touched source and
 /// excluding every touched root from each source's entries. The implementation
 /// reuses the existing impact walk and shortest-path reconstruction
-/// (`collect_impact_entries`, `build_impact_path`).
+/// (`collect_impact_entries`, `build_impact_path`) and wraps each returned
+/// [`ImpactEntry`] in a [`BlastRadiusEntry`].
 pub fn compute_blast_radius_sources(model: &Model, roots: &[NodeId]) -> Vec<BlastRadiusSource> {
     let _ = (model, roots);
     todo!("group each touched source's impact into blast radius sources")

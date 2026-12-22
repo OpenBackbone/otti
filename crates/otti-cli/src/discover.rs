@@ -44,7 +44,8 @@ pub struct DefaultGateway {
 pub struct Neighbour {
     /// Neighbour IP address.
     pub address: String,
-    /// Normalized MAC address, or `None` when the entry is incomplete.
+    /// Normalized MAC address via `otti_api::normalize_mac_address`, or `None`
+    /// when the entry is incomplete.
     pub mac_address: Option<String>,
     /// Interface the neighbour was seen on.
     pub interface: String,
@@ -102,7 +103,8 @@ pub fn discover_host_facts(runner: &dyn CommandRunner) -> DiscoverReport {
     todo!("read host network facts")
 }
 
-/// Formats a discovery report as pretty JSON or human-readable sections.
+/// Formats a discovery report as pretty JSON or human-readable sections,
+/// reusing the existing output formatting helpers.
 pub fn format_discover_report(report: &DiscoverReport, json: bool) -> Result<String, CliError> {
     let _ = (report, json);
     todo!("format host network discovery output")
