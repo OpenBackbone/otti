@@ -114,11 +114,11 @@
         },
         "responses": {
           "201": {
-            "description": "Opened coordination change",
+            "description": "Opened coordination change with grouped blast radius",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Change"
+                  "$ref": "#/components/schemas/ChangeOpenResponse"
                 }
               }
             }
@@ -2023,6 +2023,32 @@
   },
   "components": {
     "schemas": {
+      "BlastRadiusSource": {
+        "type": "object",
+        "description": "Blast radius grouped under one touched source node.",
+        "required": [
+          "node",
+          "public_id",
+          "entries"
+        ],
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImpactEntry"
+            },
+            "description": "Affected nodes ordered by public ID and internal ID."
+          },
+          "node": {
+            "$ref": "#/components/schemas/NodeId",
+            "description": "Internal ID of the touched node whose failure causes this radius."
+          },
+          "public_id": {
+            "type": "string",
+            "description": "Public ID of the touched node."
+          }
+        }
+      },
       "Change": {
         "type": "object",
         "description": "A coordination change reserving the blast radius of the nodes it touches.",
@@ -2149,6 +2175,30 @@
           }
         },
         "additionalProperties": false
+      },
+      "ChangeOpenResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Change",
+            "description": "The opened change."
+          },
+          {
+            "type": "object",
+            "required": [
+              "blast_radius"
+            ],
+            "properties": {
+              "blast_radius": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/BlastRadiusSource"
+                },
+                "description": "Blast radius of the touched nodes, grouped by touched source."
+              }
+            }
+          }
+        ],
+        "description": "Response of `POST /v1/changes`: the opened change with its grouped blast\nradius."
       },
       "ChangeRenewRequest": {
         "type": "object",

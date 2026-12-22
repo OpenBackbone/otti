@@ -4,7 +4,7 @@ use std::io::Write;
 
 use otti_api::{
     BlastRadiusSource, Change, ChangeOpenRequest, ChangeOpenResponse, ChangeRenewRequest,
-    ChangeState, ChangeTouch, Timestamp,
+    ChangeState, ChangeTouch, NodeId, Timestamp,
 };
 use time::format_description::well_known::Rfc3339;
 
@@ -15,16 +15,18 @@ use crate::cli::{
 };
 use crate::config::{CliConfig, load_token};
 use crate::constant::{
-    LINE_TERMINATOR, OUTPUT_CHANGE_ACTOR_LABEL, OUTPUT_CHANGE_BLOCK_SEPARATOR,
+    LINE_TERMINATOR, OUTPUT_CHANGE_ACTOR_LABEL, OUTPUT_CHANGE_BLAST_RADIUS_LABEL,
+    OUTPUT_CHANGE_BLAST_RADIUS_SOURCE_LABEL, OUTPUT_CHANGE_BLOCK_SEPARATOR,
     OUTPUT_CHANGE_CLOSED_LABEL, OUTPUT_CHANGE_EXPIRES_LABEL, OUTPUT_CHANGE_FIELD_LABEL_SEPARATOR,
     OUTPUT_CHANGE_ID_LABEL, OUTPUT_CHANGE_INTENT_LABEL, OUTPUT_CHANGE_OPENED_LABEL,
     OUTPUT_CHANGE_OVERRIDE_LABEL, OUTPUT_CHANGE_OVERRIDE_REASON_LABEL,
     OUTPUT_CHANGE_STATE_ABANDONED, OUTPUT_CHANGE_STATE_CLOSED, OUTPUT_CHANGE_STATE_LABEL,
     OUTPUT_CHANGE_STATE_OPEN, OUTPUT_CHANGE_TOUCH_LABEL, OUTPUT_PATH_SEPARATOR,
-    PATH_CURRENT_DIRECTORY, PATH_PARENT_DIRECTORY, USAGE_INVALID_CHANGE_ID_PREFIX,
+    OUTPUT_STEP_SEPARATOR, PATH_CURRENT_DIRECTORY, PATH_PARENT_DIRECTORY,
+    USAGE_INVALID_CHANGE_ID_PREFIX,
 };
 use crate::error::CliError;
-use crate::output::format_pretty_json;
+use crate::output::{format_impact_entry, format_pretty_json};
 
 /// Runs the `change` subcommand and writes formatted changes to `output`.
 pub fn run_change(
@@ -82,15 +84,32 @@ pub fn format_change_open_response(
     response: &ChangeOpenResponse,
     json: bool,
 ) -> Result<String, CliError> {
-    let _ = (response, json);
-    todo!("format the opened change and its grouped blast radius")
+    if json {
+        return format_pretty_json(response);
+    }
+    let change = format_change(&response.change, false)?;
+    let section = format_blast_radius_section(&response.blast_radius);
+    Ok([change.as_str(), section.as_str(), LINE_TERMINATOR].concat())
 }
 
 /// Formats one blast-radius source and its affected entries, reusing the
 /// existing impact path formatting.
 pub fn format_blast_radius_source(source: &BlastRadiusSource) -> String {
-    let _ = source;
-    todo!("format one blast-radius source")
+    let header = format_labeled_node_line(
+        OUTPUT_CHANGE_BLAST_RADIUS_SOURCE_LABEL,
+        &source.public_id,
+        &source.node,
+    );
+    let mut lines = vec![header];
+    lines.extend(source.entries.iter().map(format_impact_entry));
+    lines.join(LINE_TERMINATOR)
+}
+
+fn format_blast_radius_section(sources: &[BlastRadiusSource]) -> String {
+    let header = [OUTPUT_CHANGE_BLAST_RADIUS_LABEL, OUTPUT_STEP_SEPARATOR].concat();
+    let mut lines = vec![header];
+    lines.extend(sources.iter().map(format_blast_radius_source));
+    lines.join(LINE_TERMINATOR)
 }
 
 /// Formats effective-open changes as pretty JSON or human-readable blocks.
@@ -118,8 +137,8 @@ fn run_change_open(
     client: &ApiClient,
 ) -> Result<String, CliError> {
     let request = build_change_open_request(options);
-    let change = client.open_change(token, &request)?;
-    format_change(&change, options.json)
+    let response = client.open_change(token, &request)?;
+    format_change_open_response(&response, options.json)
 }
 
 fn run_change_list(
@@ -228,12 +247,16 @@ fn format_change_field(label: &str, value: &str) -> String {
 }
 
 fn format_change_touch(touch: &ChangeTouch) -> String {
+    format_labeled_node_line(OUTPUT_CHANGE_TOUCH_LABEL, &touch.text, &touch.node)
+}
+
+fn format_labeled_node_line(label: &str, text: &str, node: &NodeId) -> String {
     [
-        OUTPUT_CHANGE_TOUCH_LABEL,
+        label,
         OUTPUT_CHANGE_FIELD_LABEL_SEPARATOR,
-        touch.text.as_str(),
+        text,
         OUTPUT_PATH_SEPARATOR,
-        touch.node.0.as_str(),
+        node.0.as_str(),
     ]
     .concat()
 }

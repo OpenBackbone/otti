@@ -12,9 +12,9 @@ use otti_api::constant::{
     PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND, PROBLEM_TYPE_DEFAULT, REPORTS_PATH,
 };
 use otti_api::{
-    Change, ChangeOpenRequest, ChangeRenewRequest, Impact, JoinRequest, JoinResponse,
-    JoinTokenCreateRequest, LabelCheckRequest, LabelCheckResponse, NodeLookup, Problem, Report,
-    TokenCreateResponse,
+    Change, ChangeOpenRequest, ChangeOpenResponse, ChangeRenewRequest, Impact, JoinRequest,
+    JoinResponse, JoinTokenCreateRequest, LabelCheckRequest, LabelCheckResponse, NodeLookup,
+    Problem, Report, TokenCreateResponse,
 };
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -197,12 +197,12 @@ impl ApiClient {
         read_json_success(response)
     }
 
-    /// Opens a change through `POST /v1/changes`.
+    /// Opens a change through `POST /v1/changes` and returns its blast radius.
     pub fn open_change(
         &self,
         token: &str,
         request: &ChangeOpenRequest,
-    ) -> Result<Change, ApiError> {
+    ) -> Result<ChangeOpenResponse, ApiError> {
         let url = build_endpoint_url(&self.server_url, CHANGES_PATH);
         let response = send_json_request(&self.agent, &url, token, request)?;
         read_json_success(response)

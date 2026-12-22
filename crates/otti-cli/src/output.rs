@@ -66,7 +66,7 @@ fn format_node_line(node: &Node) -> String {
     .concat()
 }
 
-fn format_impact_entry(entry: &ImpactEntry) -> String {
+pub(crate) fn format_impact_entry(entry: &ImpactEntry) -> String {
     let mut line = entry.node.0.clone();
     for step in &entry.path {
         line.push_str(OUTPUT_PATH_SEPARATOR);

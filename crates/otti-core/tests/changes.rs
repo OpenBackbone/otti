@@ -6,7 +6,8 @@ use std::path::PathBuf;
 
 use common::constant::*;
 use otti_api::{
-    Change, ChangeOpenRequest, ChangeState, ChangeTouch, NodeId, Report, ReporterId, Timestamp,
+    BlastRadiusSource, Change, ChangeOpenRequest, ChangeOpenResponse, ChangeState, ChangeTouch,
+    EdgeKind, ImpactEntry, NodeId, PathStep, Report, ReporterId, Timestamp,
 };
 use otti_core::change::ChangeError;
 use otti_core::config::{Config, InvalidConfig};
@@ -18,9 +19,12 @@ use otti_core::constant::{
     SELECT_OPEN_CHANGE_NODES_SQL, SELECT_OPEN_CHANGE_OVERRIDES_SQL, SELECT_OPEN_CHANGES_SQL,
     TABLES, TOKENS_MIGRATION_SQL, UPDATE_CHANGE_EXPIRY_NANOSECONDS_SQL,
 };
+use otti_core::graph::build_model;
 use otti_core::identifiers::build_node_id;
+use otti_core::model::Model;
+use otti_core::query::compute_blast_radius_sources;
 use otti_core::revision::compute_change_revision;
-use otti_core::store::{Store, StoreError};
+use otti_core::store::{Inputs, Lease, LeaseFlag, Store, StoreError, StoredReport};
 use tempfile::TempDir;
 
 fn build_timestamp(seconds: i64) -> Timestamp {
@@ -58,18 +62,60 @@ fn seed_store_with_host(store: &Store, now: Timestamp) -> ReporterId {
     reporter
 }
 
-fn open_change(
+fn open_change_response(
     store: &Store,
     request: &ChangeOpenRequest,
     owner_token_id: &str,
     now: Timestamp,
-) -> Result<Change, StoreError> {
+) -> Result<ChangeOpenResponse, StoreError> {
     store.open_change(
         request,
         owner_token_id,
         now,
         build_timestamp(T_SERVER_BOOT_SECONDS),
     )
+}
+
+fn open_change(
+    store: &Store,
+    request: &ChangeOpenRequest,
+    owner_token_id: &str,
+    now: Timestamp,
+) -> Result<Change, StoreError> {
+    open_change_response(store, request, owner_token_id, now).map(|response| response.change)
+}
+
+fn build_host_model() -> Model {
+    let report = build_host_report(false);
+    let instance_id = report.instance_id;
+    let reporter = ReporterId(HOST_A.to_owned());
+    let now = build_timestamp(T0_SECONDS);
+    let inputs = Inputs {
+        reports: vec![StoredReport {
+            reporter: reporter.clone(),
+            report,
+            hash: HASH_STORED.to_owned(),
+            received_at: now,
+        }],
+        leases: Some(vec![Lease {
+            reporter,
+            instance_id,
+            last_seen_at: now,
+            last_sent_at: now,
+            flag: LeaseFlag::None,
+        }]),
+        links: Vec::new(),
+    };
+    build_model(
+        &inputs,
+        now,
+        build_timestamp(T_SERVER_BOOT_SECONDS),
+        &Config::default(),
+    )
+}
+
+fn build_host_node_id(child_key: Option<&str>) -> NodeId {
+    build_node_id(&ReporterId(HOST_A.to_owned()), child_key)
 }
 
 fn build_open_request_with_actor(actor: &str, intent: &str, touches: &[&str]) -> ChangeOpenRequest {
@@ -123,7 +169,8 @@ fn open_change_resolves_touches_and_returns_open_change() {
     let reporter = seed_store_with_host(&store, now);
     let request = build_request(CHANGE_INTENT, &[HOST_A_DB_PUBLIC_ID], None, None);
 
-    let change = open_change(&store, &request, CHANGE_OWNER_TOKEN_ID, now).unwrap();
+    let response = open_change_response(&store, &request, CHANGE_OWNER_TOKEN_ID, now).unwrap();
+    let change = &response.change;
     assert!(!change.id.is_empty());
     assert_eq!(change.intent, CHANGE_INTENT);
     assert_eq!(change.actor, CHANGE_ACTOR);
@@ -143,6 +190,174 @@ fn open_change_resolves_touches_and_returns_open_change() {
         vec![ChangeTouch {
             text: HOST_A_DB_PUBLIC_ID.to_owned(),
             node: build_node_id(&reporter, Some(HOST_A_DB_KEY)),
+        }]
+    );
+    let database_node = build_node_id(&reporter, Some(HOST_A_DB_KEY));
+    let web_node = build_node_id(&reporter, Some(HOST_A_WEB_KEY));
+    assert_eq!(
+        response.blast_radius,
+        vec![BlastRadiusSource {
+            node: database_node,
+            public_id: HOST_A_DB_PUBLIC_ID.to_owned(),
+            entries: vec![ImpactEntry {
+                node: web_node.clone(),
+                public_id: HOST_A_WEB_PUBLIC_ID.to_owned(),
+                path: vec![PathStep {
+                    edge: EdgeKind::DependsOn,
+                    node: web_node,
+                }],
+            }],
+        }]
+    );
+}
+
+#[test]
+fn open_change_blast_radius_groups_sources_and_excludes_all_touched_roots() {
+    let store = Store::open_in_memory().unwrap();
+    let now = build_timestamp(T0_SECONDS);
+    seed_store_with_host(&store, now);
+    let database_node = build_host_node_id(Some(HOST_A_DB_KEY));
+    let web_node = build_host_node_id(Some(HOST_A_WEB_KEY));
+    let internal_web = web_node.0.clone();
+    let request = build_request(
+        CHANGE_INTENT,
+        &[
+            HOST_A_WEB_PUBLIC_ID,
+            internal_web.as_str(),
+            HOST_A_DB_PUBLIC_ID,
+        ],
+        None,
+        None,
+    );
+
+    let response = open_change_response(&store, &request, CHANGE_OWNER_TOKEN_ID, now).unwrap();
+    assert_eq!(
+        response.blast_radius,
+        vec![
+            BlastRadiusSource {
+                node: database_node,
+                public_id: HOST_A_DB_PUBLIC_ID.to_owned(),
+                entries: Vec::new(),
+            },
+            BlastRadiusSource {
+                node: web_node,
+                public_id: HOST_A_WEB_PUBLIC_ID.to_owned(),
+                entries: Vec::new(),
+            },
+        ]
+    );
+
+    let conflict = open_change_response(
+        &store,
+        &build_request(CHANGE_INTENT_OTHER, &[HOST_A_WEB_PUBLIC_ID], None, None),
+        CHANGE_OTHER_TOKEN_ID,
+        now,
+    )
+    .unwrap_err();
+    assert_eq!(
+        unwrap_change_error(conflict),
+        ChangeError::Conflict {
+            conflicts: vec![response.change.id],
+        }
+    );
+}
+
+#[test]
+fn open_change_blast_radius_entries_use_shortest_paths_sorted_by_public_id() {
+    let store = Store::open_in_memory().unwrap();
+    let now = build_timestamp(T0_SECONDS);
+    seed_store_with_host(&store, now);
+    let request = build_request(CHANGE_INTENT, &[HOST_A], None, None);
+
+    let response = open_change_response(&store, &request, CHANGE_OWNER_TOKEN_ID, now).unwrap();
+    let database_node = build_host_node_id(Some(HOST_A_DB_KEY));
+    let web_node = build_host_node_id(Some(HOST_A_WEB_KEY));
+    let vm_node = build_host_node_id(Some(HOST_A_VM_KEY));
+    assert_eq!(
+        response.blast_radius,
+        vec![BlastRadiusSource {
+            node: build_host_node_id(None),
+            public_id: HOST_A.to_owned(),
+            entries: vec![
+                ImpactEntry {
+                    node: database_node.clone(),
+                    public_id: HOST_A_DB_PUBLIC_ID.to_owned(),
+                    path: vec![PathStep {
+                        edge: EdgeKind::Hosts,
+                        node: database_node,
+                    }],
+                },
+                ImpactEntry {
+                    node: web_node.clone(),
+                    public_id: HOST_A_WEB_PUBLIC_ID.to_owned(),
+                    path: vec![PathStep {
+                        edge: EdgeKind::Hosts,
+                        node: web_node,
+                    }],
+                },
+                ImpactEntry {
+                    node: vm_node.clone(),
+                    public_id: HOST_A_VM_PUBLIC_ID.to_owned(),
+                    path: vec![PathStep {
+                        edge: EdgeKind::Hosts,
+                        node: vm_node,
+                    }],
+                },
+            ],
+        }]
+    );
+}
+
+#[test]
+fn compute_blast_radius_sources_skips_absent_roots_and_deduplicates() {
+    let model = build_host_model();
+    let database_node = build_host_node_id(Some(HOST_A_DB_KEY));
+    let web_node = build_host_node_id(Some(HOST_A_WEB_KEY));
+    let roots = vec![
+        web_node.clone(),
+        NodeId(MISSING_NODE_ID.to_owned()),
+        database_node.clone(),
+        web_node.clone(),
+    ];
+
+    let sources = compute_blast_radius_sources(&model, &roots);
+    assert_eq!(
+        sources,
+        vec![
+            BlastRadiusSource {
+                node: database_node,
+                public_id: HOST_A_DB_PUBLIC_ID.to_owned(),
+                entries: Vec::new(),
+            },
+            BlastRadiusSource {
+                node: web_node,
+                public_id: HOST_A_WEB_PUBLIC_ID.to_owned(),
+                entries: Vec::new(),
+            },
+        ]
+    );
+}
+
+#[test]
+fn compute_blast_radius_sources_reuses_impact_paths() {
+    let model = build_host_model();
+    let database_node = build_host_node_id(Some(HOST_A_DB_KEY));
+    let web_node = build_host_node_id(Some(HOST_A_WEB_KEY));
+
+    let sources = compute_blast_radius_sources(&model, std::slice::from_ref(&database_node));
+    assert_eq!(
+        sources,
+        vec![BlastRadiusSource {
+            node: database_node,
+            public_id: HOST_A_DB_PUBLIC_ID.to_owned(),
+            entries: vec![ImpactEntry {
+                node: web_node.clone(),
+                public_id: HOST_A_WEB_PUBLIC_ID.to_owned(),
+                path: vec![PathStep {
+                    edge: EdgeKind::DependsOn,
+                    node: web_node,
+                }],
+            }],
         }]
     );
 }

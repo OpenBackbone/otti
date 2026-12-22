@@ -70,6 +70,8 @@ pub const HOST_A_WEB_KEY: &str = "container:app/web";
 pub const HOST_A_DB_PUBLIC_ID: &str = "host-a/app/db";
 /// Public ID of the web container.
 pub const HOST_A_WEB_PUBLIC_ID: &str = "host-a/app/web";
+/// Child key of the host's VM child.
+pub const HOST_A_VM_KEY: &str = "vm:vm-a1";
 /// Public ID of the host's VM child.
 pub const HOST_A_VM_PUBLIC_ID: &str = "host-a/default/vm-a1";
 /// Subject name shared by the duplicate-name change tests.
@@ -78,6 +80,8 @@ pub const DUPLICATE_NAME: &str = "host-dup";
 pub const HOST_B: &str = "host-b";
 /// Touch text that matches no node.
 pub const MISSING_TOUCH: &str = "host-missing";
+/// Internal node ID that matches no node in the model.
+pub const MISSING_NODE_ID: &str = "missing-node";
 
 /// Intent of the coordination change tests.
 pub const CHANGE_INTENT: &str = "upgrade database";
