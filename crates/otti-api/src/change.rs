@@ -89,73 +89,11 @@ pub struct BlastRadiusSource {
 /// radius.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, ToSchema)]
 pub struct ChangeOpenResponse {
-    /// Unique change ID.
-    pub id: String,
-    /// What the change intends to do.
-    pub intent: String,
-    /// Who is making the change.
-    pub actor: String,
-    /// Effective state; an expired open lease reads as `abandoned`.
-    pub state: ChangeState,
-    /// Touched nodes with their resolved internal IDs.
-    pub touches: Vec<ChangeTouch>,
-    /// ID of the token that opened the change.
-    pub owner_token_id: String,
-    /// Server time when the change was opened.
-    pub opened_at: Timestamp,
-    /// Server time after which the change reads as abandoned.
-    pub expires_at: Timestamp,
-    /// Lease length of the change in seconds.
-    pub lease_seconds: u32,
-    /// Server time when the change was closed or abandoned explicitly.
-    pub closed_at: Option<Timestamp>,
-    /// Reason the owner gave to override conflicting open changes.
-    pub override_reason: Option<String>,
-    /// IDs of open changes this change overrode.
-    pub overrides: Vec<String>,
+    /// The opened change.
+    #[serde(flatten)]
+    pub change: Change,
     /// Blast radius of the touched nodes, grouped by touched source.
     pub blast_radius: Vec<BlastRadiusSource>,
-}
-
-impl ChangeOpenResponse {
-    /// Builds the open response from an opened change and its grouped blast
-    /// radius.
-    pub fn build_from_change(change: Change, blast_radius: Vec<BlastRadiusSource>) -> Self {
-        Self {
-            id: change.id,
-            intent: change.intent,
-            actor: change.actor,
-            state: change.state,
-            touches: change.touches,
-            owner_token_id: change.owner_token_id,
-            opened_at: change.opened_at,
-            expires_at: change.expires_at,
-            lease_seconds: change.lease_seconds,
-            closed_at: change.closed_at,
-            override_reason: change.override_reason,
-            overrides: change.overrides,
-            blast_radius,
-        }
-    }
-}
-
-impl From<ChangeOpenResponse> for Change {
-    fn from(response: ChangeOpenResponse) -> Self {
-        Self {
-            id: response.id,
-            intent: response.intent,
-            actor: response.actor,
-            state: response.state,
-            touches: response.touches,
-            owner_token_id: response.owner_token_id,
-            opened_at: response.opened_at,
-            expires_at: response.expires_at,
-            lease_seconds: response.lease_seconds,
-            closed_at: response.closed_at,
-            override_reason: response.override_reason,
-            overrides: response.overrides,
-        }
-    }
 }
 
 /// Request to open a coordination change.

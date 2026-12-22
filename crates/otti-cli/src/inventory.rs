@@ -60,7 +60,10 @@ pub struct InventoryFile {
 pub struct InventoryDeviceFile {
     /// Public ID and stable device name in the inventory.
     pub name: String,
-    /// Optional MAC address used only as an identity hint.
+    /// Optional MAC address used only as an identity hint, normalized with
+    /// `otti_api::normalize_mac_address`.
+    // `InventoryDevice` will carry the normalized `Option<String>` in the
+    // implementation PR.
     pub mac_address: Option<String>,
     /// Kind of the subject node; defaults to `device`.
     pub kind: Option<String>,
@@ -212,15 +215,6 @@ pub fn load_inventory(path: &Path) -> Result<Inventory, InventoryError> {
 /// Builds the JSON Schema of the inventory YAML file.
 pub fn build_inventory_schema() -> schemars::Schema {
     schemars::schema_for!(InventoryFile)
-}
-
-/// Validates and normalizes an inventory device MAC address.
-pub fn validate_mac_address(
-    device_name: &str,
-    mac_address: &str,
-) -> Result<String, InventoryError> {
-    let _ = (device_name, mac_address);
-    todo!("validate and normalize an inventory MAC address")
 }
 
 /// Returns whether a device name is safe as a public ID and proxy state file

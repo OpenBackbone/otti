@@ -55,7 +55,7 @@ pub use error::{CliError, CommandExitCode};
 pub use inventory::{
     Inventory, InventoryDevice, InventoryDeviceFile, InventoryError, InventoryFile,
     TransportConfig, build_inventory_schema, get_inventory_device, is_valid_device_name,
-    load_inventory, parse_inventory, validate_mac_address,
+    load_inventory, parse_inventory,
 };
 pub use metadata_filter::{
     MetadataFilter, build_metadata_query_parameters, parse_metadata_filter, parse_metadata_filters,

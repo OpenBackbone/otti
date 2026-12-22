@@ -259,6 +259,9 @@ impl<'a> AdbProbe<'a> {
 }
 
 /// Fixed ping reachability probe using the system `ping` or `ping6` binary.
+/// Identity and reports reuse `derive_proxy_reporter_identity` and
+/// `collect_identity_keys`; the probe only needs to add a declared MAC hint to
+/// the returned observation.
 pub struct PingProbe<'a> {
     runner: &'a dyn CommandRunner,
 }
@@ -269,20 +272,22 @@ impl<'a> PingProbe<'a> {
         Self { runner }
     }
 
-    /// Probes `address` and returns `Ok(())` when it answers.
-    pub fn probe(&self, address: &str) -> Result<(), ProbeError> {
+    /// Probes `address` and returns an observation on success.
+    pub fn probe(&self, address: &str) -> Result<ProbeObservation, ProbeError> {
         let _ = (self.runner, address);
         todo!("probe an IP literal with ping or ping6")
     }
 }
 
-/// Fixed TCP reachability probe using a bounded connection attempt.
+/// Fixed TCP reachability probe using a bounded connection attempt. Identity
+/// and reports reuse `derive_proxy_reporter_identity` and
+/// `collect_identity_keys`; the probe only needs to add a declared MAC hint to
+/// the returned observation.
 pub struct TcpProbe;
 
 impl TcpProbe {
-    /// Probes `address` and `port` and returns `Ok(())` when the connection
-    /// succeeds.
-    pub fn probe(&self, address: &str, port: u16) -> Result<(), ProbeError> {
+    /// Probes `address` and `port` and returns an observation on success.
+    pub fn probe(&self, address: &str, port: u16) -> Result<ProbeObservation, ProbeError> {
         let _ = (address, port);
         todo!("probe a TCP target with a bounded connection attempt")
     }

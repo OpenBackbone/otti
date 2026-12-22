@@ -44,7 +44,7 @@
           "default": {}
         },
         "mac_address": {
-          "description": "Optional MAC address used only as an identity hint.",
+          "description": "Optional MAC address used only as an identity hint, normalized with\n`otti_api::normalize_mac_address`.",
           "type": [
             "string",
             "null"
