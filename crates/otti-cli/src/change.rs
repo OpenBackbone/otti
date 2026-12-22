@@ -4,7 +4,7 @@ use std::io::Write;
 
 use otti_api::{
     BlastRadiusSource, Change, ChangeOpenRequest, ChangeOpenResponse, ChangeRenewRequest,
-    ChangeState, ChangeTouch, Timestamp,
+    ChangeState, ChangeTouch, NodeId, Timestamp,
 };
 use time::format_description::well_known::Rfc3339;
 
@@ -87,28 +87,19 @@ pub fn format_change_open_response(
     if json {
         return format_pretty_json(response);
     }
-    let block = format_change_block(&response.change)?;
+    let change = format_change(&response.change, false)?;
     let section = format_blast_radius_section(&response.blast_radius);
-    Ok([
-        block.as_str(),
-        LINE_TERMINATOR,
-        section.as_str(),
-        LINE_TERMINATOR,
-    ]
-    .concat())
+    Ok([change.as_str(), section.as_str(), LINE_TERMINATOR].concat())
 }
 
 /// Formats one blast-radius source and its affected entries, reusing the
 /// existing impact path formatting.
 pub fn format_blast_radius_source(source: &BlastRadiusSource) -> String {
-    let header = [
+    let header = format_labeled_node_line(
         OUTPUT_CHANGE_BLAST_RADIUS_SOURCE_LABEL,
-        OUTPUT_CHANGE_FIELD_LABEL_SEPARATOR,
-        source.public_id.as_str(),
-        OUTPUT_PATH_SEPARATOR,
-        source.node.0.as_str(),
-    ]
-    .concat();
+        &source.public_id,
+        &source.node,
+    );
     let mut lines = vec![header];
     lines.extend(source.entries.iter().map(format_impact_entry));
     lines.join(LINE_TERMINATOR)
@@ -256,12 +247,16 @@ fn format_change_field(label: &str, value: &str) -> String {
 }
 
 fn format_change_touch(touch: &ChangeTouch) -> String {
+    format_labeled_node_line(OUTPUT_CHANGE_TOUCH_LABEL, &touch.text, &touch.node)
+}
+
+fn format_labeled_node_line(label: &str, text: &str, node: &NodeId) -> String {
     [
-        OUTPUT_CHANGE_TOUCH_LABEL,
+        label,
         OUTPUT_CHANGE_FIELD_LABEL_SEPARATOR,
-        touch.text.as_str(),
+        text,
         OUTPUT_PATH_SEPARATOR,
-        touch.node.0.as_str(),
+        node.0.as_str(),
     ]
     .concat()
 }

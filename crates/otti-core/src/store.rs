@@ -771,20 +771,20 @@ fn resolve_change_touches(
     Ok(touches)
 }
 
+fn collect_touch_nodes(touches: &[ChangeTouch]) -> Vec<NodeId> {
+    touches.iter().map(|touch| touch.node.clone()).collect()
+}
+
 fn find_conflicting_change_ids(
     model: &Model,
     new_touches: &[ChangeTouch],
     open_changes: &[Change],
 ) -> Vec<String> {
-    let new_roots: Vec<NodeId> = new_touches.iter().map(|touch| touch.node.clone()).collect();
+    let new_roots = collect_touch_nodes(new_touches);
     let new_blast_radius = query::compute_blast_radius(model, &new_roots);
     let mut conflicts = Vec::new();
     for change in open_changes {
-        let roots: Vec<NodeId> = change
-            .touches
-            .iter()
-            .map(|touch| touch.node.clone())
-            .collect();
+        let roots = collect_touch_nodes(&change.touches);
         let blast_radius = query::compute_blast_radius(model, &roots);
         if !new_blast_radius.is_disjoint(&blast_radius) {
             conflicts.push(change.id.clone());
@@ -1335,7 +1335,7 @@ impl Store {
         insert_change_row(&transaction, &row)?;
         insert_change_touches(&transaction, &row.id, &touches)?;
         insert_change_overrides(&transaction, &row.id, &conflicts)?;
-        let roots: Vec<NodeId> = touches.iter().map(|touch| touch.node.clone()).collect();
+        let roots = collect_touch_nodes(&touches);
         let blast_radius = query::compute_blast_radius_sources(&model, &roots);
         let change = build_change(row, touches, conflicts, now);
         transaction.commit()?;
