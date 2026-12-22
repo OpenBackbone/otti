@@ -12,12 +12,23 @@ use crate::cli::{
     CommandLine, CommandLineCommand, GraphOptions, ImpactOptions, JoinTokenOptions, WhereOptions,
 };
 use crate::config::{CliConfig, load_token, resolve_config};
+use crate::discover::run_discover;
 use crate::error::CliError;
 use crate::metadata_filter::{MetadataFilter, format_metadata_filters, parse_metadata_filters};
 use crate::output::{format_impact, format_join_token, format_node_lookup, format_pretty_json};
 
 /// Runs the parsed command line and writes command output to `output`.
 pub fn run_command_line(command_line: CommandLine, output: &mut dyn Write) -> Result<(), CliError> {
+    if let CommandLineCommand::Discover(options) = &command_line.command {
+        return run_discover(options, output);
+    }
+    run_server_command_line(command_line, output)
+}
+
+fn run_server_command_line(
+    command_line: CommandLine,
+    output: &mut dyn Write,
+) -> Result<(), CliError> {
     let config = resolve_config(&command_line)?;
     let client = ApiClient::new(config.server_url.clone());
     match &command_line.command {
@@ -29,6 +40,9 @@ pub fn run_command_line(command_line: CommandLine, output: &mut dyn Write) -> Re
         CommandLineCommand::Refresh(options) => run_refresh(options, &config, &client, output),
         CommandLineCommand::Check(options) => run_check(options, &config, &client, output),
         CommandLineCommand::Change(options) => run_change(options, &config, &client, output),
+        CommandLineCommand::Discover(_) => {
+            unreachable!("discover runs without server configuration")
+        }
     }
 }
 

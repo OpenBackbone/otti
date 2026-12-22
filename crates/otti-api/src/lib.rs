@@ -26,7 +26,10 @@ mod timestamp;
 mod token;
 pub mod yaml;
 
-pub use change::{Change, ChangeOpenRequest, ChangeRenewRequest, ChangeState, ChangeTouch};
+pub use change::{
+    BlastRadiusEntry, BlastRadiusNode, BlastRadiusSource, Change, ChangeOpenRequest,
+    ChangeOpenResponse, ChangeRenewRequest, ChangeState, ChangeTouch,
+};
 pub use constant::REPORT_FORMAT;
 pub use graph::{
     Edge, EdgeKind, Graph, Impact, ImpactEntry, ImpactError, Node, NodeId, NodeState, PathStep,

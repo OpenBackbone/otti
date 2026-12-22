@@ -20,7 +20,8 @@ use crate::constant::{
     PROXY_DIRECTORY_SYMLINK_MESSAGE, PROXY_IDENTITY_FILE_SUFFIX, PROXY_REPORT_SEQUENCE,
     PROXY_TOKEN_FILE_SUFFIX, PROXY_TRANSPORT_METADATA_KEY, SINGLE_NODE_LIVENESS,
     STATE_FILE_NAME_MISSING_MESSAGE, STATE_FILE_TEMP_RANDOM_BYTES, STATE_FILE_TEMP_SUFFIX,
-    STATE_PATH_NOT_DIRECTORY_MESSAGE, TRANSPORT_NAME_ADB, TRANSPORT_NAME_SSH, WEAK_IDENTITY_BYTES,
+    STATE_PATH_NOT_DIRECTORY_MESSAGE, TRANSPORT_NAME_ADB, TRANSPORT_NAME_PING, TRANSPORT_NAME_SSH,
+    TRANSPORT_NAME_TCP, WEAK_IDENTITY_BYTES,
 };
 use crate::inventory::{InventoryDevice, TransportConfig, is_valid_device_name};
 use crate::probe::{ProbeObservation, parse_machine_id, parse_serial};
@@ -455,5 +456,7 @@ fn get_transport_name(transport: &TransportConfig) -> &'static str {
     match transport {
         TransportConfig::Ssh { .. } => TRANSPORT_NAME_SSH,
         TransportConfig::Adb { .. } => TRANSPORT_NAME_ADB,
+        TransportConfig::Ping { .. } => TRANSPORT_NAME_PING,
+        TransportConfig::Tcp { .. } => TRANSPORT_NAME_TCP,
     }
 }

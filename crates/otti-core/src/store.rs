@@ -1295,6 +1295,9 @@ impl Store {
     /// Opens a coordination change atomically with the store's core
     /// configuration, resolving its touches, refusing overlaps with
     /// effective-open changes and recording any overrides.
+    ///
+    /// The #183 implementation PR changes the return type to
+    /// [`otti_api::ChangeOpenResponse`] with the computed blast radius.
     pub fn open_change(
         &self,
         request: &ChangeOpenRequest,

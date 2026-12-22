@@ -11,7 +11,9 @@ use crate::constant::{
     DEFAULT_INVENTORY_TTL_SECONDS, INVENTORY_FORMAT, PATH_BACKSLASH_SEPARATOR,
     PATH_CURRENT_DIRECTORY, PATH_PARENT_DIRECTORY, URL_PATH_SEPARATOR,
 };
-use crate::probe::{validate_adb_target, validate_ssh_destination};
+use crate::probe::{
+    validate_adb_target, validate_ping_address, validate_ssh_destination, validate_tcp_target,
+};
 
 /// Kind of transport used to probe an inventory device.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -26,6 +28,19 @@ pub enum TransportConfig {
     Adb {
         /// ADB target, either `mdns:<instance>` or an explicit `host:port`.
         target: String,
+    },
+    /// Fixed reachability probe over ICMP echo to an IP literal.
+    Ping {
+        /// IP literal to ping.
+        address: String,
+    },
+    /// Fixed reachability probe over TCP to an IP literal and port.
+    Tcp {
+        /// IP literal to connect to.
+        address: String,
+        /// TCP port to connect to.
+        #[schemars(range(min = 1))]
+        port: u16,
     },
 }
 
@@ -45,6 +60,8 @@ pub struct InventoryFile {
 pub struct InventoryDeviceFile {
     /// Public ID and stable device name in the inventory.
     pub name: String,
+    /// Optional MAC address used only as an identity hint.
+    pub mac_address: Option<String>,
     /// Kind of the subject node; defaults to `device`.
     pub kind: Option<String>,
     /// `io.otti.*` labels of the subject node.
@@ -152,6 +169,14 @@ pub enum InventoryError {
         /// Why the transport is invalid.
         reason: String,
     },
+    /// An inventory device MAC address is not a valid MAC address.
+    #[error("inventory device {name:?} has an invalid MAC address {value:?}")]
+    InvalidMacAddress {
+        /// The device with the invalid MAC address.
+        name: String,
+        /// The rejected MAC address text.
+        value: String,
+    },
 }
 
 /// Parses and validates inventory YAML, resolving absent fields from the
@@ -187,6 +212,15 @@ pub fn load_inventory(path: &Path) -> Result<Inventory, InventoryError> {
 /// Builds the JSON Schema of the inventory YAML file.
 pub fn build_inventory_schema() -> schemars::Schema {
     schemars::schema_for!(InventoryFile)
+}
+
+/// Validates and normalizes an inventory device MAC address.
+pub fn validate_mac_address(
+    device_name: &str,
+    mac_address: &str,
+) -> Result<String, InventoryError> {
+    let _ = (device_name, mac_address);
+    todo!("validate and normalize an inventory MAC address")
 }
 
 /// Returns whether a device name is safe as a public ID and proxy state file
@@ -281,6 +315,8 @@ fn validate_transport(
     let validation_result = match transport {
         TransportConfig::Ssh { destination } => validate_ssh_destination(destination),
         TransportConfig::Adb { target } => validate_adb_target(target),
+        TransportConfig::Ping { address } => validate_ping_address(address),
+        TransportConfig::Tcp { address, port } => validate_tcp_target(address, *port),
     };
     validation_result.map_err(|error| InventoryError::InvalidTransport {
         name: device_name.to_owned(),

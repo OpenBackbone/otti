@@ -140,6 +140,10 @@ pub const WEAK_IDENTITY_BYTES: usize = NODE_IDENTITY_HEX_LENGTH / 2;
 pub const TRANSPORT_NAME_SSH: &str = "ssh";
 /// Metadata value of the ADB transport.
 pub const TRANSPORT_NAME_ADB: &str = "adb";
+/// Metadata value of the ping transport.
+pub const TRANSPORT_NAME_PING: &str = "ping";
+/// Metadata value of the TCP transport.
+pub const TRANSPORT_NAME_TCP: &str = "tcp";
 /// Sequence number carried by every proxy report.
 pub const PROXY_REPORT_SEQUENCE: u64 = 1;
 
@@ -363,6 +367,10 @@ pub const OUTPUT_CHANGE_STATE_OPEN: &str = "open";
 pub const OUTPUT_CHANGE_STATE_CLOSED: &str = "closed";
 /// Human-readable label of the abandoned change state.
 pub const OUTPUT_CHANGE_STATE_ABANDONED: &str = "abandoned";
+/// Label of the blast-radius section in human-readable change output.
+pub const OUTPUT_CHANGE_BLAST_RADIUS_LABEL: &str = "blast_radius";
+/// Label of one blast-radius source in human-readable change output.
+pub const OUTPUT_CHANGE_BLAST_RADIUS_SOURCE_LABEL: &str = "source";
 
 /// Prefix of the conflict ID list appended to a problem message.
 pub const PROBLEM_CONFLICTS_PREFIX: &str = " (conflicts: ";

@@ -11,6 +11,7 @@ pub mod cli;
 pub mod command;
 pub mod config;
 pub mod constant;
+pub mod discover;
 pub mod error;
 pub mod inventory;
 pub mod metadata_filter;
@@ -28,8 +29,8 @@ pub use api::{
     parse_problem,
 };
 pub use change::{
-    build_change_open_request, build_change_renew_request, format_change, format_change_list,
-    run_change,
+    build_change_open_request, build_change_renew_request, format_blast_radius_source,
+    format_change, format_change_list, format_change_open_response, run_change,
 };
 pub use check::{
     format_label_check, get_check_exit_code, load_candidate_labels, parse_label_argument,
@@ -38,29 +39,35 @@ pub use check::{
 pub use cli::{
     ChangeAbandonOptions, ChangeCloseOptions, ChangeCommand, ChangeListOptions, ChangeOpenOptions,
     ChangeOptions, ChangeRenewOptions, ChangeShowOptions, CheckOptions, CommandLine,
-    CommandLineCommand, EnrollOptions, GraphOptions, ImpactOptions, JoinTokenOptions,
-    RefreshOptions, WhereOptions,
+    CommandLineCommand, DiscoverOptions, EnrollOptions, GraphOptions, ImpactOptions,
+    JoinTokenOptions, RefreshOptions, WhereOptions,
 };
 pub use command::{run_command_line, run_graph, run_impact, run_join_token, run_where};
 pub use config::{
     CliConfig, ConfigError, TokenError, load_token, resolve_config, resolve_config_with_environment,
 };
+pub use discover::{
+    AddressFamily, DefaultGateway, DiscoverPlatform, DiscoverReport, Neighbour,
+    build_discover_commands, discover_host_facts, format_discover_report, parse_default_gateways,
+    parse_dns_resolvers, parse_neighbours, resolve_discover_platform, run_discover,
+};
 pub use error::{CliError, CommandExitCode};
 pub use inventory::{
     Inventory, InventoryDevice, InventoryDeviceFile, InventoryError, InventoryFile,
     TransportConfig, build_inventory_schema, get_inventory_device, is_valid_device_name,
-    load_inventory, parse_inventory,
+    load_inventory, parse_inventory, validate_mac_address,
 };
 pub use metadata_filter::{
     MetadataFilter, build_metadata_query_parameters, parse_metadata_filter, parse_metadata_filters,
 };
 pub use output::{format_impact, format_join_token, format_node_lookup, format_pretty_json};
 pub use probe::{
-    AdbProbe, CommandOutput, CommandRunner, ProbeCommand, ProbeError, ProbeObservation, SshProbe,
-    SystemCommandRunner, build_adb_mdns_services_command, build_adb_probe_command,
-    build_ssh_probe_command, parse_adb_getprop_output, parse_adb_probe_output,
-    parse_mac_address_lines, parse_machine_id, parse_product_uuid, parse_serial,
-    parse_ssh_probe_output, resolve_adb_mdns_target, validate_adb_target, validate_ssh_destination,
+    AdbProbe, CommandOutput, CommandRunner, PingProbe, ProbeCommand, ProbeError, ProbeObservation,
+    SshProbe, SystemCommandRunner, TcpProbe, build_adb_mdns_services_command,
+    build_adb_probe_command, build_ssh_probe_command, parse_adb_getprop_output,
+    parse_adb_probe_output, parse_mac_address_lines, parse_machine_id, parse_product_uuid,
+    parse_serial, parse_ssh_probe_output, resolve_adb_mdns_target, validate_adb_target,
+    validate_ping_address, validate_ssh_destination, validate_tcp_target,
 };
 pub use proxy::{
     ProxyReporterIdentity, ProxyState, ProxyStateError, build_proxy_report,

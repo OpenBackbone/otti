@@ -42,6 +42,16 @@ pub enum CommandLineCommand {
     Check(CheckOptions),
     /// Manages coordination changes over node blast radii.
     Change(ChangeOptions),
+    /// Reports default gateways, DNS resolvers and cached neighbours.
+    Discover(DiscoverOptions),
+}
+
+/// Options of the `discover` subcommand.
+#[derive(Debug, Args)]
+pub struct DiscoverOptions {
+    /// Prints the discovery report as JSON.
+    #[arg(long)]
+    pub json: bool,
 }
 
 /// Arguments of the `where` subcommand.
