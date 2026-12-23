@@ -29,7 +29,7 @@ use otti_test_support::constant::{
     HTTP_STATUS_INTERNAL_SERVER_ERROR, HTTP_STATUS_SERVICE_UNAVAILABLE,
     HTTP_STATUS_TEMPORARY_REDIRECT, HTTP_UNAUTHORIZED_RESPONSE, META_JSON,
     NOT_A_PROBLEM_LARGE_TEXT, NOT_A_PROBLEM_TEXT, PROBLEM_INTERNAL_JSON, PROBLEM_UNAUTHORIZED_JSON,
-    TEST_URL_PASSWORD, TEST_URL_USERNAME, URL_USERINFO_SEPARATOR,
+    SYNTHETIC_SERVER_URL, TEST_URL_PASSWORD, TEST_URL_USERNAME, URL_USERINFO_SEPARATOR,
 };
 use otti_test_support::{
     ScriptedHttpServer, assert_bearer_authorization, build_unreachable_url_with_credentials,
@@ -39,8 +39,10 @@ use url::Url;
 
 #[test]
 fn endpoint_url_preserves_base_path_and_drops_query_and_fragment() {
-    let server_url =
-        Url::parse(TEST_SERVER_URL_WITH_QUERY_AND_FRAGMENT).expect("server URL with query");
+    let mut server_url = Url::parse(SYNTHETIC_SERVER_URL).expect("server URL with query");
+    server_url.set_path(TEST_SERVER_BASE_PATH);
+    server_url.set_query(Some(TEST_SERVER_QUERY));
+    server_url.set_fragment(Some(TEST_SERVER_FRAGMENT));
     let url = build_endpoint_url(&server_url, META_PATH);
     let expected_path = [TEST_SERVER_BASE_PATH, META_PATH].concat();
     assert_eq!(url.path(), expected_path.as_str());

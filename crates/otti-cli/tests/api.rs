@@ -11,7 +11,6 @@ use otti_api::constant::{
 use otti_api::{Impact, JoinTokenCreateRequest, Meta, NodeLookup, Problem, TokenCreateResponse};
 use otti_cli::api::{
     ApiClient, ApiError, ProblemClass, classify_http_error, classify_problem, parse_json_response,
-    parse_problem,
 };
 use otti_cli::constant::{
     AUTHORIZATION_HEADER_NAME, HTTP_STATUS_CONFLICT, HTTP_STATUS_NOT_FOUND, KEY_VALUE_SEPARATOR,
@@ -33,18 +32,6 @@ use otti_test_support::constant::{
     URL_USERINFO_SEPARATOR,
 };
 use otti_test_support::get_request_body;
-
-#[test]
-fn parses_rfc9457_problem_body() {
-    let problem = parse_problem(PROBLEM_UNAUTHORIZED_JSON).expect("problem body");
-    assert_eq!(problem.status, HTTP_STATUS_UNAUTHORIZED);
-    assert_eq!(problem.code, PROBLEM_CODE_UNAUTHORIZED);
-}
-
-#[test]
-fn rejects_non_problem_body() {
-    assert!(parse_problem(NOT_A_PROBLEM_TEXT).is_none());
-}
 
 #[test]
 fn parse_json_response_decodes_node_lookup() {
