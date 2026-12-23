@@ -12,31 +12,41 @@ use ureq::Body;
 use ureq::http::Response;
 use url::Url;
 
+use crate::constant::{
+    API_INVALID_RESPONSE_JSON_PREFIX, API_RESPONSE_READ_FAILED_PREFIX, HTTP_ERROR_MESSAGE_PREFIX,
+    HTTP_ERROR_STATUS_SEPARATOR, PROBLEM_CODE_DETAIL_SEPARATOR,
+};
+
 /// Errors returned by the neutral HTTP helpers.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum HttpError {
     /// The request could not reach the server or read its response.
-    #[error("request failed: {message}")]
+    #[error("{message}")]
     RequestFailed {
-        /// Redacted request URL that failed.
-        url: String,
-        /// Transport error text.
+        /// Complete failure message built by [`build_request_failed_message`].
         message: String,
     },
     /// Reading the response body failed.
-    #[error("failed to read response body: {message}")]
+    #[error("{prefix}{message}", prefix = API_RESPONSE_READ_FAILED_PREFIX)]
     ResponseReadFailed {
-        /// Read error text.
+        /// Read error text without the message prefix.
         message: String,
     },
     /// The response body was not valid JSON for the endpoint.
-    #[error("invalid JSON response: {message}")]
+    #[error("{prefix}{message}", prefix = API_INVALID_RESPONSE_JSON_PREFIX)]
     InvalidResponse {
-        /// JSON parse error text.
+        /// JSON parse error text without the message prefix.
         message: String,
     },
     /// The server answered with a non-success status and problem body.
-    #[error("HTTP error {status}: {problem:?}")]
+    #[error(
+        "{prefix}{status}{status_separator}{code}{detail_separator}{detail}",
+        prefix = HTTP_ERROR_MESSAGE_PREFIX,
+        status_separator = HTTP_ERROR_STATUS_SEPARATOR,
+        detail_separator = PROBLEM_CODE_DETAIL_SEPARATOR,
+        code = .problem.code,
+        detail = .problem.detail,
+    )]
     Problem {
         /// HTTP status of the response.
         status: u16,

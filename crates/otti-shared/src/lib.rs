@@ -10,3 +10,4 @@ pub mod identity;
 pub mod metadata;
 pub mod private_file;
 pub mod process;
+pub mod query;

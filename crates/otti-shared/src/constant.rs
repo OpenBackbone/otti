@@ -55,7 +55,7 @@ pub const PRIVATE_FILE_FORBIDDEN_MODE_MASK: u32 = 0o077;
 pub const PRIVATE_FILE_INVALID_MESSAGE: &str = "state file is not a private regular file";
 
 /// Random bytes in a persisted weak identity.
-pub const WEAK_IDENTITY_BYTES: usize = 16;
+pub const WEAK_IDENTITY_BYTES: usize = otti_api::constant::NODE_IDENTITY_HEX_LENGTH / 2;
 /// File name of the agent's persisted weak identity.
 pub const IDENTITY_FILE_NAME: &str = "identity";
 /// First lowercase hexadecimal letter byte.
@@ -83,7 +83,19 @@ pub const COMMAND_FAILED_MESSAGE_SEPARATOR: &str = " failed: ";
 /// Prefix of a bounded command I/O error message.
 pub const COMMAND_IO_ERROR_PREFIX: &str = "command I/O error: ";
 
-/// Separator between a metadata filter key and value.
-pub const METADATA_FILTER_KEY_VALUE_SEPARATOR: &str = "=";
 /// Separator between query string parameters.
 pub const QUERY_PARAMETER_SEPARATOR: char = '&';
+/// Separator between a query parameter key and value.
+pub const QUERY_KEY_VALUE_SEPARATOR: char = '=';
+/// Encoded query space byte.
+pub const QUERY_SPACE_ENCODING: u8 = b'+';
+/// Decoded query space byte.
+pub const QUERY_SPACE_BYTE: u8 = b' ';
+/// Prefix byte of a percent-encoded query byte.
+pub const QUERY_PERCENT_ENCODING_PREFIX: u8 = b'%';
+/// Length of a percent-encoded query byte sequence.
+pub const QUERY_PERCENT_ENCODING_LENGTH: usize = 3;
+/// Radix of percent-encoded query hex digits.
+pub const QUERY_PERCENT_ENCODING_RADIX: u32 = 16;
+/// Value of a query pair without a key-value separator.
+pub const EMPTY_QUERY_COMPONENT: &str = "";

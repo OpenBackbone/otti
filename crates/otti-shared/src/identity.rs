@@ -43,11 +43,6 @@ pub fn is_valid_persisted_identity(_value: &str) -> bool {
     todo!()
 }
 
-/// Builds the path of an identity file named `file_name` inside `directory`.
-pub fn get_identity_path(_directory: &Path, _file_name: &str) -> PathBuf {
-    todo!()
-}
-
 /// Loads the valid persisted weak identity at `identity_path`, or creates a
 /// random one with mode `0600` under `directory_policy`.
 pub fn load_or_create_weak_identity(

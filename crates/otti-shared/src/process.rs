@@ -5,6 +5,10 @@ use std::io::{self, Read};
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
+use crate::constant::{
+    COMMAND_FAILED_MESSAGE_PREFIX, COMMAND_FAILED_MESSAGE_SEPARATOR, COMMAND_IO_ERROR_PREFIX,
+};
+
 /// Captured output of one bounded command.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommandOutput {
@@ -20,7 +24,11 @@ pub struct CommandOutput {
 #[derive(Debug, thiserror::Error)]
 pub enum CommandError {
     /// A command exited unsuccessfully or could not finish.
-    #[error("command {program} failed: {message}")]
+    #[error(
+        "{}{program}{}{message}",
+        COMMAND_FAILED_MESSAGE_PREFIX,
+        COMMAND_FAILED_MESSAGE_SEPARATOR
+    )]
     Failed {
         /// Program that failed.
         program: String,
@@ -28,17 +36,21 @@ pub enum CommandError {
         message: String,
     },
     /// Spawning a command or reading its output pipe failed.
-    #[error("command I/O error: {0}")]
+    #[error("{prefix}{0}", prefix = COMMAND_IO_ERROR_PREFIX)]
     Io(#[from] io::Error),
 }
 
 /// Runs `program` with `arguments` and null stdin under `timeout`, capturing
 /// stdout and stderr.
-pub fn run_bounded_command(
-    _program: &OsStr,
-    _arguments: &[&OsStr],
+pub fn run_bounded_command<Program, Argument>(
+    _program: &Program,
+    _arguments: &[Argument],
     _timeout: Duration,
-) -> Result<CommandOutput, CommandError> {
+) -> Result<CommandOutput, CommandError>
+where
+    Program: AsRef<OsStr> + ?Sized,
+    Argument: AsRef<OsStr>,
+{
     todo!()
 }
 
