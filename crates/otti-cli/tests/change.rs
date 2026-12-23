@@ -38,9 +38,8 @@ use otti_cli::constant::{
 use otti_cli::error::{CliError, CommandExitCode};
 use otti_test_support::ScriptedHttpServer;
 use otti_test_support::assert_bearer_authorization;
-use otti_test_support::constant::{
-    HTTP_GET_METHOD_PREFIX, HTTP_HEADER_TERMINATOR, HTTP_POST_METHOD_PREFIX,
-};
+use otti_test_support::constant::{HTTP_GET_METHOD_PREFIX, HTTP_POST_METHOD_PREFIX};
+use otti_test_support::get_request_body;
 
 fn parse_change(fixture: &str) -> Change {
     serde_json::from_str(fixture).expect("change fixture")
@@ -127,19 +126,10 @@ fn build_id_change_actions(id: &str) -> [ChangeCommand; 4] {
 
 fn assert_empty_object_request(raw_request: &str) {
     assert_eq!(
-        parse_request_body(raw_request),
+        get_request_body(raw_request),
         EMPTY_REQUEST_BODY,
         "close and abandon requests must send an empty JSON object"
     );
-}
-
-fn parse_request_body(raw_request: &str) -> &str {
-    let terminator =
-        std::str::from_utf8(HTTP_HEADER_TERMINATOR).expect("header terminator is UTF-8");
-    raw_request
-        .split_once(terminator)
-        .map(|(_, body)| body)
-        .expect("request has body")
 }
 
 fn build_expected_change_uri(template: &str, id: &str) -> String {
@@ -586,7 +576,7 @@ fn api_client_open_change_posts_request_and_parses_response() {
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, CHANGES_PATH);
     assert_bearer_authorization(&requests[0], TEST_ADMIN_TOKEN);
     let actual_request: ChangeOpenRequest =
-        serde_json::from_str(parse_request_body(&requests[0])).expect("open request JSON");
+        serde_json::from_str(get_request_body(&requests[0])).expect("open request JSON");
     assert_eq!(actual_request, request);
 }
 
@@ -624,7 +614,7 @@ fn api_client_renew_change_posts_request_with_lease() {
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, &expected_path);
     assert_bearer_authorization(&requests[0], TEST_ADMIN_TOKEN);
     let actual_request: ChangeRenewRequest =
-        serde_json::from_str(parse_request_body(&requests[0])).expect("renew request JSON");
+        serde_json::from_str(get_request_body(&requests[0])).expect("renew request JSON");
     assert_eq!(actual_request, request);
 }
 
@@ -644,7 +634,7 @@ fn api_client_renew_change_without_lease_sends_null_lease() {
     let expected_path = build_expected_change_uri(CHANGE_RENEW_PATH, TEST_CHANGE_ID);
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, &expected_path);
     let body: serde_json::Value =
-        serde_json::from_str(parse_request_body(&requests[0])).expect("renew request JSON");
+        serde_json::from_str(get_request_body(&requests[0])).expect("renew request JSON");
     assert!(
         body.get(CHANGE_LEASE_SECONDS_KEY)
             .is_some_and(serde_json::Value::is_null),
@@ -937,7 +927,7 @@ fn run_change_open_human_writes_change_and_posts_request() {
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, CHANGES_PATH);
     assert_bearer_authorization(&requests[0], TEST_ADMIN_TOKEN);
     let actual_request: ChangeOpenRequest =
-        serde_json::from_str(parse_request_body(&requests[0])).expect("open request JSON");
+        serde_json::from_str(get_request_body(&requests[0])).expect("open request JSON");
     assert_eq!(actual_request, build_test_change_open_request());
 }
 
@@ -999,7 +989,7 @@ fn run_change_renew_human_writes_renewed_change() {
     let expected_path = build_expected_change_uri(CHANGE_RENEW_PATH, TEST_CHANGE_ID);
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, &expected_path);
     let actual_request: ChangeRenewRequest =
-        serde_json::from_str(parse_request_body(&requests[0])).expect("renew request JSON");
+        serde_json::from_str(get_request_body(&requests[0])).expect("renew request JSON");
     assert_eq!(
         actual_request,
         ChangeRenewRequest {
@@ -1017,7 +1007,7 @@ fn run_change_renew_without_lease_sends_null_lease() {
     let expected_path = build_expected_change_uri(CHANGE_RENEW_PATH, TEST_CHANGE_ID);
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, &expected_path);
     let body: serde_json::Value =
-        serde_json::from_str(parse_request_body(&requests[0])).expect("renew request JSON");
+        serde_json::from_str(get_request_body(&requests[0])).expect("renew request JSON");
     assert!(
         body.get(CHANGE_LEASE_SECONDS_KEY)
             .is_some_and(serde_json::Value::is_null),

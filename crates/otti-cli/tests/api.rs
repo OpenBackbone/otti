@@ -2,8 +2,6 @@
 
 mod common;
 
-use std::net::TcpListener;
-
 use common::constant::*;
 use otti_api::constant::{
     GRAPH_PATH, IMPACT_PATH, IMPACT_ROOT_PARAMETER, JOIN_TOKENS_PATH, META_PATH,
@@ -25,15 +23,16 @@ use otti_shared::constant::{
 };
 use otti_test_support::ScriptedHttpServer;
 use otti_test_support::assert_bearer_authorization;
+use otti_test_support::build_unreachable_url_with_credentials;
 use otti_test_support::constant::{
-    FAKE_SERVER_BIND_ADDRESS, HTTP_GET_METHOD_PREFIX, HTTP_HEADER_TERMINATOR,
-    HTTP_META_OK_RESPONSE, HTTP_POST_METHOD_PREFIX, HTTP_REDIRECT_LOCATION_PLACEHOLDER,
-    HTTP_REDIRECT_RESPONSE_TEMPLATE, HTTP_SCHEME_PREFIX, HTTP_STATUS_INTERNAL_SERVER_ERROR,
-    HTTP_STATUS_SERVICE_UNAVAILABLE, HTTP_STATUS_TEMPORARY_REDIRECT, META_JSON,
-    NOT_A_PROBLEM_LARGE_TEXT, NOT_A_PROBLEM_TEXT, PROBLEM_INTERNAL_JSON, PROBLEM_UNAUTHORIZED_JSON,
-    TEST_URL_PASSWORD, TEST_URL_USERNAME, URL_USERINFO_SEPARATOR,
+    HTTP_GET_METHOD_PREFIX, HTTP_META_OK_RESPONSE, HTTP_POST_METHOD_PREFIX,
+    HTTP_REDIRECT_LOCATION_PLACEHOLDER, HTTP_REDIRECT_RESPONSE_TEMPLATE,
+    HTTP_STATUS_INTERNAL_SERVER_ERROR, HTTP_STATUS_SERVICE_UNAVAILABLE,
+    HTTP_STATUS_TEMPORARY_REDIRECT, META_JSON, NOT_A_PROBLEM_LARGE_TEXT, NOT_A_PROBLEM_TEXT,
+    PROBLEM_INTERNAL_JSON, PROBLEM_UNAUTHORIZED_JSON, TEST_URL_PASSWORD, TEST_URL_USERNAME,
+    URL_USERINFO_SEPARATOR,
 };
-use url::Url;
+use otti_test_support::get_request_body;
 
 #[test]
 fn parses_rfc9457_problem_body() {
@@ -249,14 +248,8 @@ fn api_client_create_join_token_posts_request() {
     assert!(raw_request.starts_with(HTTP_POST_METHOD_PREFIX));
     assert!(raw_request.contains(JOIN_TOKENS_PATH));
     assert_bearer_authorization(raw_request, TEST_ADMIN_TOKEN);
-    let terminator =
-        std::str::from_utf8(HTTP_HEADER_TERMINATOR).expect("header terminator is UTF-8");
-    let body = raw_request
-        .split_once(terminator)
-        .map(|(_, body)| body)
-        .expect("request has body");
     let actual_request: JoinTokenCreateRequest =
-        serde_json::from_str(body).expect("join request JSON");
+        serde_json::from_str(get_request_body(raw_request)).expect("join request JSON");
     assert_eq!(actual_request, request);
 }
 
@@ -288,18 +281,7 @@ fn api_client_preserves_server_base_path() {
 
 #[test]
 fn connection_error_redacts_url_credentials() {
-    let listener = TcpListener::bind(FAKE_SERVER_BIND_ADDRESS).expect("bind unused port");
-    let address = listener.local_addr().expect("unused port address");
-    drop(listener);
-    let address_text = address.to_string();
-    let mut server_url =
-        Url::parse(&[HTTP_SCHEME_PREFIX, address_text.as_str()].concat()).expect("server URL");
-    server_url
-        .set_username(TEST_URL_USERNAME)
-        .expect("set username");
-    server_url
-        .set_password(Some(TEST_URL_PASSWORD))
-        .expect("set password");
+    let server_url = build_unreachable_url_with_credentials();
     let client = ApiClient::new(server_url);
     let error = client
         .get_graph(TEST_ADMIN_TOKEN, &[])

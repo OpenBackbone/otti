@@ -10,13 +10,22 @@ pub const HTTP_NOT_A_PROBLEM_RESPONSE: &[u8] = include_bytes!("../data/http_not_
 /// Raw HTTP response fixture with an empty success body.
 pub const HTTP_EMPTY_OK_RESPONSE: &[u8] = include_bytes!("../data/http_empty_ok.txt");
 
-/// Base URL used by URL helper tests.
-pub const TEST_SERVER_URL: &str = "https://otti.example.test/otti/base";
-/// Base URL with query and fragment used by endpoint URL tests.
-pub const TEST_SERVER_URL_WITH_QUERY_AND_FRAGMENT: &str =
-    "https://otti.example.test/otti/base?ignored=true#fragment";
+macro_rules! test_server_base_path {
+    () => {
+        "/otti/base"
+    };
+}
+
 /// Path expected when joining the test server base path and metadata path.
-pub const TEST_SERVER_BASE_PATH: &str = "/otti/base";
+pub const TEST_SERVER_BASE_PATH: &str = test_server_base_path!();
+/// Base URL used by URL helper tests.
+pub const TEST_SERVER_URL: &str = concat!("https://otti.example.test", test_server_base_path!());
+/// Base URL with query and fragment used by endpoint URL tests.
+pub const TEST_SERVER_URL_WITH_QUERY_AND_FRAGMENT: &str = concat!(
+    "https://otti.example.test",
+    test_server_base_path!(),
+    "?ignored=true#fragment"
+);
 /// Synthetic bearer token used by request tests.
 pub const TEST_BEARER_TOKEN: &str = "test-bearer-token";
 /// User agent passed to the shared agent builder.

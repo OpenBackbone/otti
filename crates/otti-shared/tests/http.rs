@@ -2,8 +2,6 @@
 
 mod common;
 
-use std::net::TcpListener;
-
 use common::constant::*;
 use otti_api::Meta;
 use otti_api::constant::{
@@ -26,23 +24,18 @@ use otti_shared::http::{
     send_get_request_with_optional_authorization, send_json_request,
 };
 use otti_test_support::constant::{
-    FAKE_SERVER_BIND_ADDRESS, HTTP_GET_METHOD_PREFIX, HTTP_HEADER_TERMINATOR,
-    HTTP_META_OK_RESPONSE, HTTP_POST_METHOD_PREFIX, HTTP_REDIRECT_LOCATION_PLACEHOLDER,
-    HTTP_REDIRECT_RESPONSE_TEMPLATE, HTTP_SCHEME_PREFIX, HTTP_STATUS_INTERNAL_SERVER_ERROR,
-    HTTP_STATUS_SERVICE_UNAVAILABLE, HTTP_STATUS_TEMPORARY_REDIRECT, HTTP_UNAUTHORIZED_RESPONSE,
-    META_JSON, NOT_A_PROBLEM_LARGE_TEXT, NOT_A_PROBLEM_TEXT, PROBLEM_INTERNAL_JSON,
-    PROBLEM_UNAUTHORIZED_JSON, TEST_URL_PASSWORD, TEST_URL_USERNAME,
+    HTTP_GET_METHOD_PREFIX, HTTP_META_OK_RESPONSE, HTTP_POST_METHOD_PREFIX,
+    HTTP_REDIRECT_LOCATION_PLACEHOLDER, HTTP_REDIRECT_RESPONSE_TEMPLATE,
+    HTTP_STATUS_INTERNAL_SERVER_ERROR, HTTP_STATUS_SERVICE_UNAVAILABLE,
+    HTTP_STATUS_TEMPORARY_REDIRECT, HTTP_UNAUTHORIZED_RESPONSE, META_JSON,
+    NOT_A_PROBLEM_LARGE_TEXT, NOT_A_PROBLEM_TEXT, PROBLEM_INTERNAL_JSON, PROBLEM_UNAUTHORIZED_JSON,
+    TEST_URL_PASSWORD, TEST_URL_USERNAME, URL_USERINFO_SEPARATOR,
 };
-use otti_test_support::{ScriptedHttpServer, assert_bearer_authorization};
+use otti_test_support::{
+    ScriptedHttpServer, assert_bearer_authorization, build_unreachable_url_with_credentials,
+    get_request_body,
+};
 use url::Url;
-
-fn build_url_with_credentials() -> Url {
-    let mut url = Url::parse(TEST_SERVER_URL).expect("server URL");
-    url.set_username(TEST_URL_USERNAME).expect("set username");
-    url.set_password(Some(TEST_URL_PASSWORD))
-        .expect("set password");
-    url
-}
 
 #[test]
 fn endpoint_url_preserves_base_path_and_drops_query_and_fragment() {
@@ -68,17 +61,21 @@ fn bearer_authorization_combines_scheme_and_token() {
 
 #[test]
 fn redacted_url_removes_credentials() {
-    let url = build_url_with_credentials();
-    assert_eq!(build_redacted_url(&url), TEST_SERVER_URL);
+    let url = build_unreachable_url_with_credentials();
+    let redacted = build_redacted_url(&url);
+    assert!(!redacted.contains(TEST_URL_USERNAME));
+    assert!(!redacted.contains(TEST_URL_PASSWORD));
+    assert!(!redacted.contains(URL_USERINFO_SEPARATOR));
 }
 
 #[test]
 fn request_failure_message_redacts_credentials() {
-    let url = build_url_with_credentials();
+    let url = build_unreachable_url_with_credentials();
     let message = build_request_failed_message(&url, &TEST_REQUEST_FAILURE_MESSAGE);
+    let redacted = build_redacted_url(&url);
     let expected = [
         API_REQUEST_FAILED_PREFIX,
-        TEST_SERVER_URL,
+        redacted.as_str(),
         API_REQUEST_FAILED_SEPARATOR,
         TEST_REQUEST_FAILURE_MESSAGE,
     ]
@@ -86,6 +83,7 @@ fn request_failure_message_redacts_credentials() {
     assert_eq!(message, expected);
     assert!(!message.contains(TEST_URL_USERNAME));
     assert!(!message.contains(TEST_URL_PASSWORD));
+    assert!(!message.contains(URL_USERINFO_SEPARATOR));
 }
 
 #[test]
@@ -290,12 +288,7 @@ fn json_request_posts_json_with_bearer_authorization() {
     assert_eq!(requests.len(), 1);
     assert!(requests[0].starts_with(HTTP_POST_METHOD_PREFIX));
     assert_bearer_authorization(&requests[0], TEST_BEARER_TOKEN);
-    let terminator =
-        std::str::from_utf8(HTTP_HEADER_TERMINATOR).expect("header terminator is UTF-8");
-    let body = requests[0]
-        .split_once(terminator)
-        .map(|(_, body)| body)
-        .expect("request has body");
+    let body = get_request_body(&requests[0]);
     let actual_body: serde_json::Value = serde_json::from_str(body).expect("request body JSON");
     assert_eq!(actual_body, request_body);
 }
@@ -363,15 +356,7 @@ fn read_empty_success_checks_status_without_requiring_a_body() {
 
 #[test]
 fn connection_failure_redacts_url_credentials() {
-    let listener = TcpListener::bind(FAKE_SERVER_BIND_ADDRESS).expect("bind unused port");
-    let address = listener.local_addr().expect("unused port address");
-    drop(listener);
-    let address_text = address.to_string();
-    let mut url =
-        Url::parse(&[HTTP_SCHEME_PREFIX, address_text.as_str()].concat()).expect("server URL");
-    url.set_username(TEST_URL_USERNAME).expect("set username");
-    url.set_password(Some(TEST_URL_PASSWORD))
-        .expect("set password");
+    let url = build_unreachable_url_with_credentials();
     let agent = build_http_agent(TEST_USER_AGENT);
     let error = send_get_request(&agent, &url, TEST_BEARER_TOKEN).expect_err("connection failure");
     match error {

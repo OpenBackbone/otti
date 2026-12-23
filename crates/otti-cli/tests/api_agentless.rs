@@ -8,16 +8,8 @@ use otti_api::{JoinRequest, JoinResponse, Report};
 use otti_cli::api::ApiClient;
 use otti_test_support::ScriptedHttpServer;
 use otti_test_support::assert_bearer_authorization;
-use otti_test_support::constant::{HTTP_HEADER_TERMINATOR, HTTP_POST_METHOD_PREFIX};
-
-fn get_request_body(request: &str) -> &str {
-    let terminator =
-        std::str::from_utf8(HTTP_HEADER_TERMINATOR).expect("header terminator is UTF-8");
-    request
-        .split_once(terminator)
-        .map(|(_, body)| body)
-        .expect("request has body")
-}
+use otti_test_support::constant::HTTP_POST_METHOD_PREFIX;
+use otti_test_support::get_request_body;
 
 #[test]
 fn api_client_exchange_join_token_posts_request() {

@@ -2,8 +2,6 @@
 
 mod common;
 
-use std::net::TcpListener;
-
 use common::constant::*;
 use otti_agent::api::{AgentApi, AgentApiClient, ApiError, classify_http_error};
 use otti_api::constant::{PROBLEM_CODE_INTERNAL, PROBLEM_CODE_UNAUTHORIZED};
@@ -12,10 +10,11 @@ use otti_shared::constant::{
     API_CONNECT_TIMEOUT_SECONDS, API_GLOBAL_TIMEOUT_SECONDS, API_READ_TIMEOUT_SECONDS,
     FALLBACK_PROBLEM_DETAIL_MAX_LENGTH, FALLBACK_PROBLEM_TITLE, HTTP_STATUS_UNAUTHORIZED,
 };
+use otti_test_support::build_unreachable_url_with_credentials;
 use otti_test_support::constant::{
-    FAKE_SERVER_BIND_ADDRESS, HTTP_SCHEME_PREFIX, HTTP_STATUS_SERVICE_UNAVAILABLE,
-    NOT_A_PROBLEM_LARGE_TEXT, PROBLEM_INTERNAL_JSON, PROBLEM_UNAUTHORIZED_JSON,
-    SYNTHETIC_SERVER_URL, TEST_URL_PASSWORD, TEST_URL_USERNAME, URL_USERINFO_SEPARATOR,
+    HTTP_STATUS_SERVICE_UNAVAILABLE, NOT_A_PROBLEM_LARGE_TEXT, PROBLEM_INTERNAL_JSON,
+    PROBLEM_UNAUTHORIZED_JSON, SYNTHETIC_SERVER_URL, TEST_URL_PASSWORD, TEST_URL_USERNAME,
+    URL_USERINFO_SEPARATOR,
 };
 use url::Url;
 
@@ -62,18 +61,7 @@ fn agent_api_client_constructs_for_server_url() {
 
 #[test]
 fn agent_api_client_connection_error_redacts_url_credentials() {
-    let listener = TcpListener::bind(FAKE_SERVER_BIND_ADDRESS).expect("bind unused port");
-    let address = listener.local_addr().expect("unused port address");
-    drop(listener);
-    let address_text = address.to_string();
-    let mut server_url =
-        Url::parse(&[HTTP_SCHEME_PREFIX, address_text.as_str()].concat()).expect("server URL");
-    server_url
-        .set_username(TEST_URL_USERNAME)
-        .expect("set username");
-    server_url
-        .set_password(Some(TEST_URL_PASSWORD))
-        .expect("set password");
+    let server_url = build_unreachable_url_with_credentials();
     let client = AgentApiClient::new(server_url).expect("build API client");
     let request: JoinRequest =
         serde_json::from_str(JOIN_REQUEST_JSON).expect("join request fixture");
