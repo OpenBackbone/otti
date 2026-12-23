@@ -35,6 +35,7 @@ pub use change::{
     ChangeState, ChangeTouch,
 };
 pub use constant::REPORT_FORMAT;
+pub use etcetera::HomeDirError;
 pub use graph::{
     Edge, EdgeKind, Graph, Impact, ImpactEntry, ImpactError, Node, NodeId, NodeState, PathStep,
     Severity, Violation,
@@ -59,6 +60,6 @@ pub use token::{
     TokenScope, TokenSummary,
 };
 pub use yaml::{
-    Versioned, YamlConfigError, YamlError, YamlSerializeError, parse_versioned_yaml, parse_yaml,
+    YamlConfigError, YamlError, YamlSerializeError, parse_versioned_yaml, parse_yaml,
     serialize_yaml,
 };

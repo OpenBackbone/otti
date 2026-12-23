@@ -9,12 +9,6 @@ pub use serde_saphyr::Error as YamlError;
 /// Error returned when a configuration value does not serialize to YAML.
 pub use serde_saphyr::SerializeError as YamlSerializeError;
 
-/// Configuration schema that declares a YAML format version.
-pub trait Versioned {
-    /// Returns the format version declared by the configuration.
-    fn get_format(&self) -> u32;
-}
-
 /// Error returned when versioned YAML text does not parse or has an
 /// unsupported format version.
 #[derive(Debug, thiserror::Error)]
@@ -23,7 +17,7 @@ pub enum YamlConfigError {
     #[error(transparent)]
     Parse(#[from] YamlError),
     /// The YAML text declared a format version this binary does not support.
-    #[error("unsupported config format {got} (expected {expected})")]
+    #[error("unsupported format {got} (expected {expected})")]
     UnsupportedFormat {
         /// Format version found in the YAML text.
         got: u32,
@@ -39,7 +33,11 @@ pub fn parse_yaml<T: DeserializeOwned>(yaml: &str) -> Result<T, YamlError> {
 
 /// Parses versioned configuration YAML and checks its format against
 /// `expected_format`.
-pub fn parse_versioned_yaml<T: DeserializeOwned + Versioned>(
+///
+/// First parses a lenient private `FormatHeader { format: u32 }` with no
+/// `deny_unknown_fields`, checks the version against `expected_format`, then
+/// parses the full YAML into `T`.
+pub fn parse_versioned_yaml<T: DeserializeOwned>(
     _yaml: &str,
     _expected_format: u32,
 ) -> Result<T, YamlConfigError> {

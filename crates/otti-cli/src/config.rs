@@ -25,9 +25,11 @@ pub struct CliConfig {
 }
 
 /// Contents of the CLI configuration file.
+// used by the build PR
+#[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct ConfigFile {
+pub(crate) struct ConfigFile {
     /// Format version of the CLI configuration file.
     pub format: u32,
     /// Base URL of the Otti server.
@@ -120,19 +122,13 @@ pub enum TokenError {
 /// Resolves server URL and token file path from flags, environment and
 /// defaults.
 pub fn resolve_config(command_line: &CommandLine) -> Result<CliConfig, ConfigError> {
-    resolve_config_with_environment(
-        command_line,
-        &get_process_environment_variable,
-        &get_default_config_file_path,
-    )
+    resolve_config_with_environment(command_line, &get_process_environment_variable)
 }
 
-/// Resolves settings with caller-supplied environment and default config path
-/// lookups.
+/// Resolves settings with a caller-supplied environment lookup.
 pub fn resolve_config_with_environment(
     command_line: &CommandLine,
     get_environment_variable: &dyn Fn(&str) -> Option<String>,
-    _get_default_config_file_path: &dyn Fn() -> Result<PathBuf, ConfigError>,
 ) -> Result<CliConfig, ConfigError> {
     let server_url = resolve_server_url(command_line, get_environment_variable)?;
     let token_file = resolve_token_file(command_line, get_environment_variable)?;
@@ -153,7 +149,9 @@ fn load_config_file(_path: &Path) -> Result<ConfigFile, ConfigError> {
 
 /// Returns the default CLI configuration file path in the user's config
 /// directory.
-pub fn get_default_config_file_path() -> Result<PathBuf, ConfigError> {
+// used by the build PR
+#[allow(dead_code)]
+pub(crate) fn get_default_config_file_path() -> Result<PathBuf, ConfigError> {
     todo!()
 }
 
