@@ -3,16 +3,25 @@
 use std::io;
 use std::path::Path;
 
-/// Policy for symbolic links encountered while ensuring a private directory.
+/// Policy for creating and securing a private directory.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum DirectoryLinkPolicy {
-    /// Create missing directories recursively, including missing parent
-    /// directories with mode `0700`, follow symbolic links, and verify that
-    /// the resulting path is a directory.
-    Follow,
-    /// Create at most one directory level and reject a path that is a symbolic
-    /// link.
-    RejectLink,
+pub enum PrivateDirectoryPolicy {
+    /// Matches the CLI state-directory behavior (`ensure_state_directory`):
+    /// create missing directories recursively, including missing parent
+    /// directories with mode `0700`, follow symbolic links, verify that the
+    /// resulting path is a directory, and leave the mode of an existing
+    /// directory at `path` unchanged.
+    CreateOnly,
+    /// Matches the agent state-directory behavior (`create_private_directory`):
+    /// create missing directories recursively, including missing parent
+    /// directories with mode `0700`, follow symbolic links, verify that the
+    /// resulting path is a directory, and always apply mode `0700` to `path`.
+    Enforce,
+    /// Matches the CLI proxy-directory behavior (`ensure_proxy_directory`):
+    /// create `path` if missing without creating missing parents, reject a
+    /// symbolic link at `path`, verify that it is a directory, and always
+    /// apply mode `0700` to `path`.
+    EnforceNoLink,
 }
 
 /// Writes `contents` to `path` atomically with mode `0600`.
@@ -25,16 +34,19 @@ pub fn write_private_file(_path: &Path, _contents: &str) -> io::Result<()> {
     todo!()
 }
 
-/// Ensures the directory at `path` exists with mode `0700`, applying mode
-/// `0700` to an existing directory at `path`.
+/// Ensures the directory at `path` exists under `policy`.
 ///
-/// `policy` selects how directories and symbolic links are handled:
-/// `DirectoryLinkPolicy::Follow` creates missing directories recursively,
+/// `PrivateDirectoryPolicy::CreateOnly` creates missing directories
+/// recursively, including missing parent directories with mode `0700`,
+/// follows symbolic links, verifies that `path` is a directory, and leaves
+/// the mode of an existing directory at `path` unchanged.
+/// `PrivateDirectoryPolicy::Enforce` creates missing directories recursively,
 /// including missing parent directories with mode `0700`, follows symbolic
-/// links, and verifies that the resulting path is a directory;
-/// `DirectoryLinkPolicy::RejectLink` creates at most one directory level and
-/// rejects a symbolic link. Both policies always enforce mode `0700` on
+/// links, verifies that `path` is a directory, and always applies mode `0700`
+/// to `path`. `PrivateDirectoryPolicy::EnforceNoLink` creates `path` if
+/// missing without creating missing parents, rejects a symbolic link at
+/// `path`, verifies that it is a directory, and always applies mode `0700` to
 /// `path`.
-pub fn ensure_private_directory(_path: &Path, _policy: DirectoryLinkPolicy) -> io::Result<()> {
+pub fn ensure_private_directory(_path: &Path, _policy: PrivateDirectoryPolicy) -> io::Result<()> {
     todo!()
 }

@@ -145,7 +145,9 @@ pub fn resolve_config_with_environment(
 }
 
 /// Reads and validates the CLI configuration file at `path`.
-pub fn load_config_file(_path: &Path) -> Result<ConfigFile, ConfigError> {
+// used by the build PR
+#[allow(dead_code)]
+fn load_config_file(_path: &Path) -> Result<ConfigFile, ConfigError> {
     todo!()
 }
 
