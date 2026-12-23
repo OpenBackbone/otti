@@ -9,7 +9,7 @@ use otti_api::{
 
 use crate::api::ApiClient;
 use crate::cli::ConnectOptions;
-use crate::config::{ConfigError, ConfigFile, get_config_file_path, load_token};
+use crate::config::{ConfigError, ConfigFile, get_config_file_path, read_token_file};
 use crate::constant::{
     CLI_CONFIG_FORMAT, LINE_TERMINATOR, USAGE_CONNECT_REQUIRES_TOKEN_FILE_MESSAGE,
 };
@@ -30,7 +30,7 @@ pub fn run_connect(
         ));
     };
     let token_path = current_directory.join(token_file);
-    let token = load_token(&token_path)?;
+    let token = read_token_file(&token_path)?;
     let client = ApiClient::new(options.url.clone());
     client.get_meta()?;
     client.list_changes(&token)?;

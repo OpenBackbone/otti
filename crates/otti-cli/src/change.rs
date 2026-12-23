@@ -13,7 +13,7 @@ use crate::cli::{
     ChangeAbandonOptions, ChangeCloseOptions, ChangeCommand, ChangeListOptions, ChangeOpenOptions,
     ChangeOptions, ChangeRenewOptions, ChangeShowOptions,
 };
-use crate::config::{CliConfig, load_token};
+use crate::config::CliConfig;
 use crate::constant::{
     LINE_TERMINATOR, OUTPUT_CHANGE_ACTOR_LABEL, OUTPUT_CHANGE_BLAST_RADIUS_LABEL,
     OUTPUT_CHANGE_BLAST_RADIUS_SOURCE_LABEL, OUTPUT_CHANGE_BLOCK_SEPARATOR,
@@ -35,7 +35,7 @@ pub fn run_change(
     output: &mut dyn Write,
 ) -> Result<(), CliError> {
     validate_change_options(options)?;
-    let token = load_token(&config.token_file)?;
+    let token = config.load_token()?;
     let text = match &options.action {
         ChangeCommand::Open(open_options) => run_change_open(open_options, &token, client)?,
         ChangeCommand::List(list_options) => run_change_list(list_options, &token, client)?,
