@@ -22,7 +22,9 @@ use otti_cli::constant::{
 use otti_cli::error::CliError;
 use otti_test_support::ScriptedHttpServer;
 use otti_test_support::assert_bearer_authorization;
-use otti_test_support::constant::SYNTHETIC_SERVER_URL;
+use otti_test_support::constant::{
+    HTTP_GET_METHOD_PREFIX, HTTP_META_OK_RESPONSE, HTTP_UNAUTHORIZED_RESPONSE, SYNTHETIC_SERVER_URL,
+};
 use otti_test_support::get_mode;
 use url::Url;
 

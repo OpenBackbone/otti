@@ -21,6 +21,7 @@ path = "src/main.rs"
 
 [dependencies]
 otti-api = { path = "../otti-api" }
+otti-shared = { path = "../otti-shared", features = ["http-client"] }
 base16ct.workspace = true
 bollard.workspace = true
 clap.workspace = true

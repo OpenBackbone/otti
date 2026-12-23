@@ -5,12 +5,13 @@ use std::path::{Path, PathBuf};
 
 use otti_api::constant::{LABEL_PREFIX, NODE_KIND_DEVICE};
 use otti_api::normalize_mac_address;
+use otti_shared::constant::URL_PATH_SEPARATOR;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::constant::{
     DEFAULT_INVENTORY_TTL_SECONDS, INVENTORY_FORMAT, PATH_BACKSLASH_SEPARATOR,
-    PATH_CURRENT_DIRECTORY, PATH_PARENT_DIRECTORY, URL_PATH_SEPARATOR,
+    PATH_CURRENT_DIRECTORY, PATH_PARENT_DIRECTORY,
 };
 use crate::probe::{
     validate_adb_target, validate_ping_address, validate_ssh_destination, validate_tcp_target,

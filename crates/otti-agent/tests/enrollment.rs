@@ -10,7 +10,8 @@ use otti_api::JoinRequest;
 use otti_api::constant::{JOIN_PATH, PROBLEM_CODE_UNAUTHORIZED};
 use otti_test_support::ScriptedHttpServer;
 use otti_test_support::assert_bearer_authorization;
-use otti_test_support::constant::{HTTP_HEADER_TERMINATOR, STATE_DIRECTORY_NAME};
+use otti_test_support::constant::{HTTP_UNAUTHORIZED_RESPONSE, STATE_DIRECTORY_NAME};
+use otti_test_support::get_request_body;
 
 fn build_state(directory: &tempfile::TempDir) -> AgentState {
     let state_dir = directory.path().join(STATE_DIRECTORY_NAME);
@@ -36,12 +37,7 @@ fn join_exchange_against_scripted_fake_server_stores_token() {
     let request = &requests[0];
     assert!(request.contains(JOIN_PATH));
     assert_bearer_authorization(request, TEST_JOIN_TOKEN);
-    let terminator =
-        std::str::from_utf8(HTTP_HEADER_TERMINATOR).expect("header terminator is UTF-8");
-    let body = request
-        .split_once(terminator)
-        .map(|(_, body)| body)
-        .expect("request has body");
+    let body = get_request_body(request);
     let actual_request: JoinRequest = serde_json::from_str(body).expect("join request JSON");
     let expected_request: JoinRequest =
         serde_json::from_str(JOIN_REQUEST_JSON).expect("join request fixture");

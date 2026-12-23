@@ -3,6 +3,7 @@
 pub mod constant;
 mod fake_server;
 
+use std::net::TcpListener;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
@@ -10,8 +11,12 @@ use otti_api::constant::{
     AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_NAME, AUTHORIZATION_HEADER_SEPARATOR,
     PERMISSION_BITS_MASK,
 };
+use url::Url;
 
-use crate::constant::HTTP_HEADER_NAME_VALUE_SEPARATOR;
+use crate::constant::{
+    FAKE_SERVER_BIND_ADDRESS, HTTP_HEADER_NAME_VALUE_SEPARATOR, HTTP_HEADER_TERMINATOR,
+    HTTP_SCHEME_PREFIX, TEST_URL_PASSWORD, TEST_URL_USERNAME,
+};
 
 pub use fake_server::ScriptedHttpServer;
 
@@ -38,4 +43,28 @@ pub fn assert_bearer_authorization(request: &str, token: &str) {
         request.contains(&expected),
         "request must carry bearer token"
     );
+}
+
+/// Builds a URL to an unused local port with embedded credentials.
+pub fn build_unreachable_url_with_credentials() -> Url {
+    let listener = TcpListener::bind(FAKE_SERVER_BIND_ADDRESS).expect("bind unused port");
+    let address = listener.local_addr().expect("unused port address");
+    drop(listener);
+    let address_text = address.to_string();
+    let mut url =
+        Url::parse(&[HTTP_SCHEME_PREFIX, address_text.as_str()].concat()).expect("server URL");
+    url.set_username(TEST_URL_USERNAME).expect("set username");
+    url.set_password(Some(TEST_URL_PASSWORD))
+        .expect("set password");
+    url
+}
+
+/// Returns the body of a raw HTTP request after its headers.
+pub fn get_request_body(request: &str) -> &str {
+    let terminator =
+        std::str::from_utf8(HTTP_HEADER_TERMINATOR).expect("header terminator is UTF-8");
+    request
+        .split_once(terminator)
+        .map(|(_, body)| body)
+        .expect("request has body")
 }

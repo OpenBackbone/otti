@@ -25,7 +25,8 @@ use otti_cli::constant::{
 use otti_cli::error::{CliError, CommandExitCode};
 use otti_test_support::ScriptedHttpServer;
 use otti_test_support::assert_bearer_authorization;
-use otti_test_support::constant::HTTP_HEADER_TERMINATOR;
+use otti_test_support::constant::HTTP_POST_METHOD_PREFIX;
+use otti_test_support::get_request_body;
 
 fn build_label_argument(key: &str, value: &str) -> String {
     format!("{key}{KEY_VALUE_SEPARATOR}{value}")
@@ -70,15 +71,6 @@ fn build_test_label_check_request() -> LabelCheckRequest {
         host: TEST_NODE_PUBLIC_ID.to_owned(),
         group: Some(TEST_CHECK_GROUP.to_owned()),
     }
-}
-
-fn parse_request_body(raw_request: &str) -> &str {
-    let terminator =
-        std::str::from_utf8(HTTP_HEADER_TERMINATOR).expect("header terminator is UTF-8");
-    raw_request
-        .split_once(terminator)
-        .map(|(_, body)| body)
-        .expect("request has body")
 }
 
 fn run_scripted_check(
@@ -393,7 +385,7 @@ fn api_client_check_labels_posts_request_and_parses_response() {
     assert!(raw_request.contains(CHECK_PATH));
     assert_bearer_authorization(raw_request, TEST_ADMIN_TOKEN);
     let actual_request: LabelCheckRequest =
-        serde_json::from_str(parse_request_body(raw_request)).expect("label check request JSON");
+        serde_json::from_str(get_request_body(raw_request)).expect("label check request JSON");
     assert_eq!(actual_request, request);
 }
 
@@ -513,7 +505,7 @@ fn check_binary_reads_stdin_labels_and_exits_one_without_stderr() {
     assert!(requests[0].starts_with(HTTP_POST_METHOD_PREFIX));
     assert!(requests[0].contains(CHECK_PATH));
     let actual_request: LabelCheckRequest =
-        serde_json::from_str(parse_request_body(&requests[0])).expect("label check request JSON");
+        serde_json::from_str(get_request_body(&requests[0])).expect("label check request JSON");
     assert_eq!(
         actual_request,
         LabelCheckRequest {

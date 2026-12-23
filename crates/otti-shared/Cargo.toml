@@ -25,3 +25,11 @@ serde_json = { workspace = true, optional = true }
 thiserror.workspace = true
 url = { workspace = true, optional = true }
 ureq = { workspace = true, optional = true }
+
+[dev-dependencies]
+otti-test-support = { path = "../otti-test-support" }
+
+[[test]]
+name = "http"
+path = "tests/http.rs"
+required-features = ["http-client"]

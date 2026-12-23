@@ -19,7 +19,7 @@ use otti_agent::snapshot::SnapshotBuilder;
 use otti_agent::state::AgentState;
 use otti_api::constant::PROBLEM_CODE_UNAUTHORIZED;
 use otti_api::{CollectError, Collector, HeartbeatReply, ObservedNode, Problem};
-use otti_test_support::constant::STATE_DIRECTORY_NAME;
+use otti_test_support::constant::{PROBLEM_UNAUTHORIZED_JSON, STATE_DIRECTORY_NAME};
 use tokio::sync::{mpsc, oneshot};
 
 struct BlockingCollector {

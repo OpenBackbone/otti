@@ -16,26 +16,18 @@ pub const IMPACT_JSON: &str = include_str!("../data/impact.json");
 pub const GRAPH_JSON: &str = include_str!("../data/graph.json");
 /// Join-token creation response fixture.
 pub const JOIN_TOKEN_RESPONSE_JSON: &str = include_str!("../data/join_token_response.json");
-/// Unauthorized RFC 9457 problem fixture.
-pub const PROBLEM_UNAUTHORIZED_JSON: &str = include_str!("../data/problem_unauthorized.json");
 /// Impact root not found RFC 9457 problem fixture.
 pub const PROBLEM_IMPACT_NOT_FOUND_JSON: &str =
     include_str!("../data/problem_impact_not_found.json");
 /// Ambiguous impact root RFC 9457 problem fixture.
 pub const PROBLEM_IMPACT_AMBIGUOUS_JSON: &str =
     include_str!("../data/problem_impact_ambiguous.json");
-/// Internal server error RFC 9457 problem fixture.
-pub const PROBLEM_INTERNAL_JSON: &str = include_str!("../data/problem_internal.json");
 /// Contents of the synthetic admin token fixture file, including its newline.
 pub const ADMIN_TOKEN_FILE_CONTENT: &str = include_str!("../data/admin_token.txt");
 /// Contents of a whitespace-only token fixture file.
 pub const EMPTY_TOKEN_FILE_CONTENT: &str = include_str!("../data/empty_token.txt");
 /// Contents of a token fixture file with an embedded newline.
 pub const MULTILINE_TOKEN_FILE_CONTENT: &str = include_str!("../data/multiline_token.txt");
-/// Body text that is not an RFC 9457 problem.
-pub const NOT_A_PROBLEM_TEXT: &str = include_str!("../data/not_a_problem.txt");
-/// Large body text that is not an RFC 9457 problem.
-pub const NOT_A_PROBLEM_LARGE_TEXT: &str = include_str!("../data/not_a_problem_large.txt");
 
 /// Raw HTTP response fixture for a successful node lookup.
 pub const HTTP_NODE_LOOKUP_OK_RESPONSE: &[u8] = include_bytes!("../data/http_node_lookup_ok.txt");
@@ -54,14 +46,8 @@ pub const HTTP_IMPACT_NOT_FOUND_RESPONSE: &[u8] =
 /// Raw HTTP response fixture for an ambiguous impact root problem.
 pub const HTTP_IMPACT_AMBIGUOUS_RESPONSE: &[u8] =
     include_bytes!("../data/http_impact_ambiguous.txt");
-/// Raw HTTP response fixture for an unauthorized problem.
-pub const HTTP_UNAUTHORIZED_RESPONSE: &[u8] = include_bytes!("../data/http_unauthorized.txt");
 /// Raw HTTP response fixture for an internal server error problem.
 pub const HTTP_INTERNAL_ERROR_RESPONSE: &[u8] = include_bytes!("../data/http_internal_error.txt");
-/// Raw HTTP redirect response fixture with a location placeholder.
-pub const HTTP_REDIRECT_RESPONSE_TEMPLATE: &str = include_str!("../data/http_redirect.txt");
-/// Placeholder in the redirect response fixture replaced with a target URL.
-pub const HTTP_REDIRECT_LOCATION_PLACEHOLDER: &str = "{{LOCATION}}";
 /// Label check response fixture with no violations.
 pub const CHECK_RESPONSE_CLEAN_JSON: &str = include_str!("../data/check_response_clean.json");
 /// Label check response fixture with one warning violation.
@@ -128,10 +114,6 @@ pub const CONFIG_FORMAT_MISMATCH_YAML: &str = include_str!("../data/config_forma
 pub const CONFIG_UNKNOWN_FIELD_YAML: &str = include_str!("../data/config_unknown_field.yaml");
 /// CLI config file fixture with an unsupported server URL scheme.
 pub const CONFIG_BAD_SERVER_URL_YAML: &str = include_str!("../data/config_bad_server_url.yaml");
-/// Meta response fixture with API and server versions.
-pub const META_JSON: &str = include_str!("../data/meta.json");
-/// Raw HTTP response fixture for a successful meta read.
-pub const HTTP_META_OK_RESPONSE: &[u8] = include_bytes!("../data/http_meta_ok.txt");
 /// Join token value in the join-token response fixture.
 pub const TEST_JOIN_TOKEN: &str = "otti_55555555555555555555555555555555_5555555555555555555555555555555555555555555555555555555555555555";
 
@@ -217,24 +199,6 @@ pub const CLI_LABEL_FLAG: &str = "--label";
 /// The `connect` subcommand name.
 pub const CLI_CONNECT_COMMAND: &str = "connect";
 
-/// Prefix of an HTTP GET request line.
-pub const HTTP_GET_METHOD_PREFIX: &str = "GET ";
-/// Prefix of an HTTP POST request line.
-pub const HTTP_POST_METHOD_PREFIX: &str = "POST ";
-
-/// HTTP status code of a temporary redirect response.
-pub const HTTP_STATUS_TEMPORARY_REDIRECT: u16 = 307;
-/// HTTP status code of an internal server error response.
-pub const HTTP_STATUS_INTERNAL_SERVER_ERROR: u16 = 500;
-/// HTTP status code of a service unavailable response.
-pub const HTTP_STATUS_SERVICE_UNAVAILABLE: u16 = 503;
-
-/// Synthetic username placed in connection error redaction tests.
-pub const TEST_URL_USERNAME: &str = "synthetic-user";
-/// Synthetic password placed in connection error redaction tests.
-pub const TEST_URL_PASSWORD: &str = "synthetic-password";
-/// Separator marking userinfo in a URL.
-pub const URL_USERINFO_SEPARATOR: &str = "@";
 /// Inventory fixture with only the required fields, so defaults apply.
 pub const INVENTORY_MINIMAL_YAML: &str = include_str!("../data/inventory_minimal.yaml");
 /// Inventory fixture overriding defaults and holding both transports.

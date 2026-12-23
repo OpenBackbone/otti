@@ -3,12 +3,19 @@
 mod common;
 
 use common::constant::*;
-use otti_agent::api::{AgentApiClient, ApiError, classify_http_error};
-use otti_agent::constant::{
-    API_CONNECT_TIMEOUT_SECONDS, API_GLOBAL_TIMEOUT_SECONDS, API_READ_TIMEOUT_SECONDS,
-};
+use otti_agent::api::{AgentApi, AgentApiClient, ApiError, classify_http_error};
 use otti_api::constant::{PROBLEM_CODE_INTERNAL, PROBLEM_CODE_UNAUTHORIZED};
-use otti_test_support::constant::SYNTHETIC_SERVER_URL;
+use otti_api::{JoinRequest, Problem};
+use otti_shared::constant::{
+    API_CONNECT_TIMEOUT_SECONDS, API_GLOBAL_TIMEOUT_SECONDS, API_READ_TIMEOUT_SECONDS,
+    FALLBACK_PROBLEM_DETAIL_MAX_LENGTH, FALLBACK_PROBLEM_TITLE, HTTP_STATUS_UNAUTHORIZED,
+};
+use otti_test_support::build_unreachable_url_with_credentials;
+use otti_test_support::constant::{
+    HTTP_STATUS_SERVICE_UNAVAILABLE, NOT_A_PROBLEM_LARGE_TEXT, PROBLEM_INTERNAL_JSON,
+    PROBLEM_UNAUTHORIZED_JSON, SYNTHETIC_SERVER_URL, TEST_URL_PASSWORD, TEST_URL_USERNAME,
+    URL_USERINFO_SEPARATOR,
+};
 use url::Url;
 
 #[test]
@@ -26,15 +33,47 @@ fn unauthorized_problem_is_classified_as_auth_error() {
 fn server_error_is_classified_as_transient() {
     let error = classify_http_error(HTTP_STATUS_SERVICE_UNAVAILABLE, PROBLEM_INTERNAL_JSON);
     assert!(matches!(error, ApiError::Transient(_)));
-    let problem: otti_api::Problem =
-        serde_json::from_str(PROBLEM_INTERNAL_JSON).expect("problem fixture");
+    let problem: Problem = serde_json::from_str(PROBLEM_INTERNAL_JSON).expect("problem fixture");
     assert_eq!(problem.code, PROBLEM_CODE_INTERNAL);
+}
+
+#[test]
+fn non_problem_body_is_truncated_to_the_fallback_detail_limit() {
+    match classify_http_error(HTTP_STATUS_BAD_REQUEST, NOT_A_PROBLEM_LARGE_TEXT) {
+        ApiError::Rejected(problem) => {
+            assert_eq!(problem.status, HTTP_STATUS_BAD_REQUEST);
+            assert_eq!(problem.title, FALLBACK_PROBLEM_TITLE);
+            assert_eq!(
+                problem.detail.chars().count(),
+                FALLBACK_PROBLEM_DETAIL_MAX_LENGTH
+            );
+            assert!(NOT_A_PROBLEM_LARGE_TEXT.trim().starts_with(&problem.detail));
+        }
+        other => panic!("expected rejected error, got {other:?}"),
+    }
 }
 
 #[test]
 fn agent_api_client_constructs_for_server_url() {
     let server_url = Url::parse(SYNTHETIC_SERVER_URL).expect("server URL");
     AgentApiClient::new(server_url).expect("build API client");
+}
+
+#[test]
+fn agent_api_client_connection_error_redacts_url_credentials() {
+    let server_url = build_unreachable_url_with_credentials();
+    let client = AgentApiClient::new(server_url).expect("build API client");
+    let request: JoinRequest =
+        serde_json::from_str(JOIN_REQUEST_JSON).expect("join request fixture");
+    let error = client
+        .exchange_join_token(TEST_JOIN_TOKEN, &request)
+        .expect_err("connection failure");
+    let ApiError::Transient(message) = error else {
+        panic!("expected transient error");
+    };
+    assert!(!message.contains(TEST_URL_USERNAME));
+    assert!(!message.contains(TEST_URL_PASSWORD));
+    assert!(!message.contains(URL_USERINFO_SEPARATOR));
 }
 
 #[test]

@@ -76,17 +76,8 @@ pub const TEXT_INDENT_SPACE: char = ' ';
 /// Leading tab of an indented `ifconfig` output line.
 pub const TEXT_INDENT_TAB: char = '\t';
 
-/// Connect timeout of API requests, in seconds.
-pub const API_CONNECT_TIMEOUT_SECONDS: u64 = 5;
-/// Global timeout of a complete API request, in seconds.
-pub const API_GLOBAL_TIMEOUT_SECONDS: u64 = 10;
-/// Per-read timeout of API response bodies, in seconds.
-pub const API_READ_TIMEOUT_SECONDS: u64 = 8;
 /// User agent sent with API requests.
 pub const AGENT_USER_AGENT: &str = concat!("otti-agent/", env!("CARGO_PKG_VERSION"));
-/// Maximum redirects an agent API request follows, so bearer tokens never
-/// leave the configured origin.
-pub const API_MAX_REDIRECTS: u32 = 0;
 
 /// Maximum heartbeat interval jitter, in percent of the configured interval.
 pub const HEARTBEAT_JITTER_PERCENT: u16 = 20;
@@ -103,21 +94,6 @@ pub const LOWERCASE_HEX_FIRST_BYTE: u8 = b'a';
 /// Last lowercase hex letter byte.
 pub const LOWERCASE_HEX_LAST_BYTE: u8 = b'f';
 
-/// Prefix of an API error message carrying the HTTP status.
-pub const HTTP_ERROR_MESSAGE_PREFIX: &str = "HTTP ";
-/// Separator between an HTTP status and a problem code in an error message.
-pub const HTTP_ERROR_STATUS_SEPARATOR: &str = " ";
-/// Separator between a problem code and its detail in an error message.
-pub const PROBLEM_CODE_DETAIL_SEPARATOR: &str = ": ";
-/// Prefix of a message when an API request could not be sent.
-pub const API_REQUEST_FAILED_PREFIX: &str = "request to ";
-/// Separator between the API request URL and its failure cause.
-pub const API_REQUEST_FAILED_SEPARATOR: &str = " failed: ";
-/// Prefix of a message when reading an API response body failed.
-pub const API_RESPONSE_READ_FAILED_PREFIX: &str = "failed to read response body: ";
-/// Prefix of a message when an API response body is not valid JSON.
-pub const API_INVALID_RESPONSE_JSON_PREFIX: &str = "invalid JSON response: ";
-
 /// Liveness of a node that runs as a single instance.
 pub const SINGLE_NODE_LIVENESS: Liveness = Liveness {
     running: true,
@@ -132,26 +108,6 @@ pub const SNAPSHOT_INTERVAL_FIELD_NAME: &str = "snapshot_interval_seconds";
 
 /// Full percent used to scale jittered durations.
 pub const PERCENT_MAX: u16 = 100;
-/// Path segment separator used when appending endpoint paths to a base URL.
-pub const URL_PATH_SEPARATOR: char = '/';
-
-/// First HTTP status code treated as success.
-pub const HTTP_STATUS_SUCCESS_MIN: u16 = 200;
-/// First HTTP status code after the success range.
-pub const HTTP_STATUS_SUCCESS_MAX_EXCLUSIVE: u16 = 300;
-/// HTTP status code of an unauthorized response.
-pub const HTTP_STATUS_UNAUTHORIZED: u16 = 401;
-/// HTTP status code of a forbidden response.
-pub const HTTP_STATUS_FORBIDDEN: u16 = 403;
-/// First HTTP status code in the client error range.
-pub const HTTP_STATUS_CLIENT_ERROR_MIN: u16 = 400;
-/// First HTTP status code after the client error range.
-pub const HTTP_STATUS_CLIENT_ERROR_MAX_EXCLUSIVE: u16 = 500;
-
-/// Fallback problem title when an error body is not a valid RFC 9457 problem.
-pub const FALLBACK_PROBLEM_TITLE: &str = "HTTP error";
-/// Fallback problem code when an error body is not a valid RFC 9457 problem.
-pub const FALLBACK_PROBLEM_CODE: &str = "http_error";
 
 /// Default Unix socket path of the local Docker daemon.
 pub const DEFAULT_DOCKER_SOCKET_PATH: &str = "/var/run/docker.sock";

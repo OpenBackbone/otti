@@ -13,13 +13,15 @@ use otti_cli::cli::CommandLine;
 use otti_cli::command::run_command_line;
 use otti_cli::config::TokenError;
 use otti_cli::constant::{
-    HTTP_STATUS_CONFLICT, HTTP_STATUS_NOT_FOUND, HTTP_STATUS_UNAUTHORIZED, KEY_VALUE_SEPARATOR,
-    LINE_TERMINATOR, NO_MATCH_METADATA_MESSAGE_PREFIX, NO_MATCH_QUERY_AND_METADATA_SEPARATOR,
+    HTTP_STATUS_CONFLICT, HTTP_STATUS_NOT_FOUND, KEY_VALUE_SEPARATOR, LINE_TERMINATOR,
+    NO_MATCH_METADATA_MESSAGE_PREFIX, NO_MATCH_QUERY_AND_METADATA_SEPARATOR,
     NO_MATCH_QUERY_MESSAGE_PREFIX, OUTPUT_EDGE_DEPENDS_ON, OUTPUT_PATH_SEPARATOR,
     OUTPUT_STEP_SEPARATOR,
 };
 use otti_cli::error::{CliError, CommandExitCode};
+use otti_shared::constant::HTTP_STATUS_UNAUTHORIZED;
 use otti_test_support::ScriptedHttpServer;
+use otti_test_support::constant::{HTTP_STATUS_INTERNAL_SERVER_ERROR, HTTP_UNAUTHORIZED_RESPONSE};
 
 fn run_test_command(command_line: CommandLine) -> (Result<(), CliError>, String) {
     let mut output = Vec::new();
