@@ -11,3 +11,10 @@ use utoipa::ToSchema;
 #[schema(value_type = String, format = DateTime)]
 #[serde(transparent)]
 pub struct Timestamp(#[serde(with = "time::serde::rfc3339")] pub time::OffsetDateTime);
+
+impl Timestamp {
+    /// Returns this timestamp moved forward by `seconds`.
+    pub fn add_seconds(self, _seconds: u32) -> Timestamp {
+        todo!()
+    }
+}

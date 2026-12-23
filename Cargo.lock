@@ -1315,6 +1315,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "otti-shared"
+version = "0.4.1"
+dependencies = [
+ "getrandom 0.4.4",
+ "otti-api",
+ "serde",
+ "thiserror",
+ "ureq",
+ "url",
+]
+
+[[package]]
 name = "otti-test-support"
 version = "0.4.1"
 dependencies = [
