@@ -25,7 +25,6 @@ otti-shared = { path = "../otti-shared", features = ["http-client"] }
 base16ct.workspace = true
 clap.workspace = true
 getrandom.workspace = true
-rustix = { workspace = true, features = ["fs", "std"] }
 schemars.workspace = true
 serde.workspace = true
 serde_json.workspace = true

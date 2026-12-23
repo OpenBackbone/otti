@@ -3,8 +3,9 @@
 use std::io::Write;
 use std::path::Path;
 
-use otti_api::{
-    PrivateDirectoryPolicy, ensure_private_directory, serialize_yaml, write_private_file,
+use otti_api::serialize_yaml;
+use otti_shared::private_file::{
+    PrivateDirectoryPolicy, ensure_private_directory, write_private_file,
 };
 
 use crate::api::ApiClient;

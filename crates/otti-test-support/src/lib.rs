@@ -9,8 +9,8 @@ use std::path::Path;
 
 use otti_api::constant::{
     AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_NAME, AUTHORIZATION_HEADER_SEPARATOR,
-    PERMISSION_BITS_MASK,
 };
+use otti_shared::constant::PERMISSION_BITS_MASK;
 use url::Url;
 
 use crate::constant::{
@@ -27,6 +27,13 @@ pub fn get_mode(path: &Path) -> u32 {
         .permissions()
         .mode()
         & PERMISSION_BITS_MASK
+}
+
+/// Writes `contents` to `path` and sets its Unix permission `mode`.
+pub fn write_file_with_mode(path: &Path, contents: impl AsRef<[u8]>, mode: u32) {
+    std::fs::write(path, contents).expect("write test file");
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
+        .expect("set test file mode");
 }
 
 /// Asserts that `request` carries the bearer `token`.

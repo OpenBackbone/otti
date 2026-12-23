@@ -12,8 +12,9 @@ use otti_agent::identity::{
     parse_ioreg_platform_uuid, parse_linux_mac_addresses, parse_machine_id,
     parse_smbios_identity_key,
 };
-use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, PRIVATE_FILE_MODE};
+use otti_api::constant::NODE_IDENTITY_HEX_LENGTH;
 use otti_api::{IdentityKey, derive_node_identity, normalize_smbios_uuid};
+use otti_shared::constant::PRIVATE_FILE_MODE;
 use otti_test_support::get_mode;
 use uuid::Uuid;
 

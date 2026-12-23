@@ -7,9 +7,7 @@ use std::path::{Path, PathBuf};
 use clap::Parser;
 use common::constant::*;
 use common::{lookup_test_environment, write_test_token_file};
-use otti_api::constant::{
-    ADMIN_TOKEN_FILE_NAME, CHANGES_PATH, META_PATH, PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE,
-};
+use otti_api::constant::{ADMIN_TOKEN_FILE_NAME, CHANGES_PATH, META_PATH};
 use otti_api::parse_yaml;
 use otti_cli::cli::{CommandLine, ConnectOptions};
 use otti_cli::command::run_command_line;
@@ -20,6 +18,7 @@ use otti_cli::constant::{
     USAGE_CONNECT_REQUIRES_TOKEN_FILE_MESSAGE,
 };
 use otti_cli::error::CliError;
+use otti_shared::constant::{PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE};
 use otti_test_support::ScriptedHttpServer;
 use otti_test_support::assert_bearer_authorization;
 use otti_test_support::constant::{

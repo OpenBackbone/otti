@@ -28,6 +28,7 @@ ureq = { workspace = true, optional = true }
 
 [dev-dependencies]
 otti-test-support = { path = "../otti-test-support" }
+tempfile.workspace = true
 
 [[test]]
 name = "http"

@@ -450,8 +450,6 @@ pub const SSH_PROBE_OTTI_AGENT_MARKERS: [&str; 10] = [
 ];
 /// Existing state directory name used by permission regression tests.
 pub const TEST_EXISTING_STATE_DIRECTORY_NAME: &str = "existing-state";
-/// Permission mode of a permissive token file used by security tests.
-pub const PERMISSIVE_FILE_MODE: u32 = 0o644;
 
 /// Group of the synthetic candidate node.
 pub const TEST_CHECK_GROUP: &str = "app";

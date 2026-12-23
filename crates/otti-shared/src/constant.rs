@@ -1,10 +1,21 @@
 //! Constants shared by the Otti binaries and clients.
 
-pub use otti_api::constant::{
-    PERMISSION_BITS_MASK, PRIVATE_DIRECTORY_MODE, PRIVATE_DIRECTORY_SYMLINK_MESSAGE,
-    PRIVATE_FILE_MODE, STATE_FILE_NAME_MISSING_MESSAGE, STATE_FILE_TEMP_RANDOM_BYTES,
-    STATE_FILE_TEMP_SUFFIX, STATE_PATH_NOT_DIRECTORY_MESSAGE,
-};
+/// Permission mode of a private state file.
+pub const PRIVATE_FILE_MODE: u32 = 0o600;
+/// Permission mode of a private state directory.
+pub const PRIVATE_DIRECTORY_MODE: u32 = 0o700;
+/// Mask selecting permission bits from a file mode.
+pub const PERMISSION_BITS_MASK: u32 = 0o777;
+/// Random bytes appended to an atomic state temporary file name.
+pub const STATE_FILE_TEMP_RANDOM_BYTES: usize = 8;
+/// Suffix of a temporary file used while atomically replacing a state file.
+pub const STATE_FILE_TEMP_SUFFIX: &str = ".tmp";
+/// Error message when a state path exists but is not a directory.
+pub const STATE_PATH_NOT_DIRECTORY_MESSAGE: &str = "state path is not a directory";
+/// Error message when an atomic state file path has no file name.
+pub const STATE_FILE_NAME_MISSING_MESSAGE: &str = "state file path has no file name";
+/// Message returned when a private directory is a symbolic link.
+pub const PRIVATE_DIRECTORY_SYMLINK_MESSAGE: &str = "private directory must not be a symlink";
 
 /// Timeout in seconds for establishing an HTTP connection.
 pub const API_CONNECT_TIMEOUT_SECONDS: u64 = 5;
@@ -50,8 +61,7 @@ pub const FALLBACK_PROBLEM_CODE: &str = "http_error";
 pub const FALLBACK_PROBLEM_DETAIL_MAX_LENGTH: usize = 200;
 
 /// Mask of group and other permission bits forbidden on private files
-/// (`mode & 0o077 != 0`); owner execute is allowed. Replaces the server's
-/// `ADMIN_TOKEN_FILE_FORBIDDEN_MODE_MASK` in build PR 2.
+/// (`mode & 0o077 != 0`); owner execute is allowed.
 pub const PRIVATE_FILE_FORBIDDEN_MODE_MASK: u32 = 0o077;
 /// Message returned when a private file is not a private regular file.
 pub const PRIVATE_FILE_INVALID_MESSAGE: &str = "state file is not a private regular file";

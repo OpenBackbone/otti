@@ -13,6 +13,8 @@ use clap::Parser;
 use otti_api::constant::ADMIN_TOKEN_FILE_NAME;
 use otti_cli::cli::CommandLine;
 use otti_cli::constant::{CLI_PROGRAM_NAME, ENV_CONFIG_FILE, ENV_SERVER_URL, ENV_TOKEN_FILE};
+use otti_shared::constant::PRIVATE_FILE_MODE;
+use otti_test_support::write_file_with_mode;
 
 use crate::common::constant::{ADMIN_TOKEN_FILE_CONTENT, CLI_SERVER_FLAG, CLI_TOKEN_FILE_FLAG};
 
@@ -51,7 +53,7 @@ pub fn lookup_test_environment(
 /// path.
 pub fn write_test_token_file(directory: &Path) -> PathBuf {
     let path = directory.join(ADMIN_TOKEN_FILE_NAME);
-    std::fs::write(&path, ADMIN_TOKEN_FILE_CONTENT).expect("write token file");
+    write_file_with_mode(&path, ADMIN_TOKEN_FILE_CONTENT, PRIVATE_FILE_MODE);
     path
 }
 

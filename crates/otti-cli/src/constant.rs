@@ -187,9 +187,6 @@ pub const SINGLE_NODE_LIVENESS: Liveness = Liveness {
     running_replicas: 1,
 };
 
-/// Error message when a state file is not a private regular file.
-pub const PRIVATE_FILE_INVALID_MESSAGE: &str = "state file is not a private regular file";
-
 /// First lowercase hex letter byte.
 pub const LOWERCASE_HEX_FIRST_BYTE: u8 = b'a';
 /// Last lowercase hex letter byte.

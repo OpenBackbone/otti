@@ -103,20 +103,3 @@ pub const APP_DIRECTORY_TEST_NAME: &str = "otti-app-directory-test";
 pub const LOOPBACK_SERVER_URL: &str = "http://127.0.0.1:8787";
 /// Text that is not a valid URL.
 pub const INVALID_SERVER_URL: &str = "not a url";
-
-/// File contents written by the private file tests.
-pub const PRIVATE_FILE_TEST_CONTENTS: &str = "private test contents";
-/// Replacement contents written by the private file tests.
-pub const PRIVATE_FILE_REPLACEMENT_CONTENTS: &str = "replacement contents";
-/// File name used by the private file tests.
-pub const PRIVATE_FILE_TEST_NAME: &str = "state.txt";
-/// Root directory path used by private file tests.
-pub const ROOT_DIRECTORY_PATH: &str = "/";
-/// Nested state directory path created by the `CreateOnly` test.
-pub const NESTED_STATE_DIRECTORY_PATH: &str = "nested/state";
-/// Existing directory name used by directory mode tests.
-pub const EXISTING_DIRECTORY_NAME: &str = "existing";
-/// Parent directory name created by the `Enforce` test.
-pub const PARENT_DIRECTORY_NAME: &str = "parent";
-/// State directory path with a missing parent used by the `EnforceNoLink` test.
-pub const MISSING_PARENT_STATE_DIRECTORY_PATH: &str = "missing/state";

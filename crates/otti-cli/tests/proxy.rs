@@ -6,10 +6,7 @@ use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
 
 use common::constant::*;
-use otti_api::constant::{
-    NODE_IDENTITY_HEX_LENGTH, NODE_KIND_DEVICE, PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE,
-    REPORT_FORMAT, STATE_FILE_TEMP_SUFFIX,
-};
+use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, NODE_KIND_DEVICE, REPORT_FORMAT};
 use otti_api::{IdentityKey, Report, Timestamp, derive_node_identity};
 use otti_cli::constant::{
     PROXY_DIRECTORY_NAME, PROXY_IDENTITY_FILE_SUFFIX, PROXY_REPORT_SEQUENCE,
@@ -19,10 +16,13 @@ use otti_cli::inventory::{InventoryDevice, TransportConfig};
 use otti_cli::probe::ProbeObservation;
 use otti_cli::proxy::{
     ProxyReporterIdentity, ProxyState, ProxyStateError, build_proxy_report,
-    derive_proxy_reporter_identity, read_private_file,
+    derive_proxy_reporter_identity,
 };
-use otti_test_support::constant::{EXISTING_DIRECTORY_MODE, STATE_DIRECTORY_NAME};
-use otti_test_support::get_mode;
+use otti_shared::constant::{PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE, STATE_FILE_TEMP_SUFFIX};
+use otti_test_support::constant::{
+    EXISTING_DIRECTORY_MODE, PERMISSIVE_FILE_MODE, STATE_DIRECTORY_NAME,
+};
+use otti_test_support::{get_mode, write_file_with_mode};
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
@@ -442,12 +442,7 @@ fn load_collect_token_rejects_permissive_file() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let state = ProxyState::open(temp_dir.path()).expect("open proxy state");
     let token_path = state.get_token_path(TEST_NODE_PUBLIC_ID);
-    std::fs::write(&token_path, TEST_COLLECT_TOKEN).expect("write token");
-    std::fs::set_permissions(
-        &token_path,
-        std::fs::Permissions::from_mode(PERMISSIVE_FILE_MODE),
-    )
-    .expect("set permissive permissions");
+    write_file_with_mode(&token_path, TEST_COLLECT_TOKEN, PERMISSIVE_FILE_MODE);
     let error = state
         .load_collect_token(TEST_NODE_PUBLIC_ID)
         .expect_err("permissive token file");
@@ -459,12 +454,7 @@ fn load_collect_token_rejects_symlink() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let state = ProxyState::open(temp_dir.path()).expect("open proxy state");
     let target_path = temp_dir.path().join(TEST_NODE_PUBLIC_ID);
-    std::fs::write(&target_path, TEST_COLLECT_TOKEN).expect("write token target");
-    std::fs::set_permissions(
-        &target_path,
-        std::fs::Permissions::from_mode(PRIVATE_FILE_MODE),
-    )
-    .expect("set target permissions");
+    write_file_with_mode(&target_path, TEST_COLLECT_TOKEN, PRIVATE_FILE_MODE);
     let token_path = state.get_token_path(TEST_NODE_PUBLIC_ID);
     std::os::unix::fs::symlink(&target_path, &token_path).expect("create token symlink");
     let error = state
@@ -478,12 +468,7 @@ fn load_or_create_weak_identity_rejects_symlink() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let state = ProxyState::open(temp_dir.path()).expect("open proxy state");
     let target_path = temp_dir.path().join(TEST_IDENTITY_TARGET_FILE_NAME);
-    std::fs::write(&target_path, TEST_MACHINE_ID).expect("write identity target");
-    std::fs::set_permissions(
-        &target_path,
-        std::fs::Permissions::from_mode(PRIVATE_FILE_MODE),
-    )
-    .expect("set target permissions");
+    write_file_with_mode(&target_path, TEST_MACHINE_ID, PRIVATE_FILE_MODE);
     let identity_path = state.get_identity_path(TEST_NODE_PUBLIC_ID);
     std::os::unix::fs::symlink(&target_path, &identity_path).expect("create identity symlink");
     let error = state
@@ -515,12 +500,7 @@ fn load_or_create_weak_identity_rejects_permissive_file() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let state = ProxyState::open(temp_dir.path()).expect("open proxy state");
     let identity_path = state.get_identity_path(TEST_NODE_PUBLIC_ID);
-    std::fs::write(&identity_path, TEST_MACHINE_ID).expect("write identity file");
-    std::fs::set_permissions(
-        &identity_path,
-        std::fs::Permissions::from_mode(PERMISSIVE_FILE_MODE),
-    )
-    .expect("set permissive permissions");
+    write_file_with_mode(&identity_path, TEST_MACHINE_ID, PERMISSIVE_FILE_MODE);
     let error = state
         .load_or_create_weak_identity(TEST_NODE_PUBLIC_ID)
         .expect_err("permissive identity file");
@@ -528,45 +508,4 @@ fn load_or_create_weak_identity_rejects_permissive_file() {
         error,
         ProxyStateError::InvalidIdentity { path } if path == identity_path
     ));
-}
-
-#[test]
-fn read_private_file_reads_private_regular_file() {
-    let temp_dir = tempfile::tempdir().expect("temp dir");
-    let state = ProxyState::open(temp_dir.path()).expect("open proxy state");
-    let path = state.get_identity_path(TEST_NODE_PUBLIC_ID);
-    std::fs::write(&path, TEST_MACHINE_ID).expect("write private file");
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(PRIVATE_FILE_MODE))
-        .expect("set private permissions");
-    assert_eq!(
-        read_private_file(&path).expect("read private file"),
-        TEST_MACHINE_ID
-    );
-}
-
-#[test]
-fn read_private_file_rejects_permissive_file() {
-    let temp_dir = tempfile::tempdir().expect("temp dir");
-    let state = ProxyState::open(temp_dir.path()).expect("open proxy state");
-    let path = state.get_identity_path(TEST_NODE_PUBLIC_ID);
-    std::fs::write(&path, TEST_MACHINE_ID).expect("write permissive file");
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(PERMISSIVE_FILE_MODE))
-        .expect("set permissive permissions");
-    assert!(read_private_file(&path).is_err());
-}
-
-#[test]
-fn read_private_file_rejects_symlink() {
-    let temp_dir = tempfile::tempdir().expect("temp dir");
-    let state = ProxyState::open(temp_dir.path()).expect("open proxy state");
-    let target_path = temp_dir.path().join(TEST_IDENTITY_TARGET_FILE_NAME);
-    std::fs::write(&target_path, TEST_MACHINE_ID).expect("write identity target");
-    std::fs::set_permissions(
-        &target_path,
-        std::fs::Permissions::from_mode(PRIVATE_FILE_MODE),
-    )
-    .expect("set target permissions");
-    let path = state.get_identity_path(TEST_NODE_PUBLIC_ID);
-    std::os::unix::fs::symlink(&target_path, &path).expect("create identity symlink");
-    assert!(read_private_file(&path).is_err());
 }
