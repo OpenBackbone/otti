@@ -89,8 +89,8 @@ Releases ship `otti`, `otti-agent` and `otti-server` for
 [GitHub Releases](https://github.com/OpenBackbone/otti/releases):
 
 ```sh
-curl -LO https://github.com/OpenBackbone/otti/releases/download/v0.2.1/otti-cli-x86_64-unknown-linux-musl.tar.xz
-curl -LO https://github.com/OpenBackbone/otti/releases/download/v0.2.1/otti-cli-x86_64-unknown-linux-musl.tar.xz.sha256
+curl -LO https://github.com/OpenBackbone/otti/releases/download/v0.4.0/otti-cli-x86_64-unknown-linux-musl.tar.xz
+curl -LO https://github.com/OpenBackbone/otti/releases/download/v0.4.0/otti-cli-x86_64-unknown-linux-musl.tar.xz.sha256
 sha256sum -c otti-cli-x86_64-unknown-linux-musl.tar.xz.sha256
 tar --strip-components=1 -xJf otti-cli-x86_64-unknown-linux-musl.tar.xz
 sudo install -m 0755 otti /usr/local/bin/otti
@@ -100,7 +100,7 @@ The server also ships as a container image for `linux/amd64` and `linux/arm64`:
 
 ```sh
 docker run -d --name otti-server -p 127.0.0.1:8787:8787 \
-  -v otti-server-state:/var/lib/otti ghcr.io/openbackbone/otti-server:0.2.1
+  -v otti-server-state:/var/lib/otti ghcr.io/openbackbone/otti-server:0.4.0
 ```
 
 To build from source, run `cargo build --workspace --locked` (Rust is pinned by

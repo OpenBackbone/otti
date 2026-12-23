@@ -50,7 +50,7 @@ jobs:
 
       - name: Install otti CLI
         env:
-          OTTI_VERSION: 0.2.1
+          OTTI_VERSION: 0.4.0
         run: |
           base="https://github.com/OpenBackbone/otti/releases/download/v${OTTI_VERSION}"
           archive="otti-cli-x86_64-unknown-linux-musl.tar.xz"
