@@ -22,6 +22,12 @@ pub const UNSUPPORTED_SERVER_URL: &str = "ftp://otti.example.test";
 pub const SYNTHETIC_SERVER_URL: &str = "https://otti.example.test";
 /// Existing directory mode preserved by directory policy tests.
 pub const EXISTING_DIRECTORY_MODE: u32 = 0o755;
+/// Owner-only private file mode with execute, which private readers accept.
+pub const OWNER_EXECUTE_FILE_MODE: u32 = 0o700;
+/// Permission mode of a permissive token file used by security tests.
+pub const PERMISSIVE_FILE_MODE: u32 = 0o644;
+/// Permission modes with a group or other bit that private readers reject.
+pub const FORBIDDEN_PRIVATE_FILE_MODES: [u32; 2] = [0o640, 0o604];
 /// Symlink target name used by symlink tests.
 pub const SYMLINK_TARGET_NAME: &str = "symlink-target";
 /// State directory name used by tests under a temporary directory.

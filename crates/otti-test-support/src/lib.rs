@@ -29,6 +29,13 @@ pub fn get_mode(path: &Path) -> u32 {
         & PERMISSION_BITS_MASK
 }
 
+/// Writes `contents` to `path` and sets its Unix permission `mode`.
+pub fn write_file_with_mode(path: &Path, contents: &str, mode: u32) {
+    std::fs::write(path, contents).expect("write test file");
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
+        .expect("set test file mode");
+}
+
 /// Asserts that `request` carries the bearer `token`.
 pub fn assert_bearer_authorization(request: &str, token: &str) {
     let expected = [

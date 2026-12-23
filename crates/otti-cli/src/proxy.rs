@@ -8,10 +8,9 @@ use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, REPORT_FORMAT};
 use otti_api::{
     IdentityKey, Report, ReportedNode, Timestamp, derive_node_identity, normalize_mac_address,
 };
-pub use otti_shared::private_file::read_private_file;
 use otti_shared::private_file::{
-    PrivateDirectoryPolicy, TokenFileError, ensure_private_directory, read_token_file,
-    write_private_file,
+    PrivateDirectoryPolicy, TokenFileError, ensure_private_directory, read_private_file,
+    read_token_file, write_private_file,
 };
 use uuid::Uuid;
 

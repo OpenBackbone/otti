@@ -18,9 +18,10 @@ use otti_shared::private_file::{
     read_token_file, write_private_file,
 };
 use otti_test_support::constant::{
-    EXISTING_DIRECTORY_MODE, STATE_DIRECTORY_NAME, SYMLINK_TARGET_NAME,
+    EXISTING_DIRECTORY_MODE, FORBIDDEN_PRIVATE_FILE_MODES, OWNER_EXECUTE_FILE_MODE,
+    PERMISSIVE_FILE_MODE, STATE_DIRECTORY_NAME, SYMLINK_TARGET_NAME,
 };
-use otti_test_support::get_mode;
+use otti_test_support::{get_mode, write_file_with_mode};
 
 fn create_existing_directory(directory: &tempfile::TempDir) -> PathBuf {
     let state_dir = directory.path().join(EXISTING_DIRECTORY_NAME);
@@ -31,11 +32,6 @@ fn create_existing_directory(directory: &tempfile::TempDir) -> PathBuf {
     )
     .expect("set existing mode");
     state_dir
-}
-
-fn write_file_with_mode(path: &Path, contents: &str, mode: u32) {
-    fs::write(path, contents).expect("write test file");
-    fs::set_permissions(path, fs::Permissions::from_mode(mode)).expect("set test file mode");
 }
 
 fn assert_invalid_private_file<T: Display>(result: io::Result<T>) {
@@ -304,7 +300,7 @@ fn read_token_file_rejects_internal_whitespace() {
 fn read_token_file_rejects_permissive_file() {
     let directory = tempfile::tempdir().expect("temp dir");
     let path = directory.path().join(PRIVATE_FILE_TEST_NAME);
-    write_file_with_mode(&path, TEST_BEARER_TOKEN, FORBIDDEN_PRIVATE_FILE_MODES[0]);
+    write_file_with_mode(&path, TEST_BEARER_TOKEN, PERMISSIVE_FILE_MODE);
     let error = read_token_file(&path).expect_err("permissive token file");
     assert!(matches!(
         error,

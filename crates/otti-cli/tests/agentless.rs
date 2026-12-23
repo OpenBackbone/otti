@@ -2,7 +2,6 @@
 
 mod common;
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use common::constant::*;
@@ -32,7 +31,7 @@ use otti_cli::probe::{ProbeError, build_ping_probe_command};
 use otti_cli::proxy::ProxyState;
 use otti_shared::constant::PRIVATE_FILE_MODE;
 use otti_test_support::constant::STATE_DIRECTORY_NAME;
-use otti_test_support::get_mode;
+use otti_test_support::{get_mode, write_file_with_mode};
 
 fn write_inventory(directory: &Path, yaml: &str) -> PathBuf {
     let path = directory.join(TEST_INVENTORY_FILE_NAME);
@@ -44,12 +43,7 @@ fn write_stored_collect_token(state_dir: &Path, device_name: &str, token: &str) 
     let proxy_directory = state_dir.join(PROXY_DIRECTORY_NAME);
     std::fs::create_dir_all(&proxy_directory).expect("create proxy directory");
     let token_path = proxy_directory.join(format!("{device_name}{PROXY_TOKEN_FILE_SUFFIX}"));
-    std::fs::write(&token_path, token).expect("write token");
-    std::fs::set_permissions(
-        &token_path,
-        std::fs::Permissions::from_mode(PRIVATE_FILE_MODE),
-    )
-    .expect("set token permissions");
+    write_file_with_mode(&token_path, token, PRIVATE_FILE_MODE);
 }
 
 fn write_loopback_inventory(directory: &Path, port: u16) -> PathBuf {

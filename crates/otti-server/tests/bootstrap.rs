@@ -16,8 +16,10 @@ use otti_server::constant::{
     ADMIN_TOKEN_FILE_NAME, ADMIN_TOKEN_FILE_TRAILING_NEWLINE, DATABASE_FILE_NAME,
 };
 use otti_shared::constant::PRIVATE_FILE_MODE;
-use otti_test_support::constant::{STATE_DIRECTORY_NAME, SYMLINK_TARGET_NAME};
-use otti_test_support::get_mode;
+use otti_test_support::constant::{
+    OWNER_EXECUTE_FILE_MODE, PERMISSIVE_FILE_MODE, STATE_DIRECTORY_NAME, SYMLINK_TARGET_NAME,
+};
+use otti_test_support::{get_mode, write_file_with_mode};
 
 fn build_bootstrap_state() -> (tempfile::TempDir, PathBuf, Store, otti_server::ServerConfig) {
     let directory = tempfile::tempdir().expect("temp dir");
@@ -67,7 +69,7 @@ fn bootstrap_refuses_wider_permissions() {
     let token_path = get_admin_token_path(&config);
     std::fs::set_permissions(
         &token_path,
-        std::fs::Permissions::from_mode(TEST_WIDE_ADMIN_TOKEN_MODE),
+        std::fs::Permissions::from_mode(PERMISSIVE_FILE_MODE),
     )
     .expect("widen permissions");
 
@@ -75,7 +77,7 @@ fn bootstrap_refuses_wider_permissions() {
     assert!(matches!(
         error,
         BootstrapError::PermissionsTooWide { path, mode }
-            if path == token_path && mode == TEST_WIDE_ADMIN_TOKEN_MODE
+            if path == token_path && mode == PERMISSIVE_FILE_MODE
     ));
 }
 
@@ -87,12 +89,12 @@ fn bootstrap_accepts_owner_only_permissions() {
     let token_path = get_admin_token_path(&config);
     std::fs::set_permissions(
         &token_path,
-        std::fs::Permissions::from_mode(TEST_OWNER_ONLY_ADMIN_TOKEN_MODE),
+        std::fs::Permissions::from_mode(OWNER_EXECUTE_FILE_MODE),
     )
     .expect("set owner-only permissions");
 
     ensure_admin_token(&store, &config, now).expect("owner-only permissions accepted");
-    assert_eq!(get_mode(&token_path), TEST_OWNER_ONLY_ADMIN_TOKEN_MODE);
+    assert_eq!(get_mode(&token_path), OWNER_EXECUTE_FILE_MODE);
     assert_eq!(store.list_tokens().expect("list tokens").len(), 1);
 }
 
@@ -148,16 +150,8 @@ fn bootstrap_rejects_stale_admin_token_file() {
         )
         .expect("create unrecorded admin token");
     let token_path = get_admin_token_path(&config);
-    std::fs::write(
-        &token_path,
-        format!("{}{}", admin.token, ADMIN_TOKEN_FILE_TRAILING_NEWLINE),
-    )
-    .expect("write stale admin token");
-    std::fs::set_permissions(
-        &token_path,
-        std::fs::Permissions::from_mode(PRIVATE_FILE_MODE),
-    )
-    .expect("set private permissions");
+    let contents = format!("{}{}", admin.token, ADMIN_TOKEN_FILE_TRAILING_NEWLINE);
+    write_file_with_mode(&token_path, &contents, PRIVATE_FILE_MODE);
 
     let error = ensure_admin_token(&store, &config, now).expect_err("stale token refused");
     assert!(matches!(

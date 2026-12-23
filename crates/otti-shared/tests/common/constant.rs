@@ -43,10 +43,6 @@ pub const EXISTING_DIRECTORY_NAME: &str = "existing";
 pub const PARENT_DIRECTORY_NAME: &str = "parent";
 /// State directory path with a missing parent used by the `EnforceNoLink` test.
 pub const MISSING_PARENT_STATE_DIRECTORY_PATH: &str = "missing/state";
-/// Private file mode with owner execute, which readers accept.
-pub const OWNER_EXECUTE_FILE_MODE: u32 = 0o700;
-/// Permission modes with a group or other bit that readers reject.
-pub const FORBIDDEN_PRIVATE_FILE_MODES: [u32; 2] = [0o640, 0o604];
 /// Empty token file contents rejected as empty.
 pub const EMPTY_TOKEN_FILE_CONTENTS: &str = "";
 /// Surrounding whitespace trimmed from a token file.

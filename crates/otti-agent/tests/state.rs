@@ -4,10 +4,10 @@ mod common;
 
 use common::constant::*;
 use otti_agent::constant::{COLLECT_TOKEN_FILE_NAME, IDENTITY_FILE_NAME};
-use otti_agent::state::AgentState;
+use otti_agent::state::{AgentState, StateError};
 use otti_shared::constant::{PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE};
-use otti_test_support::constant::STATE_DIRECTORY_NAME;
-use otti_test_support::get_mode;
+use otti_test_support::constant::{PERMISSIVE_FILE_MODE, STATE_DIRECTORY_NAME};
+use otti_test_support::{get_mode, write_file_with_mode};
 
 #[test]
 fn opening_state_creates_private_directory() {
@@ -52,4 +52,42 @@ fn collect_token_round_trips_with_private_permissions() {
         entries,
         vec![std::ffi::OsString::from(COLLECT_TOKEN_FILE_NAME)]
     );
+}
+
+#[test]
+fn collect_token_with_permissive_file_is_invalid() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let state_dir = directory.path().join(STATE_DIRECTORY_NAME);
+    let state = AgentState::open(&state_dir).expect("open state");
+    let token_path = state.get_collect_token_path();
+    write_file_with_mode(&token_path, TEST_COLLECT_TOKEN, PERMISSIVE_FILE_MODE);
+    let error = state
+        .load_collect_token()
+        .expect_err("permissive collect token file");
+    assert!(matches!(
+        error,
+        StateError::InvalidCollectToken { path } if path == token_path
+    ));
+}
+
+#[test]
+fn collect_token_with_whitespace_is_invalid() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let state_dir = directory.path().join(STATE_DIRECTORY_NAME);
+    let state = AgentState::open(&state_dir).expect("open state");
+    let token_path = state.get_collect_token_path();
+    let contents = [
+        TEST_COLLECT_TOKEN,
+        COLLECT_TOKEN_INTERNAL_WHITESPACE,
+        TEST_COLLECT_TOKEN,
+    ]
+    .concat();
+    write_file_with_mode(&token_path, &contents, PRIVATE_FILE_MODE);
+    let error = state
+        .load_collect_token()
+        .expect_err("collect token with whitespace");
+    assert!(matches!(
+        error,
+        StateError::InvalidCollectToken { path } if path == token_path
+    ));
 }

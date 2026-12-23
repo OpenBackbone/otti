@@ -6,10 +6,7 @@ use std::path::{Path, PathBuf};
 
 use clap::Parser;
 use common::constant::*;
-use common::{
-    lookup_test_environment, parse_test_command_line, write_private_test_file,
-    write_test_token_file,
-};
+use common::{lookup_test_environment, parse_test_command_line, write_test_token_file};
 use otti_api::{ServerUrlError, YamlConfigError};
 use otti_cli::cli::CommandLine;
 use otti_cli::config::{
@@ -18,9 +15,12 @@ use otti_cli::config::{
 };
 use otti_cli::constant::{CLI_CONFIG_FORMAT, CLI_PROGRAM_NAME, CONFIG_FILE_NAME, ENV_STATE_DIR};
 use otti_cli::error::CliError;
+use otti_shared::constant::PRIVATE_FILE_MODE;
 use otti_test_support::constant::{
-    STATE_DIRECTORY_NAME, SYNTHETIC_SERVER_URL, UNSUPPORTED_CONFIG_FORMAT, UNSUPPORTED_SERVER_URL,
+    PERMISSIVE_FILE_MODE, STATE_DIRECTORY_NAME, SYNTHETIC_SERVER_URL, UNSUPPORTED_CONFIG_FORMAT,
+    UNSUPPORTED_SERVER_URL,
 };
+use otti_test_support::write_file_with_mode;
 use url::Url;
 
 fn write_test_config_file(directory: &Path, contents: &str) -> PathBuf {
@@ -485,7 +485,7 @@ fn missing_token_file_is_missing_error() {
 fn empty_token_file_is_empty_error() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let token_path = temp_dir.path().join(MISSING_TOKEN_FILE_NAME);
-    write_private_test_file(&token_path, EMPTY_TOKEN_FILE_CONTENT);
+    write_file_with_mode(&token_path, EMPTY_TOKEN_FILE_CONTENT, PRIVATE_FILE_MODE);
     let error = read_token_file(&token_path).expect_err("empty token file");
     assert!(matches!(error, TokenError::Empty { path } if path == token_path));
 }
@@ -494,7 +494,7 @@ fn empty_token_file_is_empty_error() {
 fn token_file_with_internal_whitespace_is_rejected() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let token_path = temp_dir.path().join(MISSING_TOKEN_FILE_NAME);
-    write_private_test_file(&token_path, MULTILINE_TOKEN_FILE_CONTENT);
+    write_file_with_mode(&token_path, MULTILINE_TOKEN_FILE_CONTENT, PRIVATE_FILE_MODE);
     let error = read_token_file(&token_path).expect_err("multiline token file");
     assert!(matches!(
         error,
@@ -507,5 +507,14 @@ fn directory_token_path_is_read_error() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let token_path = temp_dir.path().to_path_buf();
     let error = read_token_file(&token_path).expect_err("directory token path");
+    assert!(matches!(error, TokenError::Read { path, .. } if path == token_path));
+}
+
+#[test]
+fn permissive_token_file_is_read_error() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let token_path = temp_dir.path().join(MISSING_TOKEN_FILE_NAME);
+    write_file_with_mode(&token_path, ADMIN_TOKEN_FILE_CONTENT, PERMISSIVE_FILE_MODE);
+    let error = read_token_file(&token_path).expect_err("permissive token file");
     assert!(matches!(error, TokenError::Read { path, .. } if path == token_path));
 }
