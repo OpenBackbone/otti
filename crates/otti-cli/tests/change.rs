@@ -6,7 +6,6 @@ use std::process::Command;
 
 use clap::Parser;
 use common::constant::*;
-use common::fake_server::ScriptedHttpServer;
 use common::write_test_token_file;
 use otti_api::constant::{
     AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, CHANGE_ABANDON_PATH,
@@ -39,6 +38,8 @@ use otti_cli::constant::{
     USAGE_INVALID_CHANGE_ID_PREFIX,
 };
 use otti_cli::error::{CliError, CommandExitCode};
+use otti_test_support::ScriptedHttpServer;
+use otti_test_support::constant::HTTP_HEADER_TERMINATOR;
 
 fn parse_change(fixture: &str) -> Change {
     serde_json::from_str(fixture).expect("change fixture")

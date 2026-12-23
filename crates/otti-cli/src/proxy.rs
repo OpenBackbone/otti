@@ -1,27 +1,27 @@
 //! Proxy reporter identity, per-device state and report building.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs::{self, DirBuilder, File, OpenOptions};
-use std::io::{self, Read, Write};
-use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt};
+use std::fs::File;
+use std::io::{self, Read};
 use std::path::{Path, PathBuf};
 
-use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, REPORT_FORMAT};
+use otti_api::constant::{
+    NODE_IDENTITY_HEX_LENGTH, PERMISSION_BITS_MASK, PRIVATE_FILE_MODE, REPORT_FORMAT,
+};
 use otti_api::{
-    IdentityKey, Report, ReportedNode, Timestamp, derive_node_identity, normalize_mac_address,
+    IdentityKey, PrivateDirectoryPolicy, Report, ReportedNode, Timestamp, derive_node_identity,
+    ensure_private_directory, normalize_mac_address, write_private_file,
 };
 use rustix::fs::{FileType, Mode, OFlags, Stat, fstat, open};
 use rustix::io::Errno;
 use uuid::Uuid;
 
 use crate::constant::{
-    LOWERCASE_HEX_FIRST_BYTE, LOWERCASE_HEX_LAST_BYTE, PERMISSION_BITS_MASK,
-    PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_INVALID_MESSAGE, PRIVATE_FILE_MODE, PROXY_DIRECTORY_NAME,
-    PROXY_DIRECTORY_SYMLINK_MESSAGE, PROXY_IDENTITY_FILE_SUFFIX, PROXY_REPORT_SEQUENCE,
+    LOWERCASE_HEX_FIRST_BYTE, LOWERCASE_HEX_LAST_BYTE, PRIVATE_FILE_INVALID_MESSAGE,
+    PROXY_DIRECTORY_NAME, PROXY_IDENTITY_FILE_SUFFIX, PROXY_REPORT_SEQUENCE,
     PROXY_TOKEN_FILE_SUFFIX, PROXY_TRANSPORT_METADATA_KEY, SINGLE_NODE_LIVENESS,
-    STATE_FILE_NAME_MISSING_MESSAGE, STATE_FILE_TEMP_RANDOM_BYTES, STATE_FILE_TEMP_SUFFIX,
-    STATE_PATH_NOT_DIRECTORY_MESSAGE, TRANSPORT_NAME_ADB, TRANSPORT_NAME_PING, TRANSPORT_NAME_SSH,
-    TRANSPORT_NAME_TCP, WEAK_IDENTITY_BYTES,
+    TRANSPORT_NAME_ADB, TRANSPORT_NAME_PING, TRANSPORT_NAME_SSH, TRANSPORT_NAME_TCP,
+    WEAK_IDENTITY_BYTES,
 };
 use crate::inventory::{InventoryDevice, TransportConfig, is_valid_device_name};
 use crate::probe::{ProbeObservation, parse_machine_id, parse_serial};
@@ -84,15 +84,19 @@ impl ProxyState {
     /// Opens the proxy state under `state_dir`, creating private directories as
     /// needed.
     pub fn open(state_dir: &Path) -> Result<Self, ProxyStateError> {
-        ensure_state_directory(state_dir).map_err(|source| ProxyStateError::Io {
-            path: state_dir.to_path_buf(),
-            source,
-        })?;
+        ensure_private_directory(state_dir, PrivateDirectoryPolicy::CreateOnly).map_err(
+            |source| ProxyStateError::Io {
+                path: state_dir.to_path_buf(),
+                source,
+            },
+        )?;
         let proxy_directory = state_dir.join(PROXY_DIRECTORY_NAME);
-        ensure_proxy_directory(&proxy_directory).map_err(|source| ProxyStateError::Io {
-            path: proxy_directory,
-            source,
-        })?;
+        ensure_private_directory(&proxy_directory, PrivateDirectoryPolicy::EnforceNoLink).map_err(
+            |source| ProxyStateError::Io {
+                path: proxy_directory,
+                source,
+            },
+        )?;
         Ok(Self {
             state_dir: state_dir.to_path_buf(),
         })
@@ -198,10 +202,12 @@ impl ProxyState {
 
     fn ensure_proxy_directory(&self) -> Result<(), ProxyStateError> {
         let proxy_directory = self.get_proxy_directory();
-        ensure_proxy_directory(&proxy_directory).map_err(|source| ProxyStateError::Io {
-            path: proxy_directory,
-            source,
-        })
+        ensure_private_directory(&proxy_directory, PrivateDirectoryPolicy::EnforceNoLink).map_err(
+            |source| ProxyStateError::Io {
+                path: proxy_directory,
+                source,
+            },
+        )
     }
 }
 
@@ -296,106 +302,6 @@ pub fn build_proxy_report(
         },
         children: Vec::new(),
     }
-}
-
-fn ensure_state_directory(path: &Path) -> io::Result<()> {
-    match fs::metadata(path) {
-        Ok(metadata) => verify_directory(metadata),
-        Err(source) if source.kind() == io::ErrorKind::NotFound => {
-            DirBuilder::new()
-                .recursive(true)
-                .mode(PRIVATE_DIRECTORY_MODE)
-                .create(path)?;
-            verify_directory(fs::metadata(path)?)?;
-            fs::set_permissions(path, fs::Permissions::from_mode(PRIVATE_DIRECTORY_MODE))
-        }
-        Err(source) => Err(source),
-    }
-}
-
-fn ensure_proxy_directory(path: &Path) -> io::Result<()> {
-    match fs::symlink_metadata(path) {
-        Ok(metadata) => {
-            if metadata.file_type().is_symlink() {
-                return Err(io::Error::new(
-                    io::ErrorKind::InvalidInput,
-                    PROXY_DIRECTORY_SYMLINK_MESSAGE,
-                ));
-            }
-            verify_directory(metadata)?;
-            fs::set_permissions(path, fs::Permissions::from_mode(PRIVATE_DIRECTORY_MODE))
-        }
-        Err(source) if source.kind() == io::ErrorKind::NotFound => {
-            DirBuilder::new()
-                .mode(PRIVATE_DIRECTORY_MODE)
-                .create(path)?;
-            fs::set_permissions(path, fs::Permissions::from_mode(PRIVATE_DIRECTORY_MODE))
-        }
-        Err(source) => Err(source),
-    }
-}
-
-fn verify_directory(metadata: fs::Metadata) -> io::Result<()> {
-    if metadata.is_dir() {
-        return Ok(());
-    }
-    Err(io::Error::new(
-        io::ErrorKind::NotADirectory,
-        STATE_PATH_NOT_DIRECTORY_MESSAGE,
-    ))
-}
-
-fn write_private_file(path: &Path, contents: &str) -> io::Result<()> {
-    let Some(file_name) = path.file_name() else {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            STATE_FILE_NAME_MISSING_MESSAGE,
-        ));
-    };
-    let temp_name = build_temp_file_name(file_name)?;
-    let temp_path = path.with_file_name(temp_name);
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(PRIVATE_FILE_MODE)
-        .open(&temp_path)?;
-    let write_result = write_private_temp_file(&mut file, contents);
-    drop(file);
-    if let Err(error) = write_result {
-        let _ = fs::remove_file(&temp_path);
-        return Err(error);
-    }
-    if let Err(error) = fs::rename(&temp_path, path) {
-        let _ = fs::remove_file(&temp_path);
-        return Err(error);
-    }
-    sync_parent_directory(path)
-}
-
-fn build_temp_file_name(file_name: &std::ffi::OsStr) -> io::Result<std::ffi::OsString> {
-    let mut bytes = [0_u8; STATE_FILE_TEMP_RANDOM_BYTES];
-    getrandom::fill(&mut bytes).map_err(io::Error::other)?;
-    let random_suffix = base16ct::lower::encode_string(&bytes);
-    let mut temp_name = file_name.to_os_string();
-    temp_name.push(STATE_FILE_TEMP_SUFFIX);
-    temp_name.push(random_suffix);
-    Ok(temp_name)
-}
-
-fn write_private_temp_file(file: &mut File, contents: &str) -> io::Result<()> {
-    file.set_permissions(fs::Permissions::from_mode(PRIVATE_FILE_MODE))?;
-    file.write_all(contents.as_bytes())?;
-    file.sync_all()
-}
-
-fn sync_parent_directory(path: &Path) -> io::Result<()> {
-    let Some(parent) = path.parent() else {
-        return Ok(());
-    };
-    if parent.as_os_str().is_empty() {
-        return Ok(());
-    }
-    File::open(parent)?.sync_all()
 }
 
 fn build_device_file_name(device_name: &str, suffix: &str) -> String {

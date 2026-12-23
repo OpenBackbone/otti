@@ -1,8 +1,8 @@
 //! YAML serialization and deserialization shared by the server, agent and CLI
 //! configuration files.
 
-use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
 
 /// Error returned when YAML text does not match a configuration schema.
 pub use serde_saphyr::Error as YamlError;
@@ -35,13 +35,27 @@ pub fn parse_yaml<T: DeserializeOwned>(yaml: &str) -> Result<T, YamlError> {
 /// `expected_format` as `UnsupportedFormat` even when the rest of the schema
 /// has changed.
 pub fn parse_versioned_yaml<T: DeserializeOwned>(
-    _yaml: &str,
-    _expected_format: u32,
+    yaml: &str,
+    expected_format: u32,
 ) -> Result<T, YamlConfigError> {
-    todo!()
+    let header: YamlFormatHeader = parse_yaml(yaml).map_err(YamlConfigError::Parse)?;
+    if header.format != expected_format {
+        return Err(YamlConfigError::UnsupportedFormat {
+            got: header.format,
+            expected: expected_format,
+        });
+    }
+    parse_yaml(yaml).map_err(YamlConfigError::Parse)
 }
 
 /// Serializes a configuration value to YAML text.
-pub fn serialize_yaml<T: Serialize>(_value: &T) -> Result<String, YamlSerializeError> {
-    todo!()
+pub fn serialize_yaml<T: Serialize>(value: &T) -> Result<String, YamlSerializeError> {
+    serde_saphyr::to_string(value)
+}
+
+/// Lenient header of a versioned YAML configuration file.
+#[derive(Deserialize)]
+struct YamlFormatHeader {
+    /// Format version declared by the file.
+    format: u32,
 }

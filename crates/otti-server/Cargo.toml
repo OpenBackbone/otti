@@ -24,7 +24,6 @@ otti-api = { path = "../otti-api" }
 otti-core = { path = "../otti-core" }
 axum.workspace = true
 clap.workspace = true
-etcetera.workspace = true
 rustix.workspace = true
 serde.workspace = true
 thiserror.workspace = true

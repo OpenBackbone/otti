@@ -112,6 +112,15 @@ for systemd and launchd, backup, upgrade and rollback.
 
 ## Everyday use
 
+Point the CLI at your server once; `otti connect` checks the server and token
+and writes `~/.config/otti/config.yaml`:
+
+```sh
+otti connect http://otti.example.test:8787 --token-file ~/.local/state/otti/admin.token
+```
+
+Then inspect, check and reserve what you touch:
+
 ```sh
 otti where gateway                  # what is it, where does it run
 otti impact gateway                 # what breaks if it goes down

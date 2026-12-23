@@ -3,7 +3,6 @@
 mod common;
 
 use common::constant::*;
-use common::fake_server::ScriptedHttpServer;
 use common::{parse_test_command_line, write_test_token_file};
 use otti_api::constant::{
     GRAPH_PATH, IMPACT_PATH, JOIN_TOKENS_PATH, NODES_PATH, PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS,
@@ -20,6 +19,7 @@ use otti_cli::constant::{
     OUTPUT_STEP_SEPARATOR,
 };
 use otti_cli::error::{CliError, CommandExitCode};
+use otti_test_support::ScriptedHttpServer;
 
 fn run_test_command(command_line: CommandLine) -> (Result<(), CliError>, String) {
     let mut output = Vec::new();

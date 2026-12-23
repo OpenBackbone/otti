@@ -14,25 +14,12 @@ pub const DEFAULT_HEARTBEAT_INTERVAL_SECONDS: u32 = 15;
 pub const DEFAULT_SNAPSHOT_INTERVAL_SECONDS: u32 = 300;
 
 /// Application name used to derive the default state directory.
-pub const APP_NAME: &str = "otti-agent";
-/// Top-level domain paired with the application name for the state directory.
-pub const APP_TOP_LEVEL_DOMAIN: &str = "io";
-/// Author paired with the application name for the state directory.
-pub const APP_AUTHOR: &str = "OpenBackbone";
+pub const AGENT_APP_NAME: &str = "otti-agent";
 
 /// File name of the collect token inside the state directory.
 pub const COLLECT_TOKEN_FILE_NAME: &str = "collect.token";
 /// File name of the persisted weak reporter identity inside the state directory.
 pub const IDENTITY_FILE_NAME: &str = "identity";
-/// Suffix of a temporary file used while atomically replacing a state file.
-pub const STATE_FILE_TEMP_SUFFIX: &str = ".tmp";
-/// Permission mode of a private state file.
-pub const PRIVATE_FILE_MODE: u32 = 0o600;
-/// Permission mode of a private state directory.
-pub const PRIVATE_DIRECTORY_MODE: u32 = 0o700;
-/// Mask selecting permission bits from a file mode.
-pub const PERMISSION_BITS_MASK: u32 = 0o777;
-
 /// Random bytes in a persisted weak reporter identity.
 pub const WEAK_IDENTITY_BYTES: usize = 16;
 
@@ -145,10 +132,6 @@ pub const SNAPSHOT_INTERVAL_FIELD_NAME: &str = "snapshot_interval_seconds";
 
 /// Full percent used to scale jittered durations.
 pub const PERCENT_MAX: u16 = 100;
-/// Scheme of plain HTTP server URLs.
-pub const HTTP_SCHEME: &str = "http";
-/// Scheme of HTTPS server URLs.
-pub const HTTPS_SCHEME: &str = "https";
 /// Path segment separator used when appending endpoint paths to a base URL.
 pub const URL_PATH_SEPARATOR: char = '/';
 
@@ -169,11 +152,6 @@ pub const HTTP_STATUS_CLIENT_ERROR_MAX_EXCLUSIVE: u16 = 500;
 pub const FALLBACK_PROBLEM_TITLE: &str = "HTTP error";
 /// Fallback problem code when an error body is not a valid RFC 9457 problem.
 pub const FALLBACK_PROBLEM_CODE: &str = "http_error";
-
-/// Error message when a state path exists but is not a directory.
-pub const STATE_PATH_NOT_DIRECTORY_MESSAGE: &str = "state path is not a directory";
-/// Error message when an atomic state file path has no file name.
-pub const STATE_FILE_NAME_MISSING_MESSAGE: &str = "state file path has no file name";
 
 /// Default Unix socket path of the local Docker daemon.
 pub const DEFAULT_DOCKER_SOCKET_PATH: &str = "/var/run/docker.sock";

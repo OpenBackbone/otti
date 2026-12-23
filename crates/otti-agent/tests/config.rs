@@ -10,9 +10,10 @@ use otti_agent::config::{
     parse_agent_config,
 };
 use otti_agent::constant::{
-    AGENT_CONFIG_FORMAT, APP_NAME, DEFAULT_HEARTBEAT_INTERVAL_SECONDS,
+    AGENT_APP_NAME, AGENT_CONFIG_FORMAT, DEFAULT_HEARTBEAT_INTERVAL_SECONDS,
     DEFAULT_SNAPSHOT_INTERVAL_SECONDS,
 };
+use otti_api::{ServerUrlError, YamlConfigError};
 use url::Url;
 
 #[test]
@@ -25,7 +26,7 @@ fn minimal_config_uses_defaults() {
     );
     assert_eq!(parsed.kind, AgentKind::Machine);
     assert!(!parsed.name.is_empty());
-    assert!(parsed.state_dir.ends_with(APP_NAME));
+    assert!(parsed.state_dir.ends_with(AGENT_APP_NAME));
     assert!(parsed.join_token.is_none());
     assert!(parsed.labels.is_empty());
     assert!(parsed.native_services.is_empty());
@@ -250,7 +251,7 @@ fn mismatched_format_is_rejected() {
     let error = parse_agent_config(CONFIG_FORMAT_MISMATCH_YAML).expect_err("format mismatch");
     assert!(matches!(
         error,
-        ConfigError::UnsupportedFormat { got, expected }
+        ConfigError::Parse(YamlConfigError::UnsupportedFormat { got, expected })
             if got == UNSUPPORTED_CONFIG_FORMAT && expected == AGENT_CONFIG_FORMAT
     ));
 }
@@ -280,7 +281,10 @@ fn missing_server_url_is_rejected() {
 #[test]
 fn bad_server_url_is_rejected() {
     let error = parse_agent_config(CONFIG_BAD_SERVER_URL_YAML).expect_err("bad server URL");
-    assert!(matches!(error, ConfigError::InvalidServerUrl { .. }));
+    assert!(matches!(
+        error,
+        ConfigError::ServerUrl(ServerUrlError::Invalid { .. })
+    ));
 }
 
 #[test]

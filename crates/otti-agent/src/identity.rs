@@ -5,7 +5,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, UNINITIALIZED_MACHINE_ID};
-use otti_api::{IdentityKey, derive_node_identity, normalize_mac_address, normalize_smbios_uuid};
+use otti_api::{
+    IdentityKey, PrivateDirectoryPolicy, derive_node_identity, ensure_private_directory,
+    normalize_mac_address, normalize_smbios_uuid, write_private_file,
+};
 
 use crate::constant::{
     IDENTITY_FILE_NAME, IFCONFIG_ETHER_KEYWORD, IFCONFIG_ETHERNET_INTERFACE_PREFIX,
@@ -14,7 +17,6 @@ use crate::constant::{
     LINUX_SYSFS_ADDRESS_FILE_NAME, LINUX_SYSFS_DEVICE_ENTRY_NAME, LOWERCASE_HEX_FIRST_BYTE,
     LOWERCASE_HEX_LAST_BYTE, TEXT_INDENT_SPACE, TEXT_INDENT_TAB, WEAK_IDENTITY_BYTES,
 };
-use crate::state::{create_private_directory, write_private_file};
 
 /// Reporter identity and identity keys observed on the agent's host.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -279,9 +281,11 @@ pub fn load_or_create_weak_identity(state_dir: &Path) -> Result<String, Identity
             });
         }
     }
-    create_private_directory(state_dir).map_err(|source| IdentityError::Io {
-        path: state_dir.to_path_buf(),
-        source,
+    ensure_private_directory(state_dir, PrivateDirectoryPolicy::Enforce).map_err(|source| {
+        IdentityError::Io {
+            path: state_dir.to_path_buf(),
+            source,
+        }
     })?;
     let mut bytes = [0_u8; WEAK_IDENTITY_BYTES];
     getrandom::fill(&mut bytes)?;

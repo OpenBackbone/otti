@@ -1,0 +1,4 @@
+format: 1
+server: https://otti-config.example.test
+token_file: config-admin.token
+unexpected: true

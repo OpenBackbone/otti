@@ -4,7 +4,6 @@
 
 pub mod constant;
 pub mod fake_api;
-pub mod server;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;

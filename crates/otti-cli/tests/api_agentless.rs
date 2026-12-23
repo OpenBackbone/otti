@@ -3,13 +3,14 @@
 mod common;
 
 use common::constant::*;
-use common::fake_server::ScriptedHttpServer;
 use otti_api::constant::{
     AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, JOIN_PATH, REPORTS_PATH,
 };
 use otti_api::{JoinRequest, JoinResponse, Report};
 use otti_cli::api::ApiClient;
 use otti_cli::constant::AUTHORIZATION_HEADER_NAME;
+use otti_test_support::ScriptedHttpServer;
+use otti_test_support::constant::HTTP_HEADER_TERMINATOR;
 
 fn get_request_body(request: &str) -> &str {
     let terminator =

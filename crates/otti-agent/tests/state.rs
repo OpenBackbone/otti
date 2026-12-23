@@ -5,11 +5,9 @@ mod common;
 use std::os::unix::fs::PermissionsExt;
 
 use common::constant::*;
-use otti_agent::constant::{
-    COLLECT_TOKEN_FILE_NAME, IDENTITY_FILE_NAME, PERMISSION_BITS_MASK, PRIVATE_DIRECTORY_MODE,
-    PRIVATE_FILE_MODE,
-};
+use otti_agent::constant::{COLLECT_TOKEN_FILE_NAME, IDENTITY_FILE_NAME};
 use otti_agent::state::AgentState;
+use otti_api::constant::{PERMISSION_BITS_MASK, PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE};
 
 #[test]
 fn opening_state_creates_private_directory() {

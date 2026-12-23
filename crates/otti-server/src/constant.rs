@@ -3,12 +3,12 @@
 use std::net::{Ipv4Addr, SocketAddr, SocketAddrV4};
 
 pub use otti_api::constant::{
-    ADMIN_TOKEN_FILE_NAME, APP_AUTHOR, APP_NAME, APP_TOP_LEVEL_DOMAIN, AUTHORIZATION_BEARER_SCHEME,
-    AUTHORIZATION_HEADER_SEPARATOR, CHANGE_ABANDON_PATH, CHANGE_CLOSE_PATH, CHANGE_PATH,
-    CHANGE_RENEW_PATH, CHANGES_PATH, CHECK_PATH, CONFLICT_RESOLVE_PATH, GRAPH_PATH, HEARTBEAT_PATH,
-    IDENTITY_LINK_DELETE_PATH, IDENTITY_LINKS_PATH, IMPACT_PATH, IMPACT_ROOT_PARAMETER, JOIN_PATH,
-    JOIN_TOKENS_PATH, LEAVING_PATH, META_PATH, NODES_PATH, NODES_QUERY_PARAMETER, REPORTS_PATH,
-    TOKEN_DELETE_PATH, TOKENS_PATH,
+    ADMIN_TOKEN_FILE_NAME, APP_NAME, AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR,
+    CHANGE_ABANDON_PATH, CHANGE_CLOSE_PATH, CHANGE_PATH, CHANGE_RENEW_PATH, CHANGES_PATH,
+    CHECK_PATH, CONFLICT_RESOLVE_PATH, GRAPH_PATH, HEARTBEAT_PATH, IDENTITY_LINK_DELETE_PATH,
+    IDENTITY_LINKS_PATH, IMPACT_PATH, IMPACT_ROOT_PARAMETER, JOIN_PATH, JOIN_TOKENS_PATH,
+    LEAVING_PATH, META_PATH, NODES_PATH, NODES_QUERY_PARAMETER, REPORTS_PATH, TOKEN_DELETE_PATH,
+    TOKENS_PATH,
 };
 
 /// Format version of the server YAML configuration file.
@@ -61,12 +61,6 @@ pub const EMPTY_QUERY_COMPONENT: &str = "";
 
 /// `WWW-Authenticate` value sent with `401` responses.
 pub const WWW_AUTHENTICATE_BEARER: &str = "Bearer";
-/// Temporary file name used while atomically replacing the admin token file.
-pub const ADMIN_TOKEN_TEMP_FILE_NAME: &str = "admin.token.tmp";
-/// Permissions required of the bootstrap admin token file.
-pub const ADMIN_TOKEN_FILE_MODE: u32 = 0o600;
-/// Permission bits reported when checking the bootstrap admin token file.
-pub const ADMIN_TOKEN_FILE_PERMISSION_BITS_MASK: u32 = 0o777;
 /// Permission bits a private admin token file may not have (group and other).
 pub const ADMIN_TOKEN_FILE_FORBIDDEN_MODE_MASK: u32 = 0o077;
 /// Line ending written after the bootstrap admin token.

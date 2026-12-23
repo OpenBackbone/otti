@@ -52,21 +52,25 @@ operator.
 ## 3. CLI and tokens
 
 Install `otti` from the release on the machines where agents work, then point it
-at the server:
+at the server with the token file:
 
 ```sh
-export OTTI_SERVER=http://otti.example.test:8787
-export OTTI_TOKEN_FILE=~/.local/state/otti/admin.token   # operator only
+otti connect http://otti.example.test:8787 --token-file ~/.local/state/otti/admin.token
 ```
+
+`otti connect` checks the server and token, writes `~/.config/otti/config.yaml`
+(mode `0600`) and prints its path. Subsequent commands read the server and
+token from that file; override them with `--server`/`--token-file` or
+`OTTI_SERVER`/`OTTI_TOKEN_FILE`.
 
 Create one token per agent or tool with the narrowest scope. The CLI has no
 token command; use the API with the admin token:
 
 ```sh
 umask 077
-curl -fsS -H "Authorization: Bearer $(cat "$OTTI_TOKEN_FILE")" \
+curl -fsS -H "Authorization: Bearer $(cat ~/.local/state/otti/admin.token)" \
   -H 'Content-Type: application/json' \
-  -d '{"scope":"write"}' "$OTTI_SERVER/v1/tokens" \
+  -d '{"scope":"write"}' http://otti.example.test:8787/v1/tokens \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])' > agent-a.token
 ```
 

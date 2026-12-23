@@ -1204,11 +1204,11 @@ dependencies = [
  "base16ct",
  "bollard",
  "clap",
- "etcetera",
  "futures-util",
  "gethostname",
  "getrandom 0.4.4",
  "otti-api",
+ "otti-test-support",
  "schemars",
  "serde",
  "serde_json",
@@ -1235,6 +1235,7 @@ dependencies = [
  "serde_jcs",
  "serde_json",
  "sha2",
+ "tempfile",
  "thiserror",
  "time",
  "url",
@@ -1248,9 +1249,9 @@ version = "0.3.0"
 dependencies = [
  "base16ct",
  "clap",
- "etcetera",
  "getrandom 0.4.4",
  "otti-api",
+ "otti-test-support",
  "rustix",
  "schemars",
  "serde",
@@ -1295,7 +1296,6 @@ version = "0.3.0"
 dependencies = [
  "axum",
  "clap",
- "etcetera",
  "http-body-util",
  "otti-api",
  "otti-core",
@@ -1310,6 +1310,13 @@ dependencies = [
  "utoipa",
  "utoipa-axum",
  "uuid",
+]
+
+[[package]]
+name = "otti-test-support"
+version = "0.3.0"
+dependencies = [
+ "url",
 ]
 
 [[package]]

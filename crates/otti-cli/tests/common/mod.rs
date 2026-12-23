@@ -5,7 +5,6 @@
 pub mod constant;
 pub mod fake_api;
 pub mod fake_probe;
-pub mod fake_server;
 
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::path::{Path, PathBuf};
@@ -13,7 +12,7 @@ use std::path::{Path, PathBuf};
 use clap::Parser;
 use otti_api::constant::ADMIN_TOKEN_FILE_NAME;
 use otti_cli::cli::CommandLine;
-use otti_cli::constant::CLI_PROGRAM_NAME;
+use otti_cli::constant::{CLI_PROGRAM_NAME, PATH_PARENT_DIRECTORY};
 
 use crate::common::constant::{ADMIN_TOKEN_FILE_CONTENT, CLI_SERVER_FLAG, CLI_TOKEN_FILE_FLAG};
 
@@ -61,4 +60,29 @@ pub fn parse_test_command_line(
             .map(|argument| (*argument).to_owned()),
     );
     CommandLine::try_parse_from(arguments).expect("parse test command line")
+}
+
+/// Builds a relative path from `base_directory` to `target_directory`.
+pub fn build_relative_path(target_directory: &Path, base_directory: &Path) -> PathBuf {
+    let target = target_directory
+        .canonicalize()
+        .expect("canonicalize target directory");
+    let base = base_directory
+        .canonicalize()
+        .expect("canonicalize base directory");
+    let target_components: Vec<_> = target.components().collect();
+    let base_components: Vec<_> = base.components().collect();
+    let common_length = target_components
+        .iter()
+        .zip(&base_components)
+        .take_while(|(target_component, base_component)| target_component == base_component)
+        .count();
+    let mut relative_path = PathBuf::new();
+    for _ in common_length..base_components.len() {
+        relative_path.push(PATH_PARENT_DIRECTORY);
+    }
+    for component in &target_components[common_length..] {
+        relative_path.push(component.as_os_str());
+    }
+    relative_path
 }

@@ -7,9 +7,9 @@ pub use otti_api::constant::PROXY_TRANSPORT_METADATA_KEY;
 
 /// Program name of the CLI binary.
 pub const CLI_PROGRAM_NAME: &str = "otti";
-/// Environment variable holding the default server URL.
+/// Environment variable holding the Otti server URL.
 pub const ENV_SERVER_URL: &str = "OTTI_SERVER";
-/// Environment variable holding the default token file path.
+/// Environment variable holding the bearer token file path.
 pub const ENV_TOKEN_FILE: &str = "OTTI_TOKEN_FILE";
 /// Environment variable holding the CLI configuration file path.
 pub const ENV_CONFIG_FILE: &str = "OTTI_CONFIG";
@@ -20,13 +20,11 @@ pub const CLI_CONFIG_FORMAT: u32 = 1;
 /// Error message when no Otti server or token file is configured.
 pub const MISSING_CONNECTION_MESSAGE: &str =
     "no Otti server or token configured; run `otti connect`";
-/// Default base URL of the Otti server.
-pub const DEFAULT_SERVER_URL: &str = "http://127.0.0.1:8787";
-
-/// Scheme of plain HTTP server URLs.
-pub const HTTP_SCHEME: &str = "http";
-/// Scheme of HTTPS server URLs.
-pub const HTTPS_SCHEME: &str = "https";
+/// Usage error when `connect` is combined with the global `--server` flag.
+pub const USAGE_CONNECT_REJECTS_SERVER_FLAG_MESSAGE: &str =
+    "connect does not accept --server; pass the server URL as the connect argument";
+/// Usage error when `connect` runs without `--token-file`.
+pub const USAGE_CONNECT_REQUIRES_TOKEN_FILE_MESSAGE: &str = "connect requires --token-file";
 /// Path segment separator used when joining endpoint paths to a base URL.
 pub const URL_PATH_SEPARATOR: char = '/';
 
@@ -119,7 +117,7 @@ pub const EXIT_CODE_FAILURE: u8 = 2;
 /// Exit code of a change conflict outcome.
 pub const EXIT_CODE_CONFLICT: u8 = 3;
 
-/// Environment variable holding the default CLI state directory.
+/// Environment variable holding the CLI state directory.
 pub const ENV_STATE_DIR: &str = "OTTI_STATE_DIR";
 
 /// Format version of the inventory YAML file.
@@ -134,14 +132,6 @@ pub const PROXY_DIRECTORY_NAME: &str = "proxy";
 pub const PROXY_TOKEN_FILE_SUFFIX: &str = ".token";
 /// Suffix of a proxy device's persisted weak identity file.
 pub const PROXY_IDENTITY_FILE_SUFFIX: &str = ".identity";
-/// Suffix of a temporary file used while atomically replacing a state file.
-pub const STATE_FILE_TEMP_SUFFIX: &str = ".tmp";
-/// Permission mode of a private state file.
-pub const PRIVATE_FILE_MODE: u32 = 0o600;
-/// Permission mode of a private state directory.
-pub const PRIVATE_DIRECTORY_MODE: u32 = 0o700;
-/// Mask selecting permission bits from a file mode.
-pub const PERMISSION_BITS_MASK: u32 = 0o777;
 /// Random bytes in a persisted weak proxy identity.
 pub const WEAK_IDENTITY_BYTES: usize = NODE_IDENTITY_HEX_LENGTH / 2;
 
@@ -244,10 +234,6 @@ pub const SINGLE_NODE_LIVENESS: Liveness = Liveness {
     running_replicas: 1,
 };
 
-/// Error message when a state path exists but is not a directory.
-pub const STATE_PATH_NOT_DIRECTORY_MESSAGE: &str = "state path is not a directory";
-/// Error message when an atomic state file path has no file name.
-pub const STATE_FILE_NAME_MISSING_MESSAGE: &str = "state file path has no file name";
 /// Error message when a state file is not a private regular file.
 pub const PRIVATE_FILE_INVALID_MESSAGE: &str = "state file is not a private regular file";
 
@@ -434,10 +420,6 @@ pub const PATH_PARENT_DIRECTORY: &str = "..";
 /// Backslash path separator rejected in state file names.
 pub const PATH_BACKSLASH_SEPARATOR: char = '\\';
 
-/// Message returned when the proxy directory is a symbolic link.
-pub const PROXY_DIRECTORY_SYMLINK_MESSAGE: &str = "proxy directory must not be a symlink";
-/// Random bytes appended to an atomic state temporary file name.
-pub const STATE_FILE_TEMP_RANDOM_BYTES: usize = 8;
 /// ADB mDNS service type accepted for probe targets.
 pub const ADB_MDNS_SERVICE_TYPE: &str = "_adb-tls-connect._tcp";
 

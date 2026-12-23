@@ -9,7 +9,6 @@ use std::process::{Command, Stdio};
 
 use clap::Parser;
 use common::constant::*;
-use common::fake_server::ScriptedHttpServer;
 use common::write_test_token_file;
 use otti_api::constant::{AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, CHECK_PATH};
 use otti_api::{LabelCheckRequest, LabelCheckResponse};
@@ -25,6 +24,8 @@ use otti_cli::constant::{
     STANDARD_INPUT_PATH,
 };
 use otti_cli::error::{CliError, CommandExitCode};
+use otti_test_support::ScriptedHttpServer;
+use otti_test_support::constant::HTTP_HEADER_TERMINATOR;
 
 fn build_label_argument(key: &str, value: &str) -> String {
     format!("{key}{KEY_VALUE_SEPARATOR}{value}")

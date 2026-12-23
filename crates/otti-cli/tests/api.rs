@@ -5,14 +5,13 @@ mod common;
 use std::net::TcpListener;
 
 use common::constant::*;
-use common::fake_server::ScriptedHttpServer;
 use otti_api::constant::{
     AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, GRAPH_PATH, IMPACT_PATH,
-    IMPACT_ROOT_PARAMETER, JOIN_TOKENS_PATH, METADATA_FILTER_PARAMETER_PREFIX, NODES_PATH,
-    NODES_QUERY_PARAMETER, PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND, PROBLEM_CODE_INTERNAL,
+    IMPACT_ROOT_PARAMETER, JOIN_TOKENS_PATH, META_PATH, METADATA_FILTER_PARAMETER_PREFIX,
+    NODES_PATH, NODES_QUERY_PARAMETER, PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND, PROBLEM_CODE_INTERNAL,
     PROBLEM_CODE_UNAUTHORIZED,
 };
-use otti_api::{Impact, JoinTokenCreateRequest, NodeLookup, Problem, TokenCreateResponse};
+use otti_api::{Impact, JoinTokenCreateRequest, Meta, NodeLookup, Problem, TokenCreateResponse};
 use otti_cli::api::{
     ApiClient, ApiError, ProblemClass, classify_http_error, classify_problem, parse_json_response,
     parse_problem,
@@ -23,6 +22,10 @@ use otti_cli::constant::{
     KEY_VALUE_SEPARATOR,
 };
 use otti_cli::metadata_filter::{build_metadata_query_parameters, parse_metadata_filters};
+use otti_test_support::ScriptedHttpServer;
+use otti_test_support::constant::{
+    FAKE_SERVER_BIND_ADDRESS, HTTP_HEADER_TERMINATOR, HTTP_SCHEME_PREFIX,
+};
 use url::Url;
 
 fn assert_bearer_authorization(request: &str) {
@@ -160,6 +163,22 @@ fn classify_http_error_uses_actual_http_status() {
         }
         other => panic!("expected problem error, got {other:?}"),
     }
+}
+
+#[test]
+fn api_client_get_meta_reads_without_authorization() {
+    let server = ScriptedHttpServer::start(vec![HTTP_META_OK_RESPONSE.to_vec()]);
+    let client = ApiClient::new(server.get_url());
+    let meta = client.get_meta().expect("get meta");
+    let expected: Meta = serde_json::from_str(META_JSON).expect("meta fixture");
+    assert_eq!(meta, expected);
+
+    let requests = server.get_requests();
+    assert_eq!(requests.len(), 1);
+    let request = &requests[0];
+    assert!(request.starts_with(HTTP_GET_METHOD_PREFIX));
+    assert!(request.contains(META_PATH));
+    assert!(!request.contains(AUTHORIZATION_HEADER_NAME));
 }
 
 #[test]

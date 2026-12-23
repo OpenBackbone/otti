@@ -5,6 +5,7 @@ mod common;
 use std::path::PathBuf;
 
 use clap::Parser;
+use clap::error::ErrorKind;
 use common::constant::*;
 use otti_cli::cli::{CommandLine, CommandLineCommand};
 use otti_cli::constant::CLI_PROGRAM_NAME;
@@ -165,4 +166,41 @@ fn token_argument_is_rejected() {
         CLI_GRAPH_COMMAND,
     ]);
     assert!(result.is_err());
+}
+
+#[test]
+fn connect_parses_server_url() {
+    let command_line =
+        CommandLine::try_parse_from([CLI_PROGRAM_NAME, CLI_CONNECT_COMMAND, TEST_SERVER_URL])
+            .expect("parse connect command");
+    let CommandLineCommand::Connect(options) = command_line.command else {
+        panic!("expected connect subcommand");
+    };
+    assert_eq!(
+        options.url,
+        Url::parse(TEST_SERVER_URL).expect("server URL")
+    );
+}
+
+#[test]
+fn connect_rejects_unsupported_server_url_scheme() {
+    let error = CommandLine::try_parse_from([
+        CLI_PROGRAM_NAME,
+        CLI_CONNECT_COMMAND,
+        UNSUPPORTED_SCHEME_SERVER_URL,
+    ])
+    .expect_err("unsupported connect URL scheme");
+    assert_eq!(error.kind(), ErrorKind::ValueValidation);
+}
+
+#[test]
+fn server_flag_rejects_unsupported_server_url_scheme() {
+    let error = CommandLine::try_parse_from([
+        CLI_PROGRAM_NAME,
+        CLI_SERVER_FLAG,
+        UNSUPPORTED_SCHEME_SERVER_URL,
+        CLI_GRAPH_COMMAND,
+    ])
+    .expect_err("unsupported server flag URL scheme");
+    assert_eq!(error.kind(), ErrorKind::ValueValidation);
 }

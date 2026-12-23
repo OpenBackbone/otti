@@ -1,17 +1,13 @@
 //! Agent state directory, token storage and join enrollment.
 
-use std::fs::{self, File, OpenOptions};
-use std::io::{self, Write};
-use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 
-use otti_api::JoinRequest;
+use otti_api::{JoinRequest, PrivateDirectoryPolicy, ensure_private_directory, write_private_file};
 
 use crate::api::AgentApi;
-use crate::constant::{
-    COLLECT_TOKEN_FILE_NAME, IDENTITY_FILE_NAME, PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE,
-    STATE_FILE_NAME_MISSING_MESSAGE, STATE_FILE_TEMP_SUFFIX, STATE_PATH_NOT_DIRECTORY_MESSAGE,
-};
+use crate::constant::{COLLECT_TOKEN_FILE_NAME, IDENTITY_FILE_NAME};
 use crate::error::AgentError;
 
 /// Agent state directory and its token and identity files.
@@ -44,9 +40,11 @@ impl AgentState {
     /// Opens the state directory at `state_dir`, creating it with private
     /// permissions if it does not exist.
     pub fn open(state_dir: &Path) -> Result<Self, StateError> {
-        create_private_directory(state_dir).map_err(|source| StateError::Io {
-            path: state_dir.to_path_buf(),
-            source,
+        ensure_private_directory(state_dir, PrivateDirectoryPolicy::Enforce).map_err(|source| {
+            StateError::Io {
+                path: state_dir.to_path_buf(),
+                source,
+            }
         })?;
         Ok(Self {
             state_dir: state_dir.to_path_buf(),
@@ -123,52 +121,4 @@ pub fn ensure_collect_token(
     }
     state.store_collect_token(&response.token)?;
     Ok(response.token)
-}
-
-/// Creates `path` if needed and enforces the private directory mode.
-pub(crate) fn create_private_directory(path: &Path) -> io::Result<()> {
-    fs::create_dir_all(path)?;
-    if !fs::metadata(path)?.is_dir() {
-        return Err(io::Error::new(
-            io::ErrorKind::NotADirectory,
-            STATE_PATH_NOT_DIRECTORY_MESSAGE,
-        ));
-    }
-    fs::set_permissions(path, fs::Permissions::from_mode(PRIVATE_DIRECTORY_MODE))
-}
-
-/// Atomically replaces `path` with `contents` using a private temporary file.
-pub(crate) fn write_private_file(path: &Path, contents: &str) -> io::Result<()> {
-    let Some(file_name) = path.file_name() else {
-        return Err(io::Error::new(
-            io::ErrorKind::InvalidInput,
-            STATE_FILE_NAME_MISSING_MESSAGE,
-        ));
-    };
-    let mut temp_name = file_name.to_os_string();
-    temp_name.push(STATE_FILE_TEMP_SUFFIX);
-    let temp_path = path.with_file_name(temp_name);
-    let mut file = OpenOptions::new()
-        .write(true)
-        .create(true)
-        .truncate(true)
-        .mode(PRIVATE_FILE_MODE)
-        .open(&temp_path)?;
-    let write_result = write_private_temp_file(&mut file, &temp_path, contents);
-    drop(file);
-    if let Err(error) = write_result {
-        let _ = fs::remove_file(&temp_path);
-        return Err(error);
-    }
-    let rename_result = fs::rename(&temp_path, path);
-    if rename_result.is_err() {
-        let _ = fs::remove_file(&temp_path);
-    }
-    rename_result
-}
-
-fn write_private_temp_file(file: &mut File, temp_path: &Path, contents: &str) -> io::Result<()> {
-    fs::set_permissions(temp_path, fs::Permissions::from_mode(PRIVATE_FILE_MODE))?;
-    file.write_all(contents.as_bytes())?;
-    file.sync_all()
 }

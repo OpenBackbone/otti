@@ -5,6 +5,7 @@ mod common;
 use std::path::PathBuf;
 
 use common::constant::*;
+use otti_api::YamlConfigError;
 use otti_core::config::{Config, Level};
 use otti_core::rules::RuleId;
 use otti_server::config::{
@@ -59,7 +60,7 @@ fn mismatched_format_is_rejected() {
     let error = parse_server_config(CONFIG_FORMAT_MISMATCH_YAML).expect_err("format mismatch");
     assert!(matches!(
         error,
-        ConfigError::UnsupportedFormat { got, expected }
+        ConfigError::Parse(YamlConfigError::UnsupportedFormat { got, expected })
             if got == UNSUPPORTED_CONFIG_FORMAT && expected == SERVER_CONFIG_FORMAT
     ));
 }

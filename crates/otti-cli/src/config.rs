@@ -2,15 +2,18 @@
 
 use std::path::{Path, PathBuf};
 
-use etcetera::{AppStrategy, AppStrategyArgs, choose_app_strategy};
-use otti_api::constant::{ADMIN_TOKEN_FILE_NAME, APP_AUTHOR, APP_NAME, APP_TOP_LEVEL_DOMAIN};
+use otti_api::constant::APP_NAME;
+use otti_api::{
+    HomeDirError, ServerUrlError, YamlConfigError, get_app_directories, parse_server_url,
+    parse_versioned_yaml,
+};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::cli::CommandLine;
 use crate::constant::{
-    DEFAULT_SERVER_URL, ENV_SERVER_URL, ENV_STATE_DIR, ENV_TOKEN_FILE, HTTP_SCHEME, HTTPS_SCHEME,
-    MISSING_CONNECTION_MESSAGE,
+    CLI_CONFIG_FORMAT, CONFIG_FILE_NAME, ENV_CONFIG_FILE, ENV_SERVER_URL, ENV_STATE_DIR,
+    ENV_TOKEN_FILE, MISSING_CONNECTION_MESSAGE,
 };
 
 /// Resolved server URL and token file path for one CLI invocation.
@@ -25,8 +28,6 @@ pub struct CliConfig {
 }
 
 /// Contents of the CLI configuration file.
-// used by the build PR
-#[allow(dead_code)]
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct ConfigFile {
@@ -38,27 +39,15 @@ pub(crate) struct ConfigFile {
     pub token_file: Option<PathBuf>,
 }
 
-/// Errors resolving CLI settings from flags, environment and defaults.
+/// Errors resolving CLI settings from flags, environment and config file.
 #[derive(Debug, thiserror::Error)]
 pub enum ConfigError {
-    /// The server URL value could not be parsed.
-    #[error("invalid server URL {value:?}: {source}")]
-    InvalidServerUrl {
-        /// The invalid server URL text.
-        value: String,
-        /// The underlying URL parse error.
-        #[source]
-        source: url::ParseError,
-    },
-    /// The server URL uses a scheme other than HTTP or HTTPS.
-    #[error("server URL {value:?} must use http or https")]
-    UnsupportedServerUrlScheme {
-        /// The server URL text with the unsupported scheme.
-        value: String,
-    },
+    /// The server URL value could not be parsed or uses an unsupported scheme.
+    #[error(transparent)]
+    ServerUrl(#[from] ServerUrlError),
     /// The operating system failed to report a home directory.
     #[error("cannot locate the state directory: {0}")]
-    StateDirectory(#[from] etcetera::HomeDirError),
+    StateDirectory(#[from] HomeDirError),
     /// The operating system provides no state directory.
     #[error("the operating system provides no state directory")]
     NoStateDirectory,
@@ -83,8 +72,20 @@ pub enum ConfigError {
         path: PathBuf,
         /// The shared YAML parse or format error.
         #[source]
-        source: Box<otti_api::YamlConfigError>,
+        source: Box<YamlConfigError>,
     },
+    /// Writing the config file failed.
+    #[error("cannot write config file {path}: {source}")]
+    ConfigWrite {
+        /// Path of the unwritable config file.
+        path: PathBuf,
+        /// The underlying I/O error.
+        #[source]
+        source: std::io::Error,
+    },
+    /// Serializing the config file failed.
+    #[error("cannot serialize config file: {0}")]
+    ConfigSerialize(#[from] otti_api::YamlSerializeError),
 }
 
 /// Errors reading the bearer token file.
@@ -119,8 +120,16 @@ pub enum TokenError {
     },
 }
 
-/// Resolves server URL and token file path from flags, environment and
-/// defaults.
+/// Loaded CLI configuration file and the path it was read from.
+struct LoadedConfigFile {
+    /// Path of the configuration file.
+    path: PathBuf,
+    /// Parsed configuration file values.
+    file: ConfigFile,
+}
+
+/// Resolves server URL and token file path from flags, environment and the
+/// configuration file.
 pub fn resolve_config(command_line: &CommandLine) -> Result<CliConfig, ConfigError> {
     resolve_config_with_environment(command_line, &get_process_environment_variable)
 }
@@ -130,9 +139,16 @@ pub fn resolve_config_with_environment(
     command_line: &CommandLine,
     get_environment_variable: &dyn Fn(&str) -> Option<String>,
 ) -> Result<CliConfig, ConfigError> {
-    let server_url = resolve_server_url(command_line, get_environment_variable)?;
-    let token_file = resolve_token_file(command_line, get_environment_variable)?;
+    let server_url = resolve_configured_server_url(command_line, get_environment_variable)?;
+    let token_file = resolve_configured_token_file(command_line, get_environment_variable);
     let state_dir = resolve_state_dir(command_line, get_environment_variable)?;
+    let loaded_config = if server_url.is_some() && token_file.is_some() {
+        None
+    } else {
+        load_config_file_setting(get_environment_variable)?
+    };
+    let server_url = resolve_server_url(server_url, loaded_config.as_ref())?;
+    let token_file = resolve_token_file(token_file, loaded_config.as_ref())?;
     Ok(CliConfig {
         server_url,
         token_file,
@@ -141,18 +157,34 @@ pub fn resolve_config_with_environment(
 }
 
 /// Reads and validates the CLI configuration file at `path`.
-// used by the build PR
-#[allow(dead_code)]
-fn load_config_file(_path: &Path) -> Result<ConfigFile, ConfigError> {
-    todo!()
+fn load_config_file(path: &Path) -> Result<ConfigFile, ConfigError> {
+    let yaml = std::fs::read_to_string(path).map_err(|source| ConfigError::ConfigRead {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    parse_versioned_yaml(&yaml, CLI_CONFIG_FORMAT).map_err(|source| ConfigError::ConfigParse {
+        path: path.to_path_buf(),
+        source: Box::new(source),
+    })
+}
+
+/// Returns the CLI configuration file path from the environment or the user's
+/// config directory.
+pub(crate) fn get_config_file_path(
+    get_environment_variable: &dyn Fn(&str) -> Option<String>,
+) -> Result<PathBuf, ConfigError> {
+    match get_environment_variable(ENV_CONFIG_FILE) {
+        Some(value) => Ok(PathBuf::from(value)),
+        None => get_default_config_file_path(),
+    }
 }
 
 /// Returns the default CLI configuration file path in the user's config
 /// directory.
-// used by the build PR
-#[allow(dead_code)]
-pub(crate) fn get_default_config_file_path() -> Result<PathBuf, ConfigError> {
-    todo!()
+fn get_default_config_file_path() -> Result<PathBuf, ConfigError> {
+    Ok(get_app_directories(APP_NAME)?
+        .config_dir
+        .join(CONFIG_FILE_NAME))
 }
 
 /// Reads and trims the bearer token from `token_file`.
@@ -189,31 +221,29 @@ pub(crate) fn get_process_environment_variable(name: &str) -> Option<String> {
     std::env::var(name).ok()
 }
 
-fn resolve_server_url(
+fn resolve_configured_server_url(
     command_line: &CommandLine,
     get_environment_variable: &dyn Fn(&str) -> Option<String>,
-) -> Result<Url, ConfigError> {
+) -> Result<Option<Url>, ConfigError> {
     if let Some(server_url) = &command_line.server {
-        let value = server_url.to_string();
-        return validate_server_url_scheme(server_url.clone(), &value);
+        return Ok(Some(server_url.clone()));
     }
     match get_environment_variable(ENV_SERVER_URL) {
-        Some(value) => parse_server_url(&value),
-        None => parse_server_url(DEFAULT_SERVER_URL),
+        Some(value) => parse_server_url(&value)
+            .map(Some)
+            .map_err(ConfigError::from),
+        None => Ok(None),
     }
 }
 
-fn resolve_token_file(
+fn resolve_configured_token_file(
     command_line: &CommandLine,
     get_environment_variable: &dyn Fn(&str) -> Option<String>,
-) -> Result<PathBuf, ConfigError> {
+) -> Option<PathBuf> {
     if let Some(token_file) = &command_line.token_file {
-        return Ok(token_file.clone());
+        return Some(token_file.clone());
     }
-    match get_environment_variable(ENV_TOKEN_FILE) {
-        Some(value) => Ok(PathBuf::from(value)),
-        None => get_default_token_file_path(),
-    }
+    get_environment_variable(ENV_TOKEN_FILE).map(PathBuf::from)
 }
 
 fn resolve_state_dir(
@@ -225,37 +255,59 @@ fn resolve_state_dir(
     }
     match get_environment_variable(ENV_STATE_DIR) {
         Some(value) => Ok(PathBuf::from(value)),
-        None => get_default_state_directory(),
+        None => get_app_directories(APP_NAME)?
+            .state_dir
+            .ok_or(ConfigError::NoStateDirectory),
     }
 }
 
-fn parse_server_url(value: &str) -> Result<Url, ConfigError> {
-    let url = Url::parse(value).map_err(|source| ConfigError::InvalidServerUrl {
-        value: value.to_owned(),
-        source,
-    })?;
-    validate_server_url_scheme(url, value)
-}
-
-fn validate_server_url_scheme(url: Url, value: &str) -> Result<Url, ConfigError> {
-    match url.scheme() {
-        HTTP_SCHEME | HTTPS_SCHEME => Ok(url),
-        _ => Err(ConfigError::UnsupportedServerUrlScheme {
-            value: value.to_owned(),
-        }),
+fn load_config_file_setting(
+    get_environment_variable: &dyn Fn(&str) -> Option<String>,
+) -> Result<Option<LoadedConfigFile>, ConfigError> {
+    let uses_default_path = get_environment_variable(ENV_CONFIG_FILE).is_none();
+    let path = get_config_file_path(get_environment_variable)?;
+    match load_config_file(&path) {
+        Ok(file) => Ok(Some(LoadedConfigFile { path, file })),
+        Err(ConfigError::ConfigRead { source, .. })
+            if source.kind() == std::io::ErrorKind::NotFound && uses_default_path =>
+        {
+            Ok(None)
+        }
+        Err(error) => Err(error),
     }
 }
 
-fn get_default_token_file_path() -> Result<PathBuf, ConfigError> {
-    Ok(get_default_state_directory()?.join(ADMIN_TOKEN_FILE_NAME))
-}
-
-fn get_default_state_directory() -> Result<PathBuf, ConfigError> {
-    let strategy_args = AppStrategyArgs {
-        top_level_domain: APP_TOP_LEVEL_DOMAIN.to_owned(),
-        author: APP_AUTHOR.to_owned(),
-        app_name: APP_NAME.to_owned(),
+fn resolve_server_url(
+    configured: Option<Url>,
+    loaded_config: Option<&LoadedConfigFile>,
+) -> Result<Url, ConfigError> {
+    if let Some(server_url) = configured {
+        return Ok(server_url);
+    }
+    let Some(server_url) = loaded_config.and_then(|loaded| loaded.file.server.as_deref()) else {
+        return Err(ConfigError::MissingConnection);
     };
-    let strategy = choose_app_strategy(strategy_args)?;
-    strategy.state_dir().ok_or(ConfigError::NoStateDirectory)
+    parse_server_url(server_url).map_err(ConfigError::from)
+}
+
+fn resolve_token_file(
+    configured: Option<PathBuf>,
+    loaded_config: Option<&LoadedConfigFile>,
+) -> Result<PathBuf, ConfigError> {
+    if let Some(token_file) = configured {
+        return Ok(token_file);
+    }
+    let Some(loaded) = loaded_config else {
+        return Err(ConfigError::MissingConnection);
+    };
+    let Some(token_file) = &loaded.file.token_file else {
+        return Err(ConfigError::MissingConnection);
+    };
+    if token_file.is_absolute() {
+        return Ok(token_file.clone());
+    }
+    let Some(config_dir) = loaded.path.parent() else {
+        return Ok(token_file.clone());
+    };
+    Ok(config_dir.join(token_file))
 }

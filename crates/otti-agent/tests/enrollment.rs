@@ -3,7 +3,6 @@
 mod common;
 
 use common::constant::*;
-use common::server::ScriptedHttpServer;
 use otti_agent::AgentError;
 use otti_agent::api::{AgentApiClient, ApiError};
 use otti_agent::constant::AUTHORIZATION_HEADER_NAME;
@@ -13,6 +12,8 @@ use otti_api::constant::{
     AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, JOIN_PATH,
     PROBLEM_CODE_UNAUTHORIZED,
 };
+use otti_test_support::ScriptedHttpServer;
+use otti_test_support::constant::HTTP_HEADER_TERMINATOR;
 
 fn build_state(directory: &tempfile::TempDir) -> AgentState {
     let state_dir = directory.path().join(STATE_DIRECTORY_NAME);

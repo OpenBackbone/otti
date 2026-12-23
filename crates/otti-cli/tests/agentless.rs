@@ -11,7 +11,7 @@ use common::fake_probe::{
     FakeCommandResponse, FakeCommandRunner, build_failure_output, build_success_output,
 };
 use common::{bind_loopback_listener, get_closed_loopback_port};
-use otti_api::constant::REPORT_FORMAT;
+use otti_api::constant::{PERMISSION_BITS_MASK, PRIVATE_FILE_MODE, REPORT_FORMAT};
 use otti_api::{
     IdentityKey, JoinRequest, JoinResponse, Report, ReporterId, TokenCreateResponse,
     derive_node_identity,
@@ -23,10 +23,9 @@ use otti_cli::agentless::{
 use otti_cli::command_runner::CommandError;
 use otti_cli::constant::{
     ADB_COMMAND, ADB_GETPROP_COMMAND, ADB_SELECT_DEVICE_FLAG, ADB_SHELL_COMMAND,
-    DEFAULT_INVENTORY_TTL_SECONDS, PING_COMMAND, PRIVATE_FILE_MODE, PROXY_DIRECTORY_NAME,
-    PROXY_IDENTITY_FILE_SUFFIX, PROXY_REPORT_SEQUENCE, PROXY_TOKEN_FILE_SUFFIX,
-    PROXY_TRANSPORT_METADATA_KEY, SSH_COMMAND, TRANSPORT_NAME_ADB, TRANSPORT_NAME_PING,
-    TRANSPORT_NAME_SSH, TRANSPORT_NAME_TCP,
+    DEFAULT_INVENTORY_TTL_SECONDS, PING_COMMAND, PROXY_DIRECTORY_NAME, PROXY_IDENTITY_FILE_SUFFIX,
+    PROXY_REPORT_SEQUENCE, PROXY_TOKEN_FILE_SUFFIX, PROXY_TRANSPORT_METADATA_KEY, SSH_COMMAND,
+    TRANSPORT_NAME_ADB, TRANSPORT_NAME_PING, TRANSPORT_NAME_SSH, TRANSPORT_NAME_TCP,
 };
 use otti_cli::inventory::InventoryError;
 use otti_cli::probe::{ProbeError, build_ping_probe_command};
@@ -96,7 +95,7 @@ fn get_mode(path: &Path) -> u32 {
         .expect("path metadata")
         .permissions()
         .mode()
-        & otti_cli::constant::PERMISSION_BITS_MASK
+        & PERMISSION_BITS_MASK
 }
 
 #[test]

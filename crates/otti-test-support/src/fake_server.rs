@@ -1,6 +1,4 @@
-#![allow(dead_code)]
-
-//! Scripted fake HTTP server for API and enrollment tests.
+//! Scripted fake HTTP server shared by integration tests.
 
 use std::io::{ErrorKind, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
@@ -11,7 +9,7 @@ use std::time::Duration;
 
 use url::Url;
 
-use super::constant::{
+use crate::constant::{
     FAKE_SERVER_BIND_ADDRESS, HTTP_CONTENT_LENGTH_HEADER_PREFIX, HTTP_HEADER_TERMINATOR,
     HTTP_READ_BUFFER_BYTES, HTTP_READ_TIMEOUT_MILLISECONDS, HTTP_SCHEME_PREFIX,
     SERVER_POLL_INTERVAL_MILLISECONDS,

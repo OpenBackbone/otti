@@ -92,6 +92,24 @@ pub const TEST_SERVER_URL: &str = "https://otti.example.test";
 pub const ENVIRONMENT_SERVER_URL: &str = "https://otti-environment.example.test";
 /// Synthetic server URL with an unsupported scheme.
 pub const UNSUPPORTED_SCHEME_SERVER_URL: &str = "ftp://otti.example.test";
+/// Synthetic server URL stored in the CLI config file fixture.
+pub const CONFIG_SERVER_URL: &str = "https://otti-config.example.test";
+/// Token file name stored relative to the config file in the config fixture.
+pub const CONFIG_RELATIVE_TOKEN_FILE_NAME: &str = "config-admin.token";
+/// Absolute token path stored in the config file fixture.
+pub const CONFIG_ABSOLUTE_TOKEN_PATH: &str = "/var/lib/otti-cli-test/config-admin.token";
+/// Config file format version the CLI does not support.
+pub const UNSUPPORTED_CONFIG_FORMAT: u32 = 2;
+/// Config directory name used by connect tests.
+pub const CONNECT_CONFIG_DIRECTORY_NAME: &str = "config";
+/// Config file path relative to a config root used by connect tests.
+pub const CONNECT_CONFIG_RELATIVE_PATH: &str = "config/config.yaml";
+/// Key of the format field in the CLI config YAML.
+pub const CONFIG_FORMAT_KEY: &str = "format";
+/// Key of the server field in the CLI config YAML.
+pub const CONFIG_SERVER_KEY: &str = "server";
+/// Key of the token file field in the CLI config YAML.
+pub const CONFIG_TOKEN_FILE_KEY: &str = "token_file";
 /// Synthetic server base path used by endpoint joining tests.
 pub const TEST_SERVER_BASE_PATH: &str = "/otti";
 /// Query value requiring percent-encoding in request tests.
@@ -102,6 +120,24 @@ pub const ENCODED_QUERY_VALUE_ENCODED: &str = "host+a%2Fdb";
 pub const ALTERNATE_TOKEN_FILE_NAME: &str = "custom-admin.token";
 /// Token file name that does not exist in missing-file tests.
 pub const MISSING_TOKEN_FILE_NAME: &str = "missing-admin.token";
+/// Valid CLI config file fixture with a relative token file.
+pub const CONFIG_VALID_YAML: &str = include_str!("../data/config_valid.yaml");
+/// CLI config file fixture with an absolute token file path.
+pub const CONFIG_ABSOLUTE_TOKEN_YAML: &str = include_str!("../data/config_absolute_token.yaml");
+/// CLI config file fixture with a server and no token file.
+pub const CONFIG_SERVER_ONLY_YAML: &str = include_str!("../data/config_server_only.yaml");
+/// CLI config file fixture with neither a server nor a token file.
+pub const CONFIG_NO_CONNECTION_YAML: &str = include_str!("../data/config_no_connection.yaml");
+/// CLI config file fixture with an unsupported format version.
+pub const CONFIG_FORMAT_MISMATCH_YAML: &str = include_str!("../data/config_format_mismatch.yaml");
+/// CLI config file fixture with an unknown field.
+pub const CONFIG_UNKNOWN_FIELD_YAML: &str = include_str!("../data/config_unknown_field.yaml");
+/// CLI config file fixture with an unsupported server URL scheme.
+pub const CONFIG_BAD_SERVER_URL_YAML: &str = include_str!("../data/config_bad_server_url.yaml");
+/// Meta response fixture with API and server versions.
+pub const META_JSON: &str = include_str!("../data/meta.json");
+/// Raw HTTP response fixture for a successful meta read.
+pub const HTTP_META_OK_RESPONSE: &[u8] = include_bytes!("../data/http_meta_ok.txt");
 /// Join token value in the join-token response fixture.
 pub const TEST_JOIN_TOKEN: &str = "otti_55555555555555555555555555555555_5555555555555555555555555555555555555555555555555555555555555555";
 
@@ -180,27 +216,15 @@ pub const CLI_GROUP_FLAG: &str = "--group";
 pub const CLI_LABELS_FLAG: &str = "--labels";
 /// Program flag supplying one candidate label.
 pub const CLI_LABEL_FLAG: &str = "--label";
+/// The `connect` subcommand name.
+pub const CLI_CONNECT_COMMAND: &str = "connect";
 
-/// Bind address of the scripted test HTTP server.
-pub const FAKE_SERVER_BIND_ADDRESS: &str = "127.0.0.1:0";
-/// Prefix of an HTTP URL in test helpers.
-pub const HTTP_SCHEME_PREFIX: &str = "http://";
-/// Terminator of HTTP request headers.
-pub const HTTP_HEADER_TERMINATOR: &[u8] = b"\r\n\r\n";
-/// Lowercase prefix of the HTTP Content-Length request header.
-pub const HTTP_CONTENT_LENGTH_HEADER_PREFIX: &str = "content-length:";
 /// Separator between an HTTP header name and its value.
 pub const HTTP_HEADER_NAME_VALUE_SEPARATOR: &str = ": ";
 /// Prefix of an HTTP GET request line.
 pub const HTTP_GET_METHOD_PREFIX: &str = "GET ";
 /// Prefix of an HTTP POST request line.
 pub const HTTP_POST_METHOD_PREFIX: &str = "POST ";
-/// Read timeout of the scripted test HTTP server, in milliseconds.
-pub const HTTP_READ_TIMEOUT_MILLISECONDS: u64 = 500;
-/// Poll interval of the scripted test HTTP server's nonblocking accept loop.
-pub const SERVER_POLL_INTERVAL_MILLISECONDS: u64 = 2;
-/// Buffer size for reading test HTTP requests, in bytes.
-pub const HTTP_READ_BUFFER_BYTES: usize = 4096;
 
 /// HTTP status code of a temporary redirect response.
 pub const HTTP_STATUS_TEMPORARY_REDIRECT: u16 = 307;
