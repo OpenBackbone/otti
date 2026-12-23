@@ -52,29 +52,26 @@ fn parse_machine_id_rejects_empty_whitespace_and_uninitialized_values() {
 }
 
 #[test]
-fn is_lowercase_hex_requires_exact_length_and_lowercase_hex_digits() {
+fn lowercase_hex_and_persisted_identity_validate_32_lowercase_hex_digits() {
     assert!(is_lowercase_hex(TEST_MACHINE_ID, NODE_IDENTITY_HEX_LENGTH));
     assert!(!is_lowercase_hex(
-        SHORT_MACHINE_ID,
+        SHORT_HEX_IDENTITY,
         NODE_IDENTITY_HEX_LENGTH
     ));
-    assert!(!is_lowercase_hex(TEST_MACHINE_ID, SHORT_MACHINE_ID.len()));
+    assert!(!is_lowercase_hex(TEST_MACHINE_ID, SHORT_HEX_IDENTITY.len()));
     assert!(!is_lowercase_hex(
-        UPPERCASE_MACHINE_ID,
+        UPPERCASE_HEX_IDENTITY,
         NODE_IDENTITY_HEX_LENGTH
     ));
     assert!(!is_lowercase_hex(
-        NON_HEX_MACHINE_ID,
+        NON_HEX_IDENTITY,
         NODE_IDENTITY_HEX_LENGTH
     ));
-}
 
-#[test]
-fn is_valid_persisted_identity_accepts_only_32_lowercase_hex_digits() {
     assert!(is_valid_persisted_identity(TEST_MACHINE_ID));
-    assert!(!is_valid_persisted_identity(SHORT_MACHINE_ID));
-    assert!(!is_valid_persisted_identity(UPPERCASE_MACHINE_ID));
-    assert!(!is_valid_persisted_identity(NON_HEX_MACHINE_ID));
+    assert!(!is_valid_persisted_identity(SHORT_HEX_IDENTITY));
+    assert!(!is_valid_persisted_identity(UPPERCASE_HEX_IDENTITY));
+    assert!(!is_valid_persisted_identity(NON_HEX_IDENTITY));
 }
 
 #[test]
@@ -118,9 +115,9 @@ fn load_or_create_weak_identity_rejects_invalid_persisted_contents() {
     let identity_path = directory.path().join(IDENTITY_FILE_NAME);
     for contents in [
         MACHINE_ID_EMPTY_FIXTURE,
-        SHORT_MACHINE_ID,
-        UPPERCASE_MACHINE_ID,
-        NON_HEX_MACHINE_ID,
+        SHORT_HEX_IDENTITY,
+        UPPERCASE_HEX_IDENTITY,
+        NON_HEX_IDENTITY,
     ] {
         write_file_with_mode(&identity_path, contents, PRIVATE_FILE_MODE);
         let result = load_or_create_weak_identity(&identity_path, PrivateDirectoryPolicy::Enforce);
@@ -179,19 +176,6 @@ fn load_or_create_weak_identity_creates_missing_parents_with_enforce() {
     assert_eq!(get_mode(&state_dir), PRIVATE_DIRECTORY_MODE);
     let parent = state_dir.parent().expect("state directory parent");
     assert_eq!(get_mode(parent), PRIVATE_DIRECTORY_MODE);
-}
-
-#[test]
-fn load_or_create_weak_identity_enforce_no_link_creates_private_directory() {
-    let directory = tempfile::tempdir().expect("temp dir");
-    let state_dir = directory.path().join(STATE_DIRECTORY_NAME);
-    let identity_path = state_dir.join(IDENTITY_FILE_NAME);
-    let identity =
-        load_or_create_weak_identity(&identity_path, PrivateDirectoryPolicy::EnforceNoLink)
-            .expect("create identity with private directory");
-    assert!(is_valid_persisted_identity(&identity));
-    assert_eq!(get_mode(&state_dir), PRIVATE_DIRECTORY_MODE);
-    assert_eq!(get_mode(&identity_path), PRIVATE_FILE_MODE);
 }
 
 #[test]

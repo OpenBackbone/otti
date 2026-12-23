@@ -48,12 +48,12 @@ pub const EMPTY_TOKEN_FILE_CONTENTS: &str = "";
 /// Surrounding whitespace trimmed from a token file.
 pub const TOKEN_FILE_SURROUNDING_WHITESPACE: &str = "\n \t";
 
-/// Uppercase 32-character hex value rejected as a persisted identity.
-pub const UPPERCASE_MACHINE_ID: &str = "0123456789ABCDEF0123456789ABCDEF";
-/// Short lowercase hex value rejected as a persisted identity.
-pub const SHORT_MACHINE_ID: &str = "0123456789abcdef";
-/// Non-hex 32-character value rejected as a persisted identity.
-pub const NON_HEX_MACHINE_ID: &str = "0123456789abcdef0123456789abcdeg";
+/// Uppercase 32-character hex identity rejected as invalid.
+pub const UPPERCASE_HEX_IDENTITY: &str = "0123456789ABCDEF0123456789ABCDEF";
+/// Short lowercase hex identity rejected as invalid.
+pub const SHORT_HEX_IDENTITY: &str = "0123456789abcdef";
+/// Non-hex 32-character identity rejected as invalid.
+pub const NON_HEX_IDENTITY: &str = "0123456789abcdef0123456789abcdeg";
 /// Identity path with no parent directory.
 pub const IDENTITY_PATH_WITHOUT_PARENT: &str = "";
 /// Binary fixture that is not valid UTF-8.

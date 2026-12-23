@@ -12,13 +12,10 @@ use otti_agent::identity::{
     parse_ioreg_platform_uuid, parse_linux_mac_addresses, parse_machine_id,
     parse_smbios_identity_key,
 };
-use otti_api::constant::NODE_IDENTITY_HEX_LENGTH;
 use otti_api::{IdentityKey, derive_node_identity, normalize_smbios_uuid};
 use otti_shared::constant::{IDENTITY_FILE_NAME, PRIVATE_FILE_MODE};
-use otti_test_support::constant::{
-    MACHINE_ID_EMPTY_FIXTURE, MACHINE_ID_UNINITIALIZED_FIXTURE, MACHINE_ID_VALID_FIXTURE,
-    TEST_MACHINE_ID,
-};
+use otti_shared::identity::is_valid_persisted_identity;
+use otti_test_support::constant::{MACHINE_ID_VALID_FIXTURE, TEST_MACHINE_ID};
 use otti_test_support::get_mode;
 use uuid::Uuid;
 
@@ -27,18 +24,7 @@ fn valid_machine_id_derives_reporter_id() {
     let machine_id = parse_machine_id(MACHINE_ID_VALID_FIXTURE).expect("valid machine ID");
     assert_eq!(machine_id, TEST_MACHINE_ID.as_bytes());
     let reporter_id = derive_node_identity(&machine_id).expect("derived reporter ID");
-    assert_eq!(reporter_id.len(), NODE_IDENTITY_HEX_LENGTH);
-    assert!(
-        reporter_id
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-    );
-}
-
-#[test]
-fn uninitialized_and_empty_machine_ids_are_rejected() {
-    assert_eq!(parse_machine_id(MACHINE_ID_UNINITIALIZED_FIXTURE), None);
-    assert_eq!(parse_machine_id(MACHINE_ID_EMPTY_FIXTURE), None);
+    assert!(is_valid_persisted_identity(&reporter_id));
 }
 
 #[test]
@@ -166,12 +152,7 @@ fn identity_keys_are_deduplicated_and_sorted() {
 fn weak_identity_is_persisted_with_private_permissions() {
     let directory = tempfile::tempdir().expect("temp dir");
     let first = load_or_create_weak_identity(directory.path()).expect("weak identity");
-    assert_eq!(first.len(), NODE_IDENTITY_HEX_LENGTH);
-    assert!(
-        first
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-    );
+    assert!(is_valid_persisted_identity(&first));
     let second = load_or_create_weak_identity(directory.path()).expect("persisted identity");
     assert_eq!(first, second);
 

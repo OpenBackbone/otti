@@ -60,10 +60,11 @@ pub fn derive_node_identity(machine_id: &[u8]) -> Result<String, IdentityError> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use otti_test_support::constant::TEST_MACHINE_ID;
 
     #[test]
     fn identity_is_32_hex_chars_and_stable() {
-        let identity = derive_node_identity(b"0123456789abcdef0123456789abcdef").unwrap();
+        let identity = derive_node_identity(TEST_MACHINE_ID.as_bytes()).unwrap();
         assert_eq!(identity.len(), 32);
         assert!(
             identity
@@ -72,7 +73,7 @@ mod tests {
         );
         assert_eq!(
             identity,
-            derive_node_identity(b"0123456789abcdef0123456789abcdef").unwrap()
+            derive_node_identity(TEST_MACHINE_ID.as_bytes()).unwrap()
         );
     }
 
@@ -80,7 +81,7 @@ mod tests {
     fn identity_rejects_empty_and_uninitialized() {
         assert_eq!(derive_node_identity(b""), Err(IdentityError::Uninitialized));
         assert_eq!(
-            derive_node_identity(b"uninitialized"),
+            derive_node_identity(UNINITIALIZED_MACHINE_ID),
             Err(IdentityError::Uninitialized)
         );
     }

@@ -9,6 +9,7 @@ use crate::constant::{
     IDENTITY_PATH_MISSING_PARENT_MESSAGE, LOWERCASE_HEX_FIRST_BYTE, LOWERCASE_HEX_LAST_BYTE,
     WEAK_IDENTITY_BYTES,
 };
+use crate::generate_lowercase_hex;
 use crate::private_file::{
     PrivateDirectoryPolicy, ensure_private_directory, read_private_file, write_private_file,
 };
@@ -101,9 +102,7 @@ fn create_weak_identity(
         path: directory.to_path_buf(),
         source,
     })?;
-    let mut bytes = [0_u8; WEAK_IDENTITY_BYTES];
-    getrandom::fill(&mut bytes)?;
-    let identity = base16ct::lower::encode_string(&bytes);
+    let identity = generate_lowercase_hex(WEAK_IDENTITY_BYTES)?;
     write_private_file(identity_path, &identity).map_err(|source| IdentityError::Io {
         path: identity_path.to_path_buf(),
         source,

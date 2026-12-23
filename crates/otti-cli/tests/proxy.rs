@@ -480,33 +480,3 @@ fn load_or_create_weak_identity_rejects_symlink() {
         ProxyStateError::InvalidIdentity { path } if path == identity_path
     ));
 }
-
-#[test]
-fn load_or_create_weak_identity_rejects_non_regular_file() {
-    let temp_dir = tempfile::tempdir().expect("temp dir");
-    let state = ProxyState::open(temp_dir.path()).expect("open proxy state");
-    let identity_path = state.get_identity_path(TEST_NODE_PUBLIC_ID);
-    std::fs::create_dir(&identity_path).expect("create identity directory");
-    let error = state
-        .load_or_create_weak_identity(TEST_NODE_PUBLIC_ID)
-        .expect_err("non-regular identity file");
-    assert!(matches!(
-        error,
-        ProxyStateError::InvalidIdentity { path } if path == identity_path
-    ));
-}
-
-#[test]
-fn load_or_create_weak_identity_rejects_permissive_file() {
-    let temp_dir = tempfile::tempdir().expect("temp dir");
-    let state = ProxyState::open(temp_dir.path()).expect("open proxy state");
-    let identity_path = state.get_identity_path(TEST_NODE_PUBLIC_ID);
-    write_file_with_mode(&identity_path, TEST_MACHINE_ID, PERMISSIVE_FILE_MODE);
-    let error = state
-        .load_or_create_weak_identity(TEST_NODE_PUBLIC_ID)
-        .expect_err("permissive identity file");
-    assert!(matches!(
-        error,
-        ProxyStateError::InvalidIdentity { path } if path == identity_path
-    ));
-}

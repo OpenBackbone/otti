@@ -4,14 +4,13 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use otti_api::JoinRequest;
+use otti_shared::constant::IDENTITY_FILE_NAME;
 use otti_shared::private_file::{
     PrivateDirectoryPolicy, TokenFileError, ensure_private_directory, read_token_file,
     write_private_file,
 };
 
 use crate::api::AgentApi;
-use otti_shared::constant::IDENTITY_FILE_NAME;
-
 use crate::constant::COLLECT_TOKEN_FILE_NAME;
 use crate::error::AgentError;
 
