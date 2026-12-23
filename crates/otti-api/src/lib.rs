@@ -54,4 +54,4 @@ pub use token::{
     JoinRequest, JoinResponse, JoinTokenCreateRequest, TokenCreateRequest, TokenCreateResponse,
     TokenScope, TokenSummary,
 };
-pub use yaml::{YamlError, parse_yaml};
+pub use yaml::{YamlError, YamlSerializeError, parse_yaml, serialize_yaml};

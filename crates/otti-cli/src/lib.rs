@@ -11,6 +11,7 @@ pub mod cli;
 pub mod command;
 pub mod command_runner;
 pub mod config;
+pub mod connect;
 pub mod constant;
 pub mod discover;
 pub mod error;
@@ -18,6 +19,7 @@ pub mod inventory;
 mod ip;
 pub mod metadata_filter;
 pub mod output;
+mod private_file;
 pub mod probe;
 pub mod proxy;
 
@@ -41,8 +43,8 @@ pub use check::{
 pub use cli::{
     ChangeAbandonOptions, ChangeCloseOptions, ChangeCommand, ChangeListOptions, ChangeOpenOptions,
     ChangeOptions, ChangeRenewOptions, ChangeShowOptions, CheckOptions, CommandLine,
-    CommandLineCommand, DiscoverOptions, EnrollOptions, GraphOptions, ImpactOptions,
-    JoinTokenOptions, RefreshOptions, WhereOptions,
+    CommandLineCommand, ConnectOptions, DiscoverOptions, EnrollOptions, GraphOptions,
+    ImpactOptions, JoinTokenOptions, RefreshOptions, WhereOptions,
 };
 pub use command::{run_command_line, run_graph, run_impact, run_join_token, run_where};
 pub use command_runner::{
@@ -50,8 +52,11 @@ pub use command_runner::{
     run_checked_command,
 };
 pub use config::{
-    CliConfig, ConfigError, TokenError, load_token, resolve_config, resolve_config_with_environment,
+    CliConfig, ConfigError, ConfigFile, TokenError, get_default_config_file_path, load_config_file,
+    load_token, resolve_config, resolve_config_with_environment,
+    resolve_config_with_environment_and_config_file_path,
 };
+pub use connect::run_connect;
 pub use discover::{
     AddressFamily, DefaultGateway, DiscoverPlatform, DiscoverReport, Neighbour,
     build_discover_commands, discover_host_facts, discover_host_facts_for_platform,

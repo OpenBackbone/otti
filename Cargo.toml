@@ -81,10 +81,10 @@ uuid = { version = "1.29", features = ["serde", "v4"] }
 ureq = { version = "3.6", default-features = false, features = ["rustls", "platform-verifier", "json"] }
 # Parses and validates the agent server URL.
 url = "2"
-# YAML for the server, agent and fixture/snapshot configs. Pinned per #100
+# YAML for the server, agent and CLI fixture/snapshot configs. Pinned per #100
 # decision log: serde_yaml_ng depends on unmaintained unsafe-libyaml. Default
-# features off: config parsing only deserializes.
-serde-saphyr = { version = "=3.1.0", default-features = false, features = ["deserialize"] }
+# features off: config parsing and CLI config serialization.
+serde-saphyr = { version = "=3.1.0", default-features = false, features = ["deserialize", "serialize"] }
 insta = { version = "1.49", default-features = false, features = ["json", "glob"] }
 # Property test for impact traversal (#100 step 11); default features include
 # `std` for the per-case timeout in `proptest::test_runner::Config`.

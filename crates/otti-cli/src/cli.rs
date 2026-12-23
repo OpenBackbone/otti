@@ -44,6 +44,8 @@ pub enum CommandLineCommand {
     Change(ChangeOptions),
     /// Reports default gateways, DNS resolvers and cached neighbours.
     Discover(DiscoverOptions),
+    /// Connects to an Otti server and stores the CLI configuration.
+    Connect(ConnectOptions),
 }
 
 /// Options of the `discover` subcommand.
@@ -52,6 +54,13 @@ pub struct DiscoverOptions {
     /// Prints the discovery report as JSON.
     #[arg(long)]
     pub json: bool,
+}
+
+/// Arguments of the `connect` subcommand.
+#[derive(Debug, Args)]
+pub struct ConnectOptions {
+    /// Base URL of the Otti server.
+    pub url: Url,
 }
 
 /// Arguments of the `where` subcommand.

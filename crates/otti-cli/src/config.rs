@@ -4,11 +4,13 @@ use std::path::{Path, PathBuf};
 
 use etcetera::{AppStrategy, AppStrategyArgs, choose_app_strategy};
 use otti_api::constant::{ADMIN_TOKEN_FILE_NAME, APP_AUTHOR, APP_NAME, APP_TOP_LEVEL_DOMAIN};
+use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::cli::CommandLine;
 use crate::constant::{
     DEFAULT_SERVER_URL, ENV_SERVER_URL, ENV_STATE_DIR, ENV_TOKEN_FILE, HTTP_SCHEME, HTTPS_SCHEME,
+    MISSING_SERVER_CONFIG_MESSAGE, MISSING_TOKEN_FILE_CONFIG_MESSAGE,
 };
 
 /// Resolved server URL and token file path for one CLI invocation.
@@ -20,6 +22,18 @@ pub struct CliConfig {
     pub token_file: PathBuf,
     /// Directory holding proxy collect tokens and weak identities.
     pub state_dir: PathBuf,
+}
+
+/// Contents of the CLI configuration file.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ConfigFile {
+    /// Format version of the CLI configuration file.
+    pub format: u32,
+    /// Base URL of the Otti server.
+    pub server: Option<String>,
+    /// Path of the file holding the bearer token.
+    pub token_file: Option<PathBuf>,
 }
 
 /// Errors resolving CLI settings from flags, environment and defaults.
@@ -46,6 +60,38 @@ pub enum ConfigError {
     /// The operating system provides no state directory.
     #[error("the operating system provides no state directory")]
     NoStateDirectory,
+    /// No server URL is configured in flags, environment or the config file.
+    #[error("{}", MISSING_SERVER_CONFIG_MESSAGE)]
+    MissingServer,
+    /// No token file is configured in flags, environment or the config file.
+    #[error("{}", MISSING_TOKEN_FILE_CONFIG_MESSAGE)]
+    MissingTokenFile,
+    /// The config file could not be read.
+    #[error("cannot read config file {path}: {source}")]
+    ConfigRead {
+        /// Path of the unreadable config file.
+        path: PathBuf,
+        /// The underlying I/O error.
+        #[source]
+        source: std::io::Error,
+    },
+    /// The config file is not valid YAML for the CLI config schema.
+    #[error("cannot parse config file {path}: {source}")]
+    ConfigParse {
+        /// Path of the invalid config file.
+        path: PathBuf,
+        /// The underlying YAML error.
+        #[source]
+        source: Box<otti_api::YamlError>,
+    },
+    /// The config file declares a format version the CLI does not support.
+    #[error("config file {path} has unsupported format {format}")]
+    UnsupportedConfigFormat {
+        /// Path of the config file.
+        path: PathBuf,
+        /// The format version found in the file.
+        format: u32,
+    },
 }
 
 /// Errors reading the bearer token file.
@@ -101,6 +147,27 @@ pub fn resolve_config_with_environment(
     })
 }
 
+/// Resolves settings with caller-supplied environment and default config path
+/// lookups.
+pub fn resolve_config_with_environment_and_config_file_path(
+    _command_line: &CommandLine,
+    _get_environment_variable: &dyn Fn(&str) -> Option<String>,
+    _get_default_config_file_path: &dyn Fn() -> Result<PathBuf, ConfigError>,
+) -> Result<CliConfig, ConfigError> {
+    todo!()
+}
+
+/// Reads and validates the CLI configuration file at `path`.
+pub fn load_config_file(_path: &Path) -> Result<ConfigFile, ConfigError> {
+    todo!()
+}
+
+/// Returns the default CLI configuration file path in the user's config
+/// directory.
+pub fn get_default_config_file_path() -> Result<PathBuf, ConfigError> {
+    todo!()
+}
+
 /// Reads and trims the bearer token from `token_file`.
 pub fn load_token(token_file: &Path) -> Result<String, TokenError> {
     let contents = match std::fs::read_to_string(token_file) {
@@ -131,7 +198,7 @@ pub fn load_token(token_file: &Path) -> Result<String, TokenError> {
     Ok(token.to_owned())
 }
 
-fn get_process_environment_variable(name: &str) -> Option<String> {
+pub(crate) fn get_process_environment_variable(name: &str) -> Option<String> {
     std::env::var(name).ok()
 }
 
