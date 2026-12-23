@@ -39,6 +39,38 @@ fn parse_test_graph_command() -> CommandLine {
     CommandLine::try_parse_from([CLI_PROGRAM_NAME, CLI_GRAPH_COMMAND]).expect("parse graph command")
 }
 
+struct EnvironmentConfigFixture {
+    _temp_dir: tempfile::TempDir,
+    config_path: PathBuf,
+    environment_token_path: PathBuf,
+}
+
+impl EnvironmentConfigFixture {
+    fn new(config_contents: &str) -> Self {
+        let temp_dir = tempfile::tempdir().expect("temp dir");
+        let config_path = write_test_config_file(temp_dir.path(), config_contents);
+        let environment_token_path = temp_dir.path().join(MISSING_TOKEN_FILE_NAME);
+        Self {
+            _temp_dir: temp_dir,
+            config_path,
+            environment_token_path,
+        }
+    }
+
+    fn resolve(&self, expectation: &str) -> CliConfig {
+        let config_text = self.config_path.to_string_lossy().into_owned();
+        let environment_token_text = self.environment_token_path.to_string_lossy().into_owned();
+        let command_line = parse_test_graph_command();
+        resolve_with_test_environment(
+            &command_line,
+            Some(ENVIRONMENT_SERVER_URL),
+            Some(environment_token_text.as_str()),
+            Some(config_text.as_str()),
+        )
+        .expect(expectation)
+    }
+}
+
 #[test]
 fn flags_override_server_and_token_file() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
@@ -119,24 +151,13 @@ fn environment_values_apply_without_flags() {
 
 #[test]
 fn environment_overrides_config_file_values() {
-    let temp_dir = tempfile::tempdir().expect("temp dir");
-    let config_path = write_test_config_file(temp_dir.path(), CONFIG_VALID_YAML);
-    let config_text = config_path.to_string_lossy().into_owned();
-    let environment_token_path = temp_dir.path().join(MISSING_TOKEN_FILE_NAME);
-    let environment_token_text = environment_token_path.to_string_lossy().into_owned();
-    let command_line = parse_test_graph_command();
-    let config = resolve_with_test_environment(
-        &command_line,
-        Some(ENVIRONMENT_SERVER_URL),
-        Some(environment_token_text.as_str()),
-        Some(config_text.as_str()),
-    )
-    .expect("resolve config from environment");
+    let fixture = EnvironmentConfigFixture::new(CONFIG_VALID_YAML);
+    let config = fixture.resolve("resolve config from environment");
     assert_eq!(
         config.server_url,
         Url::parse(ENVIRONMENT_SERVER_URL).expect("environment server URL")
     );
-    assert_eq!(config.token_file, environment_token_path);
+    assert_eq!(config.token_file, fixture.environment_token_path);
 }
 
 #[test]
@@ -160,24 +181,13 @@ fn config_file_supplies_server_and_relative_token_file() {
 
 #[test]
 fn config_file_is_not_read_when_environment_sets_both_fields() {
-    let temp_dir = tempfile::tempdir().expect("temp dir");
-    let config_path = write_test_config_file(temp_dir.path(), CONFIG_UNKNOWN_FIELD_YAML);
-    let config_text = config_path.to_string_lossy().into_owned();
-    let environment_token_path = temp_dir.path().join(MISSING_TOKEN_FILE_NAME);
-    let environment_token_text = environment_token_path.to_string_lossy().into_owned();
-    let command_line = parse_test_graph_command();
-    let config = resolve_with_test_environment(
-        &command_line,
-        Some(ENVIRONMENT_SERVER_URL),
-        Some(environment_token_text.as_str()),
-        Some(config_text.as_str()),
-    )
-    .expect("resolve config without reading invalid config file");
+    let fixture = EnvironmentConfigFixture::new(CONFIG_UNKNOWN_FIELD_YAML);
+    let config = fixture.resolve("resolve config without reading invalid config file");
     assert_eq!(
         config.server_url,
         Url::parse(ENVIRONMENT_SERVER_URL).expect("environment server URL")
     );
-    assert_eq!(config.token_file, environment_token_path);
+    assert_eq!(config.token_file, fixture.environment_token_path);
 }
 
 #[test]

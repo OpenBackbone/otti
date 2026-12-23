@@ -4,7 +4,7 @@ mod common;
 
 use std::fs;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use common::constant::*;
 use otti_api::constant::{
@@ -16,6 +16,17 @@ use otti_test_support::constant::{
     EXISTING_DIRECTORY_MODE, STATE_DIRECTORY_NAME, SYMLINK_TARGET_NAME,
 };
 use otti_test_support::get_mode;
+
+fn create_existing_directory(directory: &tempfile::TempDir) -> PathBuf {
+    let state_dir = directory.path().join(EXISTING_DIRECTORY_NAME);
+    fs::create_dir(&state_dir).expect("create existing directory");
+    fs::set_permissions(
+        &state_dir,
+        fs::Permissions::from_mode(EXISTING_DIRECTORY_MODE),
+    )
+    .expect("set existing mode");
+    state_dir
+}
 
 #[test]
 fn write_private_file_creates_private_file_without_temp_leftovers() {
@@ -80,13 +91,7 @@ fn create_only_creates_directory_with_private_mode() {
 #[test]
 fn create_only_preserves_existing_directory_mode() {
     let directory = tempfile::tempdir().expect("temp dir");
-    let state_dir = directory.path().join(EXISTING_DIRECTORY_NAME);
-    fs::create_dir(&state_dir).expect("create existing directory");
-    fs::set_permissions(
-        &state_dir,
-        fs::Permissions::from_mode(EXISTING_DIRECTORY_MODE),
-    )
-    .expect("set existing mode");
+    let state_dir = create_existing_directory(&directory);
     ensure_private_directory(&state_dir, PrivateDirectoryPolicy::CreateOnly)
         .expect("keep existing directory");
     assert_eq!(get_mode(&state_dir), EXISTING_DIRECTORY_MODE);
@@ -106,13 +111,7 @@ fn enforce_creates_missing_parents_with_private_mode() {
 #[test]
 fn enforce_tightens_existing_directory_mode() {
     let directory = tempfile::tempdir().expect("temp dir");
-    let state_dir = directory.path().join(EXISTING_DIRECTORY_NAME);
-    fs::create_dir(&state_dir).expect("create existing directory");
-    fs::set_permissions(
-        &state_dir,
-        fs::Permissions::from_mode(EXISTING_DIRECTORY_MODE),
-    )
-    .expect("set existing mode");
+    let state_dir = create_existing_directory(&directory);
     ensure_private_directory(&state_dir, PrivateDirectoryPolicy::Enforce)
         .expect("enforce private directory");
     assert_eq!(get_mode(&state_dir), PRIVATE_DIRECTORY_MODE);

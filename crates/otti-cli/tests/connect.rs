@@ -2,7 +2,7 @@
 
 mod common;
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use clap::Parser;
 use common::constant::*;
@@ -42,6 +42,50 @@ fn run_connect_with_environment(
     );
     let text = String::from_utf8(output).expect("connect output is UTF-8");
     (result, text)
+}
+
+struct ConnectFixture {
+    temp_dir: tempfile::TempDir,
+    config_path: PathBuf,
+}
+
+impl ConnectFixture {
+    fn new() -> Self {
+        let temp_dir = tempfile::tempdir().expect("temp dir");
+        let config_path = temp_dir.path().join(CONNECT_CONFIG_RELATIVE_PATH);
+        Self {
+            temp_dir,
+            config_path,
+        }
+    }
+
+    fn directory(&self) -> &Path {
+        self.temp_dir.path()
+    }
+
+    fn config_path(&self) -> &Path {
+        &self.config_path
+    }
+
+    fn run(
+        &self,
+        options: &ConnectOptions,
+        token_file: Option<&Path>,
+    ) -> (Result<(), CliError>, String) {
+        let config_text = self.config_path.to_string_lossy().into_owned();
+        run_connect_with_environment(
+            options,
+            token_file,
+            Some(config_text.as_str()),
+            self.directory(),
+        )
+    }
+}
+
+fn assert_connect_wrote_nothing(result: &Result<(), CliError>, output: &str, config_path: &Path) {
+    assert!(result.is_err());
+    assert!(output.is_empty());
+    assert!(!config_path.exists());
 }
 
 fn assert_config_contents(config_path: &Path, server_url: &str, token_file: &Path) {
@@ -131,50 +175,34 @@ fn connect_writes_absolute_config_path() {
 
 #[test]
 fn connect_writes_nothing_when_authenticated_check_fails() {
-    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let fixture = ConnectFixture::new();
     let server = ScriptedHttpServer::start(vec![
         HTTP_META_OK_RESPONSE.to_vec(),
         HTTP_UNAUTHORIZED_RESPONSE.to_vec(),
     ]);
-    write_test_token_file(temp_dir.path());
+    write_test_token_file(fixture.directory());
     let options = ConnectOptions {
         url: server.get_url(),
     };
-    let config_path = temp_dir.path().join(CONNECT_CONFIG_RELATIVE_PATH);
-    let config_text = config_path.to_string_lossy().into_owned();
-    let (result, output) = run_connect_with_environment(
-        &options,
-        Some(Path::new(ADMIN_TOKEN_FILE_NAME)),
-        Some(config_text.as_str()),
-        temp_dir.path(),
-    );
-    let error = result.expect_err("unauthorized token");
+    let (result, output) = fixture.run(&options, Some(Path::new(ADMIN_TOKEN_FILE_NAME)));
+    let error = result.as_ref().expect_err("unauthorized token");
     assert!(matches!(error, CliError::Api(_)));
-    assert!(output.is_empty());
-    assert!(!config_path.exists());
+    assert_connect_wrote_nothing(&result, &output, fixture.config_path());
     assert_connect_requests(&server.get_requests());
 }
 
 #[test]
 fn connect_writes_nothing_when_meta_check_fails() {
-    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let fixture = ConnectFixture::new();
     let server = ScriptedHttpServer::start(vec![HTTP_INTERNAL_ERROR_RESPONSE.to_vec()]);
-    write_test_token_file(temp_dir.path());
+    write_test_token_file(fixture.directory());
     let options = ConnectOptions {
         url: server.get_url(),
     };
-    let config_path = temp_dir.path().join(CONNECT_CONFIG_RELATIVE_PATH);
-    let config_text = config_path.to_string_lossy().into_owned();
-    let (result, output) = run_connect_with_environment(
-        &options,
-        Some(Path::new(ADMIN_TOKEN_FILE_NAME)),
-        Some(config_text.as_str()),
-        temp_dir.path(),
-    );
-    let error = result.expect_err("meta failure");
+    let (result, output) = fixture.run(&options, Some(Path::new(ADMIN_TOKEN_FILE_NAME)));
+    let error = result.as_ref().expect_err("meta failure");
     assert!(matches!(error, CliError::Api(_)));
-    assert!(output.is_empty());
-    assert!(!config_path.exists());
+    assert_connect_wrote_nothing(&result, &output, fixture.config_path());
     let requests = server.get_requests();
     assert_eq!(requests.len(), 1);
     assert!(requests[0].contains(META_PATH));
@@ -183,14 +211,11 @@ fn connect_writes_nothing_when_meta_check_fails() {
 
 #[test]
 fn connect_requires_token_file_argument() {
-    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let fixture = ConnectFixture::new();
     let options = ConnectOptions {
         url: Url::parse(SYNTHETIC_SERVER_URL).expect("server URL"),
     };
-    let config_path = temp_dir.path().join(CONNECT_CONFIG_RELATIVE_PATH);
-    let config_text = config_path.to_string_lossy().into_owned();
-    let (result, output) =
-        run_connect_with_environment(&options, None, Some(config_text.as_str()), temp_dir.path());
+    let (result, output) = fixture.run(&options, None);
     let error = result.expect_err("missing token file argument");
     assert!(matches!(
         &error,
@@ -201,22 +226,14 @@ fn connect_requires_token_file_argument() {
 
 #[test]
 fn connect_writes_nothing_when_token_file_is_missing() {
-    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let fixture = ConnectFixture::new();
     let options = ConnectOptions {
         url: Url::parse(SYNTHETIC_SERVER_URL).expect("server URL"),
     };
-    let config_path = temp_dir.path().join(CONNECT_CONFIG_RELATIVE_PATH);
-    let config_text = config_path.to_string_lossy().into_owned();
-    let (result, output) = run_connect_with_environment(
-        &options,
-        Some(Path::new(MISSING_TOKEN_FILE_NAME)),
-        Some(config_text.as_str()),
-        temp_dir.path(),
-    );
-    let error = result.expect_err("missing token file");
+    let (result, output) = fixture.run(&options, Some(Path::new(MISSING_TOKEN_FILE_NAME)));
+    let error = result.as_ref().expect_err("missing token file");
     assert!(matches!(error, CliError::Token(_)));
-    assert!(output.is_empty());
-    assert!(!config_path.exists());
+    assert_connect_wrote_nothing(&result, &output, fixture.config_path());
 }
 
 #[test]
