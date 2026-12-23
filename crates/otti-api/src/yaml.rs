@@ -23,10 +23,10 @@ pub enum YamlConfigError {
     #[error(transparent)]
     Parse(#[from] YamlError),
     /// The YAML text declared a format version this binary does not support.
-    #[error("unsupported config format {found} (expected {expected})")]
+    #[error("unsupported config format {got} (expected {expected})")]
     UnsupportedFormat {
         /// Format version found in the YAML text.
-        found: u32,
+        got: u32,
         /// Format version this binary accepts.
         expected: u32,
     },

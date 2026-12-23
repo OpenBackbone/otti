@@ -1227,6 +1227,7 @@ version = "0.3.0"
 dependencies = [
  "base16ct",
  "etcetera",
+ "getrandom 0.4.4",
  "hmac",
  "macaddr",
  "serde",

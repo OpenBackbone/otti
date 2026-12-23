@@ -147,6 +147,16 @@ pub const APP_AUTHOR: &str = "OpenBackbone";
 pub const PRIVATE_FILE_MODE: u32 = 0o600;
 /// Permission mode of a private state directory.
 pub const PRIVATE_DIRECTORY_MODE: u32 = 0o700;
+/// Mask selecting permission bits from a file mode.
+pub const PERMISSION_BITS_MASK: u32 = 0o777;
+/// Random bytes appended to an atomic state temporary file name.
+pub const STATE_FILE_TEMP_RANDOM_BYTES: usize = 8;
+/// Error message when a state path exists but is not a directory.
+pub const STATE_PATH_NOT_DIRECTORY_MESSAGE: &str = "state path is not a directory";
+/// Error message when an atomic state file path has no file name.
+pub const STATE_FILE_NAME_MISSING_MESSAGE: &str = "state file path has no file name";
+/// Message returned when a private directory is a symbolic link.
+pub const PRIVATE_DIRECTORY_SYMLINK_MESSAGE: &str = "private directory must not be a symlink";
 
 /// File name of the bootstrap admin token inside the state directory.
 pub const ADMIN_TOKEN_FILE_NAME: &str = "admin.token";

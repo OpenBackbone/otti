@@ -53,7 +53,6 @@ pub use command_runner::{
 pub use config::{
     CliConfig, ConfigError, ConfigFile, TokenError, get_default_config_file_path, load_config_file,
     load_token, resolve_config, resolve_config_with_environment,
-    resolve_config_with_environment_and_config_file_path,
 };
 pub use connect::run_connect;
 pub use discover::{
