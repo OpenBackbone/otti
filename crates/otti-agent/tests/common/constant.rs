@@ -229,8 +229,6 @@ pub const HTTP_BAD_REQUEST_RESPONSE: &[u8] = include_bytes!("../data/http_bad_re
 /// Raw HTTP response fixture for a transient server error.
 pub const HTTP_INTERNAL_ERROR_RESPONSE: &[u8] = include_bytes!("../data/http_internal_error.txt");
 
-/// HTTP status code of an unauthorized request, used by API error tests.
-pub const HTTP_STATUS_UNAUTHORIZED: u16 = 401;
 /// HTTP status code of a transient server error, used by API error tests.
 pub const HTTP_STATUS_SERVICE_UNAVAILABLE: u16 = 503;
 /// HTTP status code of a bad request, used by API error tests.

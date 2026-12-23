@@ -1,0 +1,7 @@
+{
+  "type": "about:blank",
+  "title": "Internal server error",
+  "status": 500,
+  "detail": "the server could not complete the request",
+  "code": "internal_error"
+}

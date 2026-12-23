@@ -1,41 +1,41 @@
 //! Blocking HTTP client and RFC 9457 problem classification.
 
-use std::time::Duration;
-
 use otti_api::constant::{
-    AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, CHANGE_ABANDON_PATH,
-    CHANGE_CLOSE_PATH, CHANGE_PATH, CHANGE_RENEW_PATH, CHANGES_PATH, CHECK_PATH, GRAPH_PATH,
-    IMPACT_PATH, IMPACT_ROOT_PARAMETER, JOIN_PATH, JOIN_TOKENS_PATH, META_PATH, NODES_PATH,
-    NODES_QUERY_PARAMETER, PROBLEM_CODE_CHANGE_CONFLICT, PROBLEM_CODE_CHANGE_NOT_FOUND,
-    PROBLEM_CODE_CHANGE_NOT_OPEN, PROBLEM_CODE_CHANGE_TOUCH_AMBIGUOUS,
-    PROBLEM_CODE_CHANGE_TOUCH_NOT_FOUND, PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS,
-    PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND, PROBLEM_TYPE_DEFAULT, REPORTS_PATH,
+    CHANGE_ABANDON_PATH, CHANGE_CLOSE_PATH, CHANGE_PATH, CHANGE_RENEW_PATH, CHANGES_PATH,
+    CHECK_PATH, GRAPH_PATH, IMPACT_PATH, IMPACT_ROOT_PARAMETER, JOIN_PATH, JOIN_TOKENS_PATH,
+    META_PATH, NODES_PATH, NODES_QUERY_PARAMETER, PROBLEM_CODE_CHANGE_CONFLICT,
+    PROBLEM_CODE_CHANGE_NOT_FOUND, PROBLEM_CODE_CHANGE_NOT_OPEN,
+    PROBLEM_CODE_CHANGE_TOUCH_AMBIGUOUS, PROBLEM_CODE_CHANGE_TOUCH_NOT_FOUND,
+    PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS, PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND, REPORTS_PATH,
 };
 use otti_api::{
     Change, ChangeOpenRequest, ChangeOpenResponse, ChangeRenewRequest, Impact, JoinRequest,
     JoinResponse, JoinTokenCreateRequest, LabelCheckRequest, LabelCheckResponse, Meta, NodeLookup,
     Problem, Report, TokenCreateResponse,
 };
+use otti_shared::constant::{
+    HTTP_ERROR_MESSAGE_PREFIX, HTTP_ERROR_STATUS_SEPARATOR, HTTP_STATUS_CLIENT_ERROR_MAX_EXCLUSIVE,
+    HTTP_STATUS_CLIENT_ERROR_MIN, HTTP_STATUS_FORBIDDEN, HTTP_STATUS_UNAUTHORIZED,
+    PROBLEM_CODE_DETAIL_SEPARATOR, URL_PATH_SEPARATOR,
+};
+use otti_shared::http::{
+    HttpError, build_endpoint_url, build_error_problem, build_http_agent, read_empty_success,
+    read_json_success, send_get_request, send_get_request_with_optional_authorization,
+    send_json_request,
+};
 use serde::Serialize;
 use serde::de::DeserializeOwned;
-use ureq::tls::{RootCerts, TlsConfig};
 use url::Url;
 
 use crate::constant::{
-    API_CONNECT_TIMEOUT_SECONDS, API_GLOBAL_TIMEOUT_SECONDS, API_INVALID_RESPONSE_JSON_PREFIX,
-    API_MAX_REDIRECTS, API_READ_TIMEOUT_SECONDS, API_REQUEST_FAILED_PREFIX,
-    API_REQUEST_FAILED_SEPARATOR, API_RESPONSE_READ_FAILED_PREFIX, AUTHORIZATION_HEADER_NAME,
-    CHANGE_ID_PATH_PLACEHOLDER, CLI_USER_AGENT, FALLBACK_PROBLEM_CODE,
-    FALLBACK_PROBLEM_DETAIL_MAX_LENGTH, FALLBACK_PROBLEM_TITLE, HTTP_ERROR_MESSAGE_PREFIX,
-    HTTP_ERROR_STATUS_SEPARATOR, HTTP_STATUS_CLIENT_ERROR_MAX_EXCLUSIVE,
-    HTTP_STATUS_CLIENT_ERROR_MIN, HTTP_STATUS_CONFLICT, HTTP_STATUS_FORBIDDEN,
-    HTTP_STATUS_NOT_FOUND, HTTP_STATUS_SUCCESS_MAX_EXCLUSIVE, HTTP_STATUS_SUCCESS_MIN,
-    HTTP_STATUS_UNAUTHORIZED, PROBLEM_CANDIDATE_SEPARATOR, PROBLEM_CANDIDATES_PREFIX,
-    PROBLEM_CANDIDATES_SUFFIX, PROBLEM_CODE_DETAIL_SEPARATOR, PROBLEM_CONFLICTS_PREFIX,
-    PROBLEM_CONFLICTS_SEPARATOR, PROBLEM_CONFLICTS_SUFFIX, SERVER_URL_CANNOT_BE_BASE_MESSAGE,
-    URL_PATH_SEPARATOR,
+    CHANGE_ID_PATH_PLACEHOLDER, CLI_USER_AGENT, HTTP_STATUS_CONFLICT, HTTP_STATUS_NOT_FOUND,
+    PROBLEM_CANDIDATE_SEPARATOR, PROBLEM_CANDIDATES_PREFIX, PROBLEM_CANDIDATES_SUFFIX,
+    PROBLEM_CONFLICTS_PREFIX, PROBLEM_CONFLICTS_SEPARATOR, PROBLEM_CONFLICTS_SUFFIX,
+    SERVER_URL_CANNOT_BE_BASE_MESSAGE,
 };
 use crate::metadata_filter::{MetadataFilter, build_metadata_query_parameters};
+
+pub use otti_shared::http::parse_problem;
 
 /// Classification of an API problem that decides the CLI outcome.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,19 +86,7 @@ struct JoinTokenCreateBody {
 impl ApiClient {
     /// Builds a client for the server at `server_url`.
     pub fn new(server_url: Url) -> Self {
-        let tls_config = TlsConfig::builder()
-            .root_certs(RootCerts::PlatformVerifier)
-            .build();
-        let agent = ureq::Agent::config_builder()
-            .http_status_as_error(false)
-            .tls_config(tls_config)
-            .timeout_connect(Some(Duration::from_secs(API_CONNECT_TIMEOUT_SECONDS)))
-            .timeout_global(Some(Duration::from_secs(API_GLOBAL_TIMEOUT_SECONDS)))
-            .timeout_per_read(Some(Duration::from_secs(API_READ_TIMEOUT_SECONDS)))
-            .max_redirects(API_MAX_REDIRECTS)
-            .user_agent(CLI_USER_AGENT)
-            .build()
-            .into();
+        let agent = build_http_agent(CLI_USER_AGENT);
         Self { agent, server_url }
     }
 
@@ -106,8 +94,9 @@ impl ApiClient {
     /// `GET /v1/meta`.
     pub fn get_meta(&self) -> Result<Meta, ApiError> {
         let url = build_endpoint_url(&self.server_url, META_PATH);
-        let response = send_get_request_with_optional_authorization(&self.agent, &url, None)?;
-        read_json_success(response)
+        let response = send_get_request_with_optional_authorization(&self.agent, &url, None)
+            .map_err(map_cli_http_error)?;
+        read_json_success(response).map_err(map_cli_http_error)
     }
 
     /// Returns the current graph filtered by metadata filters through
@@ -122,8 +111,8 @@ impl ApiClient {
             let mut pairs = url.query_pairs_mut();
             append_metadata_filter_pairs(&mut pairs, filters);
         }
-        let response = send_get_request(&self.agent, &url, token)?;
-        read_json_success(response)
+        let response = send_get_request(&self.agent, &url, token).map_err(map_cli_http_error)?;
+        read_json_success(response).map_err(map_cli_http_error)
     }
 
     /// Looks up nodes matching an optional `query` and all metadata filters
@@ -142,16 +131,16 @@ impl ApiClient {
             }
             append_metadata_filter_pairs(&mut pairs, filters);
         }
-        let response = send_get_request(&self.agent, &url, token)?;
-        read_json_success(response)
+        let response = send_get_request(&self.agent, &url, token).map_err(map_cli_http_error)?;
+        read_json_success(response).map_err(map_cli_http_error)
     }
 
     /// Returns the impact of a root failure through `GET /v1/impact`.
     pub fn compute_impact(&self, token: &str, root: &str) -> Result<Impact, ApiError> {
         let url =
             build_query_endpoint_url(&self.server_url, IMPACT_PATH, IMPACT_ROOT_PARAMETER, root);
-        let response = send_get_request(&self.agent, &url, token)?;
-        read_json_success(response)
+        let response = send_get_request(&self.agent, &url, token).map_err(map_cli_http_error)?;
+        read_json_success(response).map_err(map_cli_http_error)
     }
 
     /// Creates a single-use join token through `POST /v1/join-tokens`.
@@ -164,8 +153,9 @@ impl ApiClient {
         let body = JoinTokenCreateBody {
             ttl_seconds: request.ttl_seconds,
         };
-        let response = send_json_request(&self.agent, &url, token, &body)?;
-        read_json_success(response)
+        let response =
+            send_json_request(&self.agent, &url, token, &body).map_err(map_cli_http_error)?;
+        read_json_success(response).map_err(map_cli_http_error)
     }
 
     /// Exchanges a single-use join token for a collect token through
@@ -176,15 +166,17 @@ impl ApiClient {
         request: &JoinRequest,
     ) -> Result<JoinResponse, ApiError> {
         let url = build_endpoint_url(&self.server_url, JOIN_PATH);
-        let response = send_json_request(&self.agent, &url, join_token, request)?;
-        read_json_success(response)
+        let response = send_json_request(&self.agent, &url, join_token, request)
+            .map_err(map_cli_http_error)?;
+        read_json_success(response).map_err(map_cli_http_error)
     }
 
     /// Uploads a full proxy report through `POST /v1/reports`.
     pub fn put_report(&self, collect_token: &str, report: &Report) -> Result<(), ApiError> {
         let url = build_endpoint_url(&self.server_url, REPORTS_PATH);
-        let response = send_json_request(&self.agent, &url, collect_token, report)?;
-        read_empty_success(response)
+        let response = send_json_request(&self.agent, &url, collect_token, report)
+            .map_err(map_cli_http_error)?;
+        read_empty_success(response).map_err(map_cli_http_error)
     }
 
     /// Checks candidate labels through `POST /v1/check`.
@@ -194,15 +186,16 @@ impl ApiClient {
         request: &LabelCheckRequest,
     ) -> Result<LabelCheckResponse, ApiError> {
         let url = build_endpoint_url(&self.server_url, CHECK_PATH);
-        let response = send_json_request(&self.agent, &url, token, request)?;
-        read_json_success(response)
+        let response =
+            send_json_request(&self.agent, &url, token, request).map_err(map_cli_http_error)?;
+        read_json_success(response).map_err(map_cli_http_error)
     }
 
     /// Lists effective-open changes through `GET /v1/changes`.
     pub fn list_changes(&self, token: &str) -> Result<Vec<Change>, ApiError> {
         let url = build_endpoint_url(&self.server_url, CHANGES_PATH);
-        let response = send_get_request(&self.agent, &url, token)?;
-        read_json_success(response)
+        let response = send_get_request(&self.agent, &url, token).map_err(map_cli_http_error)?;
+        read_json_success(response).map_err(map_cli_http_error)
     }
 
     /// Opens a change through `POST /v1/changes` and returns its blast radius.
@@ -212,15 +205,16 @@ impl ApiClient {
         request: &ChangeOpenRequest,
     ) -> Result<ChangeOpenResponse, ApiError> {
         let url = build_endpoint_url(&self.server_url, CHANGES_PATH);
-        let response = send_json_request(&self.agent, &url, token, request)?;
-        read_json_success(response)
+        let response =
+            send_json_request(&self.agent, &url, token, request).map_err(map_cli_http_error)?;
+        read_json_success(response).map_err(map_cli_http_error)
     }
 
     /// Reads one change through `GET /v1/changes/{id}`.
     pub fn get_change(&self, token: &str, id: &str) -> Result<Change, ApiError> {
         let url = build_change_endpoint_url(&self.server_url, CHANGE_PATH, id);
-        let response = send_get_request(&self.agent, &url, token)?;
-        read_json_success(response)
+        let response = send_get_request(&self.agent, &url, token).map_err(map_cli_http_error)?;
+        read_json_success(response).map_err(map_cli_http_error)
     }
 
     /// Renews a change's lease through `POST /v1/changes/{id}/renew`.
@@ -231,36 +225,31 @@ impl ApiClient {
         request: &ChangeRenewRequest,
     ) -> Result<Change, ApiError> {
         let url = build_change_endpoint_url(&self.server_url, CHANGE_RENEW_PATH, id);
-        let response = send_json_request(&self.agent, &url, token, request)?;
-        read_json_success(response)
+        let response =
+            send_json_request(&self.agent, &url, token, request).map_err(map_cli_http_error)?;
+        read_json_success(response).map_err(map_cli_http_error)
     }
 
     /// Closes a change through `POST /v1/changes/{id}/close`.
     pub fn close_change(&self, token: &str, id: &str) -> Result<Change, ApiError> {
         let url = build_change_endpoint_url(&self.server_url, CHANGE_CLOSE_PATH, id);
-        let response = send_json_request(&self.agent, &url, token, &EmptyRequestBody {})?;
-        read_json_success(response)
+        let response = send_json_request(&self.agent, &url, token, &EmptyRequestBody {})
+            .map_err(map_cli_http_error)?;
+        read_json_success(response).map_err(map_cli_http_error)
     }
 
     /// Abandons a change through `POST /v1/changes/{id}/abandon`.
     pub fn abandon_change(&self, token: &str, id: &str) -> Result<Change, ApiError> {
         let url = build_change_endpoint_url(&self.server_url, CHANGE_ABANDON_PATH, id);
-        let response = send_json_request(&self.agent, &url, token, &EmptyRequestBody {})?;
-        read_json_success(response)
+        let response = send_json_request(&self.agent, &url, token, &EmptyRequestBody {})
+            .map_err(map_cli_http_error)?;
+        read_json_success(response).map_err(map_cli_http_error)
     }
-}
-
-/// Parses an RFC 9457 problem body, or returns `None` when it is not one.
-pub fn parse_problem(body: &str) -> Option<Problem> {
-    serde_json::from_str(body).ok()
 }
 
 /// Parses a JSON response body into `Response`.
 pub fn parse_json_response<Response: DeserializeOwned>(body: &str) -> Result<Response, ApiError> {
-    serde_json::from_str(body).map_err(|error| {
-        let error_text = error.to_string();
-        ApiError::InvalidResponse([API_INVALID_RESPONSE_JSON_PREFIX, error_text.as_str()].concat())
-    })
+    otti_shared::http::parse_json_response(body).map_err(map_cli_http_error)
 }
 
 /// Classifies an RFC 9457 problem into the CLI outcome category.
@@ -279,9 +268,21 @@ pub fn classify_problem(problem: &Problem) -> ProblemClass {
 
 /// Classifies an HTTP error status and body into an API error.
 pub fn classify_http_error(status: u16, body: &str) -> ApiError {
-    let mut problem = parse_problem(body).unwrap_or_else(|| build_fallback_problem(status, body));
+    let mut problem = build_error_problem(status, body);
     problem.status = status;
     ApiError::Problem(Box::new(problem))
+}
+
+fn map_cli_http_error(error: HttpError) -> ApiError {
+    match error {
+        HttpError::Problem { status, problem } => {
+            let mut problem = problem;
+            problem.status = status;
+            ApiError::Problem(problem)
+        }
+        error @ HttpError::InvalidResponse { .. } => ApiError::InvalidResponse(error.to_string()),
+        error => ApiError::Connection(error.to_string()),
+    }
 }
 
 fn classify_problem_status(status: u16) -> ProblemClass {
@@ -294,22 +295,6 @@ fn classify_problem_status(status: u16) -> ProblemClass {
             ProblemClass::Usage
         }
         _ => ProblemClass::Server,
-    }
-}
-
-fn build_fallback_problem(status: u16, body: &str) -> Problem {
-    Problem {
-        problem_type: PROBLEM_TYPE_DEFAULT.to_owned(),
-        title: FALLBACK_PROBLEM_TITLE.to_owned(),
-        status,
-        detail: body
-            .trim()
-            .chars()
-            .take(FALLBACK_PROBLEM_DETAIL_MAX_LENGTH)
-            .collect(),
-        code: FALLBACK_PROBLEM_CODE.to_owned(),
-        candidates: Vec::new(),
-        conflicts: Vec::new(),
     }
 }
 
@@ -335,18 +320,6 @@ fn format_problem(problem: &Problem) -> String {
         message.push_str(PROBLEM_CONFLICTS_SUFFIX);
     }
     message
-}
-
-fn build_endpoint_url(server_url: &Url, endpoint_path: &str) -> Url {
-    let mut url = server_url.clone();
-    let base_path = server_url.path().trim_end_matches(URL_PATH_SEPARATOR);
-    let mut path = String::with_capacity(base_path.len() + endpoint_path.len());
-    path.push_str(base_path);
-    path.push_str(endpoint_path);
-    url.set_path(&path);
-    url.set_query(None);
-    url.set_fragment(None);
-    url
 }
 
 fn build_change_endpoint_url(server_url: &Url, template: &str, id: &str) -> Url {
@@ -390,100 +363,4 @@ fn append_metadata_filter_pairs(
     for (parameter, value) in build_metadata_query_parameters(filters) {
         pairs.append_pair(&parameter, &value);
     }
-}
-
-fn build_bearer_authorization(token: &str) -> String {
-    [
-        AUTHORIZATION_BEARER_SCHEME,
-        AUTHORIZATION_HEADER_SEPARATOR,
-        token,
-    ]
-    .concat()
-}
-
-fn build_request_failed_message(url: &Url, error: &dyn std::fmt::Display) -> String {
-    let url_text = build_redacted_url(url);
-    let error_text = error.to_string();
-    [
-        API_REQUEST_FAILED_PREFIX,
-        url_text.as_str(),
-        API_REQUEST_FAILED_SEPARATOR,
-        error_text.as_str(),
-    ]
-    .concat()
-}
-
-fn build_redacted_url(url: &Url) -> String {
-    let mut redacted = url.clone();
-    let _ = redacted.set_username("");
-    let _ = redacted.set_password(None);
-    redacted.to_string()
-}
-
-fn send_get_request(
-    agent: &ureq::Agent,
-    url: &Url,
-    token: &str,
-) -> Result<ureq::http::Response<ureq::Body>, ApiError> {
-    let authorization = build_bearer_authorization(token);
-    send_get_request_with_optional_authorization(agent, url, Some(&authorization))
-}
-
-fn send_get_request_with_optional_authorization(
-    agent: &ureq::Agent,
-    url: &Url,
-    authorization: Option<&str>,
-) -> Result<ureq::http::Response<ureq::Body>, ApiError> {
-    let mut request = agent.get(url.as_str());
-    if let Some(authorization) = authorization {
-        request = request.header_raw(AUTHORIZATION_HEADER_NAME, authorization.as_bytes());
-    }
-    request
-        .call()
-        .map_err(|error| ApiError::Connection(build_request_failed_message(url, &error)))
-}
-
-fn send_json_request<Body: Serialize>(
-    agent: &ureq::Agent,
-    url: &Url,
-    token: &str,
-    body: &Body,
-) -> Result<ureq::http::Response<ureq::Body>, ApiError> {
-    let authorization = build_bearer_authorization(token);
-    agent
-        .post(url.as_str())
-        .header_raw(AUTHORIZATION_HEADER_NAME, authorization.as_bytes())
-        .send_json(body)
-        .map_err(|error| ApiError::Connection(build_request_failed_message(url, &error)))
-}
-
-fn read_response_body(response: &mut ureq::http::Response<ureq::Body>) -> Result<String, ApiError> {
-    response.body_mut().read_to_string().map_err(|error| {
-        let error_text = error.to_string();
-        ApiError::Connection([API_RESPONSE_READ_FAILED_PREFIX, error_text.as_str()].concat())
-    })
-}
-
-fn is_success_status(status: u16) -> bool {
-    (HTTP_STATUS_SUCCESS_MIN..HTTP_STATUS_SUCCESS_MAX_EXCLUSIVE).contains(&status)
-}
-
-fn read_json_success<Response: DeserializeOwned>(
-    mut response: ureq::http::Response<ureq::Body>,
-) -> Result<Response, ApiError> {
-    let status = response.status().as_u16();
-    let body = read_response_body(&mut response)?;
-    if !is_success_status(status) {
-        return Err(classify_http_error(status, &body));
-    }
-    parse_json_response(&body)
-}
-
-fn read_empty_success(mut response: ureq::http::Response<ureq::Body>) -> Result<(), ApiError> {
-    let status = response.status().as_u16();
-    let body = read_response_body(&mut response)?;
-    if !is_success_status(status) {
-        return Err(classify_http_error(status, &body));
-    }
-    Ok(())
 }

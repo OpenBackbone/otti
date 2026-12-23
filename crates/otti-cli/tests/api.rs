@@ -16,11 +16,13 @@ use otti_cli::api::{
     parse_problem,
 };
 use otti_cli::constant::{
-    AUTHORIZATION_HEADER_NAME, FALLBACK_PROBLEM_CODE, FALLBACK_PROBLEM_DETAIL_MAX_LENGTH,
-    FALLBACK_PROBLEM_TITLE, HTTP_STATUS_CONFLICT, HTTP_STATUS_NOT_FOUND, HTTP_STATUS_UNAUTHORIZED,
-    KEY_VALUE_SEPARATOR,
+    AUTHORIZATION_HEADER_NAME, HTTP_STATUS_CONFLICT, HTTP_STATUS_NOT_FOUND, KEY_VALUE_SEPARATOR,
 };
 use otti_cli::metadata_filter::{build_metadata_query_parameters, parse_metadata_filters};
+use otti_shared::constant::{
+    FALLBACK_PROBLEM_CODE, FALLBACK_PROBLEM_DETAIL_MAX_LENGTH, FALLBACK_PROBLEM_TITLE,
+    HTTP_STATUS_UNAUTHORIZED,
+};
 use otti_test_support::ScriptedHttpServer;
 use otti_test_support::assert_bearer_authorization;
 use otti_test_support::constant::{
