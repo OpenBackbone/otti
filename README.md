@@ -112,12 +112,8 @@ for systemd and launchd, backup, upgrade and rollback.
 
 ## Everyday use
 
-Point the CLI at your server once; `otti connect` checks the server and token
-and writes `~/.config/otti/config.yaml`:
-
-```sh
-otti connect http://otti.example.test:8787 --token-file ~/.local/state/otti/admin.token
-```
+Point the CLI at your server once with `otti connect <server-url> --token-file <token-file>`;
+[CLI settings](docs/reference.md#cli-settings) covers tokens, config resolution and environment variables.
 
 Then inspect, check and reserve what you touch:
 

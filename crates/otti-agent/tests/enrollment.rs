@@ -13,7 +13,7 @@ use otti_api::constant::{
     PROBLEM_CODE_UNAUTHORIZED,
 };
 use otti_test_support::ScriptedHttpServer;
-use otti_test_support::constant::HTTP_HEADER_TERMINATOR;
+use otti_test_support::constant::{HTTP_HEADER_NAME_VALUE_SEPARATOR, HTTP_HEADER_TERMINATOR};
 
 fn build_state(directory: &tempfile::TempDir) -> AgentState {
     let state_dir = directory.path().join(STATE_DIRECTORY_NAME);

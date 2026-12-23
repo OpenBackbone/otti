@@ -9,8 +9,8 @@ use std::process::{Command, Stdio};
 
 use clap::Parser;
 use common::constant::*;
-use common::write_test_token_file;
-use otti_api::constant::{AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, CHECK_PATH};
+use common::{assert_bearer_authorization, write_test_token_file};
+use otti_api::constant::CHECK_PATH;
 use otti_api::{LabelCheckRequest, LabelCheckResponse};
 use otti_cli::api::ApiClient;
 use otti_cli::check::{
@@ -20,8 +20,7 @@ use otti_cli::check::{
 use otti_cli::cli::{CheckOptions, CommandLine, CommandLineCommand};
 use otti_cli::config::CliConfig;
 use otti_cli::constant::{
-    AUTHORIZATION_HEADER_NAME, CLI_PROGRAM_NAME, EXIT_CODE_DOMAIN, KEY_VALUE_SEPARATOR,
-    STANDARD_INPUT_PATH,
+    CLI_PROGRAM_NAME, EXIT_CODE_DOMAIN, KEY_VALUE_SEPARATOR, STANDARD_INPUT_PATH,
 };
 use otti_cli::error::{CliError, CommandExitCode};
 use otti_test_support::ScriptedHttpServer;
@@ -70,21 +69,6 @@ fn build_test_label_check_request() -> LabelCheckRequest {
         host: TEST_NODE_PUBLIC_ID.to_owned(),
         group: Some(TEST_CHECK_GROUP.to_owned()),
     }
-}
-
-fn assert_bearer_authorization(request: &str) {
-    let expected = [
-        AUTHORIZATION_HEADER_NAME,
-        HTTP_HEADER_NAME_VALUE_SEPARATOR,
-        AUTHORIZATION_BEARER_SCHEME,
-        AUTHORIZATION_HEADER_SEPARATOR,
-        TEST_ADMIN_TOKEN,
-    ]
-    .concat();
-    assert!(
-        request.contains(&expected),
-        "request must carry bearer token"
-    );
 }
 
 fn parse_request_body(raw_request: &str) -> &str {

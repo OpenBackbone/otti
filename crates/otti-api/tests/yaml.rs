@@ -14,7 +14,7 @@ struct TestConfig {
     count: u32,
 }
 
-fn build_test_config() -> TestConfig {
+fn build_yaml_test_config() -> TestConfig {
     TestConfig {
         format: YAML_EXPECTED_FORMAT,
         name: YAML_TEST_NAME.to_owned(),
@@ -26,7 +26,7 @@ fn build_test_config() -> TestConfig {
 fn parse_versioned_yaml_accepts_matching_format() {
     let parsed: TestConfig =
         parse_versioned_yaml(YAML_VERSIONED_V1, YAML_EXPECTED_FORMAT).expect("valid config");
-    assert_eq!(parsed, build_test_config());
+    assert_eq!(parsed, build_yaml_test_config());
 }
 
 #[test]
@@ -65,7 +65,7 @@ fn parse_versioned_yaml_requires_format() {
 
 #[test]
 fn serialize_yaml_round_trips_config() {
-    let config = build_test_config();
+    let config = build_yaml_test_config();
     let yaml = serialize_yaml(&config).expect("serialize config");
     let parsed: TestConfig =
         parse_versioned_yaml(&yaml, YAML_EXPECTED_FORMAT).expect("parse serialized config");

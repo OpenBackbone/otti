@@ -221,9 +221,6 @@ pub const HEARTBEAT_REPLY_NO_SNAPSHOT_JSON: &str =
 pub const HEARTBEAT_REPLY_WANT_SNAPSHOT_JSON: &str =
     include_str!("../data/heartbeat_reply_want_snapshot.json");
 
-/// Separator between an HTTP header name and its value.
-pub const HTTP_HEADER_NAME_VALUE_SEPARATOR: &str = ": ";
-/// Synthetic collector failure message used by snapshot tests.
 pub const SYNTHETIC_COLLECTOR_FAILURE: &str = "synthetic failure";
 /// Synthetic API outage message used by agent loop tests.
 pub const SYNTHETIC_OUTAGE_MESSAGE: &str = "synthetic outage";

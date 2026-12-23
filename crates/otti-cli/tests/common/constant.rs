@@ -219,8 +219,6 @@ pub const CLI_LABEL_FLAG: &str = "--label";
 /// The `connect` subcommand name.
 pub const CLI_CONNECT_COMMAND: &str = "connect";
 
-/// Separator between an HTTP header name and its value.
-pub const HTTP_HEADER_NAME_VALUE_SEPARATOR: &str = ": ";
 /// Prefix of an HTTP GET request line.
 pub const HTTP_GET_METHOD_PREFIX: &str = "GET ";
 /// Prefix of an HTTP POST request line.

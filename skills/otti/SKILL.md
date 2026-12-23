@@ -14,11 +14,10 @@ labels in CI: [declarations.md](declarations.md).
 - Use the narrowest token that does the job: `read` to look, `write` to open
   and close changes, `admin` only for tokens, enrollment and conflict
   resolution.
-- Point the CLI at the server and your token with `otti connect <server-url>
-  --token-file <token-file>`, or per command with `--server`/`OTTI_SERVER` and
-  `--token-file`/`OTTI_TOKEN_FILE`. `otti connect` writes
-  `~/.config/otti/config.yaml` after checking the server and token. Never print
-  a token or paste it into an issue, log or chat.
+- Connect with `otti connect <server-url> --token-file <token-file>`; [CLI
+  settings](https://github.com/OpenBackbone/otti/blob/main/docs/reference.md#cli-settings)
+  covers flags, environment variables and config resolution. Never print a token
+  or paste it into an issue, log or chat.
 - The bootstrap `admin.token` belongs to the operator. Don't use it for
   everyday changes unless the user gives it to you for that.
 

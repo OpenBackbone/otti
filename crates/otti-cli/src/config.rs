@@ -48,6 +48,9 @@ pub enum ConfigError {
     /// The operating system failed to report a home directory.
     #[error("cannot locate the state directory: {0}")]
     StateDirectory(#[from] HomeDirError),
+    /// The operating system failed to report the config directory.
+    #[error("cannot locate the config directory: {0}")]
+    ConfigDirectory(HomeDirError),
     /// The operating system provides no state directory.
     #[error("the operating system provides no state directory")]
     NoStateDirectory,
@@ -182,9 +185,8 @@ pub(crate) fn get_config_file_path(
 /// Returns the default CLI configuration file path in the user's config
 /// directory.
 fn get_default_config_file_path() -> Result<PathBuf, ConfigError> {
-    Ok(get_app_directories(APP_NAME)?
-        .config_dir
-        .join(CONFIG_FILE_NAME))
+    let directories = get_app_directories(APP_NAME).map_err(ConfigError::ConfigDirectory)?;
+    Ok(directories.config_dir.join(CONFIG_FILE_NAME))
 }
 
 /// Reads and trims the bearer token from `token_file`.
@@ -303,9 +305,6 @@ fn resolve_token_file(
     let Some(token_file) = &loaded.file.token_file else {
         return Err(ConfigError::MissingConnection);
     };
-    if token_file.is_absolute() {
-        return Ok(token_file.clone());
-    }
     let Some(config_dir) = loaded.path.parent() else {
         return Ok(token_file.clone());
     };

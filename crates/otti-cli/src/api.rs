@@ -106,7 +106,7 @@ impl ApiClient {
     /// `GET /v1/meta`.
     pub fn get_meta(&self) -> Result<Meta, ApiError> {
         let url = build_endpoint_url(&self.server_url, META_PATH);
-        let response = send_unauthenticated_get_request(&self.agent, &url)?;
+        let response = send_get_request_with_authorization(&self.agent, &url, None)?;
         read_json_success(response)
     }
 
@@ -418,13 +418,6 @@ fn build_redacted_url(url: &Url) -> String {
     let _ = redacted.set_username("");
     let _ = redacted.set_password(None);
     redacted.to_string()
-}
-
-fn send_unauthenticated_get_request(
-    agent: &ureq::Agent,
-    url: &Url,
-) -> Result<ureq::http::Response<ureq::Body>, ApiError> {
-    send_get_request_with_authorization(agent, url, None)
 }
 
 fn send_get_request(

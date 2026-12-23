@@ -4,12 +4,12 @@ mod common;
 
 use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
-use std::path::Path;
 
 use common::constant::*;
+use common::get_mode;
 use otti_api::constant::{
-    NODE_IDENTITY_HEX_LENGTH, NODE_KIND_DEVICE, PERMISSION_BITS_MASK, PRIVATE_DIRECTORY_MODE,
-    PRIVATE_FILE_MODE, REPORT_FORMAT, STATE_FILE_TEMP_SUFFIX,
+    NODE_IDENTITY_HEX_LENGTH, NODE_KIND_DEVICE, PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE,
+    REPORT_FORMAT, STATE_FILE_TEMP_SUFFIX,
 };
 use otti_api::{IdentityKey, Report, Timestamp, derive_node_identity};
 use otti_cli::constant::{
@@ -25,14 +25,6 @@ use otti_cli::proxy::{
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 use uuid::Uuid;
-
-fn get_mode(path: &Path) -> u32 {
-    std::fs::metadata(path)
-        .expect("path metadata")
-        .permissions()
-        .mode()
-        & PERMISSION_BITS_MASK
-}
 
 fn build_rich_observation() -> ProbeObservation {
     ProbeObservation {

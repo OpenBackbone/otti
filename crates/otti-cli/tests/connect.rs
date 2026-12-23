@@ -2,15 +2,13 @@
 
 mod common;
 
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use clap::Parser;
 use common::constant::*;
-use common::{build_relative_path, write_test_token_file};
+use common::{assert_bearer_authorization, get_mode, write_test_token_file};
 use otti_api::constant::{
-    ADMIN_TOKEN_FILE_NAME, AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR,
-    CHANGES_PATH, META_PATH, PERMISSION_BITS_MASK, PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE,
+    ADMIN_TOKEN_FILE_NAME, CHANGES_PATH, META_PATH, PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE,
 };
 use otti_api::parse_yaml;
 use otti_cli::cli::{CommandLine, ConnectOptions};
@@ -50,14 +48,6 @@ fn run_connect_with_environment(
     (result, text)
 }
 
-fn get_mode(path: &Path) -> u32 {
-    std::fs::metadata(path)
-        .expect("path metadata")
-        .permissions()
-        .mode()
-        & PERMISSION_BITS_MASK
-}
-
 fn assert_config_contents(config_path: &Path, server_url: &str, token_file: &Path) {
     let yaml = std::fs::read_to_string(config_path).expect("read config file");
     assert!(!yaml.contains(TEST_ADMIN_TOKEN));
@@ -74,22 +64,14 @@ fn assert_config_contents(config_path: &Path, server_url: &str, token_file: &Pat
     assert_eq!(get_mode(config_path), PRIVATE_FILE_MODE);
 }
 
-fn assert_connect_requests(requests: &[String], token: &str) {
+fn assert_connect_requests(requests: &[String]) {
     assert_eq!(requests.len(), 2);
     assert!(requests[0].starts_with(HTTP_GET_METHOD_PREFIX));
     assert!(requests[0].contains(META_PATH));
     assert!(!requests[0].contains(AUTHORIZATION_HEADER_NAME));
     assert!(requests[1].starts_with(HTTP_GET_METHOD_PREFIX));
     assert!(requests[1].contains(CHANGES_PATH));
-    let expected_authorization = [
-        AUTHORIZATION_HEADER_NAME,
-        HTTP_HEADER_NAME_VALUE_SEPARATOR,
-        AUTHORIZATION_BEARER_SCHEME,
-        AUTHORIZATION_HEADER_SEPARATOR,
-        token,
-    ]
-    .concat();
-    assert!(requests[1].contains(&expected_authorization));
+    assert_bearer_authorization(&requests[1]);
 }
 
 fn build_connect_options(url: Url) -> ConnectOptions {
@@ -105,23 +87,15 @@ fn connect_writes_config_and_prints_only_its_path() {
     ]);
     write_test_token_file(temp_dir.path());
     let options = build_connect_options(server.get_url());
-    let process_directory = std::env::current_dir().expect("current directory");
-    let relative_config_path =
-        build_relative_path(temp_dir.path(), &process_directory).join(CONNECT_CONFIG_RELATIVE_PATH);
-    let relative_config_text = relative_config_path.to_string_lossy().into_owned();
     let config_path = temp_dir.path().join(CONNECT_CONFIG_RELATIVE_PATH);
     let (result, output) = run_connect_with_environment(
         &options,
         Some(Path::new(ADMIN_TOKEN_FILE_NAME)),
-        Some(relative_config_text.as_str()),
+        Some(CONNECT_CONFIG_RELATIVE_PATH),
         temp_dir.path(),
     );
     result.expect("connect");
-    let expected_output = [
-        relative_config_path.to_string_lossy().as_ref(),
-        LINE_TERMINATOR,
-    ]
-    .concat();
+    let expected_output = [config_path.to_string_lossy().as_ref(), LINE_TERMINATOR].concat();
     assert_eq!(output, expected_output);
     assert!(!output.contains(TEST_ADMIN_TOKEN));
     assert_eq!(
@@ -133,7 +107,7 @@ fn connect_writes_config_and_prints_only_its_path() {
         options.url.as_ref(),
         &temp_dir.path().join(ADMIN_TOKEN_FILE_NAME),
     );
-    assert_connect_requests(&server.get_requests(), TEST_ADMIN_TOKEN);
+    assert_connect_requests(&server.get_requests());
 }
 
 #[test]
@@ -180,7 +154,7 @@ fn connect_writes_nothing_when_authenticated_check_fails() {
     assert!(matches!(error, CliError::Api(_)));
     assert!(output.is_empty());
     assert!(!config_path.exists());
-    assert_connect_requests(&server.get_requests(), TEST_ADMIN_TOKEN);
+    assert_connect_requests(&server.get_requests());
 }
 
 #[test]

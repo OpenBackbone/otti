@@ -34,7 +34,7 @@ pub fn run_connect(
     let client = ApiClient::new(options.url.clone());
     client.get_meta()?;
     client.list_changes(&token)?;
-    let config_path = get_config_file_path(get_environment_variable)?;
+    let config_path = current_directory.join(get_config_file_path(get_environment_variable)?);
     let config = ConfigFile {
         format: CLI_CONFIG_FORMAT,
         server: Some(options.url.to_string()),
@@ -46,9 +46,6 @@ pub fn run_connect(
 }
 
 fn resolve_token_file_path(token_file: &Path, current_directory: &Path) -> PathBuf {
-    if token_file.is_absolute() {
-        return token_file.to_path_buf();
-    }
     current_directory.join(token_file)
 }
 

@@ -10,8 +10,8 @@ use common::fake_api::{FakeApiCall, FakeProxyApi};
 use common::fake_probe::{
     FakeCommandResponse, FakeCommandRunner, build_failure_output, build_success_output,
 };
-use common::{bind_loopback_listener, get_closed_loopback_port};
-use otti_api::constant::{PERMISSION_BITS_MASK, PRIVATE_FILE_MODE, REPORT_FORMAT};
+use common::{bind_loopback_listener, get_closed_loopback_port, get_mode};
+use otti_api::constant::{PRIVATE_FILE_MODE, REPORT_FORMAT};
 use otti_api::{
     IdentityKey, JoinRequest, JoinResponse, Report, ReporterId, TokenCreateResponse,
     derive_node_identity,
@@ -88,14 +88,6 @@ fn assert_reachability_report(report: &Report, mac_address: &str, transport_name
         report.subject.metadata.get(PROXY_TRANSPORT_METADATA_KEY),
         Some(&serde_json::Value::String(transport_name.to_owned()))
     );
-}
-
-fn get_mode(path: &Path) -> u32 {
-    std::fs::metadata(path)
-        .expect("path metadata")
-        .permissions()
-        .mode()
-        & PERMISSION_BITS_MASK
 }
 
 #[test]

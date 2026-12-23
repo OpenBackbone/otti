@@ -4,12 +4,12 @@ mod common;
 
 use std::net::TcpListener;
 
+use common::assert_bearer_authorization;
 use common::constant::*;
 use otti_api::constant::{
-    AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, GRAPH_PATH, IMPACT_PATH,
-    IMPACT_ROOT_PARAMETER, JOIN_TOKENS_PATH, META_PATH, METADATA_FILTER_PARAMETER_PREFIX,
-    NODES_PATH, NODES_QUERY_PARAMETER, PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND, PROBLEM_CODE_INTERNAL,
-    PROBLEM_CODE_UNAUTHORIZED,
+    GRAPH_PATH, IMPACT_PATH, IMPACT_ROOT_PARAMETER, JOIN_TOKENS_PATH, META_PATH,
+    METADATA_FILTER_PARAMETER_PREFIX, NODES_PATH, NODES_QUERY_PARAMETER,
+    PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND, PROBLEM_CODE_INTERNAL, PROBLEM_CODE_UNAUTHORIZED,
 };
 use otti_api::{Impact, JoinTokenCreateRequest, Meta, NodeLookup, Problem, TokenCreateResponse};
 use otti_cli::api::{
@@ -27,21 +27,6 @@ use otti_test_support::constant::{
     FAKE_SERVER_BIND_ADDRESS, HTTP_HEADER_TERMINATOR, HTTP_SCHEME_PREFIX,
 };
 use url::Url;
-
-fn assert_bearer_authorization(request: &str) {
-    let expected = [
-        AUTHORIZATION_HEADER_NAME,
-        HTTP_HEADER_NAME_VALUE_SEPARATOR,
-        AUTHORIZATION_BEARER_SCHEME,
-        AUTHORIZATION_HEADER_SEPARATOR,
-        TEST_ADMIN_TOKEN,
-    ]
-    .concat();
-    assert!(
-        request.contains(&expected),
-        "request must carry bearer token"
-    );
-}
 
 #[test]
 fn parses_rfc9457_problem_body() {

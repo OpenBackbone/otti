@@ -10,6 +10,7 @@ use otti_api::{JoinRequest, JoinResponse, Report};
 use otti_cli::api::ApiClient;
 use otti_cli::constant::AUTHORIZATION_HEADER_NAME;
 use otti_test_support::ScriptedHttpServer;
+use otti_test_support::constant::HTTP_HEADER_NAME_VALUE_SEPARATOR;
 use otti_test_support::constant::HTTP_HEADER_TERMINATOR;
 
 fn get_request_body(request: &str) -> &str {
