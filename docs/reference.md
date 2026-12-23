@@ -225,25 +225,39 @@ is still printed and the command exits `1`.
 
 ## CLI settings
 
-The `otti` CLI reads flags, then environment variables, then defaults.
+The `otti` CLI has no implicit server URL or admin token. Point it at a server
+and token file once:
 
-| Flag | Environment | Default |
-| --- | --- | --- |
-| `--server` | `OTTI_SERVER` | `http://127.0.0.1:8787` |
-| `--token-file` | `OTTI_TOKEN_FILE` | `~/.local/state/otti/admin.token` |
-| `--state-dir` | `OTTI_STATE_DIR` | `~/.local/state/otti`; holds proxy tokens of agentless devices |
+```sh
+otti connect http://otti.example.test:8787 --token-file ~/.local/state/otti/write.token
+```
 
-The default token file does not follow `--state-dir`; set `--token-file` when
-they differ. `$XDG_STATE_HOME/otti` replaces `~/.local/state/otti` when set.
-`--json` on `where`, `impact`, `join-token`, `enroll`, `refresh`, `check`,
-`discover` and `change` prints JSON output for scripts and agents.
-`otti change open` includes the grouped `blast_radius` in both human and JSON
-output; check it for the host or network path you depend on before touching
-anything.
+`otti connect` verifies the server and token against `/v1/meta` and
+`/v1/changes` before writing the config file (mode `0600`), then prints its
+path. The config file is `OTTI_CONFIG` or, when unset,
+`$XDG_CONFIG_HOME/otti/config.yaml` (otherwise `~/.config/otti/config.yaml`).
+It has `format: 1` and optional `server` and `token_file` fields; a relative
+`token_file` is resolved against the config file's directory.
+
+Each command resolves the server and token from flags, then environment
+variables, then the config file. The config file is read only when a flag or
+environment variable leaves a field unset.
+
+| Flag | Environment | Config file | Default |
+| --- | --- | --- | --- |
+| `--server` | `OTTI_SERVER` | `server` | — |
+| `--token-file` | `OTTI_TOKEN_FILE` | `token_file` | — |
+| `--state-dir` | `OTTI_STATE_DIR` | — | `$XDG_STATE_HOME/otti` (otherwise `~/.local/state/otti`); holds proxy tokens of agentless devices |
+
+With no server or token configured, commands fail with ``no Otti server or token configured; run `otti connect` ``. `--json` on `where`, `impact`,
+`join-token`, `enroll`, `refresh`, `check`, `discover` and `change` prints JSON
+output for scripts and agents. `otti change open` includes the grouped
+`blast_radius` in both human and JSON output; check it for the host or network
+path you depend on before touching anything.
 
 | Exit code | Meaning |
 | --- | --- |
 | `0` | Success. |
 | `1` | A domain failure: no match, an unknown or ambiguous node, a change that is no longer open, an error-severity violation from `otti check`, or every host discovery source failing. |
-| `2` | A usage error, a bad token, a server error or an unreachable server. |
+| `2` | A usage error, no server or token configured, a bad token, a server error or an unreachable server. |
 | `3` | `otti change open` overlaps an open change (`409 change_conflict`). |

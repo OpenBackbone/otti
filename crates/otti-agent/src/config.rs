@@ -3,16 +3,18 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use etcetera::{AppStrategy, AppStrategyArgs, choose_app_strategy};
 use otti_api::constant::{LABEL_PREFIX, NODE_KIND_MACHINE, NODE_KIND_VM};
+use otti_api::{
+    HomeDirError, ServerUrlError, YamlConfigError, get_app_directories, parse_server_url,
+    parse_versioned_yaml,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use url::Url;
 
 use crate::constant::{
-    AGENT_CONFIG_FORMAT, APP_AUTHOR, APP_NAME, APP_TOP_LEVEL_DOMAIN,
-    DEFAULT_HEARTBEAT_INTERVAL_SECONDS, DEFAULT_SNAPSHOT_INTERVAL_SECONDS,
-    HEARTBEAT_INTERVAL_FIELD_NAME, HTTP_SCHEME, HTTPS_SCHEME, SNAPSHOT_INTERVAL_FIELD_NAME,
+    AGENT_APP_NAME, AGENT_CONFIG_FORMAT, DEFAULT_HEARTBEAT_INTERVAL_SECONDS,
+    DEFAULT_SNAPSHOT_INTERVAL_SECONDS, HEARTBEAT_INTERVAL_FIELD_NAME, SNAPSHOT_INTERVAL_FIELD_NAME,
 };
 
 /// Kind of the machine the agent reports as.
@@ -145,32 +147,13 @@ pub enum ConfigError {
         #[source]
         source: std::io::Error,
     },
-    /// The YAML text did not match the agent config schema.
+    /// The YAML text did not match the agent config schema or declared an
+    /// unsupported format.
     #[error("invalid agent config: {0}")]
-    Parse(#[from] otti_api::YamlError),
-    /// The config file declared a format this binary does not support.
-    #[error("unsupported agent config format {got} (expected {expected})")]
-    UnsupportedFormat {
-        /// The `format` value found in the file.
-        got: u32,
-        /// The only config format this binary accepts.
-        expected: u32,
-    },
-    /// The server URL could not be parsed.
-    #[error("invalid server_url {value}: {source}")]
-    InvalidServerUrl {
-        /// The configured server URL text.
-        value: String,
-        /// The underlying URL parse error.
-        #[source]
-        source: url::ParseError,
-    },
-    /// The server URL uses a scheme other than HTTP or HTTPS.
-    #[error("server_url {value} must use http or https")]
-    UnsupportedServerUrlScheme {
-        /// The configured server URL text.
-        value: String,
-    },
+    Parse(#[from] YamlConfigError),
+    /// The configured server URL is invalid or uses an unsupported scheme.
+    #[error("server_url: {0}")]
+    ServerUrl(#[from] ServerUrlError),
     /// A configured interval is not positive.
     #[error("invalid agent config: {field} must be at least 1")]
     InvalidInterval {
@@ -208,7 +191,7 @@ pub enum ConfigError {
     },
     /// The operating system failed to report a home directory.
     #[error("cannot locate the state directory: {0}")]
-    StateDirectory(#[from] etcetera::HomeDirError),
+    StateDirectory(#[from] HomeDirError),
     /// The operating system provides no state directory.
     #[error("the operating system provides no state directory")]
     NoStateDirectory,
@@ -227,13 +210,7 @@ pub fn get_default_agent_name() -> Result<String, ConfigError> {
 /// Parses the agent configuration from `yaml`, resolving absent fields from
 /// the defaults.
 pub fn parse_agent_config(yaml: &str) -> Result<AgentConfig, ConfigError> {
-    let file: AgentConfigFile = otti_api::parse_yaml(yaml)?;
-    if file.format != AGENT_CONFIG_FORMAT {
-        return Err(ConfigError::UnsupportedFormat {
-            got: file.format,
-            expected: AGENT_CONFIG_FORMAT,
-        });
-    }
+    let file: AgentConfigFile = parse_versioned_yaml(yaml, AGENT_CONFIG_FORMAT)?;
     let AgentConfigFile {
         format,
         server_url,
@@ -262,7 +239,9 @@ pub fn parse_agent_config(yaml: &str) -> Result<AgentConfig, ConfigError> {
     validate_collectors(&collectors)?;
     let state_dir = match state_dir {
         Some(state_dir) => state_dir,
-        None => get_default_state_directory()?,
+        None => get_app_directories(AGENT_APP_NAME)?
+            .state_dir
+            .ok_or(ConfigError::NoStateDirectory)?,
     };
     let heartbeat_interval_seconds = resolve_interval(
         heartbeat_interval_seconds,
@@ -304,19 +283,6 @@ pub fn build_agent_config_schema() -> schemars::Schema {
     schemars::schema_for!(AgentConfigFile)
 }
 
-fn parse_server_url(value: &str) -> Result<Url, ConfigError> {
-    let url = Url::parse(value).map_err(|source| ConfigError::InvalidServerUrl {
-        value: value.to_owned(),
-        source,
-    })?;
-    match url.scheme() {
-        HTTP_SCHEME | HTTPS_SCHEME => Ok(url),
-        _ => Err(ConfigError::UnsupportedServerUrlScheme {
-            value: value.to_owned(),
-        }),
-    }
-}
-
 fn resolve_interval(
     configured: Option<u32>,
     default_value: u32,
@@ -327,16 +293,6 @@ fn resolve_interval(
         return Err(ConfigError::InvalidInterval { field });
     }
     Ok(value)
-}
-
-fn get_default_state_directory() -> Result<PathBuf, ConfigError> {
-    let strategy_args = AppStrategyArgs {
-        top_level_domain: APP_TOP_LEVEL_DOMAIN.to_owned(),
-        author: APP_AUTHOR.to_owned(),
-        app_name: APP_NAME.to_owned(),
-    };
-    let strategy = choose_app_strategy(strategy_args)?;
-    strategy.state_dir().ok_or(ConfigError::NoStateDirectory)
 }
 
 fn validate_label_keys(labels: &BTreeMap<String, String>) -> Result<(), ConfigError> {

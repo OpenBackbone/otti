@@ -3,16 +3,14 @@
 mod common;
 
 use common::constant::*;
-use common::server::ScriptedHttpServer;
 use otti_agent::AgentError;
 use otti_agent::api::{AgentApiClient, ApiError};
-use otti_agent::constant::AUTHORIZATION_HEADER_NAME;
 use otti_agent::state::{AgentState, ensure_collect_token};
 use otti_api::JoinRequest;
-use otti_api::constant::{
-    AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, JOIN_PATH,
-    PROBLEM_CODE_UNAUTHORIZED,
-};
+use otti_api::constant::{JOIN_PATH, PROBLEM_CODE_UNAUTHORIZED};
+use otti_test_support::ScriptedHttpServer;
+use otti_test_support::assert_bearer_authorization;
+use otti_test_support::constant::{HTTP_HEADER_TERMINATOR, STATE_DIRECTORY_NAME};
 
 fn build_state(directory: &tempfile::TempDir) -> AgentState {
     let state_dir = directory.path().join(STATE_DIRECTORY_NAME);
@@ -37,15 +35,7 @@ fn join_exchange_against_scripted_fake_server_stores_token() {
     assert_eq!(requests.len(), 1);
     let request = &requests[0];
     assert!(request.contains(JOIN_PATH));
-    let expected_authorization = [
-        AUTHORIZATION_HEADER_NAME,
-        HTTP_HEADER_NAME_VALUE_SEPARATOR,
-        AUTHORIZATION_BEARER_SCHEME,
-        AUTHORIZATION_HEADER_SEPARATOR,
-        TEST_JOIN_TOKEN,
-    ]
-    .concat();
-    assert!(request.contains(&expected_authorization));
+    assert_bearer_authorization(request, TEST_JOIN_TOKEN);
     let terminator =
         std::str::from_utf8(HTTP_HEADER_TERMINATOR).expect("header terminator is UTF-8");
     let body = request

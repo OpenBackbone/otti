@@ -112,6 +112,11 @@ for systemd and launchd, backup, upgrade and rollback.
 
 ## Everyday use
 
+Point the CLI at your server once with `otti connect <server-url> --token-file <token-file>`;
+[CLI settings](docs/reference.md#cli-settings) covers tokens, config resolution and environment variables.
+
+Then inspect, check and reserve what you touch:
+
 ```sh
 otti where gateway                  # what is it, where does it run
 otti impact gateway                 # what breaks if it goes down

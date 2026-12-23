@@ -14,9 +14,10 @@ labels in CI: [declarations.md](declarations.md).
 - Use the narrowest token that does the job: `read` to look, `write` to open
   and close changes, `admin` only for tokens, enrollment and conflict
   resolution.
-- Point the CLI at your token with `--token-file` or `OTTI_TOKEN_FILE`, and at
-  the server with `--server` or `OTTI_SERVER`. Never print a token or paste it
-  into an issue, log or chat.
+- Connect with `otti connect <server-url> --token-file <token-file>`; [CLI
+  settings](https://github.com/OpenBackbone/otti/blob/main/docs/reference.md#cli-settings)
+  covers flags, environment variables and config resolution. Never print a token
+  or paste it into an issue, log or chat.
 - The bootstrap `admin.token` belongs to the operator. Don't use it for
   everyday changes unless the user gives it to you for that.
 
@@ -68,7 +69,7 @@ overlapping changes.
 | Exit | Meaning | Do |
 | --- | --- | --- |
 | `1` | No match, an ambiguous name, a change no longer open, or an error from `otti check`. | Use a full public ID from the candidates; reopen a lapsed change. |
-| `2` | Usage error, bad token or unreachable server. | Check `--server` and the token file. Don't guess a token. |
+| `2` | Usage error, bad token or unreachable server, or no server or token configured. | Check `otti connect`, `--server`/`OTTI_SERVER` and the token file. Don't guess a token. |
 
 ## Learn more
 

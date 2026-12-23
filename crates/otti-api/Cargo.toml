@@ -27,3 +27,7 @@ time.workspace = true
 url.workspace = true
 utoipa.workspace = true
 uuid.workspace = true
+
+[dev-dependencies]
+otti-test-support = { path = "../otti-test-support" }
+tempfile.workspace = true

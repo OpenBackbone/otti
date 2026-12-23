@@ -5,7 +5,7 @@ use std::time::Duration;
 use otti_api::constant::{
     AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, CHANGE_ABANDON_PATH,
     CHANGE_CLOSE_PATH, CHANGE_PATH, CHANGE_RENEW_PATH, CHANGES_PATH, CHECK_PATH, GRAPH_PATH,
-    IMPACT_PATH, IMPACT_ROOT_PARAMETER, JOIN_PATH, JOIN_TOKENS_PATH, NODES_PATH,
+    IMPACT_PATH, IMPACT_ROOT_PARAMETER, JOIN_PATH, JOIN_TOKENS_PATH, META_PATH, NODES_PATH,
     NODES_QUERY_PARAMETER, PROBLEM_CODE_CHANGE_CONFLICT, PROBLEM_CODE_CHANGE_NOT_FOUND,
     PROBLEM_CODE_CHANGE_NOT_OPEN, PROBLEM_CODE_CHANGE_TOUCH_AMBIGUOUS,
     PROBLEM_CODE_CHANGE_TOUCH_NOT_FOUND, PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS,
@@ -13,7 +13,7 @@ use otti_api::constant::{
 };
 use otti_api::{
     Change, ChangeOpenRequest, ChangeOpenResponse, ChangeRenewRequest, Impact, JoinRequest,
-    JoinResponse, JoinTokenCreateRequest, LabelCheckRequest, LabelCheckResponse, NodeLookup,
+    JoinResponse, JoinTokenCreateRequest, LabelCheckRequest, LabelCheckResponse, Meta, NodeLookup,
     Problem, Report, TokenCreateResponse,
 };
 use serde::Serialize;
@@ -100,6 +100,14 @@ impl ApiClient {
             .build()
             .into();
         Self { agent, server_url }
+    }
+
+    /// Returns the API and server versions through the unauthenticated
+    /// `GET /v1/meta`.
+    pub fn get_meta(&self) -> Result<Meta, ApiError> {
+        let url = build_endpoint_url(&self.server_url, META_PATH);
+        let response = send_get_request_with_optional_authorization(&self.agent, &url, None)?;
+        read_json_success(response)
     }
 
     /// Returns the current graph filtered by metadata filters through
@@ -418,9 +426,19 @@ fn send_get_request(
     token: &str,
 ) -> Result<ureq::http::Response<ureq::Body>, ApiError> {
     let authorization = build_bearer_authorization(token);
-    agent
-        .get(url.as_str())
-        .header_raw(AUTHORIZATION_HEADER_NAME, authorization.as_bytes())
+    send_get_request_with_optional_authorization(agent, url, Some(&authorization))
+}
+
+fn send_get_request_with_optional_authorization(
+    agent: &ureq::Agent,
+    url: &Url,
+    authorization: Option<&str>,
+) -> Result<ureq::http::Response<ureq::Body>, ApiError> {
+    let mut request = agent.get(url.as_str());
+    if let Some(authorization) = authorization {
+        request = request.header_raw(AUTHORIZATION_HEADER_NAME, authorization.as_bytes());
+    }
+    request
         .call()
         .map_err(|error| ApiError::Connection(build_request_failed_message(url, &error)))
 }

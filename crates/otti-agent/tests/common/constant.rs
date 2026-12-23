@@ -60,8 +60,6 @@ pub const CONFIG_COLLECTOR_UNKNOWN_FIELD_YAML: &str =
 /// Synthetic example config committed with the crate.
 pub const EXAMPLE_CONFIG_YAML: &str = include_str!("../../config.example.yaml");
 
-/// Server URL used by fixtures with default settings.
-pub const SYNTHETIC_SERVER_URL: &str = "https://otti.example.test";
 /// Server URL that the valid config fixture sets.
 pub const TEST_SERVER_URL: &str = "https://otti.example.test:8443";
 /// Agent name that the valid and example config fixtures set.
@@ -97,8 +95,6 @@ pub const TEST_NATIVE_SERVICE_NAMES: [&str; 2] =
 pub const TEST_HEARTBEAT_INTERVAL_SECONDS: u32 = 30;
 /// Snapshot interval that the valid config fixture sets, in seconds.
 pub const TEST_SNAPSHOT_INTERVAL_SECONDS: u32 = 600;
-/// Config format value the mismatch fixture uses.
-pub const UNSUPPORTED_CONFIG_FORMAT: u32 = 2;
 /// Subject metadata key declared by metadata config fixtures.
 pub const TEST_SUBJECT_METADATA_KEY: &str = "role";
 /// Subject metadata value declared by metadata config fixtures.
@@ -194,8 +190,6 @@ pub const LINUX_SYSFS_BONDING_MASTERS_FILE_NAME: &str = "bonding_masters";
 pub const LINUX_SYSFS_FIXTURE_DIRECTORY: &str =
     concat!(env!("CARGO_MANIFEST_DIR"), "/tests/data/linux_sysfs");
 
-/// Directory name created inside each state test's temporary directory.
-pub const STATE_DIRECTORY_NAME: &str = "state";
 /// Collect token used by state and join tests.
 pub const TEST_COLLECT_TOKEN: &str = "otti_33333333333333333333333333333333_3333333333333333333333333333333333333333333333333333333333333333";
 /// Reporter ID used by join fixtures.
@@ -221,26 +215,9 @@ pub const HEARTBEAT_REPLY_NO_SNAPSHOT_JSON: &str =
 pub const HEARTBEAT_REPLY_WANT_SNAPSHOT_JSON: &str =
     include_str!("../data/heartbeat_reply_want_snapshot.json");
 
-/// Bind address of the scripted test HTTP server.
-pub const FAKE_SERVER_BIND_ADDRESS: &str = "127.0.0.1:0";
-/// Prefix of an HTTP URL in test helpers.
-pub const HTTP_SCHEME_PREFIX: &str = "http://";
-/// Terminator of HTTP request headers.
-pub const HTTP_HEADER_TERMINATOR: &[u8] = b"\r\n\r\n";
-/// Lowercase prefix of the HTTP Content-Length request header.
-pub const HTTP_CONTENT_LENGTH_HEADER_PREFIX: &str = "content-length:";
-/// Separator between an HTTP header name and its value.
-pub const HTTP_HEADER_NAME_VALUE_SEPARATOR: &str = ": ";
-/// Synthetic collector failure message used by snapshot tests.
 pub const SYNTHETIC_COLLECTOR_FAILURE: &str = "synthetic failure";
 /// Synthetic API outage message used by agent loop tests.
 pub const SYNTHETIC_OUTAGE_MESSAGE: &str = "synthetic outage";
-/// Read timeout of the scripted test HTTP server, in milliseconds.
-pub const HTTP_READ_TIMEOUT_MILLISECONDS: u64 = 500;
-/// Poll interval of the scripted test HTTP server's nonblocking accept loop.
-pub const SERVER_POLL_INTERVAL_MILLISECONDS: u64 = 2;
-/// Buffer size for reading test HTTP requests, in bytes.
-pub const HTTP_READ_BUFFER_BYTES: usize = 4096;
 /// Raw HTTP response fixture for a successful join.
 pub const HTTP_JOIN_OK_RESPONSE: &[u8] = include_bytes!("../data/http_join_ok.txt");
 /// Raw HTTP response fixture for a join with a mismatched reporter ID.

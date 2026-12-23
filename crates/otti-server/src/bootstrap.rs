@@ -9,16 +9,15 @@ use crate::config::ServerConfig;
 use crate::constant::ADMIN_TOKEN_FILE_NAME;
 
 #[cfg(unix)]
-use std::io::Write;
-#[cfg(unix)]
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::{MetadataExt, PermissionsExt};
 
 #[cfg(unix)]
-use crate::constant::{
-    ADMIN_TOKEN_FILE_FORBIDDEN_MODE_MASK, ADMIN_TOKEN_FILE_MODE,
-    ADMIN_TOKEN_FILE_PERMISSION_BITS_MASK, ADMIN_TOKEN_FILE_TRAILING_NEWLINE,
-    ADMIN_TOKEN_TEMP_FILE_NAME,
-};
+use otti_api::constant::PERMISSION_BITS_MASK;
+#[cfg(unix)]
+use otti_api::write_private_file;
+
+#[cfg(unix)]
+use crate::constant::{ADMIN_TOKEN_FILE_FORBIDDEN_MODE_MASK, ADMIN_TOKEN_FILE_TRAILING_NEWLINE};
 
 /// A failure preparing the bootstrap admin token file.
 #[derive(Debug, thiserror::Error)]
@@ -111,7 +110,7 @@ fn check_admin_token_permissions(
     metadata: &std::fs::Metadata,
     path: &Path,
 ) -> Result<(), BootstrapError> {
-    let mode = metadata.permissions().mode() & ADMIN_TOKEN_FILE_PERMISSION_BITS_MASK;
+    let mode = metadata.permissions().mode() & PERMISSION_BITS_MASK;
     if mode & ADMIN_TOKEN_FILE_FORBIDDEN_MODE_MASK != 0 {
         return Err(BootstrapError::PermissionsTooWide {
             path: path.to_path_buf(),
@@ -188,67 +187,14 @@ fn check_existing_admin_token(
 }
 
 #[cfg(unix)]
-fn write_temp_contents(
-    file: &mut std::fs::File,
-    temp_path: &Path,
-    token: &str,
-) -> Result<(), BootstrapError> {
-    let contents = format!("{token}{ADMIN_TOKEN_FILE_TRAILING_NEWLINE}");
-    file.write_all(contents.as_bytes())
-        .map_err(|source| BootstrapError::Io {
-            path: temp_path.to_path_buf(),
-            source,
-        })?;
-    std::fs::set_permissions(
-        temp_path,
-        std::fs::Permissions::from_mode(ADMIN_TOKEN_FILE_MODE),
-    )
-    .map_err(|source| BootstrapError::Io {
-        path: temp_path.to_path_buf(),
-        source,
-    })?;
-    file.sync_all().map_err(|source| BootstrapError::Io {
-        path: temp_path.to_path_buf(),
-        source,
-    })
-}
-
-#[cfg(unix)]
-fn write_temp_and_rename(temp_path: &Path, path: &Path, token: &str) -> Result<(), BootstrapError> {
-    let mut file = std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .mode(ADMIN_TOKEN_FILE_MODE)
-        .open(temp_path)
-        .map_err(|source| BootstrapError::Io {
-            path: temp_path.to_path_buf(),
-            source,
-        })?;
-    let write_result = write_temp_contents(&mut file, temp_path, token);
-    drop(file);
-    if write_result.is_err() {
-        let _ = std::fs::remove_file(temp_path);
-        return write_result;
-    }
-    let rename_result = std::fs::rename(temp_path, path).map_err(|source| BootstrapError::Io {
-        path: path.to_path_buf(),
-        source,
-    });
-    if rename_result.is_err() {
-        let _ = std::fs::remove_file(temp_path);
-    }
-    rename_result
-}
-
-#[cfg(unix)]
-fn write_admin_token_file(path: &Path, token: &str) -> Result<(), BootstrapError> {
-    let temp_path = path.with_file_name(ADMIN_TOKEN_TEMP_FILE_NAME);
-    write_temp_and_rename(&temp_path, path, token)
-}
-
-#[cfg(unix)]
 fn write_new_admin_token(store: &Store, path: &Path, now: Timestamp) -> Result<(), BootstrapError> {
-    let persist = |created: &CreatedToken| write_admin_token_file(path, &created.token);
+    let persist = |created: &CreatedToken| {
+        let contents = format!("{}{}", created.token, ADMIN_TOKEN_FILE_TRAILING_NEWLINE);
+        write_private_file(path, &contents).map_err(|source| BootstrapError::Io {
+            path: path.to_path_buf(),
+            source,
+        })
+    };
     match store.ensure_bootstrap_admin_token_with(now, persist) {
         Ok(Some(_)) => Ok(()),
         Ok(None) => Err(BootstrapError::TokenMissing {

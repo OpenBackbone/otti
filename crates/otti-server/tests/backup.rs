@@ -6,7 +6,6 @@ use std::path::{Path, PathBuf};
 
 use common::constant::{
     BACKUP_FILE_NAME, DATABASE_SIDECAR_CONTENT, FIXED_NOW_SECONDS, REPORT_JSON, TEST_MACHINE_ID,
-    TEST_STATE_DIRECTORY_NAME,
 };
 use common::{build_test_config, build_test_timestamp, create_test_token, seed_test_report};
 use otti_api::TokenScope;
@@ -16,10 +15,11 @@ use otti_server::cli::CommandLineError;
 use otti_server::config::ServerConfig;
 use otti_server::constant::DATABASE_FILE_NAME;
 use otti_server::server::backup_database;
+use otti_test_support::constant::STATE_DIRECTORY_NAME;
 
 /// Creates an empty state directory with a migrated database for backup tests.
 fn prepare_state_directory(directory: &tempfile::TempDir) -> ServerConfig {
-    let state_directory = directory.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_directory = directory.path().join(STATE_DIRECTORY_NAME);
     std::fs::create_dir_all(&state_directory).expect("create state directory");
     let database_path = state_directory.join(DATABASE_FILE_NAME);
     let store = Store::open(&database_path).expect("open store");
@@ -74,7 +74,7 @@ fn backup_writes_a_valid_database() {
 #[test]
 fn backup_restore_preserves_data_and_tokens() {
     let directory = tempfile::tempdir().expect("temp dir");
-    let state_directory = directory.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_directory = directory.path().join(STATE_DIRECTORY_NAME);
     std::fs::create_dir_all(&state_directory).expect("create state directory");
     let database_path = state_directory.join(DATABASE_FILE_NAME);
     let config = build_test_config(state_directory.clone());
@@ -133,7 +133,7 @@ fn backup_refuses_existing_target() {
 #[test]
 fn backup_reports_missing_database() {
     let directory = tempfile::tempdir().expect("temp dir");
-    let state_directory = directory.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_directory = directory.path().join(STATE_DIRECTORY_NAME);
     std::fs::create_dir_all(&state_directory).expect("create state directory");
     let config = build_test_config(state_directory.clone());
     let backup_path = directory.path().join(BACKUP_FILE_NAME);

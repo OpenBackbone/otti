@@ -5,7 +5,6 @@
 pub mod constant;
 pub mod fake_api;
 pub mod fake_probe;
-pub mod fake_server;
 
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::path::{Path, PathBuf};
@@ -13,7 +12,7 @@ use std::path::{Path, PathBuf};
 use clap::Parser;
 use otti_api::constant::ADMIN_TOKEN_FILE_NAME;
 use otti_cli::cli::CommandLine;
-use otti_cli::constant::CLI_PROGRAM_NAME;
+use otti_cli::constant::{CLI_PROGRAM_NAME, ENV_CONFIG_FILE, ENV_SERVER_URL, ENV_TOKEN_FILE};
 
 use crate::common::constant::{ADMIN_TOKEN_FILE_CONTENT, CLI_SERVER_FLAG, CLI_TOKEN_FILE_FLAG};
 
@@ -31,6 +30,21 @@ pub fn get_closed_loopback_port() -> u16 {
     let (listener, port) = bind_loopback_listener();
     drop(listener);
     port
+}
+
+/// Looks up one test environment variable from the supplied values.
+pub fn lookup_test_environment(
+    name: &str,
+    server_url: Option<&str>,
+    token_file: Option<&str>,
+    config_file: Option<&str>,
+) -> Option<String> {
+    match name {
+        ENV_SERVER_URL => server_url.map(str::to_owned),
+        ENV_TOKEN_FILE => token_file.map(str::to_owned),
+        ENV_CONFIG_FILE => config_file.map(str::to_owned),
+        _ => None,
+    }
 }
 
 /// Writes the synthetic admin token fixture into `directory` and returns its

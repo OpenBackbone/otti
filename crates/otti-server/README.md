@@ -63,6 +63,10 @@ regenerating the token`. It never regenerates the token. Restore the original
 `admin.token` along with backups. On non-Unix platforms bootstrap token
 persistence is unsupported.
 
+Connect the CLI with `otti connect <server-url> --token-file <path-to-token>`.
+The bootstrap `admin.token` is operator-only; [CLI settings](../../docs/reference.md#cli-settings)
+covers scoped tokens and configuration resolution.
+
 Use the admin token to create single-use join tokens with `otti join-token` or
 `POST /v1/join-tokens` (default lifetime 15 minutes), and to create other scoped
 tokens such as `read` tokens for CI. Create operational tokens and keep the

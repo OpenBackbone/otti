@@ -51,23 +51,17 @@ operator.
 
 ## 3. CLI and tokens
 
-Install `otti` from the release on the machines where agents work, then point it
-at the server:
-
-```sh
-export OTTI_SERVER=http://otti.example.test:8787
-export OTTI_TOKEN_FILE=~/.local/state/otti/admin.token   # operator only
-```
-
-Create one token per agent or tool with the narrowest scope. The CLI has no
-token command; use the API with the admin token:
+The bootstrap `admin.token` is operator-only; don't put it on agent machines.
+On the operator's machine, create one scoped token per agent or tool with the
+narrowest scope. The CLI has no token command; use the API with the admin token:
 
 ```sh
 umask 077
-curl -fsS -H "Authorization: Bearer $(cat "$OTTI_TOKEN_FILE")" \
+install -d -m 0700 ~/.local/state/otti
+curl -fsS -H "Authorization: Bearer $(cat ~/.local/state/otti/admin.token)" \
   -H 'Content-Type: application/json' \
-  -d '{"scope":"write"}' "$OTTI_SERVER/v1/tokens" \
-  | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])' > agent-a.token
+  -d '{"scope":"write"}' http://otti.example.test:8787/v1/tokens \
+  | python3 -c 'import json,sys; print(json.load(sys.stdin)["token"])' > ~/.local/state/otti/write.token
 ```
 
 | Holder | Scope |
@@ -75,6 +69,20 @@ curl -fsS -H "Authorization: Bearer $(cat "$OTTI_TOKEN_FILE")" \
 | an agent that changes things | `write` |
 | a dashboard, CI or a look-only agent | `read` |
 | the operator | the bootstrap `admin` token |
+
+Install `otti` from the release on the machine where the agent works, then
+point it at the server with the scoped token file the operator placed there:
+
+```sh
+otti connect http://otti.example.test:8787 --token-file ~/.local/state/otti/write.token
+```
+
+`otti connect` checks the server and token, writes `~/.config/otti/config.yaml`
+(mode `0600`) and prints its path. Subsequent commands read the server and
+token from that file; override them with `--server`/`--token-file` or
+`OTTI_SERVER`/`OTTI_TOKEN_FILE`; see
+[CLI settings](https://github.com/OpenBackbone/otti/blob/main/docs/reference.md#cli-settings)
+for the full resolution order.
 
 Add `"ttl_seconds": <n>` for a token that should expire. List tokens with
 `GET /v1/tokens` and revoke one with `DELETE /v1/tokens/{id}`. Store each token

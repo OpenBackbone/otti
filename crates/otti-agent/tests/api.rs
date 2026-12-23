@@ -8,6 +8,7 @@ use otti_agent::constant::{
     API_CONNECT_TIMEOUT_SECONDS, API_GLOBAL_TIMEOUT_SECONDS, API_READ_TIMEOUT_SECONDS,
 };
 use otti_api::constant::{PROBLEM_CODE_INTERNAL, PROBLEM_CODE_UNAUTHORIZED};
+use otti_test_support::constant::SYNTHETIC_SERVER_URL;
 use url::Url;
 
 #[test]

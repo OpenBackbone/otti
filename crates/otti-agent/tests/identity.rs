@@ -3,20 +3,18 @@
 mod common;
 
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use common::constant::*;
-use otti_agent::constant::{
-    IDENTITY_FILE_NAME, LINUX_SYSFS_ADDRESS_FILE_NAME, PERMISSION_BITS_MASK, PRIVATE_FILE_MODE,
-};
+use otti_agent::constant::{IDENTITY_FILE_NAME, LINUX_SYSFS_ADDRESS_FILE_NAME};
 use otti_agent::identity::{
     build_identity_keys, load_or_create_weak_identity, parse_ifconfig_mac_addresses,
     parse_ioreg_platform_uuid, parse_linux_mac_addresses, parse_machine_id,
     parse_smbios_identity_key,
 };
-use otti_api::constant::NODE_IDENTITY_HEX_LENGTH;
+use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, PRIVATE_FILE_MODE};
 use otti_api::{IdentityKey, derive_node_identity, normalize_smbios_uuid};
+use otti_test_support::get_mode;
 use uuid::Uuid;
 
 #[test]
@@ -175,12 +173,7 @@ fn weak_identity_is_persisted_with_private_permissions() {
     let identity_path = directory.path().join(IDENTITY_FILE_NAME);
     let contents = std::fs::read_to_string(&identity_path).expect("read identity file");
     assert_eq!(contents.trim(), first);
-    let mode = std::fs::metadata(&identity_path)
-        .expect("identity metadata")
-        .permissions()
-        .mode()
-        & PERMISSION_BITS_MASK;
-    assert_eq!(mode, PRIVATE_FILE_MODE);
+    assert_eq!(get_mode(&identity_path), PRIVATE_FILE_MODE);
 }
 
 fn copy_directory(source: &Path, destination: &Path) {

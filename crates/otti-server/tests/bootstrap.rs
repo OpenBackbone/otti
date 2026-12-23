@@ -10,29 +10,23 @@ use std::path::PathBuf;
 use common::constant::*;
 use common::{build_test_config, build_test_timestamp};
 use otti_api::TokenScope;
+use otti_api::constant::PRIVATE_FILE_MODE;
 use otti_core::store::{NewToken, Store};
 use otti_server::bootstrap::{BootstrapError, ensure_admin_token, get_admin_token_path};
 use otti_server::constant::{
-    ADMIN_TOKEN_FILE_MODE, ADMIN_TOKEN_FILE_NAME, ADMIN_TOKEN_FILE_TRAILING_NEWLINE,
-    ADMIN_TOKEN_TEMP_FILE_NAME, DATABASE_FILE_NAME,
+    ADMIN_TOKEN_FILE_NAME, ADMIN_TOKEN_FILE_TRAILING_NEWLINE, DATABASE_FILE_NAME,
 };
+use otti_test_support::constant::{STATE_DIRECTORY_NAME, SYMLINK_TARGET_NAME};
+use otti_test_support::get_mode;
 
 fn build_bootstrap_state() -> (tempfile::TempDir, PathBuf, Store, otti_server::ServerConfig) {
     let directory = tempfile::tempdir().expect("temp dir");
-    let state_directory = directory.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_directory = directory.path().join(STATE_DIRECTORY_NAME);
     std::fs::create_dir_all(&state_directory).expect("create state directory");
     let config = build_test_config(state_directory.clone());
     let database_path = state_directory.join(DATABASE_FILE_NAME);
     let store = Store::open(&database_path).expect("open store");
     (directory, database_path, store, config)
-}
-
-fn read_file_mode(path: &std::path::Path) -> u32 {
-    std::fs::metadata(path)
-        .expect("file metadata")
-        .permissions()
-        .mode()
-        & PERMISSION_BITS_MASK
 }
 
 #[test]
@@ -43,7 +37,7 @@ fn bootstrap_writes_private_token_once_across_restarts() {
 
     let token_path = get_admin_token_path(&config);
     assert_eq!(token_path, config.state_dir.join(ADMIN_TOKEN_FILE_NAME));
-    assert_eq!(read_file_mode(&token_path), ADMIN_TOKEN_FILE_MODE);
+    assert_eq!(get_mode(&token_path), PRIVATE_FILE_MODE);
     let token_file = std::fs::read_to_string(&token_path).expect("read admin token");
     assert!(token_file.ends_with(ADMIN_TOKEN_FILE_TRAILING_NEWLINE));
     let token = token_file
@@ -61,7 +55,7 @@ fn bootstrap_writes_private_token_once_across_restarts() {
         std::fs::read_to_string(&token_path).expect("read token after restart"),
         token_file
     );
-    assert_eq!(read_file_mode(&token_path), ADMIN_TOKEN_FILE_MODE);
+    assert_eq!(get_mode(&token_path), PRIVATE_FILE_MODE);
     assert_eq!(reopened.list_tokens().expect("list tokens").len(), 1);
 }
 
@@ -98,10 +92,7 @@ fn bootstrap_accepts_owner_only_permissions() {
     .expect("set owner-only permissions");
 
     ensure_admin_token(&store, &config, now).expect("owner-only permissions accepted");
-    assert_eq!(
-        read_file_mode(&token_path),
-        TEST_OWNER_ONLY_ADMIN_TOKEN_MODE
-    );
+    assert_eq!(get_mode(&token_path), TEST_OWNER_ONLY_ADMIN_TOKEN_MODE);
     assert_eq!(store.list_tokens().expect("list tokens").len(), 1);
 }
 
@@ -124,18 +115,21 @@ fn bootstrap_does_not_regenerate_missing_token_file() {
 
 #[test]
 fn bootstrap_rolls_back_when_token_file_cannot_be_written() {
-    let (_directory, _database_path, store, config) = build_bootstrap_state();
+    let directory = tempfile::tempdir().expect("temp dir");
+    let state_dir = directory.path().join(STATE_DIRECTORY_NAME);
+    let config = build_test_config(state_dir.clone());
+    let store = Store::open_in_memory().expect("open store");
     let now = build_test_timestamp(FIXED_NOW_SECONDS);
-    let temp_path = config.state_dir.join(ADMIN_TOKEN_TEMP_FILE_NAME);
-    std::fs::write(&temp_path, ADMIN_TOKEN_BLOCKING_TEMP_CONTENT).expect("create blocking temp");
+    let token_path = get_admin_token_path(&config);
 
-    let error = ensure_admin_token(&store, &config, now).expect_err("temp create fails");
-    assert!(matches!(error, BootstrapError::Io { path, .. } if path == temp_path));
-    assert!(!get_admin_token_path(&config).exists());
+    let error = ensure_admin_token(&store, &config, now).expect_err("token write fails");
+    assert!(matches!(error, BootstrapError::Io { path, .. } if path == token_path));
+    assert!(!token_path.exists());
     assert!(store.list_tokens().expect("list tokens").is_empty());
 
-    std::fs::remove_file(&temp_path).expect("remove blocking temp");
+    std::fs::create_dir(&state_dir).expect("create state directory");
     ensure_admin_token(&store, &config, now).expect("retry succeeds after rollback");
+    assert!(token_path.is_file());
     assert_eq!(store.list_tokens().expect("list tokens").len(), 1);
 }
 
@@ -161,7 +155,7 @@ fn bootstrap_rejects_stale_admin_token_file() {
     .expect("write stale admin token");
     std::fs::set_permissions(
         &token_path,
-        std::fs::Permissions::from_mode(ADMIN_TOKEN_FILE_MODE),
+        std::fs::Permissions::from_mode(PRIVATE_FILE_MODE),
     )
     .expect("set private permissions");
 
@@ -177,7 +171,7 @@ fn bootstrap_rejects_stale_admin_token_file() {
 fn bootstrap_rejects_symlink_admin_token_file() {
     let (_directory, _database_path, store, config) = build_bootstrap_state();
     let now = build_test_timestamp(FIXED_NOW_SECONDS);
-    let target = config.state_dir.join(ADMIN_TOKEN_SYMLINK_TARGET_NAME);
+    let target = config.state_dir.join(SYMLINK_TARGET_NAME);
     std::fs::write(&target, ADMIN_TOKEN_SYMLINK_TARGET_CONTENT).expect("write symlink target");
     let token_path = get_admin_token_path(&config);
     std::os::unix::fs::symlink(&target, &token_path).expect("create symlink");

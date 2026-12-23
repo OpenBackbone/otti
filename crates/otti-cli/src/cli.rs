@@ -10,7 +10,7 @@ use url::Url;
 #[command(version)]
 pub struct CommandLine {
     /// Base URL of the Otti server.
-    #[arg(long, global = true)]
+    #[arg(long, global = true, value_parser = otti_api::parse_server_url)]
     pub server: Option<Url>,
     /// Path of the file holding the bearer token.
     #[arg(long, global = true)]
@@ -60,6 +60,7 @@ pub struct DiscoverOptions {
 #[derive(Debug, Args)]
 pub struct ConnectOptions {
     /// Base URL of the Otti server.
+    #[arg(value_parser = otti_api::parse_server_url)]
     pub url: Url,
 }
 

@@ -13,6 +13,7 @@ use crate::cli::{
 };
 use crate::config::{CliConfig, get_process_environment_variable, load_token, resolve_config};
 use crate::connect::run_connect;
+use crate::constant::USAGE_CONNECT_REJECTS_SERVER_FLAG_MESSAGE;
 use crate::discover::run_discover;
 use crate::error::CliError;
 use crate::metadata_filter::{MetadataFilter, format_metadata_filters, parse_metadata_filters};
@@ -23,6 +24,11 @@ pub fn run_command_line(command_line: CommandLine, output: &mut dyn Write) -> Re
     match &command_line.command {
         CommandLineCommand::Discover(options) => run_discover(options, output),
         CommandLineCommand::Connect(options) => {
+            if command_line.server.is_some() {
+                return Err(CliError::Usage(
+                    USAGE_CONNECT_REJECTS_SERVER_FLAG_MESSAGE.to_owned(),
+                ));
+            }
             let current_directory = std::env::current_dir()?;
             run_connect(
                 options,

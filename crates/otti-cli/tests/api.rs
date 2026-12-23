@@ -5,14 +5,12 @@ mod common;
 use std::net::TcpListener;
 
 use common::constant::*;
-use common::fake_server::ScriptedHttpServer;
 use otti_api::constant::{
-    AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, GRAPH_PATH, IMPACT_PATH,
-    IMPACT_ROOT_PARAMETER, JOIN_TOKENS_PATH, METADATA_FILTER_PARAMETER_PREFIX, NODES_PATH,
-    NODES_QUERY_PARAMETER, PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND, PROBLEM_CODE_INTERNAL,
-    PROBLEM_CODE_UNAUTHORIZED,
+    GRAPH_PATH, IMPACT_PATH, IMPACT_ROOT_PARAMETER, JOIN_TOKENS_PATH, META_PATH,
+    METADATA_FILTER_PARAMETER_PREFIX, NODES_PATH, NODES_QUERY_PARAMETER,
+    PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND, PROBLEM_CODE_INTERNAL, PROBLEM_CODE_UNAUTHORIZED,
 };
-use otti_api::{Impact, JoinTokenCreateRequest, NodeLookup, Problem, TokenCreateResponse};
+use otti_api::{Impact, JoinTokenCreateRequest, Meta, NodeLookup, Problem, TokenCreateResponse};
 use otti_cli::api::{
     ApiClient, ApiError, ProblemClass, classify_http_error, classify_problem, parse_json_response,
     parse_problem,
@@ -23,22 +21,12 @@ use otti_cli::constant::{
     KEY_VALUE_SEPARATOR,
 };
 use otti_cli::metadata_filter::{build_metadata_query_parameters, parse_metadata_filters};
+use otti_test_support::ScriptedHttpServer;
+use otti_test_support::assert_bearer_authorization;
+use otti_test_support::constant::{
+    FAKE_SERVER_BIND_ADDRESS, HTTP_HEADER_TERMINATOR, HTTP_SCHEME_PREFIX,
+};
 use url::Url;
-
-fn assert_bearer_authorization(request: &str) {
-    let expected = [
-        AUTHORIZATION_HEADER_NAME,
-        HTTP_HEADER_NAME_VALUE_SEPARATOR,
-        AUTHORIZATION_BEARER_SCHEME,
-        AUTHORIZATION_HEADER_SEPARATOR,
-        TEST_ADMIN_TOKEN,
-    ]
-    .concat();
-    assert!(
-        request.contains(&expected),
-        "request must carry bearer token"
-    );
-}
 
 #[test]
 fn parses_rfc9457_problem_body() {
@@ -163,6 +151,22 @@ fn classify_http_error_uses_actual_http_status() {
 }
 
 #[test]
+fn api_client_get_meta_reads_without_authorization() {
+    let server = ScriptedHttpServer::start(vec![HTTP_META_OK_RESPONSE.to_vec()]);
+    let client = ApiClient::new(server.get_url());
+    let meta = client.get_meta().expect("get meta");
+    let expected: Meta = serde_json::from_str(META_JSON).expect("meta fixture");
+    assert_eq!(meta, expected);
+
+    let requests = server.get_requests();
+    assert_eq!(requests.len(), 1);
+    let request = &requests[0];
+    assert!(request.starts_with(HTTP_GET_METHOD_PREFIX));
+    assert!(request.contains(META_PATH));
+    assert!(!request.contains(AUTHORIZATION_HEADER_NAME));
+}
+
+#[test]
 fn api_client_get_graph_returns_json() {
     let server = ScriptedHttpServer::start(vec![HTTP_GRAPH_OK_RESPONSE.to_vec()]);
     let client = ApiClient::new(server.get_url());
@@ -175,7 +179,7 @@ fn api_client_get_graph_returns_json() {
     let request = &requests[0];
     assert!(request.starts_with(HTTP_GET_METHOD_PREFIX));
     assert!(request.contains(GRAPH_PATH));
-    assert_bearer_authorization(request);
+    assert_bearer_authorization(request, TEST_ADMIN_TOKEN);
 }
 
 #[test]
@@ -195,7 +199,7 @@ fn api_client_lookup_nodes_sends_query_and_parses() {
     assert!(request.contains(NODES_PATH));
     assert!(request.contains(NODES_QUERY_PARAMETER));
     assert!(request.contains(TEST_QUERY));
-    assert_bearer_authorization(request);
+    assert_bearer_authorization(request, TEST_ADMIN_TOKEN);
 }
 
 #[test]
@@ -215,7 +219,7 @@ fn api_client_compute_impact_sends_root_and_parses() {
     assert!(request.contains(IMPACT_PATH));
     assert!(request.contains(IMPACT_ROOT_PARAMETER));
     assert!(request.contains(ENCODED_ROOT_VALUE));
-    assert_bearer_authorization(request);
+    assert_bearer_authorization(request, TEST_ADMIN_TOKEN);
 }
 
 #[test]
@@ -237,7 +241,7 @@ fn api_client_create_join_token_posts_request() {
     let raw_request = &requests[0];
     assert!(raw_request.starts_with(HTTP_POST_METHOD_PREFIX));
     assert!(raw_request.contains(JOIN_TOKENS_PATH));
-    assert_bearer_authorization(raw_request);
+    assert_bearer_authorization(raw_request, TEST_ADMIN_TOKEN);
     let terminator =
         std::str::from_utf8(HTTP_HEADER_TERMINATOR).expect("header terminator is UTF-8");
     let body = raw_request
@@ -319,7 +323,7 @@ fn api_client_does_not_follow_redirects_or_forward_token() {
     }
     let redirect_requests = redirect_server.get_requests();
     assert_eq!(redirect_requests.len(), 1);
-    assert_bearer_authorization(&redirect_requests[0]);
+    assert_bearer_authorization(&redirect_requests[0], TEST_ADMIN_TOKEN);
     assert!(target_server.get_requests().is_empty());
 }
 
@@ -340,7 +344,7 @@ fn api_client_lookup_nodes_encodes_query_and_filters() {
     assert!(request.contains(NODES_PATH));
     assert!(request.contains(&[NODES_QUERY_PARAMETER, KEY_VALUE_SEPARATOR, TEST_QUERY].concat()));
     assert!(request.contains(ENCODED_METADATA_FILTER));
-    assert_bearer_authorization(request);
+    assert_bearer_authorization(request, TEST_ADMIN_TOKEN);
 }
 
 #[test]
@@ -375,7 +379,7 @@ fn api_client_get_graph_encodes_filters() {
     assert!(request.starts_with(HTTP_GET_METHOD_PREFIX));
     assert!(request.contains(GRAPH_PATH));
     assert!(request.contains(ENCODED_GRAPH_METADATA_FILTER));
-    assert_bearer_authorization(request);
+    assert_bearer_authorization(request, TEST_ADMIN_TOKEN);
 }
 
 #[test]

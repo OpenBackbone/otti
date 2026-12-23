@@ -2,6 +2,8 @@
 
 use url::Url;
 
+use crate::constant::{HTTP_SCHEME, HTTPS_SCHEME};
+
 /// Error returned when a server URL is invalid or uses an unsupported scheme.
 #[derive(Debug, thiserror::Error)]
 pub enum ServerUrlError {
@@ -23,6 +25,15 @@ pub enum ServerUrlError {
 }
 
 /// Parses `value` as a server URL and requires an HTTP or HTTPS scheme.
-pub fn parse_server_url(_value: &str) -> Result<Url, ServerUrlError> {
-    todo!()
+pub fn parse_server_url(value: &str) -> Result<Url, ServerUrlError> {
+    let url = Url::parse(value).map_err(|source| ServerUrlError::Invalid {
+        value: value.to_owned(),
+        source,
+    })?;
+    match url.scheme() {
+        HTTP_SCHEME | HTTPS_SCHEME => Ok(url),
+        _ => Err(ServerUrlError::UnsupportedScheme {
+            value: value.to_owned(),
+        }),
+    }
 }

@@ -239,6 +239,8 @@ pub const CHANGE_ABANDON_PATH: &str = "/v1/changes/{id}/abandon";
 pub const NODES_QUERY_PARAMETER: &str = "query";
 /// Query parameter naming the impact root public ID or alias.
 pub const IMPACT_ROOT_PARAMETER: &str = "root";
+/// Header name carrying the bearer token on API requests.
+pub const AUTHORIZATION_HEADER_NAME: &str = "Authorization";
 /// Scheme name of an `Authorization` header carrying a bearer token.
 pub const AUTHORIZATION_BEARER_SCHEME: &str = "Bearer";
 /// Separator between the bearer scheme and its token.

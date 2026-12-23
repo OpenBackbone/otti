@@ -3,14 +3,12 @@
 use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
-use etcetera::{AppStrategy, AppStrategyArgs, choose_app_strategy};
-use otti_api::{YamlError, parse_yaml};
+use otti_api::{HomeDirError, YamlConfigError, get_app_directories, parse_versioned_yaml};
 use otti_core::config::{Config, InvalidConfig};
 use serde::Deserialize;
 
 use crate::constant::{
-    APP_AUTHOR, APP_NAME, APP_TOP_LEVEL_DOMAIN, DEFAULT_BIND_ADDRESS,
-    DEFAULT_MAX_REQUEST_BODY_BYTES, SERVER_CONFIG_FORMAT,
+    APP_NAME, DEFAULT_BIND_ADDRESS, DEFAULT_MAX_REQUEST_BODY_BYTES, SERVER_CONFIG_FORMAT,
 };
 
 /// Server configuration after defaults are resolved.
@@ -53,20 +51,13 @@ pub enum ConfigError {
         #[source]
         source: std::io::Error,
     },
-    /// The YAML text did not match the server config schema.
+    /// The YAML text did not match the server config schema or declared an
+    /// unsupported format.
     #[error("invalid server config: {0}")]
-    Parse(#[from] YamlError),
-    /// The config file declared a format this binary does not support.
-    #[error("unsupported server config format {got} (expected {expected})")]
-    UnsupportedFormat {
-        /// The `format` value found in the file.
-        got: u32,
-        /// The only config format this binary accepts.
-        expected: u32,
-    },
+    Parse(#[from] YamlConfigError),
     /// The operating system failed to report a home directory.
     #[error("cannot locate the state directory: {0}")]
-    StateDirectory(#[from] etcetera::HomeDirError),
+    StateDirectory(#[from] HomeDirError),
     /// The operating system provides no state directory.
     #[error("the operating system provides no state directory")]
     NoStateDirectory,
@@ -78,18 +69,14 @@ pub enum ConfigError {
 /// Loads the server configuration from `yaml`, resolving absent fields from
 /// the defaults.
 pub fn parse_server_config(yaml: &str) -> Result<ServerConfig, ConfigError> {
-    let file: ServerConfigFile = parse_yaml(yaml)?;
-    if file.format != SERVER_CONFIG_FORMAT {
-        return Err(ConfigError::UnsupportedFormat {
-            got: file.format,
-            expected: SERVER_CONFIG_FORMAT,
-        });
-    }
+    let file: ServerConfigFile = parse_versioned_yaml(yaml, SERVER_CONFIG_FORMAT)?;
     let core = file.core.unwrap_or_default();
     core.validate()?;
     let state_dir = match file.state_dir {
         Some(state_dir) => state_dir,
-        None => get_default_state_directory()?,
+        None => get_app_directories(APP_NAME)?
+            .state_dir
+            .ok_or(ConfigError::NoStateDirectory)?,
     };
     Ok(ServerConfig {
         format: file.format,
@@ -120,19 +107,10 @@ pub fn build_default_server_config() -> Result<ServerConfig, ConfigError> {
     Ok(ServerConfig {
         format: SERVER_CONFIG_FORMAT,
         bind_address: DEFAULT_BIND_ADDRESS,
-        state_dir: get_default_state_directory()?,
+        state_dir: get_app_directories(APP_NAME)?
+            .state_dir
+            .ok_or(ConfigError::NoStateDirectory)?,
         core: Config::default(),
         max_request_body_bytes: DEFAULT_MAX_REQUEST_BODY_BYTES,
     })
-}
-
-/// Resolves the OS state directory for the Otti application.
-fn get_default_state_directory() -> Result<PathBuf, ConfigError> {
-    let strategy_args = AppStrategyArgs {
-        top_level_domain: APP_TOP_LEVEL_DOMAIN.to_owned(),
-        author: APP_AUTHOR.to_owned(),
-        app_name: APP_NAME.to_owned(),
-    };
-    let strategy = choose_app_strategy(strategy_args)?;
-    strategy.state_dir().ok_or(ConfigError::NoStateDirectory)
 }

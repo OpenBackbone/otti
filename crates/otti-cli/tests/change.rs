@@ -6,14 +6,12 @@ use std::process::Command;
 
 use clap::Parser;
 use common::constant::*;
-use common::fake_server::ScriptedHttpServer;
 use common::write_test_token_file;
 use otti_api::constant::{
-    AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, CHANGE_ABANDON_PATH,
-    CHANGE_CLOSE_PATH, CHANGE_PATH, CHANGE_RENEW_PATH, CHANGES_PATH, PROBLEM_CODE_CHANGE_CONFLICT,
-    PROBLEM_CODE_CHANGE_INVALID_LEASE, PROBLEM_CODE_CHANGE_NOT_FOUND, PROBLEM_CODE_CHANGE_NOT_OPEN,
-    PROBLEM_CODE_CHANGE_TOUCH_AMBIGUOUS, PROBLEM_CODE_CHANGE_TOUCH_NOT_FOUND,
-    PROBLEM_CODE_FORBIDDEN,
+    CHANGE_ABANDON_PATH, CHANGE_CLOSE_PATH, CHANGE_PATH, CHANGE_RENEW_PATH, CHANGES_PATH,
+    PROBLEM_CODE_CHANGE_CONFLICT, PROBLEM_CODE_CHANGE_INVALID_LEASE, PROBLEM_CODE_CHANGE_NOT_FOUND,
+    PROBLEM_CODE_CHANGE_NOT_OPEN, PROBLEM_CODE_CHANGE_TOUCH_AMBIGUOUS,
+    PROBLEM_CODE_CHANGE_TOUCH_NOT_FOUND, PROBLEM_CODE_FORBIDDEN,
 };
 use otti_api::{Change, ChangeOpenRequest, ChangeOpenResponse, ChangeRenewRequest, Problem};
 use otti_cli::api::{ApiClient, ApiError, ProblemClass, classify_problem};
@@ -27,18 +25,20 @@ use otti_cli::cli::{
 };
 use otti_cli::config::CliConfig;
 use otti_cli::constant::{
-    AUTHORIZATION_HEADER_NAME, CHANGE_ID_PATH_PLACEHOLDER, CLI_PROGRAM_NAME, EXIT_CODE_CONFLICT,
-    EXIT_CODE_FAILURE, LINE_TERMINATOR, OUTPUT_CHANGE_ACTOR_LABEL,
-    OUTPUT_CHANGE_BLAST_RADIUS_LABEL, OUTPUT_CHANGE_BLAST_RADIUS_SOURCE_LABEL,
-    OUTPUT_CHANGE_BLOCK_SEPARATOR, OUTPUT_CHANGE_CLOSED_LABEL, OUTPUT_CHANGE_EXPIRES_LABEL,
-    OUTPUT_CHANGE_ID_LABEL, OUTPUT_CHANGE_INTENT_LABEL, OUTPUT_CHANGE_OPENED_LABEL,
-    OUTPUT_CHANGE_OVERRIDE_LABEL, OUTPUT_CHANGE_OVERRIDE_REASON_LABEL, OUTPUT_CHANGE_STATE_CLOSED,
-    OUTPUT_CHANGE_STATE_LABEL, OUTPUT_CHANGE_STATE_OPEN, OUTPUT_CHANGE_TOUCH_LABEL,
-    OUTPUT_EDGE_DEPENDS_ON, OUTPUT_FIELD_LABEL_SEPARATOR, OUTPUT_PATH_SEPARATOR,
-    OUTPUT_STEP_SEPARATOR, PATH_PARENT_DIRECTORY, PROBLEM_CONFLICTS_PREFIX,
-    USAGE_INVALID_CHANGE_ID_PREFIX,
+    CHANGE_ID_PATH_PLACEHOLDER, CLI_PROGRAM_NAME, EXIT_CODE_CONFLICT, EXIT_CODE_FAILURE,
+    LINE_TERMINATOR, OUTPUT_CHANGE_ACTOR_LABEL, OUTPUT_CHANGE_BLAST_RADIUS_LABEL,
+    OUTPUT_CHANGE_BLAST_RADIUS_SOURCE_LABEL, OUTPUT_CHANGE_BLOCK_SEPARATOR,
+    OUTPUT_CHANGE_CLOSED_LABEL, OUTPUT_CHANGE_EXPIRES_LABEL, OUTPUT_CHANGE_ID_LABEL,
+    OUTPUT_CHANGE_INTENT_LABEL, OUTPUT_CHANGE_OPENED_LABEL, OUTPUT_CHANGE_OVERRIDE_LABEL,
+    OUTPUT_CHANGE_OVERRIDE_REASON_LABEL, OUTPUT_CHANGE_STATE_CLOSED, OUTPUT_CHANGE_STATE_LABEL,
+    OUTPUT_CHANGE_STATE_OPEN, OUTPUT_CHANGE_TOUCH_LABEL, OUTPUT_EDGE_DEPENDS_ON,
+    OUTPUT_FIELD_LABEL_SEPARATOR, OUTPUT_PATH_SEPARATOR, OUTPUT_STEP_SEPARATOR,
+    PATH_PARENT_DIRECTORY, PROBLEM_CONFLICTS_PREFIX, USAGE_INVALID_CHANGE_ID_PREFIX,
 };
 use otti_cli::error::{CliError, CommandExitCode};
+use otti_test_support::ScriptedHttpServer;
+use otti_test_support::assert_bearer_authorization;
+use otti_test_support::constant::HTTP_HEADER_TERMINATOR;
 
 fn parse_change(fixture: &str) -> Change {
     serde_json::from_str(fixture).expect("change fixture")
@@ -144,17 +144,6 @@ fn build_expected_change_uri(template: &str, id: &str) -> String {
     template.replace(CHANGE_ID_PATH_PLACEHOLDER, id)
 }
 
-fn build_expected_authorization() -> String {
-    [
-        AUTHORIZATION_HEADER_NAME,
-        HTTP_HEADER_NAME_VALUE_SEPARATOR,
-        AUTHORIZATION_BEARER_SCHEME,
-        AUTHORIZATION_HEADER_SEPARATOR,
-        TEST_ADMIN_TOKEN,
-    ]
-    .concat()
-}
-
 fn assert_request_line(raw_request: &str, method_prefix: &str, path: &str) {
     let expected = [
         method_prefix,
@@ -166,14 +155,6 @@ fn assert_request_line(raw_request: &str, method_prefix: &str, path: &str) {
     assert!(
         raw_request.starts_with(&expected),
         "request line must match {expected:?}"
-    );
-}
-
-fn assert_bearer_authorization(request: &str) {
-    let expected = build_expected_authorization();
-    assert!(
-        request.contains(&expected),
-        "request must carry bearer token"
     );
 }
 
@@ -577,7 +558,7 @@ fn api_client_list_changes_gets_changes_path_and_parses() {
     let requests = server.get_requests();
     assert_eq!(requests.len(), 1);
     assert_request_line(&requests[0], HTTP_GET_METHOD_PREFIX, CHANGES_PATH);
-    assert_bearer_authorization(&requests[0]);
+    assert_bearer_authorization(&requests[0], TEST_ADMIN_TOKEN);
 }
 
 #[test]
@@ -601,7 +582,7 @@ fn api_client_open_change_posts_request_and_parses_response() {
     let requests = server.get_requests();
     assert_eq!(requests.len(), 1);
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, CHANGES_PATH);
-    assert_bearer_authorization(&requests[0]);
+    assert_bearer_authorization(&requests[0], TEST_ADMIN_TOKEN);
     let actual_request: ChangeOpenRequest =
         serde_json::from_str(parse_request_body(&requests[0])).expect("open request JSON");
     assert_eq!(actual_request, request);
@@ -620,7 +601,7 @@ fn api_client_get_change_gets_change_path_and_parses() {
     assert_eq!(requests.len(), 1);
     let expected_path = build_expected_change_uri(CHANGE_PATH, TEST_CHANGE_ID);
     assert_request_line(&requests[0], HTTP_GET_METHOD_PREFIX, &expected_path);
-    assert_bearer_authorization(&requests[0]);
+    assert_bearer_authorization(&requests[0], TEST_ADMIN_TOKEN);
 }
 
 #[test]
@@ -639,7 +620,7 @@ fn api_client_renew_change_posts_request_with_lease() {
     assert_eq!(requests.len(), 1);
     let expected_path = build_expected_change_uri(CHANGE_RENEW_PATH, TEST_CHANGE_ID);
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, &expected_path);
-    assert_bearer_authorization(&requests[0]);
+    assert_bearer_authorization(&requests[0], TEST_ADMIN_TOKEN);
     let actual_request: ChangeRenewRequest =
         serde_json::from_str(parse_request_body(&requests[0])).expect("renew request JSON");
     assert_eq!(actual_request, request);
@@ -684,7 +665,7 @@ fn api_client_encodes_change_ids_as_one_path_segment() {
         assert_eq!(requests.len(), 1);
         let expected_path = build_expected_change_uri(CHANGE_PATH, encoded_id);
         assert_request_line(&requests[0], HTTP_GET_METHOD_PREFIX, &expected_path);
-        assert_bearer_authorization(&requests[0]);
+        assert_bearer_authorization(&requests[0], TEST_ADMIN_TOKEN);
     }
 }
 
@@ -722,7 +703,7 @@ fn api_client_close_change_encodes_nested_traversal_id() {
     let expected_path =
         build_expected_change_uri(CHANGE_CLOSE_PATH, ENCODED_CHANGE_ID_WITH_NESTED_TRAVERSAL);
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, &expected_path);
-    assert_bearer_authorization(&requests[0]);
+    assert_bearer_authorization(&requests[0], TEST_ADMIN_TOKEN);
 }
 
 #[test]
@@ -812,7 +793,7 @@ fn api_client_close_change_posts_and_parses() {
     assert_eq!(requests.len(), 1);
     let expected_path = build_expected_change_uri(CHANGE_CLOSE_PATH, TEST_CHANGE_ID);
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, &expected_path);
-    assert_bearer_authorization(&requests[0]);
+    assert_bearer_authorization(&requests[0], TEST_ADMIN_TOKEN);
     assert_empty_object_request(&requests[0]);
 }
 
@@ -829,7 +810,7 @@ fn api_client_abandon_change_posts_and_parses() {
     assert_eq!(requests.len(), 1);
     let expected_path = build_expected_change_uri(CHANGE_ABANDON_PATH, TEST_CHANGE_ID);
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, &expected_path);
-    assert_bearer_authorization(&requests[0]);
+    assert_bearer_authorization(&requests[0], TEST_ADMIN_TOKEN);
     assert_empty_object_request(&requests[0]);
 }
 
@@ -952,7 +933,7 @@ fn run_change_open_human_writes_change_and_posts_request() {
     );
     assert_eq!(requests.len(), 1);
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, CHANGES_PATH);
-    assert_bearer_authorization(&requests[0]);
+    assert_bearer_authorization(&requests[0], TEST_ADMIN_TOKEN);
     let actual_request: ChangeOpenRequest =
         serde_json::from_str(parse_request_body(&requests[0])).expect("open request JSON");
     assert_eq!(actual_request, build_test_change_open_request());

@@ -119,17 +119,10 @@ pub enum InventoryError {
         #[source]
         source: std::io::Error,
     },
-    /// The YAML text did not match the inventory schema.
+    /// The YAML text did not match the inventory schema or declared an
+    /// unsupported format.
     #[error("invalid inventory: {0}")]
-    Parse(#[from] otti_api::YamlError),
-    /// The inventory declared a format this binary does not support.
-    #[error("unsupported inventory format {got} (expected {expected})")]
-    UnsupportedFormat {
-        /// Format value found in the inventory.
-        got: u32,
-        /// The only format this binary accepts.
-        expected: u32,
-    },
+    Parse(#[from] otti_api::YamlConfigError),
     /// An inventory device name is empty or whitespace-only.
     #[error("inventory device name must not be empty")]
     EmptyName,
@@ -186,13 +179,7 @@ pub enum InventoryError {
 /// Parses and validates inventory YAML, resolving absent fields from the
 /// defaults.
 pub fn parse_inventory(yaml: &str) -> Result<Inventory, InventoryError> {
-    let file: InventoryFile = otti_api::parse_yaml(yaml)?;
-    if file.format != INVENTORY_FORMAT {
-        return Err(InventoryError::UnsupportedFormat {
-            got: file.format,
-            expected: INVENTORY_FORMAT,
-        });
-    }
+    let file: InventoryFile = otti_api::parse_versioned_yaml(yaml, INVENTORY_FORMAT)?;
     let mut seen_names = BTreeSet::new();
     let mut devices = Vec::with_capacity(file.devices.len());
     for file_device in file.devices {

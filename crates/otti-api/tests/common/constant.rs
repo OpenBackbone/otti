@@ -74,3 +74,49 @@ pub const CONTAINER_REPLICAS: u32 = 3;
 pub const CONTAINER_RUNNING_REPLICAS: u32 = 2;
 /// Container image the node tests report as metadata.
 pub const CONTAINER_IMAGE: &str = "app.example.test/web:1";
+
+/// `yaml_versioned_v1.yaml`: a versioned configuration matching the test schema.
+pub const YAML_VERSIONED_V1: &str = include_str!("../data/yaml_versioned_v1.yaml");
+/// `yaml_versioned_v2.yaml`: a newer format whose fields no longer match the
+/// test schema.
+pub const YAML_VERSIONED_V2: &str = include_str!("../data/yaml_versioned_v2.yaml");
+/// `yaml_versioned_unknown_field.yaml`: a matching format with an extra field.
+pub const YAML_VERSIONED_UNKNOWN_FIELD: &str =
+    include_str!("../data/yaml_versioned_unknown_field.yaml");
+/// `yaml_versioned_invalid.yaml`: a matching format with a wrong field type.
+pub const YAML_VERSIONED_INVALID: &str = include_str!("../data/yaml_versioned_invalid.yaml");
+/// `yaml_versioned_missing_format.yaml`: a configuration without a format.
+pub const YAML_VERSIONED_MISSING_FORMAT: &str =
+    include_str!("../data/yaml_versioned_missing_format.yaml");
+
+/// Format accepted by the versioned YAML tests.
+pub const YAML_EXPECTED_FORMAT: u32 = 1;
+/// Name expected from the versioned YAML fixtures.
+pub const YAML_TEST_NAME: &str = "sample";
+/// Count expected from the versioned YAML fixtures.
+pub const YAML_TEST_COUNT: u32 = 3;
+
+/// App name passed to the app directory lookup test.
+pub const APP_DIRECTORY_TEST_NAME: &str = "otti-app-directory-test";
+
+/// HTTP loopback server URL accepted by the URL parser.
+pub const LOOPBACK_SERVER_URL: &str = "http://127.0.0.1:8787";
+/// Text that is not a valid URL.
+pub const INVALID_SERVER_URL: &str = "not a url";
+
+/// File contents written by the private file tests.
+pub const PRIVATE_FILE_TEST_CONTENTS: &str = "private test contents";
+/// Replacement contents written by the private file tests.
+pub const PRIVATE_FILE_REPLACEMENT_CONTENTS: &str = "replacement contents";
+/// File name used by the private file tests.
+pub const PRIVATE_FILE_TEST_NAME: &str = "state.txt";
+/// Root directory path used by private file tests.
+pub const ROOT_DIRECTORY_PATH: &str = "/";
+/// Nested state directory path created by the `CreateOnly` test.
+pub const NESTED_STATE_DIRECTORY_PATH: &str = "nested/state";
+/// Existing directory name used by directory mode tests.
+pub const EXISTING_DIRECTORY_NAME: &str = "existing";
+/// Parent directory name created by the `Enforce` test.
+pub const PARENT_DIRECTORY_NAME: &str = "parent";
+/// State directory path with a missing parent used by the `EnforceNoLink` test.
+pub const MISSING_PARENT_STATE_DIRECTORY_PATH: &str = "missing/state";

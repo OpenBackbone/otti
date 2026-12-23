@@ -4,7 +4,6 @@
 
 pub mod constant;
 pub mod fake_api;
-pub mod server;
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -15,6 +14,7 @@ use otti_agent::config::{AgentConfig, AgentKind};
 use otti_agent::constant as agent_constant;
 use otti_agent::identity::AgentIdentity;
 use otti_api::IdentityKey;
+use otti_test_support::constant::SYNTHETIC_SERVER_URL;
 use url::Url;
 
 use self::constant::*;

@@ -3,6 +3,7 @@
 mod common;
 
 use common::constant::*;
+use otti_api::YamlConfigError;
 use otti_api::constant::{LABEL_PREFIX, NODE_KIND_DEVICE, NODE_KIND_MACHINE};
 use otti_cli::constant::{DEFAULT_INVENTORY_TTL_SECONDS, INVENTORY_FORMAT};
 use otti_cli::inventory::{
@@ -232,7 +233,7 @@ fn format_mismatch_is_rejected() {
     let error = parse_inventory(INVENTORY_FORMAT_MISMATCH_YAML).expect_err("format mismatch");
     assert!(matches!(
         error,
-        InventoryError::UnsupportedFormat { got, expected }
+        InventoryError::Parse(YamlConfigError::UnsupportedFormat { got, expected })
             if got != INVENTORY_FORMAT && expected == INVENTORY_FORMAT
     ));
 }
