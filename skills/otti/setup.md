@@ -26,7 +26,7 @@ Container (Linux, any host with Docker):
 docker volume create otti-server-state
 docker run -d --name otti-server --restart unless-stopped \
   -p 127.0.0.1:8787:8787 -v otti-server-state:/var/lib/otti \
-  ghcr.io/openbackbone/otti-server:0.2.1
+  ghcr.io/openbackbone/otti-server:0.4.0
 ```
 
 Publish on a LAN address (`-p 192.0.2.10:8787:8787`) or behind a TLS proxy only
