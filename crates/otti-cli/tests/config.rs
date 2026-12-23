@@ -12,19 +12,32 @@ use otti_cli::cli::CommandLine;
 use otti_cli::config::{
     ConfigError, TokenError, load_token, resolve_config, resolve_config_with_environment,
 };
-use otti_cli::constant::{CLI_PROGRAM_NAME, DEFAULT_SERVER_URL, ENV_SERVER_URL, ENV_TOKEN_FILE};
+use otti_cli::constant::{
+    CLI_PROGRAM_NAME, CONFIG_FILE_NAME, DEFAULT_SERVER_URL, ENV_CONFIG_FILE, ENV_SERVER_URL,
+    ENV_TOKEN_FILE,
+};
 use url::Url;
 
 fn lookup_test_environment(
     name: &str,
     server_url: Option<&str>,
     token_file: Option<&str>,
+    config_file: Option<&str>,
 ) -> Option<String> {
     match name {
         ENV_SERVER_URL => server_url.map(str::to_owned),
         ENV_TOKEN_FILE => token_file.map(str::to_owned),
+        ENV_CONFIG_FILE => config_file.map(str::to_owned),
         _ => None,
     }
+}
+
+fn missing_config_file_text(temp_dir: &tempfile::TempDir) -> String {
+    temp_dir
+        .path()
+        .join(CONFIG_FILE_NAME)
+        .to_string_lossy()
+        .into_owned()
 }
 
 #[test]
@@ -46,6 +59,7 @@ fn flags_override_environment_values() {
     let flag_token_path = temp_dir.path().join(ALTERNATE_TOKEN_FILE_NAME);
     let environment_token_path = temp_dir.path().join(MISSING_TOKEN_FILE_NAME);
     let environment_token_text = environment_token_path.to_string_lossy().into_owned();
+    let missing_config_text = missing_config_file_text(&temp_dir);
     let command_line =
         parse_test_command_line(TEST_SERVER_URL, &flag_token_path, &[CLI_GRAPH_COMMAND]);
     let config = resolve_config_with_environment(&command_line, &|name| {
@@ -53,6 +67,7 @@ fn flags_override_environment_values() {
             name,
             Some(ENVIRONMENT_SERVER_URL),
             Some(environment_token_text.as_str()),
+            Some(missing_config_text.as_str()),
         )
     })
     .expect("resolve config with environment");
@@ -68,6 +83,7 @@ fn environment_values_apply_without_flags() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let environment_token_path = temp_dir.path().join(MISSING_TOKEN_FILE_NAME);
     let environment_token_text = environment_token_path.to_string_lossy().into_owned();
+    let missing_config_text = missing_config_file_text(&temp_dir);
     let command_line = CommandLine::try_parse_from([CLI_PROGRAM_NAME, CLI_GRAPH_COMMAND])
         .expect("parse graph command");
     let config = resolve_config_with_environment(&command_line, &|name| {
@@ -75,6 +91,7 @@ fn environment_values_apply_without_flags() {
             name,
             Some(ENVIRONMENT_SERVER_URL),
             Some(environment_token_text.as_str()),
+            Some(missing_config_text.as_str()),
         )
     })
     .expect("resolve config from environment");
@@ -90,10 +107,16 @@ fn default_server_url_applies_without_flag_or_environment() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let environment_token_path = temp_dir.path().join(MISSING_TOKEN_FILE_NAME);
     let environment_token_text = environment_token_path.to_string_lossy().into_owned();
+    let missing_config_text = missing_config_file_text(&temp_dir);
     let command_line = CommandLine::try_parse_from([CLI_PROGRAM_NAME, CLI_GRAPH_COMMAND])
         .expect("parse graph command");
     let config = resolve_config_with_environment(&command_line, &|name| {
-        lookup_test_environment(name, None, Some(environment_token_text.as_str()))
+        lookup_test_environment(
+            name,
+            None,
+            Some(environment_token_text.as_str()),
+            Some(missing_config_text.as_str()),
+        )
     })
     .expect("resolve config with default server");
     assert_eq!(
@@ -105,10 +128,17 @@ fn default_server_url_applies_without_flag_or_environment() {
 
 #[test]
 fn default_token_file_uses_otti_state_directory() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let missing_config_text = missing_config_file_text(&temp_dir);
     let command_line = CommandLine::try_parse_from([CLI_PROGRAM_NAME, CLI_GRAPH_COMMAND])
         .expect("parse graph command");
     let config = resolve_config_with_environment(&command_line, &|name| {
-        lookup_test_environment(name, Some(DEFAULT_SERVER_URL), None)
+        lookup_test_environment(
+            name,
+            Some(DEFAULT_SERVER_URL),
+            None,
+            Some(missing_config_text.as_str()),
+        )
     })
     .expect("resolve default token file");
     assert_eq!(
@@ -119,10 +149,17 @@ fn default_token_file_uses_otti_state_directory() {
 
 #[test]
 fn unsupported_server_url_scheme_is_rejected() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let missing_config_text = missing_config_file_text(&temp_dir);
     let command_line = CommandLine::try_parse_from([CLI_PROGRAM_NAME, CLI_GRAPH_COMMAND])
         .expect("parse graph command");
     let error = resolve_config_with_environment(&command_line, &|name| {
-        lookup_test_environment(name, Some(UNSUPPORTED_SCHEME_SERVER_URL), None)
+        lookup_test_environment(
+            name,
+            Some(UNSUPPORTED_SCHEME_SERVER_URL),
+            None,
+            Some(missing_config_text.as_str()),
+        )
     })
     .expect_err("unsupported server scheme");
     assert!(matches!(

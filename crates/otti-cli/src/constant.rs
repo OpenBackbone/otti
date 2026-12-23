@@ -11,6 +11,15 @@ pub const CLI_PROGRAM_NAME: &str = "otti";
 pub const ENV_SERVER_URL: &str = "OTTI_SERVER";
 /// Environment variable holding the default token file path.
 pub const ENV_TOKEN_FILE: &str = "OTTI_TOKEN_FILE";
+/// Environment variable holding the CLI configuration file path.
+pub const ENV_CONFIG_FILE: &str = "OTTI_CONFIG";
+/// File name of the CLI configuration file in the config directory.
+pub const CONFIG_FILE_NAME: &str = "config.yaml";
+/// Format version of the CLI configuration file.
+pub const CLI_CONFIG_FORMAT: u32 = 1;
+/// Error message when no Otti server or token file is configured.
+pub const MISSING_CONNECTION_MESSAGE: &str =
+    "no Otti server or token configured; run `otti connect`";
 /// Default base URL of the Otti server.
 pub const DEFAULT_SERVER_URL: &str = "http://127.0.0.1:8787";
 

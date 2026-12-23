@@ -5,6 +5,11 @@ use uuid::Uuid;
 /// The only report format this version accepts.
 pub const REPORT_FORMAT: u32 = 1;
 
+/// Scheme of plain HTTP server URLs.
+pub const HTTP_SCHEME: &str = "http";
+/// Scheme of HTTPS server URLs.
+pub const HTTPS_SCHEME: &str = "https";
+
 /// Key of the node identity HMAC. Fixed and public so the hash is specific to Otti.
 pub const NODE_IDENTITY_KEY: &[u8] = b"otti-node-identity-v1";
 
@@ -142,6 +147,23 @@ pub const APP_NAME: &str = "otti";
 pub const APP_TOP_LEVEL_DOMAIN: &str = "io";
 /// Author paired with the application name for the state directory.
 pub const APP_AUTHOR: &str = "OpenBackbone";
+
+/// Permission mode of a private state file.
+pub const PRIVATE_FILE_MODE: u32 = 0o600;
+/// Permission mode of a private state directory.
+pub const PRIVATE_DIRECTORY_MODE: u32 = 0o700;
+/// Mask selecting permission bits from a file mode.
+pub const PERMISSION_BITS_MASK: u32 = 0o777;
+/// Random bytes appended to an atomic state temporary file name.
+pub const STATE_FILE_TEMP_RANDOM_BYTES: usize = 8;
+/// Suffix of a temporary file used while atomically replacing a state file.
+pub const STATE_FILE_TEMP_SUFFIX: &str = ".tmp";
+/// Error message when a state path exists but is not a directory.
+pub const STATE_PATH_NOT_DIRECTORY_MESSAGE: &str = "state path is not a directory";
+/// Error message when an atomic state file path has no file name.
+pub const STATE_FILE_NAME_MISSING_MESSAGE: &str = "state file path has no file name";
+/// Message returned when a private directory is a symbolic link.
+pub const PRIVATE_DIRECTORY_SYMLINK_MESSAGE: &str = "private directory must not be a symlink";
 
 /// File name of the bootstrap admin token inside the state directory.
 pub const ADMIN_TOKEN_FILE_NAME: &str = "admin.token";

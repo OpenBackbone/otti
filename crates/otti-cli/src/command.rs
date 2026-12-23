@@ -11,7 +11,8 @@ use crate::check::run_check;
 use crate::cli::{
     CommandLine, CommandLineCommand, GraphOptions, ImpactOptions, JoinTokenOptions, WhereOptions,
 };
-use crate::config::{CliConfig, load_token, resolve_config};
+use crate::config::{CliConfig, get_process_environment_variable, load_token, resolve_config};
+use crate::connect::run_connect;
 use crate::discover::run_discover;
 use crate::error::CliError;
 use crate::metadata_filter::{MetadataFilter, format_metadata_filters, parse_metadata_filters};
@@ -19,17 +20,27 @@ use crate::output::{format_impact, format_join_token, format_node_lookup, format
 
 /// Runs the parsed command line and writes command output to `output`.
 pub fn run_command_line(command_line: CommandLine, output: &mut dyn Write) -> Result<(), CliError> {
-    if let CommandLineCommand::Discover(options) = &command_line.command {
-        return run_discover(options, output);
+    match &command_line.command {
+        CommandLineCommand::Discover(options) => run_discover(options, output),
+        CommandLineCommand::Connect(options) => {
+            let current_directory = std::env::current_dir()?;
+            run_connect(
+                options,
+                command_line.token_file.as_deref(),
+                &get_process_environment_variable,
+                &current_directory,
+                output,
+            )
+        }
+        _ => run_server_command_line(&command_line, output),
     }
-    run_server_command_line(command_line, output)
 }
 
 fn run_server_command_line(
-    command_line: CommandLine,
+    command_line: &CommandLine,
     output: &mut dyn Write,
 ) -> Result<(), CliError> {
-    let config = resolve_config(&command_line)?;
+    let config = resolve_config(command_line)?;
     let client = ApiClient::new(config.server_url.clone());
     match &command_line.command {
         CommandLineCommand::Where(options) => run_where(options, &config, &client, output),
@@ -42,6 +53,9 @@ fn run_server_command_line(
         CommandLineCommand::Change(options) => run_change(options, &config, &client, output),
         CommandLineCommand::Discover(_) => {
             unreachable!("discover runs without server configuration")
+        }
+        CommandLineCommand::Connect(_) => {
+            unreachable!("connect runs without server configuration")
         }
     }
 }
