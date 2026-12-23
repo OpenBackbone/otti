@@ -2,7 +2,9 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(target_os = "macos")]
+use std::path::PathBuf;
 
 use otti_api::{IdentityKey, derive_node_identity, normalize_mac_address, normalize_smbios_uuid};
 use otti_shared::constant::IDENTITY_FILE_NAME;
