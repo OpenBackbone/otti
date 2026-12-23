@@ -6,32 +6,17 @@ use std::path::{Path, PathBuf};
 
 use clap::Parser;
 use common::constant::*;
-use common::{parse_test_command_line, write_test_token_file};
+use common::{lookup_test_environment, parse_test_command_line, write_test_token_file};
 use otti_api::{ServerUrlError, YamlConfigError};
 use otti_cli::cli::CommandLine;
 use otti_cli::config::{
     CliConfig, ConfigError, TokenError, load_token, resolve_config, resolve_config_with_environment,
 };
-use otti_cli::constant::{
-    CLI_CONFIG_FORMAT, CLI_PROGRAM_NAME, CONFIG_FILE_NAME, ENV_CONFIG_FILE, ENV_SERVER_URL,
-    ENV_STATE_DIR, ENV_TOKEN_FILE,
+use otti_cli::constant::{CLI_CONFIG_FORMAT, CLI_PROGRAM_NAME, CONFIG_FILE_NAME, ENV_STATE_DIR};
+use otti_test_support::constant::{
+    STATE_DIRECTORY_NAME, SYNTHETIC_SERVER_URL, UNSUPPORTED_CONFIG_FORMAT, UNSUPPORTED_SERVER_URL,
 };
-use otti_test_support::constant::{SYNTHETIC_SERVER_URL, UNSUPPORTED_SERVER_URL};
 use url::Url;
-
-fn lookup_test_environment(
-    name: &str,
-    server_url: Option<&str>,
-    token_file: Option<&str>,
-    config_file: Option<&str>,
-) -> Option<String> {
-    match name {
-        ENV_SERVER_URL => server_url.map(str::to_owned),
-        ENV_TOKEN_FILE => token_file.map(str::to_owned),
-        ENV_CONFIG_FILE => config_file.map(str::to_owned),
-        _ => None,
-    }
-}
 
 fn write_test_config_file(directory: &Path, contents: &str) -> PathBuf {
     let path = directory.join(CONFIG_FILE_NAME);
@@ -397,7 +382,7 @@ fn unsupported_server_url_scheme_is_rejected() {
 fn state_dir_flag_overrides_environment_and_default() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let flag_state_dir = temp_dir.path().join(TEST_EXISTING_STATE_DIRECTORY_NAME);
-    let environment_state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let environment_state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     let environment_state_text = environment_state_dir.to_string_lossy().into_owned();
     let token_path = temp_dir.path().join(ALTERNATE_TOKEN_FILE_NAME);
     let command_line = CommandLine::try_parse_from([
@@ -423,7 +408,7 @@ fn state_dir_flag_overrides_environment_and_default() {
 #[test]
 fn state_dir_environment_applies_without_flag() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
-    let environment_state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let environment_state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     let environment_state_text = environment_state_dir.to_string_lossy().into_owned();
     let token_path = temp_dir.path().join(ALTERNATE_TOKEN_FILE_NAME);
     let token_text = token_path.to_string_lossy().into_owned();

@@ -6,7 +6,7 @@ use std::path::Path;
 
 use clap::Parser;
 use common::constant::*;
-use common::{assert_bearer_authorization, write_test_token_file};
+use common::{lookup_test_environment, write_test_token_file};
 use otti_api::constant::{
     ADMIN_TOKEN_FILE_NAME, CHANGES_PATH, META_PATH, PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE,
 };
@@ -16,21 +16,15 @@ use otti_cli::command::run_command_line;
 use otti_cli::connect::run_connect;
 use otti_cli::constant::{
     AUTHORIZATION_HEADER_NAME, CLI_CONFIG_FORMAT, CLI_PROGRAM_NAME, CONFIG_FILE_NAME,
-    ENV_CONFIG_FILE, LINE_TERMINATOR, USAGE_CONNECT_REJECTS_SERVER_FLAG_MESSAGE,
+    LINE_TERMINATOR, USAGE_CONNECT_REJECTS_SERVER_FLAG_MESSAGE,
     USAGE_CONNECT_REQUIRES_TOKEN_FILE_MESSAGE,
 };
 use otti_cli::error::CliError;
 use otti_test_support::ScriptedHttpServer;
+use otti_test_support::assert_bearer_authorization;
 use otti_test_support::constant::SYNTHETIC_SERVER_URL;
 use otti_test_support::get_mode;
 use url::Url;
-
-fn lookup_connect_environment(name: &str, config_file: Option<&str>) -> Option<String> {
-    match name {
-        ENV_CONFIG_FILE => config_file.map(str::to_owned),
-        _ => None,
-    }
-}
 
 fn run_connect_with_environment(
     options: &ConnectOptions,
@@ -42,7 +36,7 @@ fn run_connect_with_environment(
     let result = run_connect(
         options,
         token_file,
-        &|name| lookup_connect_environment(name, config_file),
+        &|name| lookup_test_environment(name, None, None, config_file),
         current_directory,
         &mut output,
     );

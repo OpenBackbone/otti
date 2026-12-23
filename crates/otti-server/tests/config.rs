@@ -14,6 +14,7 @@ use otti_server::config::{
 use otti_server::constant::{
     APP_NAME, DEFAULT_BIND_ADDRESS, DEFAULT_MAX_REQUEST_BODY_BYTES, SERVER_CONFIG_FORMAT,
 };
+use otti_test_support::constant::UNSUPPORTED_CONFIG_FORMAT;
 
 #[test]
 fn defaults_use_loopback_and_core_defaults() {

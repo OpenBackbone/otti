@@ -2,12 +2,12 @@
 
 mod common;
 
-use common::assert_bearer_authorization;
 use common::constant::*;
 use otti_api::constant::{JOIN_PATH, REPORTS_PATH};
 use otti_api::{JoinRequest, JoinResponse, Report};
 use otti_cli::api::ApiClient;
 use otti_test_support::ScriptedHttpServer;
+use otti_test_support::assert_bearer_authorization;
 use otti_test_support::constant::HTTP_HEADER_TERMINATOR;
 
 fn get_request_body(request: &str) -> &str {

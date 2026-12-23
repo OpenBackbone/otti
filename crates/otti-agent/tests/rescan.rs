@@ -15,6 +15,7 @@ use otti_agent::native_service::NativeServiceNode;
 use otti_agent::snapshot::SnapshotBuilder;
 use otti_agent::state::AgentState;
 use otti_api::{CollectError, Collector, ObservedNode};
+use otti_test_support::constant::STATE_DIRECTORY_NAME;
 use tokio::sync::{mpsc, oneshot};
 
 struct ScriptedCollector {

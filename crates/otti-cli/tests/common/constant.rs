@@ -94,8 +94,6 @@ pub const CONFIG_SERVER_URL: &str = "https://otti-config.example.test";
 pub const CONFIG_RELATIVE_TOKEN_FILE_NAME: &str = "config-admin.token";
 /// Absolute token path stored in the config file fixture.
 pub const CONFIG_ABSOLUTE_TOKEN_PATH: &str = "/var/lib/otti-cli-test/config-admin.token";
-/// Config file format version the CLI does not support.
-pub const UNSUPPORTED_CONFIG_FORMAT: u32 = 2;
 /// Config directory name used by connect tests.
 pub const CONNECT_CONFIG_DIRECTORY_NAME: &str = "config";
 /// Config file path relative to a config root used by connect tests.
@@ -182,6 +180,10 @@ pub const TEST_CANDIDATE_ONE: &str = "candidate-a";
 /// Second candidate ID in the ambiguous impact problem fixture.
 pub const TEST_CANDIDATE_TWO: &str = "candidate-b";
 
+/// Environment variable holding the user's home directory.
+pub const ENV_HOME: &str = "HOME";
+/// Environment variable holding the user's XDG configuration directory.
+pub const ENV_XDG_CONFIG_HOME: &str = "XDG_CONFIG_HOME";
 /// Program flag selecting the server URL.
 pub const CLI_SERVER_FLAG: &str = "--server";
 /// Program flag selecting the token file path.
@@ -443,8 +445,6 @@ pub const MAC_LINES_FIXTURE: &str = include_str!("../data/mac_lines.txt");
 
 /// Invalid label key used by inventory fixtures.
 pub const TEST_INVALID_LABEL_KEY: &str = "synthetic.label";
-/// State directory name used by flow tests under a temporary directory.
-pub const TEST_STATE_DIRECTORY_NAME: &str = "state";
 /// Synthetic probe failure message used by flow tests.
 pub const TEST_PROBE_FAILURE_MESSAGE: &str = "synthetic failure";
 

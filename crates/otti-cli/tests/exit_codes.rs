@@ -3,13 +3,17 @@
 mod common;
 
 use std::path::PathBuf;
+use std::process::Command;
 
 use common::constant::*;
 use otti_api::Problem;
 use otti_cli::agentless::AgentlessError;
 use otti_cli::api::ApiError;
-use otti_cli::config::{ConfigError, TokenError};
-use otti_cli::constant::{EXIT_CODE_DOMAIN, EXIT_CODE_FAILURE, EXIT_CODE_SUCCESS};
+use otti_cli::config::TokenError;
+use otti_cli::constant::{
+    ENV_CONFIG_FILE, ENV_SERVER_URL, ENV_TOKEN_FILE, EXIT_CODE_DOMAIN, EXIT_CODE_FAILURE,
+    EXIT_CODE_SUCCESS, MISSING_CONNECTION_MESSAGE,
+};
 use otti_cli::error::{CliError, CommandExitCode};
 
 #[test]
@@ -53,10 +57,21 @@ fn token_error_has_failure_exit_code() {
 }
 
 #[test]
-fn missing_connection_error_has_failure_exit_code() {
-    let error = CliError::Config(ConfigError::MissingConnection);
-    assert_eq!(error.get_exit_code(), CommandExitCode::Failure);
-    assert_eq!(error.get_exit_code().get_code(), EXIT_CODE_FAILURE);
+fn missing_connection_binary_exits_with_failure_code() {
+    let config_directory = tempfile::tempdir().expect("temp dir");
+    let output = Command::new(env!("CARGO_BIN_EXE_otti"))
+        .arg(CLI_GRAPH_COMMAND)
+        .env(ENV_XDG_CONFIG_HOME, config_directory.path())
+        .env(ENV_HOME, config_directory.path())
+        .env_remove(ENV_SERVER_URL)
+        .env_remove(ENV_TOKEN_FILE)
+        .env_remove(ENV_CONFIG_FILE)
+        .output()
+        .expect("run otti");
+    assert_eq!(output.status.code(), Some(i32::from(EXIT_CODE_FAILURE)));
+    assert!(output.stdout.is_empty());
+    let stderr = String::from_utf8(output.stderr).expect("stderr is UTF-8");
+    assert!(stderr.contains(MISSING_CONNECTION_MESSAGE));
 }
 
 #[test]

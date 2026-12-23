@@ -12,6 +12,7 @@ publish = false
 workspace = true
 
 [dependencies]
+otti-api = { path = "../otti-api" }
 url.workspace = true
 
 [package.metadata.dist]

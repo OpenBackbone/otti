@@ -1,7 +1,5 @@
 //! Constants shared by integration tests.
 
-/// Mask selecting Unix permission bits from a file mode.
-pub(crate) const PERMISSION_BITS_MASK: u32 = 0o777;
 /// Bind address of the scripted test HTTP server.
 pub const FAKE_SERVER_BIND_ADDRESS: &str = "127.0.0.1:0";
 /// Prefix of an HTTP URL in test helpers.
@@ -26,3 +24,7 @@ pub const SYNTHETIC_SERVER_URL: &str = "https://otti.example.test";
 pub const EXISTING_DIRECTORY_MODE: u32 = 0o755;
 /// Symlink target name used by symlink tests.
 pub const SYMLINK_TARGET_NAME: &str = "symlink-target";
+/// State directory name used by tests under a temporary directory.
+pub const STATE_DIRECTORY_NAME: &str = "state";
+/// Configuration format version rejected by tests.
+pub const UNSUPPORTED_CONFIG_FORMAT: u32 = 2;

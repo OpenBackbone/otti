@@ -91,8 +91,6 @@ pub const YAML_VERSIONED_MISSING_FORMAT: &str =
 
 /// Format accepted by the versioned YAML tests.
 pub const YAML_EXPECTED_FORMAT: u32 = 1;
-/// Newer format declared by the versioned YAML fixture.
-pub const YAML_NEWER_FORMAT: u32 = 2;
 /// Name expected from the versioned YAML fixtures.
 pub const YAML_TEST_NAME: &str = "sample";
 /// Count expected from the versioned YAML fixtures.
@@ -112,8 +110,8 @@ pub const PRIVATE_FILE_TEST_CONTENTS: &str = "private test contents";
 pub const PRIVATE_FILE_REPLACEMENT_CONTENTS: &str = "replacement contents";
 /// File name used by the private file tests.
 pub const PRIVATE_FILE_TEST_NAME: &str = "state.txt";
-/// State directory name used by private directory tests.
-pub const STATE_DIRECTORY_NAME: &str = "state";
+/// Root directory path used by private file tests.
+pub const ROOT_DIRECTORY_PATH: &str = "/";
 /// Nested state directory path created by the `CreateOnly` test.
 pub const NESTED_STATE_DIRECTORY_PATH: &str = "nested/state";
 /// Existing directory name used by directory mode tests.

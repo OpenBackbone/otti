@@ -36,13 +36,9 @@ pub const TEST_MAX_METADATA_BYTES: u32 = 4096;
 /// Request body limit the valid config fixture sets, in bytes.
 pub const TEST_MAX_REQUEST_BODY_BYTES: usize = 2048;
 
-/// Config format value the mismatch fixture uses.
-pub const UNSUPPORTED_CONFIG_FORMAT: u32 = 2;
 /// Config file name used for a path that does not exist.
 pub const MISSING_CONFIG_FILE_NAME: &str = "missing-config.yaml";
 
-/// Directory name created inside each backup test's temporary directory.
-pub const TEST_STATE_DIRECTORY_NAME: &str = "state";
 /// Destination file name of a backup in the backup test.
 pub const BACKUP_FILE_NAME: &str = "otti-backup.sqlite";
 /// Content written to synthetic SQLite sidecar files in backup restore tests.

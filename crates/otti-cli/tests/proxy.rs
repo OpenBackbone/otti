@@ -21,7 +21,7 @@ use otti_cli::proxy::{
     ProxyReporterIdentity, ProxyState, ProxyStateError, build_proxy_report,
     derive_proxy_reporter_identity, read_private_file,
 };
-use otti_test_support::constant::EXISTING_DIRECTORY_MODE;
+use otti_test_support::constant::{EXISTING_DIRECTORY_MODE, STATE_DIRECTORY_NAME};
 use otti_test_support::get_mode;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
@@ -157,7 +157,7 @@ fn weak_identity_is_stable_across_state_reopen() {
 #[test]
 fn proxy_state_paths_live_under_proxy_directory() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     let state = ProxyState::open(&state_dir).expect("open proxy state");
     let proxy_directory = state_dir.join(PROXY_DIRECTORY_NAME);
     assert_eq!(state.get_state_directory(), state_dir.as_path());
@@ -417,7 +417,7 @@ fn existing_state_directory_permissions_are_preserved() {
 #[test]
 fn existing_permissive_proxy_directory_becomes_private() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     let proxy_directory = state_dir.join(PROXY_DIRECTORY_NAME);
     std::fs::create_dir(&state_dir).expect("create state directory");
     std::fs::set_permissions(

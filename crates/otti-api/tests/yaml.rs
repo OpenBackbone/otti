@@ -4,6 +4,7 @@ mod common;
 
 use common::constant::*;
 use otti_api::{YamlConfigError, parse_versioned_yaml, serialize_yaml};
+use otti_test_support::constant::UNSUPPORTED_CONFIG_FORMAT;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -36,7 +37,7 @@ fn parse_versioned_yaml_reports_newer_format_before_schema_changes() {
     assert!(matches!(
         error,
         YamlConfigError::UnsupportedFormat { got, expected }
-            if got == YAML_NEWER_FORMAT && expected == YAML_EXPECTED_FORMAT
+            if got == UNSUPPORTED_CONFIG_FORMAT && expected == YAML_EXPECTED_FORMAT
     ));
 }
 

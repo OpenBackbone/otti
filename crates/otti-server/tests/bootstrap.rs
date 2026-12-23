@@ -16,12 +16,12 @@ use otti_server::bootstrap::{BootstrapError, ensure_admin_token, get_admin_token
 use otti_server::constant::{
     ADMIN_TOKEN_FILE_NAME, ADMIN_TOKEN_FILE_TRAILING_NEWLINE, DATABASE_FILE_NAME,
 };
-use otti_test_support::constant::SYMLINK_TARGET_NAME;
+use otti_test_support::constant::{STATE_DIRECTORY_NAME, SYMLINK_TARGET_NAME};
 use otti_test_support::get_mode;
 
 fn build_bootstrap_state() -> (tempfile::TempDir, PathBuf, Store, otti_server::ServerConfig) {
     let directory = tempfile::tempdir().expect("temp dir");
-    let state_directory = directory.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_directory = directory.path().join(STATE_DIRECTORY_NAME);
     std::fs::create_dir_all(&state_directory).expect("create state directory");
     let config = build_test_config(state_directory.clone());
     let database_path = state_directory.join(DATABASE_FILE_NAME);
@@ -116,7 +116,7 @@ fn bootstrap_does_not_regenerate_missing_token_file() {
 #[test]
 fn bootstrap_rolls_back_when_token_file_cannot_be_written() {
     let directory = tempfile::tempdir().expect("temp dir");
-    let state_dir = directory.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = directory.path().join(STATE_DIRECTORY_NAME);
     let config = build_test_config(state_dir.clone());
     let store = Store::open_in_memory().expect("open store");
     let now = build_test_timestamp(FIXED_NOW_SECONDS);

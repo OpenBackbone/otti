@@ -259,5 +259,5 @@ path you depend on before touching anything.
 | --- | --- |
 | `0` | Success. |
 | `1` | A domain failure: no match, an unknown or ambiguous node, a change that is no longer open, an error-severity violation from `otti check`, or every host discovery source failing. |
-| `2` | A usage error, a bad token, a server error or an unreachable server. |
+| `2` | A usage error, no server or token configured, a bad token, a server error or an unreachable server. |
 | `3` | `otti change open` overlaps an open change (`409 change_conflict`). |

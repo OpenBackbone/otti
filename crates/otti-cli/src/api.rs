@@ -106,7 +106,7 @@ impl ApiClient {
     /// `GET /v1/meta`.
     pub fn get_meta(&self) -> Result<Meta, ApiError> {
         let url = build_endpoint_url(&self.server_url, META_PATH);
-        let response = send_get_request_with_authorization(&self.agent, &url, None)?;
+        let response = send_get_request_with_optional_authorization(&self.agent, &url, None)?;
         read_json_success(response)
     }
 
@@ -426,10 +426,10 @@ fn send_get_request(
     token: &str,
 ) -> Result<ureq::http::Response<ureq::Body>, ApiError> {
     let authorization = build_bearer_authorization(token);
-    send_get_request_with_authorization(agent, url, Some(&authorization))
+    send_get_request_with_optional_authorization(agent, url, Some(&authorization))
 }
 
-fn send_get_request_with_authorization(
+fn send_get_request_with_optional_authorization(
     agent: &ureq::Agent,
     url: &Url,
     authorization: Option<&str>,

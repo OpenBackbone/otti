@@ -6,7 +6,7 @@ use std::process::Command;
 
 use clap::Parser;
 use common::constant::*;
-use common::{assert_bearer_authorization, write_test_token_file};
+use common::write_test_token_file;
 use otti_api::constant::{
     CHANGE_ABANDON_PATH, CHANGE_CLOSE_PATH, CHANGE_PATH, CHANGE_RENEW_PATH, CHANGES_PATH,
     PROBLEM_CODE_CHANGE_CONFLICT, PROBLEM_CODE_CHANGE_INVALID_LEASE, PROBLEM_CODE_CHANGE_NOT_FOUND,
@@ -37,6 +37,7 @@ use otti_cli::constant::{
 };
 use otti_cli::error::{CliError, CommandExitCode};
 use otti_test_support::ScriptedHttpServer;
+use otti_test_support::assert_bearer_authorization;
 use otti_test_support::constant::HTTP_HEADER_TERMINATOR;
 
 fn parse_change(fixture: &str) -> Change {

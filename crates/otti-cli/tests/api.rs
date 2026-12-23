@@ -4,7 +4,6 @@ mod common;
 
 use std::net::TcpListener;
 
-use common::assert_bearer_authorization;
 use common::constant::*;
 use otti_api::constant::{
     GRAPH_PATH, IMPACT_PATH, IMPACT_ROOT_PARAMETER, JOIN_TOKENS_PATH, META_PATH,
@@ -23,6 +22,7 @@ use otti_cli::constant::{
 };
 use otti_cli::metadata_filter::{build_metadata_query_parameters, parse_metadata_filters};
 use otti_test_support::ScriptedHttpServer;
+use otti_test_support::assert_bearer_authorization;
 use otti_test_support::constant::{
     FAKE_SERVER_BIND_ADDRESS, HTTP_HEADER_TERMINATOR, HTTP_SCHEME_PREFIX,
 };

@@ -3,7 +3,7 @@
 use otti_api::Liveness;
 use otti_api::constant::NODE_IDENTITY_HEX_LENGTH;
 
-pub use otti_api::constant::PROXY_TRANSPORT_METADATA_KEY;
+pub use otti_api::constant::{AUTHORIZATION_HEADER_NAME, PROXY_TRANSPORT_METADATA_KEY};
 
 /// Program name of the CLI binary.
 pub const CLI_PROGRAM_NAME: &str = "otti";
@@ -28,8 +28,6 @@ pub const USAGE_CONNECT_REQUIRES_TOKEN_FILE_MESSAGE: &str = "connect requires --
 /// Path segment separator used when joining endpoint paths to a base URL.
 pub const URL_PATH_SEPARATOR: char = '/';
 
-/// Header name carrying the bearer token on API requests.
-pub const AUTHORIZATION_HEADER_NAME: &str = "Authorization";
 /// User agent sent with API requests.
 pub const CLI_USER_AGENT: &str = concat!("otti/", env!("CARGO_PKG_VERSION"));
 /// Connect timeout of API requests, in seconds.

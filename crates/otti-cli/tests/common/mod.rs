@@ -10,12 +10,9 @@ use std::net::{Ipv4Addr, SocketAddr, TcpListener};
 use std::path::{Path, PathBuf};
 
 use clap::Parser;
-use otti_api::constant::{
-    ADMIN_TOKEN_FILE_NAME, AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR,
-};
+use otti_api::constant::ADMIN_TOKEN_FILE_NAME;
 use otti_cli::cli::CommandLine;
-use otti_cli::constant::{AUTHORIZATION_HEADER_NAME, CLI_PROGRAM_NAME};
-use otti_test_support::constant::HTTP_HEADER_NAME_VALUE_SEPARATOR;
+use otti_cli::constant::{CLI_PROGRAM_NAME, ENV_CONFIG_FILE, ENV_SERVER_URL, ENV_TOKEN_FILE};
 
 use crate::common::constant::{ADMIN_TOKEN_FILE_CONTENT, CLI_SERVER_FLAG, CLI_TOKEN_FILE_FLAG};
 
@@ -35,20 +32,19 @@ pub fn get_closed_loopback_port() -> u16 {
     port
 }
 
-/// Asserts that `request` carries the bearer `token`.
-pub fn assert_bearer_authorization(request: &str, token: &str) {
-    let expected = [
-        AUTHORIZATION_HEADER_NAME,
-        HTTP_HEADER_NAME_VALUE_SEPARATOR,
-        AUTHORIZATION_BEARER_SCHEME,
-        AUTHORIZATION_HEADER_SEPARATOR,
-        token,
-    ]
-    .concat();
-    assert!(
-        request.contains(&expected),
-        "request must carry bearer token"
-    );
+/// Looks up one test environment variable from the supplied values.
+pub fn lookup_test_environment(
+    name: &str,
+    server_url: Option<&str>,
+    token_file: Option<&str>,
+    config_file: Option<&str>,
+) -> Option<String> {
+    match name {
+        ENV_SERVER_URL => server_url.map(str::to_owned),
+        ENV_TOKEN_FILE => token_file.map(str::to_owned),
+        ENV_CONFIG_FILE => config_file.map(str::to_owned),
+        _ => None,
+    }
 }
 
 /// Writes the synthetic admin token fixture into `directory` and returns its

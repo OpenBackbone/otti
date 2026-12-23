@@ -12,7 +12,9 @@ use otti_api::constant::{
     STATE_PATH_NOT_DIRECTORY_MESSAGE,
 };
 use otti_api::{PrivateDirectoryPolicy, ensure_private_directory, write_private_file};
-use otti_test_support::constant::{EXISTING_DIRECTORY_MODE, SYMLINK_TARGET_NAME};
+use otti_test_support::constant::{
+    EXISTING_DIRECTORY_MODE, STATE_DIRECTORY_NAME, SYMLINK_TARGET_NAME,
+};
 use otti_test_support::get_mode;
 
 #[test]
@@ -50,7 +52,7 @@ fn write_private_file_replaces_existing_contents() {
 
 #[test]
 fn write_private_file_requires_file_name() {
-    let error = write_private_file(Path::new("/"), PRIVATE_FILE_TEST_CONTENTS)
+    let error = write_private_file(Path::new(ROOT_DIRECTORY_PATH), PRIVATE_FILE_TEST_CONTENTS)
         .expect_err("path without file name");
     assert_eq!(error.kind(), std::io::ErrorKind::InvalidInput);
 }

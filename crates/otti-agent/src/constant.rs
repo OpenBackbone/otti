@@ -3,7 +3,9 @@
 use bollard::ClientVersion;
 use otti_api::Liveness;
 
-pub use otti_api::constant::{AGENT_PLATFORM_METADATA_KEY, DOCKER_IMAGE_METADATA_KEY};
+pub use otti_api::constant::{
+    AGENT_PLATFORM_METADATA_KEY, AUTHORIZATION_HEADER_NAME, DOCKER_IMAGE_METADATA_KEY,
+};
 
 /// Format version of the agent YAML configuration file.
 pub const AGENT_CONFIG_FORMAT: u32 = 1;
@@ -74,8 +76,6 @@ pub const TEXT_INDENT_SPACE: char = ' ';
 /// Leading tab of an indented `ifconfig` output line.
 pub const TEXT_INDENT_TAB: char = '\t';
 
-/// Header name carrying a bearer token on API requests.
-pub const AUTHORIZATION_HEADER_NAME: &str = "Authorization";
 /// Connect timeout of API requests, in seconds.
 pub const API_CONNECT_TIMEOUT_SECONDS: u64 = 5;
 /// Global timeout of a complete API request, in seconds.

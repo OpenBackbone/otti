@@ -30,6 +30,7 @@ use otti_cli::constant::{
 use otti_cli::inventory::InventoryError;
 use otti_cli::probe::{ProbeError, build_ping_probe_command};
 use otti_cli::proxy::ProxyState;
+use otti_test_support::constant::STATE_DIRECTORY_NAME;
 use otti_test_support::get_mode;
 
 fn write_inventory(directory: &Path, yaml: &str) -> PathBuf {
@@ -101,7 +102,7 @@ fn enroll_device_joins_stores_token_and_pushes_first_report() {
     let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_success_output(
         SSH_PROBE_OUTPUT_FIXTURE,
     ))]);
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     let summary = enroll_device(
         &inventory_path,
         TEST_NODE_PUBLIC_ID,
@@ -175,7 +176,7 @@ fn enroll_adb_device_uses_strong_serial_identity() {
     let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_success_output(
         ADB_GETPROP_FIXTURE,
     ))]);
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     let summary = enroll_device(
         &inventory_path,
         TEST_ADB_DEVICE_NAME,
@@ -213,7 +214,7 @@ fn enroll_adb_device_uses_strong_serial_identity() {
 fn enroll_device_with_no_strong_source_persists_weak_identity() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let inventory_path = write_inventory(temp_dir.path(), INVENTORY_VALID_YAML);
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     let weak_reporter = create_weak_identity(&state_dir, TEST_NODE_PUBLIC_ID);
     let api = build_fake_api(build_join_response(&weak_reporter));
     let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_success_output(
@@ -251,7 +252,7 @@ fn enroll_device_rejects_mismatched_reporter_id() {
     let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_success_output(
         SSH_PROBE_OUTPUT_FIXTURE,
     ))]);
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     let error = enroll_device(
         &inventory_path,
         TEST_NODE_PUBLIC_ID,
@@ -293,7 +294,7 @@ fn enroll_device_rejects_device_with_otti_agent_installed() {
     let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_success_output(
         SSH_PROBE_OUTPUT_OTTI_AGENT_FIXTURE,
     ))]);
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     let error = enroll_device(
         &inventory_path,
         TEST_NODE_PUBLIC_ID,
@@ -338,7 +339,7 @@ fn enroll_unknown_device_name_is_rejected() {
 fn refresh_device_uses_stored_collect_token_without_admin_token() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let inventory_path = write_inventory(temp_dir.path(), INVENTORY_MINIMAL_YAML);
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     write_stored_collect_token(&state_dir, TEST_NODE_PUBLIC_ID, TEST_COLLECT_TOKEN);
     let expected_reporter =
         derive_node_identity(TEST_MACHINE_ID.as_bytes()).expect("derived reporter ID");
@@ -372,7 +373,7 @@ fn refresh_device_uses_stored_collect_token_without_admin_token() {
 fn refresh_device_rejects_device_with_otti_agent_installed() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let inventory_path = write_inventory(temp_dir.path(), INVENTORY_MINIMAL_YAML);
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     write_stored_collect_token(&state_dir, TEST_NODE_PUBLIC_ID, TEST_COLLECT_TOKEN);
     let expected_reporter =
         derive_node_identity(TEST_MACHINE_ID.as_bytes()).expect("derived reporter ID");
@@ -425,7 +426,7 @@ fn refresh_device_without_stored_token_probes_nothing() {
 fn failed_probe_leaves_previous_report_untouched() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let inventory_path = write_inventory(temp_dir.path(), INVENTORY_MINIMAL_YAML);
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     write_stored_collect_token(&state_dir, TEST_NODE_PUBLIC_ID, TEST_COLLECT_TOKEN);
     let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
     let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Failure(CommandError::Failed {
@@ -455,7 +456,7 @@ fn failed_probe_leaves_previous_report_untouched() {
 fn refresh_all_devices_collects_failures() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let inventory_path = write_inventory(temp_dir.path(), INVENTORY_VALID_YAML);
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     write_stored_collect_token(&state_dir, TEST_NODE_PUBLIC_ID, TEST_COLLECT_TOKEN);
     write_stored_collect_token(&state_dir, TEST_ADB_DEVICE_NAME, TEST_COLLECT_TOKEN);
     let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
@@ -480,7 +481,7 @@ fn refresh_all_devices_collects_failures() {
 fn refresh_all_devices_reports_every_device() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let inventory_path = write_inventory(temp_dir.path(), INVENTORY_VALID_YAML);
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     write_stored_collect_token(&state_dir, TEST_NODE_PUBLIC_ID, TEST_COLLECT_TOKEN);
     write_stored_collect_token(&state_dir, TEST_ADB_DEVICE_NAME, TEST_COLLECT_TOKEN);
     let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
@@ -498,7 +499,7 @@ fn refresh_all_devices_reports_every_device() {
 #[test]
 fn proxy_state_weak_identity_file_is_under_device_name() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     let state = ProxyState::open(&state_dir).expect("open proxy state");
     let identity = state
         .load_or_create_weak_identity(TEST_NODE_PUBLIC_ID)
@@ -559,7 +560,7 @@ fn enroll_invalid_device_name_fails_before_probe_or_api() {
     let inventory_path = write_inventory(temp_dir.path(), INVENTORY_INVALID_DEVICE_NAME_YAML);
     let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
     let runner = FakeCommandRunner::new(Vec::new());
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     let error = enroll_device(
         &inventory_path,
         TEST_INVALID_DEVICE_NAME,
@@ -582,7 +583,7 @@ fn enroll_invalid_device_name_fails_before_probe_or_api() {
 fn enroll_and_refresh_ping_device_reports_mac_hint_with_weak_identity() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let inventory_path = write_inventory(temp_dir.path(), INVENTORY_REACHABILITY_YAML);
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     let weak_reporter = create_weak_identity(&state_dir, TEST_PING_DEVICE_NAME);
     let api = build_fake_api(build_join_response(&weak_reporter));
     let success_output = build_success_output("");
@@ -644,7 +645,7 @@ fn enroll_and_refresh_tcp_device_reports_tcp_transport_metadata() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let (listener, port) = bind_loopback_listener();
     let inventory_path = write_loopback_inventory(temp_dir.path(), port);
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     let weak_reporter = create_weak_identity(&state_dir, TEST_TCP_DEVICE_NAME);
     let api = build_fake_api(build_join_response(&weak_reporter));
     let runner = FakeCommandRunner::new(Vec::new());
@@ -688,7 +689,7 @@ fn enroll_and_refresh_tcp_device_reports_tcp_transport_metadata() {
 fn declared_mac_hint_merges_with_ssh_probe_mac_addresses() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let inventory_path = write_inventory(temp_dir.path(), INVENTORY_SSH_MAC_HINT_YAML);
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     let expected_reporter =
         derive_node_identity(TEST_MACHINE_ID.as_bytes()).expect("derived reporter ID");
     let api = build_fake_api(build_join_response(&expected_reporter));
@@ -724,7 +725,7 @@ fn declared_mac_hint_merges_with_ssh_probe_mac_addresses() {
 fn failed_ping_enroll_stores_no_token_and_calls_no_api() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let inventory_path = write_inventory(temp_dir.path(), INVENTORY_REACHABILITY_YAML);
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
     let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_failure_output(
         TEST_PROBE_FAILURE_MESSAGE,
@@ -755,7 +756,7 @@ fn failed_tcp_enroll_stores_no_token_and_calls_no_api() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let port = get_closed_loopback_port();
     let inventory_path = write_loopback_inventory(temp_dir.path(), port);
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
     let runner = FakeCommandRunner::new(Vec::new());
     let error = enroll_device(
@@ -783,7 +784,7 @@ fn failed_tcp_enroll_stores_no_token_and_calls_no_api() {
 fn failed_ping_refresh_keeps_token_and_sends_no_report() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let inventory_path = write_inventory(temp_dir.path(), INVENTORY_REACHABILITY_YAML);
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     write_stored_collect_token(&state_dir, TEST_PING_DEVICE_NAME, TEST_COLLECT_TOKEN);
     let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
     let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_failure_output(
@@ -818,7 +819,7 @@ fn failed_tcp_refresh_keeps_token_and_sends_no_report() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let port = get_closed_loopback_port();
     let inventory_path = write_loopback_inventory(temp_dir.path(), port);
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     write_stored_collect_token(&state_dir, TEST_TCP_DEVICE_NAME, TEST_COLLECT_TOKEN);
     let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
     let runner = FakeCommandRunner::new(Vec::new());
@@ -851,7 +852,7 @@ fn refresh_all_isolates_failed_ping_and_refreshes_tcp() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let (listener, port) = bind_loopback_listener();
     let inventory_path = write_loopback_inventory(temp_dir.path(), port);
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     write_stored_collect_token(&state_dir, TEST_PING_DEVICE_NAME, TEST_COLLECT_TOKEN);
     write_stored_collect_token(&state_dir, TEST_TCP_DEVICE_NAME, TEST_COLLECT_TOKEN);
     let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
@@ -876,7 +877,7 @@ fn refresh_all_isolates_failed_tcp_and_refreshes_ping() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let port = get_closed_loopback_port();
     let inventory_path = write_loopback_inventory(temp_dir.path(), port);
-    let state_dir = temp_dir.path().join(TEST_STATE_DIRECTORY_NAME);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     write_stored_collect_token(&state_dir, TEST_PING_DEVICE_NAME, TEST_COLLECT_TOKEN);
     write_stored_collect_token(&state_dir, TEST_TCP_DEVICE_NAME, TEST_COLLECT_TOKEN);
     let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
