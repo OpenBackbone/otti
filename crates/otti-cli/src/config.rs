@@ -10,7 +10,7 @@ use url::Url;
 use crate::cli::CommandLine;
 use crate::constant::{
     DEFAULT_SERVER_URL, ENV_SERVER_URL, ENV_STATE_DIR, ENV_TOKEN_FILE, HTTP_SCHEME, HTTPS_SCHEME,
-    MISSING_SERVER_CONFIG_MESSAGE, MISSING_TOKEN_FILE_CONFIG_MESSAGE,
+    MISSING_CONNECTION_MESSAGE,
 };
 
 /// Resolved server URL and token file path for one CLI invocation.
@@ -60,12 +60,10 @@ pub enum ConfigError {
     /// The operating system provides no state directory.
     #[error("the operating system provides no state directory")]
     NoStateDirectory,
-    /// No server URL is configured in flags, environment or the config file.
-    #[error("{}", MISSING_SERVER_CONFIG_MESSAGE)]
-    MissingServer,
-    /// No token file is configured in flags, environment or the config file.
-    #[error("{}", MISSING_TOKEN_FILE_CONFIG_MESSAGE)]
-    MissingTokenFile,
+    /// No Otti server or token file is configured in flags, environment or the
+    /// config file.
+    #[error("{}", MISSING_CONNECTION_MESSAGE)]
+    MissingConnection,
     /// The config file could not be read.
     #[error("cannot read config file {path}: {source}")]
     ConfigRead {
@@ -75,22 +73,15 @@ pub enum ConfigError {
         #[source]
         source: std::io::Error,
     },
-    /// The config file is not valid YAML for the CLI config schema.
+    /// The config file is not valid YAML for the CLI config schema or declares
+    /// an unsupported format.
     #[error("cannot parse config file {path}: {source}")]
     ConfigParse {
         /// Path of the invalid config file.
         path: PathBuf,
-        /// The underlying YAML error.
+        /// The shared YAML parse or format error.
         #[source]
-        source: Box<otti_api::YamlError>,
-    },
-    /// The config file declares a format version the CLI does not support.
-    #[error("config file {path} has unsupported format {format}")]
-    UnsupportedConfigFormat {
-        /// Path of the config file.
-        path: PathBuf,
-        /// The format version found in the file.
-        format: u32,
+        source: Box<otti_api::YamlConfigError>,
     },
 }
 

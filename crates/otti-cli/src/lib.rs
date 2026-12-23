@@ -19,7 +19,6 @@ pub mod inventory;
 mod ip;
 pub mod metadata_filter;
 pub mod output;
-mod private_file;
 pub mod probe;
 pub mod proxy;
 

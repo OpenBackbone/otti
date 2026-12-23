@@ -17,11 +17,9 @@ pub const ENV_CONFIG_FILE: &str = "OTTI_CONFIG";
 pub const CONFIG_FILE_NAME: &str = "config.yaml";
 /// Format version of the CLI configuration file.
 pub const CLI_CONFIG_FORMAT: u32 = 1;
-/// Error message when no Otti server is configured.
-pub const MISSING_SERVER_CONFIG_MESSAGE: &str = "no Otti server configured; run `otti connect`";
-/// Error message when no bearer token file is configured.
-pub const MISSING_TOKEN_FILE_CONFIG_MESSAGE: &str =
-    "no bearer token file configured; run `otti connect`";
+/// Error message when no Otti server or token file is configured.
+pub const MISSING_CONNECTION_MESSAGE: &str =
+    "no Otti server or token configured; run `otti connect`";
 /// Default base URL of the Otti server.
 pub const DEFAULT_SERVER_URL: &str = "http://127.0.0.1:8787";
 

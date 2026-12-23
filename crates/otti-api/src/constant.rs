@@ -143,6 +143,11 @@ pub const APP_TOP_LEVEL_DOMAIN: &str = "io";
 /// Author paired with the application name for the state directory.
 pub const APP_AUTHOR: &str = "OpenBackbone";
 
+/// Permission mode of a private state file.
+pub const PRIVATE_FILE_MODE: u32 = 0o600;
+/// Permission mode of a private state directory.
+pub const PRIVATE_DIRECTORY_MODE: u32 = 0o700;
+
 /// File name of the bootstrap admin token inside the state directory.
 pub const ADMIN_TOKEN_FILE_NAME: &str = "admin.token";
 

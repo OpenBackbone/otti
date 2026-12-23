@@ -10,6 +10,7 @@
 //! response because response types omit `deny_unknown_fields`, so clients keep
 //! reading them when the API adds fields within `/v1`.
 
+pub mod app_directory;
 mod change;
 pub mod constant;
 mod graph;
@@ -19,6 +20,7 @@ mod mac;
 mod meta;
 pub mod metadata;
 mod node;
+pub mod private_file;
 mod problem;
 mod read;
 mod report;
@@ -27,6 +29,7 @@ mod timestamp;
 mod token;
 pub mod yaml;
 
+pub use app_directory::{AppDirectories, get_app_directories};
 pub use change::{
     BlastRadiusSource, Change, ChangeOpenRequest, ChangeOpenResponse, ChangeRenewRequest,
     ChangeState, ChangeTouch,
@@ -45,6 +48,7 @@ pub use metadata::{
     has_reserved_metadata_prefix, is_valid_metadata_key, merge_metadata,
 };
 pub use node::{CollectError, Collector, IdentityKey, Liveness, ObservedNode, ReportedNode};
+pub use private_file::{ensure_private_directory, write_private_file};
 pub use problem::Problem;
 pub use read::{LabelCheckRequest, LabelCheckResponse, NodeLookup};
 pub use report::{Heartbeat, HeartbeatReply, Leaving, Report, ReporterId};
@@ -54,4 +58,7 @@ pub use token::{
     JoinRequest, JoinResponse, JoinTokenCreateRequest, TokenCreateRequest, TokenCreateResponse,
     TokenScope, TokenSummary,
 };
-pub use yaml::{YamlError, YamlSerializeError, parse_yaml, serialize_yaml};
+pub use yaml::{
+    Versioned, YamlConfigError, YamlError, YamlSerializeError, parse_versioned_yaml, parse_yaml,
+    serialize_yaml,
+};

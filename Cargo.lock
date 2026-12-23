@@ -1226,6 +1226,7 @@ name = "otti-api"
 version = "0.3.0"
 dependencies = [
  "base16ct",
+ "etcetera",
  "hmac",
  "macaddr",
  "serde",
