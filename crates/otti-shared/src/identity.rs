@@ -27,18 +27,19 @@ pub enum IdentityError {
     },
 }
 
-/// Parses a machine ID file's contents, trimming whitespace and rejecting
-/// empty or uninitialized values.
-pub fn parse_machine_id(_contents: &str) -> Option<Vec<u8>> {
+/// Parses a machine ID file's contents, returning the trimmed slice unless it
+/// is empty or uninitialized.
+pub fn parse_machine_id(_contents: &str) -> Option<&str> {
     todo!()
 }
 
-/// Returns whether `byte` is an ASCII lowercase hexadecimal letter.
-pub fn is_lowercase_hex_byte(_byte: u8) -> bool {
+/// Returns whether `value` is exactly `length` lowercase hexadecimal digits.
+pub fn is_lowercase_hex(_value: &str, _length: usize) -> bool {
     todo!()
 }
 
-/// Returns whether `value` is a 32-character lowercase hexadecimal identity.
+/// Returns whether `value` is a valid persisted identity of
+/// `NODE_IDENTITY_HEX_LENGTH` lowercase hexadecimal digits.
 pub fn is_valid_persisted_identity(_value: &str) -> bool {
     todo!()
 }

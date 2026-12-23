@@ -1318,9 +1318,12 @@ dependencies = [
 name = "otti-shared"
 version = "0.4.1"
 dependencies = [
+ "base16ct",
  "getrandom 0.4.4",
  "otti-api",
+ "rustix",
  "serde",
+ "serde_json",
  "thiserror",
  "ureq",
  "url",

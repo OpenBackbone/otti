@@ -2,18 +2,20 @@
 
 use std::ffi::OsStr;
 use std::io::{self, Read};
+use std::process::ExitStatus;
 use std::sync::mpsc::Receiver;
 use std::time::{Duration, Instant};
 
 use crate::constant::{
     COMMAND_FAILED_MESSAGE_PREFIX, COMMAND_FAILED_MESSAGE_SEPARATOR, COMMAND_IO_ERROR_PREFIX,
+    COMMAND_TIMEOUT_MESSAGE_PREFIX,
 };
 
 /// Captured output of one bounded command.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CommandOutput {
-    /// Whether the process exited successfully.
-    pub success: bool,
+    /// Exit status of the process.
+    pub status: ExitStatus,
     /// Captured standard output bytes.
     pub stdout: Vec<u8>,
     /// Captured standard error bytes.
@@ -34,6 +36,37 @@ pub enum CommandError {
         program: String,
         /// Failure details from stderr, the runner or the timeout.
         message: String,
+    },
+    /// Starting the command process failed.
+    #[error("{prefix}{source}", prefix = COMMAND_IO_ERROR_PREFIX)]
+    Spawn {
+        /// Program that failed to spawn.
+        program: String,
+        /// Underlying spawn error.
+        #[source]
+        source: io::Error,
+    },
+    /// Waiting for the command process failed.
+    #[error("{prefix}{source}", prefix = COMMAND_IO_ERROR_PREFIX)]
+    Wait {
+        /// Program whose wait failed.
+        program: String,
+        /// Underlying wait error.
+        #[source]
+        source: io::Error,
+    },
+    /// The command did not finish before its timeout elapsed.
+    #[error(
+        "{}{program}{}{message}",
+        COMMAND_FAILED_MESSAGE_PREFIX,
+        COMMAND_FAILED_MESSAGE_SEPARATOR,
+        message = COMMAND_TIMEOUT_MESSAGE_PREFIX
+    )]
+    Timeout {
+        /// Program that timed out.
+        program: String,
+        /// Timeout that elapsed.
+        timeout: Duration,
     },
     /// Spawning a command or reading its output pipe failed.
     #[error("{prefix}{0}", prefix = COMMAND_IO_ERROR_PREFIX)]

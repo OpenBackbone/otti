@@ -13,12 +13,15 @@ workspace = true
 
 [features]
 default = []
-http-client = ["dep:serde", "dep:ureq", "dep:url"]
+http-client = ["dep:serde", "dep:serde_json", "dep:ureq", "dep:url"]
 
 [dependencies]
 otti-api = { path = "../otti-api" }
+base16ct.workspace = true
 getrandom.workspace = true
+rustix = { workspace = true, features = ["fs", "std"] }
 serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
 thiserror.workspace = true
 url = { workspace = true, optional = true }
 ureq = { workspace = true, optional = true }

@@ -49,7 +49,9 @@ pub const FALLBACK_PROBLEM_CODE: &str = "http_error";
 /// Maximum characters of response text kept in a fallback problem detail.
 pub const FALLBACK_PROBLEM_DETAIL_MAX_LENGTH: usize = 200;
 
-/// Mask of permission bits forbidden on private files.
+/// Mask of group and other permission bits forbidden on private files
+/// (`mode & 0o077 != 0`); owner execute is allowed. Replaces the server's
+/// `ADMIN_TOKEN_FILE_FORBIDDEN_MODE_MASK` in build PR 2.
 pub const PRIVATE_FILE_FORBIDDEN_MODE_MASK: u32 = 0o077;
 /// Message returned when a private file is not a private regular file.
 pub const PRIVATE_FILE_INVALID_MESSAGE: &str = "state file is not a private regular file";

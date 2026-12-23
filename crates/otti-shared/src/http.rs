@@ -90,7 +90,8 @@ pub fn build_redacted_url(_url: &Url) -> String {
     todo!()
 }
 
-/// Builds the neutral error message for a failed request.
+/// Builds the neutral error message for a failed request, redacting
+/// credentials from the URL as [`build_redacted_url`] does.
 pub fn build_request_failed_message(_url: &Url, _error: &dyn Display) -> String {
     todo!()
 }
@@ -162,13 +163,14 @@ pub fn parse_problem(_body: &str) -> Option<Problem> {
     todo!()
 }
 
-/// Builds a fallback problem for a non-problem error response.
+/// Builds a fallback problem for a non-problem error response, keeping the
+/// trimmed body truncated to `FALLBACK_PROBLEM_DETAIL_MAX_LENGTH` characters.
 pub fn build_fallback_problem(_status: u16, _body: &str) -> Problem {
     todo!()
 }
 
 /// Builds the problem of a non-success response, parsing its body or falling
 /// back to a synthetic problem carrying `status`.
-pub fn classify_http_problem(_status: u16, _body: &str) -> Problem {
+pub fn build_error_problem(_status: u16, _body: &str) -> Problem {
     todo!()
 }

@@ -5,6 +5,9 @@ use std::path::{Path, PathBuf};
 
 pub use otti_api::{PrivateDirectoryPolicy, ensure_private_directory, write_private_file};
 
+// The build PR reads private files through rustix; keep the dependency wired now.
+use rustix as _;
+
 /// Errors reading a bearer token file.
 #[derive(Debug, thiserror::Error)]
 pub enum TokenFileError {
@@ -32,7 +35,10 @@ pub enum TokenFileError {
 }
 
 /// Reads a private regular file through one descriptor, rejecting symlinks,
-/// non-regular files and any group or other permission bit.
+/// non-regular files and any group or other permission bit
+/// (`mode & 0o077 != 0`); owner execute is allowed. This intentionally
+/// replaces the CLI's current exact-`0600` check, while written private files
+/// stay `0600`.
 pub fn read_private_file(_path: &Path) -> io::Result<String> {
     todo!()
 }
