@@ -1,18 +1,15 @@
 //! VMware Fusion VM collection through `vmrun` and `.vmx` files.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::Arc;
-use std::sync::mpsc::{self, Receiver};
-use std::thread;
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use otti_api::constant::{ALL_F_UUID, NIL_UUID, NODE_KIND_VM};
 use otti_api::{
     CollectError, Collector, IdentityKey, Liveness, ObservedNode, normalize_mac_address,
 };
+use otti_shared::process::{CommandError as SharedCommandError, run_bounded_command};
 use uuid::Uuid;
 
 use crate::constant::{
@@ -21,7 +18,7 @@ use crate::constant::{
     VMRUN_DUPLICATE_VM_ERROR_PREFIX, VMRUN_EXIT_ERROR_PREFIX, VMRUN_EXIT_OUTPUT_SEPARATOR,
     VMRUN_FUSION_LIST_ARGUMENTS, VMRUN_LIST_COUNT_ERROR, VMRUN_LIST_COUNT_MISMATCH_ERROR,
     VMRUN_LIST_HEADER_ERROR, VMRUN_LIST_HEADER_PREFIX, VMRUN_LIST_PATH_ERROR,
-    VMRUN_OUTPUT_ENCODING_ERROR_PREFIX, VMRUN_POLL_INTERVAL_MILLISECONDS, VMRUN_SPAWN_ERROR_PREFIX,
+    VMRUN_OUTPUT_ENCODING_ERROR_PREFIX, VMRUN_OUTPUT_ERROR_PREFIX, VMRUN_SPAWN_ERROR_PREFIX,
     VMRUN_TIMEOUT_ERROR_PREFIX, VMRUN_TIMEOUT_SECONDS, VMRUN_WAIT_ERROR_PREFIX,
     VMX_ADDRESS_KEY_SUFFIX, VMX_COMMENT_PREFIX, VMX_DISPLAY_NAME_KEY, VMX_ESCAPE_HEX_DIGITS,
     VMX_ESCAPE_HEX_RADIX, VMX_ESCAPE_LENGTH, VMX_ESCAPE_PREFIX, VMX_ETHERNET_KEY_PREFIX,
@@ -43,98 +40,40 @@ pub struct SystemVmrunRunner;
 
 impl VmrunRunner for SystemVmrunRunner {
     fn run_command(&self, program: &Path, arguments: &[&str]) -> Result<String, CollectError> {
-        run_bounded_command(
-            program,
-            arguments,
-            Duration::from_secs(VMRUN_TIMEOUT_SECONDS),
-        )
-    }
-}
-
-fn run_bounded_command(
-    program: &Path,
-    arguments: &[&str],
-    timeout: Duration,
-) -> Result<String, CollectError> {
-    let mut child = Command::new(program)
-        .args(arguments)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|source| {
-            CollectError::Unavailable(format!("{VMRUN_SPAWN_ERROR_PREFIX}{source}"))
-        })?;
-    let stdout_reader = child.stdout.take().map(spawn_pipe_reader);
-    let stderr_reader = child.stderr.take().map(spawn_pipe_reader);
-    let deadline = Instant::now() + timeout;
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break status,
-            Ok(None) if Instant::now() >= deadline => {
-                let _ = child.kill();
-                let _ = child.wait();
-                // Reader threads stay detached: a descendant can hold the pipes open.
-                return Err(build_timeout_error(timeout));
-            }
-            Ok(None) => {
-                thread::sleep(Duration::from_millis(VMRUN_POLL_INTERVAL_MILLISECONDS));
-            }
-            Err(source) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                return Err(CollectError::Unavailable(format!(
-                    "{VMRUN_WAIT_ERROR_PREFIX}{source}"
-                )));
-            }
+        let timeout = Duration::from_secs(VMRUN_TIMEOUT_SECONDS);
+        let output = run_bounded_command(program, arguments, timeout).map_err(map_command_error)?;
+        if !output.status.success() {
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            return Err(CollectError::Unavailable(format!(
+                "{VMRUN_EXIT_ERROR_PREFIX}{}{VMRUN_EXIT_OUTPUT_SEPARATOR}{}",
+                output.status,
+                stdout.trim()
+            )));
         }
-    };
-    let stdout = receive_pipe_output(stdout_reader, deadline, timeout)?;
-    let _stderr = receive_pipe_output(stderr_reader, deadline, timeout)?;
-    if !status.success() {
-        let stdout = String::from_utf8_lossy(&stdout);
-        return Err(CollectError::Unavailable(format!(
-            "{VMRUN_EXIT_ERROR_PREFIX}{status}{VMRUN_EXIT_OUTPUT_SEPARATOR}{}",
-            stdout.trim()
-        )));
+        String::from_utf8(output.stdout).map_err(|source| {
+            CollectError::Unreadable(format!("{VMRUN_OUTPUT_ENCODING_ERROR_PREFIX}{source}"))
+        })
     }
-    String::from_utf8(stdout).map_err(|source| {
-        CollectError::Unreadable(format!("{VMRUN_OUTPUT_ENCODING_ERROR_PREFIX}{source}"))
-    })
 }
 
-fn build_timeout_error(timeout: Duration) -> CollectError {
-    CollectError::Unavailable(format!("{VMRUN_TIMEOUT_ERROR_PREFIX}{timeout:?}"))
-}
-
-fn spawn_pipe_reader<R>(mut pipe: R) -> Receiver<Vec<u8>>
-where
-    R: Read + Send + 'static,
-{
-    let (sender, receiver) = mpsc::channel();
-    thread::spawn(move || {
-        let mut output = Vec::new();
-        let _ = pipe.read_to_end(&mut output);
-        let _ = sender.send(output);
-    });
-    receiver
-}
-
-fn receive_pipe_output(
-    reader: Option<Receiver<Vec<u8>>>,
-    deadline: Instant,
-    timeout: Duration,
-) -> Result<Vec<u8>, CollectError> {
-    let Some(receiver) = reader else {
-        return Ok(Vec::new());
-    };
-    let remaining = deadline.saturating_duration_since(Instant::now());
-    if remaining.is_zero() {
-        return Err(build_timeout_error(timeout));
+fn map_command_error(error: SharedCommandError) -> CollectError {
+    match error {
+        SharedCommandError::Spawn { source, .. } => {
+            CollectError::Unavailable(format!("{VMRUN_SPAWN_ERROR_PREFIX}{source}"))
+        }
+        SharedCommandError::Wait { source, .. } => {
+            CollectError::Unavailable(format!("{VMRUN_WAIT_ERROR_PREFIX}{source}"))
+        }
+        SharedCommandError::Timeout { timeout, .. } => {
+            CollectError::Unavailable(format!("{VMRUN_TIMEOUT_ERROR_PREFIX}{timeout:?}"))
+        }
+        SharedCommandError::Io(source) => {
+            CollectError::Unavailable(format!("{VMRUN_OUTPUT_ERROR_PREFIX}{source}"))
+        }
+        // The shared runner reports a non-zero exit through `CommandOutput`,
+        // so this preserves a failure value supplied by another caller.
+        error @ SharedCommandError::Failed { .. } => CollectError::Unavailable(error.to_string()),
     }
-    receiver
-        .recv_timeout(remaining)
-        .map_err(|_| build_timeout_error(timeout))
 }
 
 /// One running VMware Fusion VM observed from its `.vmx` file.
@@ -414,80 +353,4 @@ fn get_vmx_file_stem(vmx_path: &Path) -> String {
         .and_then(|stem| stem.to_str())
         .unwrap_or_default()
         .to_owned()
-}
-
-#[cfg(test)]
-mod tests {
-    use std::time::{Duration, Instant};
-
-    use super::*;
-    use crate::constant::{
-        VMRUN_TEST_BACKGROUND_SCRIPT, VMRUN_TEST_COMPLETION_TIMEOUT_MILLISECONDS,
-        VMRUN_TEST_INVALID_UTF8_SCRIPT, VMRUN_TEST_PROMPT_RETURN_MILLISECONDS,
-        VMRUN_TEST_SHELL_COMMAND_FLAG, VMRUN_TEST_SHELL_PROGRAM, VMRUN_TEST_SLOW_SCRIPT,
-        VMRUN_TEST_SUCCESS_OUTPUT, VMRUN_TEST_SUCCESS_SCRIPT, VMRUN_TEST_TIMEOUT_MILLISECONDS,
-    };
-
-    fn run_test_script(script: &str, timeout: Duration) -> Result<String, CollectError> {
-        run_bounded_command(
-            Path::new(VMRUN_TEST_SHELL_PROGRAM),
-            &[VMRUN_TEST_SHELL_COMMAND_FLAG, script],
-            timeout,
-        )
-    }
-
-    #[test]
-    fn bounded_command_returns_stdout() {
-        let timeout = Duration::from_millis(VMRUN_TEST_COMPLETION_TIMEOUT_MILLISECONDS);
-        let output = run_test_script(VMRUN_TEST_SUCCESS_SCRIPT, timeout).expect("bounded output");
-        assert_eq!(output, VMRUN_TEST_SUCCESS_OUTPUT);
-    }
-
-    #[test]
-    fn bounded_command_times_out_promptly_with_open_descendant_pipe() {
-        let timeout = Duration::from_millis(VMRUN_TEST_TIMEOUT_MILLISECONDS);
-        let started = Instant::now();
-        let error = run_test_script(VMRUN_TEST_SLOW_SCRIPT, timeout).expect_err("timeout");
-        let elapsed = started.elapsed();
-        assert!(
-            matches!(
-                &error,
-                CollectError::Unavailable(message)
-                    if message.starts_with(VMRUN_TIMEOUT_ERROR_PREFIX)
-            ),
-            "unexpected error: {error:?}"
-        );
-        assert!(
-            elapsed.as_millis() < VMRUN_TEST_PROMPT_RETURN_MILLISECONDS,
-            "timed out command returned after {elapsed:?}"
-        );
-    }
-
-    #[test]
-    fn bounded_command_times_out_when_descendant_holds_pipe_after_exit() {
-        let timeout = Duration::from_millis(VMRUN_TEST_TIMEOUT_MILLISECONDS);
-        let started = Instant::now();
-        let error = run_test_script(VMRUN_TEST_BACKGROUND_SCRIPT, timeout).expect_err("timeout");
-        let elapsed = started.elapsed();
-        assert!(
-            matches!(
-                &error,
-                CollectError::Unavailable(message)
-                    if message.starts_with(VMRUN_TIMEOUT_ERROR_PREFIX)
-            ),
-            "unexpected error: {error:?}"
-        );
-        assert!(
-            elapsed.as_millis() < VMRUN_TEST_PROMPT_RETURN_MILLISECONDS,
-            "command with open descendant pipe returned after {elapsed:?}"
-        );
-    }
-
-    #[test]
-    fn bounded_command_rejects_invalid_utf8_stdout() {
-        let timeout = Duration::from_millis(VMRUN_TEST_COMPLETION_TIMEOUT_MILLISECONDS);
-        let error = run_test_script(VMRUN_TEST_INVALID_UTF8_SCRIPT, timeout)
-            .expect_err("invalid UTF-8 stdout");
-        assert!(matches!(error, CollectError::Unreadable(_)));
-    }
 }

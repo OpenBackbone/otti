@@ -5,13 +5,15 @@ mod common;
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant};
 
 use common::build_test_self_node;
 use common::constant::*;
 use otti_agent::constant::{
     VM_KEY_PREFIX, VMRUN_COMMAND, VMRUN_DUPLICATE_VM_ERROR_PREFIX, VMRUN_EXIT_ERROR_PREFIX,
     VMRUN_FUSION_LIST_ARGUMENTS, VMRUN_LIST_COUNT_MISMATCH_ERROR, VMRUN_LIST_PATH_ERROR,
-    VMRUN_SPAWN_ERROR_PREFIX, VMX_KEY_VALUE_SEPARATOR, VMX_UUID_BIOS_KEY, VMX_VALUE_QUOTE,
+    VMRUN_OUTPUT_ENCODING_ERROR_PREFIX, VMRUN_SPAWN_ERROR_PREFIX, VMX_KEY_VALUE_SEPARATOR,
+    VMX_UUID_BIOS_KEY, VMX_VALUE_QUOTE,
 };
 use otti_agent::fusion::{
     FusionCollector, SystemVmrunRunner, VmrunRunner, parse_smbios_wire_uuid,
@@ -20,6 +22,13 @@ use otti_agent::fusion::{
 use otti_agent::snapshot::SnapshotBuilder;
 use otti_api::constant::NODE_KIND_VM;
 use otti_api::{CollectError, Collector, IdentityKey, Liveness, Timestamp};
+use otti_shared::process::{CommandError, CommandOutput, run_bounded_command};
+use otti_test_support::constant::{
+    COMMAND_TEST_DESCENDANT_SCRIPT, COMMAND_TEST_HUNG_SCRIPT, COMMAND_TEST_INVALID_UTF8_SCRIPT,
+    COMMAND_TEST_MISSING_PROGRAM_PATH, COMMAND_TEST_PROMPT_RETURN_MILLISECONDS,
+    COMMAND_TEST_SHELL_COMMAND_FLAG, COMMAND_TEST_SHELL_PROGRAM, COMMAND_TEST_SUCCESS_OUTPUT,
+    COMMAND_TEST_SUCCESS_SCRIPT, COMMAND_TEST_TIMEOUT_MILLISECONDS,
+};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -423,14 +432,97 @@ fn snapshot_builder_retains_last_good_children_after_duplicate_names() {
     assert_eq!(second.children, first.children);
 }
 
+fn run_test_script(script: &str, timeout: Duration) -> Result<CommandOutput, CommandError> {
+    run_bounded_command(
+        Path::new(COMMAND_TEST_SHELL_PROGRAM),
+        &[COMMAND_TEST_SHELL_COMMAND_FLAG, script],
+        timeout,
+    )
+}
+
+#[test]
+fn bounded_command_returns_stdout() {
+    let runner = SystemVmrunRunner;
+    let output = runner
+        .run_command(
+            Path::new(COMMAND_TEST_SHELL_PROGRAM),
+            &[COMMAND_TEST_SHELL_COMMAND_FLAG, COMMAND_TEST_SUCCESS_SCRIPT],
+        )
+        .expect("bounded output");
+    assert_eq!(output, COMMAND_TEST_SUCCESS_OUTPUT);
+}
+
+#[test]
+fn bounded_command_times_out_promptly_with_open_pipe() {
+    let timeout = Duration::from_millis(COMMAND_TEST_TIMEOUT_MILLISECONDS);
+    let started = Instant::now();
+    let error = run_test_script(COMMAND_TEST_HUNG_SCRIPT, timeout).expect_err("timeout");
+    let elapsed = started.elapsed();
+    assert!(
+        matches!(
+            &error,
+            CommandError::Timeout {
+                program,
+                timeout: error_timeout,
+            } if program == COMMAND_TEST_SHELL_PROGRAM && *error_timeout == timeout
+        ),
+        "unexpected error: {error:?}"
+    );
+    assert!(
+        elapsed.as_millis() < COMMAND_TEST_PROMPT_RETURN_MILLISECONDS,
+        "timed out command returned after {elapsed:?}"
+    );
+}
+
+#[test]
+fn bounded_command_times_out_when_descendant_holds_pipe_after_exit() {
+    let timeout = Duration::from_millis(COMMAND_TEST_TIMEOUT_MILLISECONDS);
+    let started = Instant::now();
+    let error = run_test_script(COMMAND_TEST_DESCENDANT_SCRIPT, timeout).expect_err("timeout");
+    let elapsed = started.elapsed();
+    assert!(
+        matches!(
+            &error,
+            CommandError::Timeout {
+                program,
+                timeout: error_timeout,
+            } if program == COMMAND_TEST_SHELL_PROGRAM && *error_timeout == timeout
+        ),
+        "unexpected error: {error:?}"
+    );
+    assert!(
+        elapsed.as_millis() < COMMAND_TEST_PROMPT_RETURN_MILLISECONDS,
+        "command with open descendant pipe returned after {elapsed:?}"
+    );
+}
+
+#[test]
+fn bounded_command_rejects_invalid_utf8_stdout() {
+    let runner = SystemVmrunRunner;
+    let error = runner
+        .run_command(
+            Path::new(COMMAND_TEST_SHELL_PROGRAM),
+            &[
+                COMMAND_TEST_SHELL_COMMAND_FLAG,
+                COMMAND_TEST_INVALID_UTF8_SCRIPT,
+            ],
+        )
+        .expect_err("invalid UTF-8 stdout");
+    assert!(matches!(
+        error,
+        CollectError::Unreadable(message)
+            if message.starts_with(VMRUN_OUTPUT_ENCODING_ERROR_PREFIX)
+    ));
+}
+
 #[cfg(unix)]
 #[test]
 fn system_vmrun_runner_reports_nonzero_exit_with_trimmed_stdout() {
     let runner = SystemVmrunRunner;
     match runner.run_command(
-        Path::new(FUSION_TEST_SHELL_PROGRAM),
+        Path::new(COMMAND_TEST_SHELL_PROGRAM),
         &[
-            FUSION_TEST_SHELL_COMMAND_FLAG,
+            COMMAND_TEST_SHELL_COMMAND_FLAG,
             FUSION_TEST_VMRUN_FAILURE_SCRIPT,
         ],
     ) {
@@ -447,7 +539,7 @@ fn system_vmrun_runner_reports_nonzero_exit_with_trimmed_stdout() {
 fn system_vmrun_runner_reports_missing_program_as_unavailable() {
     let runner = SystemVmrunRunner;
     let error = runner
-        .run_command(Path::new(FUSION_TEST_MISSING_PROGRAM_PATH), &[])
+        .run_command(Path::new(COMMAND_TEST_MISSING_PROGRAM_PATH), &[])
         .expect_err("missing program");
     assert!(matches!(
         error,

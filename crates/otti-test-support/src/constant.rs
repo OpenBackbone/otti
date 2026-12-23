@@ -80,3 +80,43 @@ pub const TEST_URL_USERNAME: &str = "synthetic-user";
 pub const TEST_URL_PASSWORD: &str = "synthetic-password";
 /// Separator marking userinfo in a URL.
 pub const URL_USERINFO_SEPARATOR: &str = "@";
+
+/// Timeout used by command runner timeout tests, in milliseconds.
+pub const COMMAND_TEST_TIMEOUT_MILLISECONDS: u64 = 200;
+/// Maximum prompt-return latency expected from a timed-out command test, in
+/// milliseconds.
+pub const COMMAND_TEST_PROMPT_RETURN_MILLISECONDS: u128 = 1000;
+/// Timeout used by successful command runner tests, in milliseconds.
+pub const COMMAND_TEST_COMPLETION_TIMEOUT_MILLISECONDS: u64 = 10_000;
+/// Shell program used by command runner tests.
+pub const COMMAND_TEST_SHELL_PROGRAM: &str = "/bin/sh";
+/// Flag that passes a command string to the test shell.
+pub const COMMAND_TEST_SHELL_COMMAND_FLAG: &str = "-c";
+/// Shell script printing success output in command runner tests.
+pub const COMMAND_TEST_SUCCESS_SCRIPT: &str = "printf 'bounded-command-success'";
+/// Output expected from the command runner success script.
+pub const COMMAND_TEST_SUCCESS_OUTPUT: &str = "bounded-command-success";
+/// Shell script printing success output and failure stderr in command runner
+/// tests.
+pub const COMMAND_TEST_STDOUT_AND_STDERR_SCRIPT: &str =
+    "printf 'bounded-command-success'; printf 'bounded-command-failure' >&2";
+/// Shell script hanging longer than the command runner timeout.
+pub const COMMAND_TEST_HUNG_SCRIPT: &str = "sleep 5";
+/// Shell script whose background descendant keeps the output pipe open.
+pub const COMMAND_TEST_DESCENDANT_SCRIPT: &str = "sleep 5 &";
+/// Shell script writing stderr and exiting unsuccessfully.
+pub const COMMAND_TEST_FAILURE_SCRIPT: &str = "printf 'bounded-command-failure' >&2; exit 1";
+/// Stderr expected from the command runner failure script.
+pub const COMMAND_TEST_FAILURE_STDERR: &str = "bounded-command-failure";
+/// Shell script exiting unsuccessfully without stderr.
+pub const COMMAND_TEST_EMPTY_FAILURE_SCRIPT: &str = "exit 1";
+/// Shell script writing bytes that are not UTF-8.
+pub const COMMAND_TEST_INVALID_UTF8_SCRIPT: &str = "printf '\\377'";
+/// Byte written by [`COMMAND_TEST_INVALID_UTF8_SCRIPT`].
+pub const COMMAND_TEST_INVALID_UTF8_BYTE: u8 = 0xff;
+/// Synthetic missing program used to test command spawn failures.
+pub const COMMAND_TEST_MISSING_PROGRAM: &str = "otti-synthetic-missing-command";
+/// Missing program path used to test command spawn failures.
+pub const COMMAND_TEST_MISSING_PROGRAM_PATH: &str = "/nonexistent/otti-test/vmrun";
+/// Synthetic I/O error message used to test command error display.
+pub const COMMAND_TEST_IO_ERROR_MESSAGE: &str = "synthetic command I/O error";

@@ -187,10 +187,6 @@ pub const SINGLE_NODE_LIVENESS: Liveness = Liveness {
 /// SSH destination or ADB target prefix that starts an unsafe option
 /// argument.
 pub const TARGET_OPTION_PREFIX: &str = "-";
-/// Failure message used when a command exits without stderr.
-pub const COMMAND_FAILED_EMPTY_STDERR_MESSAGE: &str = "command exited unsuccessfully";
-/// Time limit of one bounded command, in seconds.
-pub const COMMAND_TIMEOUT_SECONDS: u64 = 30;
 /// Timeout of one reachability probe attempt, in seconds.
 pub const REACHABILITY_PROBE_TIMEOUT_SECONDS: u64 = 3;
 /// Milliseconds in one second.
@@ -208,21 +204,6 @@ pub const PING_WAIT_OPTION: &str = "-W";
 /// Ping wait value on platforms whose wait option takes milliseconds.
 pub const PING_WAIT_MILLISECONDS: u64 =
     REACHABILITY_PROBE_TIMEOUT_SECONDS * MILLISECONDS_PER_SECOND;
-/// Failure message prefix when a command exceeds its time limit.
-pub const COMMAND_TIMEOUT_MESSAGE_PREFIX: &str = "command timed out";
-/// Poll interval while waiting for a bounded process to exit, in milliseconds.
-pub const COMMAND_PROCESS_POLL_INTERVAL_MILLISECONDS: u64 = 10;
-/// Error message when a spawned process lacks an expected output pipe.
-pub const COMMAND_PIPE_MISSING_MESSAGE: &str = "command output pipe is missing";
-/// Error message when an output pipe reader disconnects without a result.
-pub const COMMAND_PIPE_READER_DISCONNECTED_MESSAGE: &str =
-    "command output pipe reader disconnected";
-/// Prefix of the display text of a failed command.
-pub const COMMAND_FAILED_MESSAGE_PREFIX: &str = "command ";
-/// Separator between the program name and failure detail in a failed command.
-pub const COMMAND_FAILED_MESSAGE_SEPARATOR: &str = " failed: ";
-/// Prefix of the display text of a command I/O error.
-pub const COMMAND_IO_ERROR_PREFIX: &str = "command I/O error: ";
 /// Message when every discovery source failed.
 pub const DISCOVER_FAILED_MESSAGE: &str = "all host discovery sources failed";
 

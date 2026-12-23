@@ -5,7 +5,6 @@ mod common;
 use std::io;
 use std::time::Duration;
 
-use common::constant::*;
 use common::fake_probe::{
     FakeCommandResponse, FakeCommandRunner, build_failure_output, build_success_output,
 };
@@ -13,9 +12,16 @@ use otti_cli::command_runner::{
     CommandError, CommandOutput, CommandRunner, ProbeCommand, SystemCommandRunner,
     run_checked_command,
 };
-use otti_cli::constant::{
+use otti_shared::constant::{
     COMMAND_FAILED_EMPTY_STDERR_MESSAGE, COMMAND_FAILED_MESSAGE_PREFIX,
     COMMAND_FAILED_MESSAGE_SEPARATOR, COMMAND_IO_ERROR_PREFIX, COMMAND_TIMEOUT_MESSAGE_PREFIX,
+};
+use otti_test_support::constant::{
+    COMMAND_TEST_COMPLETION_TIMEOUT_MILLISECONDS, COMMAND_TEST_DESCENDANT_SCRIPT,
+    COMMAND_TEST_EMPTY_FAILURE_SCRIPT, COMMAND_TEST_FAILURE_SCRIPT, COMMAND_TEST_FAILURE_STDERR,
+    COMMAND_TEST_HUNG_SCRIPT, COMMAND_TEST_IO_ERROR_MESSAGE, COMMAND_TEST_MISSING_PROGRAM,
+    COMMAND_TEST_SHELL_COMMAND_FLAG, COMMAND_TEST_SHELL_PROGRAM, COMMAND_TEST_SUCCESS_OUTPUT,
+    COMMAND_TEST_SUCCESS_SCRIPT, COMMAND_TEST_TIMEOUT_MILLISECONDS,
 };
 
 fn run_test_script(script: &str, timeout: Duration) -> Result<CommandOutput, CommandError> {

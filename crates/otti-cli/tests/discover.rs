@@ -8,8 +8,7 @@ use common::fake_probe::{FakeCommandResponse, FakeCommandRunner, build_success_o
 use otti_cli::cli::DiscoverOptions;
 use otti_cli::command_runner::{CommandError, ProbeCommand};
 use otti_cli::constant::{
-    ARP_COMMAND, CAT_COMMAND, COMMAND_FAILED_MESSAGE_PREFIX, COMMAND_FAILED_MESSAGE_SEPARATOR,
-    DISCOVER_SHOW_ALL_ARGUMENT, DISCOVER_SOURCE_DNS_RESOLVERS,
+    ARP_COMMAND, CAT_COMMAND, DISCOVER_SHOW_ALL_ARGUMENT, DISCOVER_SOURCE_DNS_RESOLVERS,
     DISCOVER_SOURCE_IPV4_DEFAULT_GATEWAYS, DISCOVER_WARNING_FAILURE_SEPARATOR, IP_COMMAND,
     IP_ROUTE_DEFAULT_ARGUMENTS, IP4_NEIGH_ARGUMENTS, IP6_NEIGH_ARGUMENTS,
     IP6_ROUTE_DEFAULT_ARGUMENTS, NDP_COMMAND, NETSTAT_COMMAND, NETSTAT_ROUTE_ARGUMENT,
@@ -23,6 +22,7 @@ use otti_cli::discover::{
     run_discover_with_runner,
 };
 use otti_cli::error::{CliError, CommandExitCode};
+use otti_shared::constant::{COMMAND_FAILED_MESSAGE_PREFIX, COMMAND_FAILED_MESSAGE_SEPARATOR};
 
 fn build_expected_gateway(gateway: &str, interface: &str, family: AddressFamily) -> DefaultGateway {
     DefaultGateway {

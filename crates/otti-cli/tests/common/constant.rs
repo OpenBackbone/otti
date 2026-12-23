@@ -660,33 +660,6 @@ pub const HTTP_REQUEST_LINE_VERSION_SUFFIX: &str = " HTTP/1.1";
 /// Terminator of an HTTP/1.1 request line.
 pub const HTTP_REQUEST_LINE_TERMINATOR: &str = "\r\n";
 
-/// Timeout used by bounded command runner timeout tests, in milliseconds.
-pub const COMMAND_TEST_TIMEOUT_MILLISECONDS: u64 = 200;
-/// Timeout used by successful bounded command runner tests, in milliseconds.
-pub const COMMAND_TEST_COMPLETION_TIMEOUT_MILLISECONDS: u64 = 10_000;
-/// Shell program used by bounded command runner tests.
-pub const COMMAND_TEST_SHELL_PROGRAM: &str = "/bin/sh";
-/// Flag that passes a command string to the test shell.
-pub const COMMAND_TEST_SHELL_COMMAND_FLAG: &str = "-c";
-/// Shell script printing success output in bounded command runner tests.
-pub const COMMAND_TEST_SUCCESS_SCRIPT: &str = "printf 'bounded-command-success'";
-/// Output expected from the bounded command runner success script.
-pub const COMMAND_TEST_SUCCESS_OUTPUT: &str = "bounded-command-success";
-/// Shell script hanging longer than the bounded command runner timeout.
-pub const COMMAND_TEST_HUNG_SCRIPT: &str = "sleep 5";
-/// Shell script whose background descendant keeps the output pipe open.
-pub const COMMAND_TEST_DESCENDANT_SCRIPT: &str = "sleep 5 &";
-/// Shell script writing stderr and exiting unsuccessfully.
-pub const COMMAND_TEST_FAILURE_SCRIPT: &str = "printf 'bounded-command-failure' >&2; exit 1";
-/// Stderr expected from the bounded command runner failure script.
-pub const COMMAND_TEST_FAILURE_STDERR: &str = "bounded-command-failure";
-/// Shell script exiting unsuccessfully without stderr.
-pub const COMMAND_TEST_EMPTY_FAILURE_SCRIPT: &str = "exit 1";
-/// Synthetic missing program used to test command spawn failures.
-pub const COMMAND_TEST_MISSING_PROGRAM: &str = "otti-synthetic-missing-command";
-/// Synthetic I/O error message used to test command error display.
-pub const COMMAND_TEST_IO_ERROR_MESSAGE: &str = "synthetic command I/O error";
-
 /// macOS `netstat -rn` discovery fixture.
 pub const DISCOVER_MACOS_NETSTAT_RN_FIXTURE: &str =
     include_str!("../data/discover/macos_netstat_rn.txt");

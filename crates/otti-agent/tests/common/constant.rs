@@ -293,18 +293,12 @@ pub const TEST_VMRUN_PATH: &str = "/opt/otti-test/vmrun";
 pub const CONFIG_DUPLICATE_FUSION_COLLECTORS_YAML: &str =
     include_str!("../data/config_duplicate_fusion_collectors.yaml");
 
-/// Shell program used by `SystemVmrunRunner` integration tests.
-pub const FUSION_TEST_SHELL_PROGRAM: &str = "/bin/sh";
-/// Flag that passes a command string to [`FUSION_TEST_SHELL_PROGRAM`].
-pub const FUSION_TEST_SHELL_COMMAND_FLAG: &str = "-c";
 /// Shell script that prints a line and exits with a non-zero status.
 pub const FUSION_TEST_VMRUN_FAILURE_SCRIPT: &str = "printf 'vmrun failure output\\n'; exit 3";
 /// Stdout printed by [`FUSION_TEST_VMRUN_FAILURE_SCRIPT`].
 pub const FUSION_TEST_VMRUN_FAILURE_STDOUT: &str = "vmrun failure output";
 /// Exit code text reported for [`FUSION_TEST_VMRUN_FAILURE_SCRIPT`].
 pub const FUSION_TEST_VMRUN_FAILURE_EXIT_CODE: &str = "3";
-/// Program path that does not exist on test machines.
-pub const FUSION_TEST_MISSING_PROGRAM_PATH: &str = "/nonexistent/otti-test/vmrun";
 
 /// Directory holding synthetic VMware Fusion test fixtures.
 pub const FUSION_FIXTURE_DIRECTORY: &str =
