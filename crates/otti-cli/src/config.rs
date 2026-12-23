@@ -35,7 +35,7 @@ impl CliConfig {
         let Some(token_file) = self.token_file.as_deref() else {
             return Err(ConfigError::MissingConnection.into());
         };
-        Ok(load_token(token_file)?)
+        Ok(read_token_file(token_file)?)
     }
 }
 
@@ -201,7 +201,7 @@ fn get_default_config_file_path() -> Result<PathBuf, ConfigError> {
 }
 
 /// Reads and trims the bearer token from `token_file`.
-pub fn load_token(token_file: &Path) -> Result<String, TokenError> {
+pub fn read_token_file(token_file: &Path) -> Result<String, TokenError> {
     let contents = match std::fs::read_to_string(token_file) {
         Ok(contents) => contents,
         Err(source) if source.kind() == std::io::ErrorKind::NotFound => {

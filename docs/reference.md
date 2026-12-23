@@ -225,7 +225,7 @@ is still printed and the command exits `1`.
 
 ## CLI settings
 
-The `otti` CLI has no implicit server URL or admin token. Point it at a server
+The `otti` CLI has no implicit server URL or token. Point it at a server
 and token file once:
 
 ```sh
@@ -243,8 +243,9 @@ Commands that talk to the server resolve the server from flags, then
 environment variables, then the config file. Commands that send the CLI token
 (`where`, `impact`, `graph`, `check`, `change`, `join-token`, `enroll`) also
 resolve the token file the same way; `refresh` uses each enrolled device's
-stored collect token instead. The config file is read only when a flag or
-environment variable leaves a field unset.
+stored collect token instead. Only `join-token` and `enroll` need an
+admin-scoped token. The config file is read only when a flag or environment
+variable leaves a field unset.
 
 | Flag | Environment | Config file | Default |
 | --- | --- | --- | --- |
@@ -253,11 +254,13 @@ environment variable leaves a field unset.
 | `--state-dir` | `OTTI_STATE_DIR` | — | `$XDG_STATE_HOME/otti` (otherwise `~/.local/state/otti`); holds proxy tokens of agentless devices |
 
 When the server is missing, or a command that sends the CLI token has no token
-file, the command fails with ``no Otti server or token configured; run `otti connect` `` (exit code `2`). `--json` on `where`, `impact`,
-`join-token`, `enroll`, `refresh`, `check`, `discover` and `change` prints JSON
-output for scripts and agents. `otti change open` includes the grouped
-`blast_radius` in both human and JSON output; check it for the host or network
-path you depend on before touching anything.
+file, the command fails with
+``no Otti server or token configured; run `otti connect` ``
+(exit code `2`). `--json` on `where`, `impact`, `join-token`, `enroll`,
+`refresh`, `check`, `discover` and `change` prints JSON output for scripts and
+agents. `otti change open` includes the grouped `blast_radius` in both human
+and JSON output; check it for the host or network path you depend on before
+touching anything.
 
 | Exit code | Meaning |
 | --- | --- |

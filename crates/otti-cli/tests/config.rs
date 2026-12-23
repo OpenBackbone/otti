@@ -10,7 +10,8 @@ use common::{lookup_test_environment, parse_test_command_line, write_test_token_
 use otti_api::{ServerUrlError, YamlConfigError};
 use otti_cli::cli::CommandLine;
 use otti_cli::config::{
-    CliConfig, ConfigError, TokenError, load_token, resolve_config, resolve_config_with_environment,
+    CliConfig, ConfigError, TokenError, read_token_file, resolve_config,
+    resolve_config_with_environment,
 };
 use otti_cli::constant::{CLI_CONFIG_FORMAT, CLI_PROGRAM_NAME, CONFIG_FILE_NAME, ENV_STATE_DIR};
 use otti_cli::error::CliError;
@@ -462,10 +463,10 @@ fn resolve_config_does_not_read_token_file() {
 }
 
 #[test]
-fn load_token_reads_and_trims_token_file() {
+fn read_token_file_reads_and_trims_token() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let token_path = write_test_token_file(temp_dir.path());
-    let token = load_token(&token_path).expect("load token");
+    let token = read_token_file(&token_path).expect("read token file");
     assert_eq!(token, TEST_ADMIN_TOKEN);
 }
 
@@ -473,7 +474,7 @@ fn load_token_reads_and_trims_token_file() {
 fn missing_token_file_is_missing_error() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let missing_path = temp_dir.path().join(MISSING_TOKEN_FILE_NAME);
-    let error = load_token(&missing_path).expect_err("missing token file");
+    let error = read_token_file(&missing_path).expect_err("missing token file");
     assert!(matches!(error, TokenError::Missing { path } if path == missing_path));
 }
 
@@ -482,7 +483,7 @@ fn empty_token_file_is_empty_error() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let token_path = temp_dir.path().join(MISSING_TOKEN_FILE_NAME);
     std::fs::write(&token_path, EMPTY_TOKEN_FILE_CONTENT).expect("write empty token file");
-    let error = load_token(&token_path).expect_err("empty token file");
+    let error = read_token_file(&token_path).expect_err("empty token file");
     assert!(matches!(error, TokenError::Empty { path } if path == token_path));
 }
 
@@ -491,7 +492,7 @@ fn token_file_with_internal_whitespace_is_rejected() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let token_path = temp_dir.path().join(MISSING_TOKEN_FILE_NAME);
     std::fs::write(&token_path, MULTILINE_TOKEN_FILE_CONTENT).expect("write multiline token file");
-    let error = load_token(&token_path).expect_err("multiline token file");
+    let error = read_token_file(&token_path).expect_err("multiline token file");
     assert!(matches!(
         error,
         TokenError::ContainsWhitespace { path } if path == token_path
@@ -502,6 +503,6 @@ fn token_file_with_internal_whitespace_is_rejected() {
 fn directory_token_path_is_read_error() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let token_path = temp_dir.path().to_path_buf();
-    let error = load_token(&token_path).expect_err("directory token path");
+    let error = read_token_file(&token_path).expect_err("directory token path");
     assert!(matches!(error, TokenError::Read { path, .. } if path == token_path));
 }

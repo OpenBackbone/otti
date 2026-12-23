@@ -51,7 +51,8 @@ pub use command_runner::{
     run_checked_command,
 };
 pub use config::{
-    CliConfig, ConfigError, TokenError, load_token, resolve_config, resolve_config_with_environment,
+    CliConfig, ConfigError, TokenError, read_token_file, resolve_config,
+    resolve_config_with_environment,
 };
 pub use connect::run_connect;
 pub use discover::{
