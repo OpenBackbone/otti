@@ -145,10 +145,9 @@ pub fn resolve_config_with_environment(
     let server_url = resolve_configured_server_url(command_line, get_environment_variable)?;
     let token_file = resolve_configured_token_file(command_line, get_environment_variable);
     let state_dir = resolve_state_dir(command_line, get_environment_variable)?;
-    let loaded_config = if server_url.is_some() && token_file.is_some() {
-        None
-    } else {
-        load_config_file_setting(get_environment_variable)?
+    let loaded_config = match (server_url.is_some(), token_file.is_some()) {
+        (true, true) => None,
+        _ => load_config_file_setting(get_environment_variable)?,
     };
     let server_url = resolve_server_url(server_url, loaded_config.as_ref())?;
     let token_file = resolve_token_file(token_file, loaded_config.as_ref())?;

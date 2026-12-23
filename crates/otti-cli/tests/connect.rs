@@ -59,14 +59,6 @@ impl ConnectFixture {
         }
     }
 
-    fn directory(&self) -> &Path {
-        self.temp_dir.path()
-    }
-
-    fn config_path(&self) -> &Path {
-        &self.config_path
-    }
-
     fn run(
         &self,
         options: &ConnectOptions,
@@ -77,13 +69,12 @@ impl ConnectFixture {
             options,
             token_file,
             Some(config_text.as_str()),
-            self.directory(),
+            self.temp_dir.path(),
         )
     }
 }
 
-fn assert_connect_wrote_nothing(result: &Result<(), CliError>, output: &str, config_path: &Path) {
-    assert!(result.is_err());
+fn assert_connect_wrote_nothing(output: &str, config_path: &Path) {
     assert!(output.is_empty());
     assert!(!config_path.exists());
 }
@@ -180,14 +171,14 @@ fn connect_writes_nothing_when_authenticated_check_fails() {
         HTTP_META_OK_RESPONSE.to_vec(),
         HTTP_UNAUTHORIZED_RESPONSE.to_vec(),
     ]);
-    write_test_token_file(fixture.directory());
+    write_test_token_file(fixture.temp_dir.path());
     let options = ConnectOptions {
         url: server.get_url(),
     };
     let (result, output) = fixture.run(&options, Some(Path::new(ADMIN_TOKEN_FILE_NAME)));
-    let error = result.as_ref().expect_err("unauthorized token");
+    let error = result.expect_err("unauthorized token");
     assert!(matches!(error, CliError::Api(_)));
-    assert_connect_wrote_nothing(&result, &output, fixture.config_path());
+    assert_connect_wrote_nothing(&output, &fixture.config_path);
     assert_connect_requests(&server.get_requests());
 }
 
@@ -195,14 +186,14 @@ fn connect_writes_nothing_when_authenticated_check_fails() {
 fn connect_writes_nothing_when_meta_check_fails() {
     let fixture = ConnectFixture::new();
     let server = ScriptedHttpServer::start(vec![HTTP_INTERNAL_ERROR_RESPONSE.to_vec()]);
-    write_test_token_file(fixture.directory());
+    write_test_token_file(fixture.temp_dir.path());
     let options = ConnectOptions {
         url: server.get_url(),
     };
     let (result, output) = fixture.run(&options, Some(Path::new(ADMIN_TOKEN_FILE_NAME)));
-    let error = result.as_ref().expect_err("meta failure");
+    let error = result.expect_err("meta failure");
     assert!(matches!(error, CliError::Api(_)));
-    assert_connect_wrote_nothing(&result, &output, fixture.config_path());
+    assert_connect_wrote_nothing(&output, &fixture.config_path);
     let requests = server.get_requests();
     assert_eq!(requests.len(), 1);
     assert!(requests[0].contains(META_PATH));
@@ -231,9 +222,9 @@ fn connect_writes_nothing_when_token_file_is_missing() {
         url: Url::parse(SYNTHETIC_SERVER_URL).expect("server URL"),
     };
     let (result, output) = fixture.run(&options, Some(Path::new(MISSING_TOKEN_FILE_NAME)));
-    let error = result.as_ref().expect_err("missing token file");
+    let error = result.expect_err("missing token file");
     assert!(matches!(error, CliError::Token(_)));
-    assert_connect_wrote_nothing(&result, &output, fixture.config_path());
+    assert_connect_wrote_nothing(&output, &fixture.config_path);
 }
 
 #[test]
