@@ -20,6 +20,7 @@ use otti_shared::private_file::{
 use otti_test_support::constant::{
     EXISTING_DIRECTORY_MODE, FORBIDDEN_PRIVATE_FILE_MODES, OWNER_EXECUTE_FILE_MODE,
     PERMISSIVE_FILE_MODE, STATE_DIRECTORY_NAME, SYMLINK_TARGET_NAME,
+    TOKEN_FILE_INTERNAL_WHITESPACE,
 };
 use otti_test_support::{get_mode, write_file_with_mode};
 

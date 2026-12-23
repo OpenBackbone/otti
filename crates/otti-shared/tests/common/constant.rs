@@ -47,5 +47,3 @@ pub const MISSING_PARENT_STATE_DIRECTORY_PATH: &str = "missing/state";
 pub const EMPTY_TOKEN_FILE_CONTENTS: &str = "";
 /// Surrounding whitespace trimmed from a token file.
 pub const TOKEN_FILE_SURROUNDING_WHITESPACE: &str = "\n \t";
-/// Whitespace inside a token that makes it invalid.
-pub const TOKEN_FILE_INTERNAL_WHITESPACE: &str = " \t";

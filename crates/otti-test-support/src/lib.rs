@@ -30,7 +30,7 @@ pub fn get_mode(path: &Path) -> u32 {
 }
 
 /// Writes `contents` to `path` and sets its Unix permission `mode`.
-pub fn write_file_with_mode(path: &Path, contents: &str, mode: u32) {
+pub fn write_file_with_mode(path: &Path, contents: impl AsRef<[u8]>, mode: u32) {
     std::fs::write(path, contents).expect("write test file");
     std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
         .expect("set test file mode");

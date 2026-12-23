@@ -192,8 +192,8 @@ pub const LINUX_SYSFS_FIXTURE_DIRECTORY: &str =
 
 /// Collect token used by state and join tests.
 pub const TEST_COLLECT_TOKEN: &str = "otti_33333333333333333333333333333333_3333333333333333333333333333333333333333333333333333333333333333";
-/// Whitespace inserted into a collect token to make it invalid.
-pub const COLLECT_TOKEN_INTERNAL_WHITESPACE: &str = " \t";
+/// Collect token file containing invalid UTF-8 bytes.
+pub const INVALID_UTF8_COLLECT_TOKEN: &[u8] = include_bytes!("../data/invalid_utf8_collect_token");
 /// Reporter ID used by join fixtures.
 pub const TEST_REPORTER_ID: &str = "0123456789abcdef0123456789abcdef";
 /// Reporter ID in the mismatched join response fixture.

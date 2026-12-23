@@ -14,7 +14,6 @@ workspace = true
 [dependencies]
 base16ct.workspace = true
 etcetera.workspace = true
-getrandom.workspace = true
 hmac.workspace = true
 macaddr.workspace = true
 serde.workspace = true
@@ -30,4 +29,3 @@ uuid.workspace = true
 
 [dev-dependencies]
 otti-test-support = { path = "../otti-test-support" }
-tempfile.workspace = true

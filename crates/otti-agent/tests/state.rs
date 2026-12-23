@@ -6,7 +6,9 @@ use common::constant::*;
 use otti_agent::constant::{COLLECT_TOKEN_FILE_NAME, IDENTITY_FILE_NAME};
 use otti_agent::state::{AgentState, StateError};
 use otti_shared::constant::{PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE};
-use otti_test_support::constant::{PERMISSIVE_FILE_MODE, STATE_DIRECTORY_NAME};
+use otti_test_support::constant::{
+    PERMISSIVE_FILE_MODE, STATE_DIRECTORY_NAME, TOKEN_FILE_INTERNAL_WHITESPACE,
+};
 use otti_test_support::{get_mode, write_file_with_mode};
 
 #[test]
@@ -78,7 +80,7 @@ fn collect_token_with_whitespace_is_invalid() {
     let token_path = state.get_collect_token_path();
     let contents = [
         TEST_COLLECT_TOKEN,
-        COLLECT_TOKEN_INTERNAL_WHITESPACE,
+        TOKEN_FILE_INTERNAL_WHITESPACE,
         TEST_COLLECT_TOKEN,
     ]
     .concat();
@@ -86,6 +88,22 @@ fn collect_token_with_whitespace_is_invalid() {
     let error = state
         .load_collect_token()
         .expect_err("collect token with whitespace");
+    assert!(matches!(
+        error,
+        StateError::InvalidCollectToken { path } if path == token_path
+    ));
+}
+
+#[test]
+fn collect_token_with_invalid_utf8_is_invalid() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let state_dir = directory.path().join(STATE_DIRECTORY_NAME);
+    let state = AgentState::open(&state_dir).expect("open state");
+    let token_path = state.get_collect_token_path();
+    write_file_with_mode(&token_path, INVALID_UTF8_COLLECT_TOKEN, PRIVATE_FILE_MODE);
+    let error = state
+        .load_collect_token()
+        .expect_err("invalid UTF-8 collect token");
     assert!(matches!(
         error,
         StateError::InvalidCollectToken { path } if path == token_path

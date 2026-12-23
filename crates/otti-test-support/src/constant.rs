@@ -26,6 +26,8 @@ pub const EXISTING_DIRECTORY_MODE: u32 = 0o755;
 pub const OWNER_EXECUTE_FILE_MODE: u32 = 0o700;
 /// Permission mode of a permissive token file used by security tests.
 pub const PERMISSIVE_FILE_MODE: u32 = 0o644;
+/// Whitespace inserted into a token to make it invalid.
+pub const TOKEN_FILE_INTERNAL_WHITESPACE: &str = " \t";
 /// Permission modes with a group or other bit that private readers reject.
 pub const FORBIDDEN_PRIVATE_FILE_MODES: [u32; 2] = [0o640, 0o604];
 /// Symlink target name used by symlink tests.
