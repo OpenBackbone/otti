@@ -13,13 +13,14 @@ use otti_shared::process::{
     CommandError, CommandOutput, build_timeout_error, receive_pipe_output, run_bounded_command,
     spawn_pipe_reader,
 };
+use otti_test_support::build_shell_script_arguments;
 use otti_test_support::constant::{
     COMMAND_TEST_COMPLETION_TIMEOUT_MILLISECONDS, COMMAND_TEST_DESCENDANT_SCRIPT,
     COMMAND_TEST_FAILURE_SCRIPT, COMMAND_TEST_FAILURE_STDERR, COMMAND_TEST_HUNG_SCRIPT,
     COMMAND_TEST_INVALID_UTF8_BYTE, COMMAND_TEST_INVALID_UTF8_SCRIPT,
     COMMAND_TEST_IO_ERROR_MESSAGE, COMMAND_TEST_MISSING_PROGRAM_PATH,
-    COMMAND_TEST_PROMPT_RETURN_MILLISECONDS, COMMAND_TEST_SHELL_ARGUMENTS,
-    COMMAND_TEST_SHELL_PROGRAM, COMMAND_TEST_STDOUT_AND_STDERR_SCRIPT, COMMAND_TEST_SUCCESS_OUTPUT,
+    COMMAND_TEST_PROMPT_RETURN_MILLISECONDS, COMMAND_TEST_SHELL_PROGRAM,
+    COMMAND_TEST_STDOUT_AND_STDERR_SCRIPT, COMMAND_TEST_SUCCESS_OUTPUT,
     COMMAND_TEST_TIMEOUT_MILLISECONDS,
 };
 
@@ -34,7 +35,7 @@ impl Read for FailingPipeReader {
 fn run_test_script(script: &str, timeout: Duration) -> Result<CommandOutput, CommandError> {
     run_bounded_command(
         COMMAND_TEST_SHELL_PROGRAM,
-        &[COMMAND_TEST_SHELL_ARGUMENTS[0], script],
+        &build_shell_script_arguments(script),
         timeout,
     )
 }

@@ -21,10 +21,10 @@ use otti_agent::fusion::{
 use otti_agent::snapshot::SnapshotBuilder;
 use otti_api::constant::NODE_KIND_VM;
 use otti_api::{CollectError, Collector, IdentityKey, Liveness, Timestamp};
+use otti_test_support::build_shell_script_arguments;
 use otti_test_support::constant::{
     COMMAND_TEST_INVALID_UTF8_SCRIPT, COMMAND_TEST_MISSING_PROGRAM_PATH,
-    COMMAND_TEST_SHELL_ARGUMENTS, COMMAND_TEST_SHELL_PROGRAM, COMMAND_TEST_SUCCESS_OUTPUT,
-    COMMAND_TEST_SUCCESS_SCRIPT,
+    COMMAND_TEST_SHELL_PROGRAM, COMMAND_TEST_SUCCESS_OUTPUT, COMMAND_TEST_SUCCESS_SCRIPT,
 };
 use time::OffsetDateTime;
 use uuid::Uuid;
@@ -429,28 +429,27 @@ fn snapshot_builder_retains_last_good_children_after_duplicate_names() {
     assert_eq!(second.children, first.children);
 }
 
+#[cfg(unix)]
 #[test]
 fn bounded_command_returns_stdout() {
     let runner = SystemVmrunRunner;
     let output = runner
         .run_command(
             Path::new(COMMAND_TEST_SHELL_PROGRAM),
-            &[COMMAND_TEST_SHELL_ARGUMENTS[0], COMMAND_TEST_SUCCESS_SCRIPT],
+            &build_shell_script_arguments(COMMAND_TEST_SUCCESS_SCRIPT),
         )
         .expect("bounded output");
     assert_eq!(output, COMMAND_TEST_SUCCESS_OUTPUT);
 }
 
+#[cfg(unix)]
 #[test]
 fn bounded_command_rejects_invalid_utf8_stdout() {
     let runner = SystemVmrunRunner;
     let error = runner
         .run_command(
             Path::new(COMMAND_TEST_SHELL_PROGRAM),
-            &[
-                COMMAND_TEST_SHELL_ARGUMENTS[0],
-                COMMAND_TEST_INVALID_UTF8_SCRIPT,
-            ],
+            &build_shell_script_arguments(COMMAND_TEST_INVALID_UTF8_SCRIPT),
         )
         .expect_err("invalid UTF-8 stdout");
     assert!(matches!(
@@ -466,10 +465,7 @@ fn system_vmrun_runner_reports_nonzero_exit_with_trimmed_stdout() {
     let runner = SystemVmrunRunner;
     match runner.run_command(
         Path::new(COMMAND_TEST_SHELL_PROGRAM),
-        &[
-            COMMAND_TEST_SHELL_ARGUMENTS[0],
-            FUSION_TEST_VMRUN_FAILURE_SCRIPT,
-        ],
+        &build_shell_script_arguments(FUSION_TEST_VMRUN_FAILURE_SCRIPT),
     ) {
         Err(CollectError::Unavailable(message)) => {
             assert!(message.starts_with(VMRUN_EXIT_ERROR_PREFIX));

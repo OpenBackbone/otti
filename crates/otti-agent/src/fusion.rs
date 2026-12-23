@@ -70,8 +70,8 @@ fn map_command_error(error: SharedCommandError) -> CollectError {
         SharedCommandError::Io(source) => {
             CollectError::Unavailable(format!("{VMRUN_OUTPUT_ERROR_PREFIX}{source}"))
         }
-        // The shared runner reports a non-zero exit through `CommandOutput`,
-        // so this preserves a failure value supplied by another caller.
+        // This arm exists only because the match must be exhaustive; the
+        // shared runner reports non-zero exits through `CommandOutput`.
         error @ SharedCommandError::Failed { .. } => CollectError::Unavailable(error.to_string()),
     }
 }
