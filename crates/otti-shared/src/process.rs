@@ -98,8 +98,10 @@ where
             program: program_name.clone(),
             source,
         })?;
-    let stdout_receiver = spawn_child_pipe_reader(child.stdout.take())?;
-    let stderr_receiver = spawn_child_pipe_reader(child.stderr.take())?;
+    let stdout_pipe = child.stdout.take();
+    let stdout_receiver = spawn_child_pipe_reader(&mut child, stdout_pipe)?;
+    let stderr_pipe = child.stderr.take();
+    let stderr_receiver = spawn_child_pipe_reader(&mut child, stderr_pipe)?;
     let status = wait_for_child(&mut child, &program_name, deadline, timeout)?;
     let stdout =
         receive_pipe_output_with_timeout(stdout_receiver, &program_name, deadline, timeout)?;
@@ -145,10 +147,16 @@ pub fn build_timeout_error(program: &str, timeout: Duration) -> CommandError {
 }
 
 fn spawn_child_pipe_reader<R: Read + Send + 'static>(
+    child: &mut Child,
     pipe: Option<R>,
 ) -> Result<Receiver<io::Result<Vec<u8>>>, CommandError> {
-    let pipe =
-        pipe.ok_or_else(|| CommandError::Io(io::Error::other(COMMAND_PIPE_MISSING_MESSAGE)))?;
+    let Some(pipe) = pipe else {
+        let _ = child.kill();
+        let _ = child.wait();
+        return Err(CommandError::Io(io::Error::other(
+            COMMAND_PIPE_MISSING_MESSAGE,
+        )));
+    };
     Ok(spawn_pipe_reader(pipe))
 }
 

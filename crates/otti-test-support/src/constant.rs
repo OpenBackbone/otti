@@ -114,9 +114,7 @@ pub const COMMAND_TEST_EMPTY_FAILURE_SCRIPT: &str = "exit 1";
 pub const COMMAND_TEST_INVALID_UTF8_SCRIPT: &str = "printf '\\377'";
 /// Byte written by [`COMMAND_TEST_INVALID_UTF8_SCRIPT`].
 pub const COMMAND_TEST_INVALID_UTF8_BYTE: u8 = 0xff;
-/// Synthetic missing program used to test command spawn failures.
-pub const COMMAND_TEST_MISSING_PROGRAM: &str = "otti-synthetic-missing-command";
 /// Missing program path used to test command spawn failures.
-pub const COMMAND_TEST_MISSING_PROGRAM_PATH: &str = "/nonexistent/otti-test/vmrun";
+pub const COMMAND_TEST_MISSING_PROGRAM_PATH: &str = "/nonexistent/otti-test/missing-program";
 /// Synthetic I/O error message used to test command error display.
 pub const COMMAND_TEST_IO_ERROR_MESSAGE: &str = "synthetic command I/O error";

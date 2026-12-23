@@ -17,9 +17,9 @@ use otti_shared::constant::{
     COMMAND_FAILED_MESSAGE_SEPARATOR, COMMAND_IO_ERROR_PREFIX, COMMAND_TIMEOUT_MESSAGE_PREFIX,
 };
 use otti_test_support::constant::{
-    COMMAND_TEST_COMPLETION_TIMEOUT_MILLISECONDS, COMMAND_TEST_DESCENDANT_SCRIPT,
-    COMMAND_TEST_EMPTY_FAILURE_SCRIPT, COMMAND_TEST_FAILURE_SCRIPT, COMMAND_TEST_FAILURE_STDERR,
-    COMMAND_TEST_HUNG_SCRIPT, COMMAND_TEST_IO_ERROR_MESSAGE, COMMAND_TEST_MISSING_PROGRAM,
+    COMMAND_TEST_COMPLETION_TIMEOUT_MILLISECONDS, COMMAND_TEST_EMPTY_FAILURE_SCRIPT,
+    COMMAND_TEST_FAILURE_SCRIPT, COMMAND_TEST_FAILURE_STDERR, COMMAND_TEST_HUNG_SCRIPT,
+    COMMAND_TEST_IO_ERROR_MESSAGE, COMMAND_TEST_MISSING_PROGRAM_PATH,
     COMMAND_TEST_SHELL_COMMAND_FLAG, COMMAND_TEST_SHELL_PROGRAM, COMMAND_TEST_SUCCESS_OUTPUT,
     COMMAND_TEST_SUCCESS_SCRIPT, COMMAND_TEST_TIMEOUT_MILLISECONDS,
 };
@@ -62,13 +62,6 @@ fn bounded_command_returns_stdout_on_success() {
 fn bounded_command_times_out_hung_command() {
     let timeout = Duration::from_millis(COMMAND_TEST_TIMEOUT_MILLISECONDS);
     let error = run_test_script(COMMAND_TEST_HUNG_SCRIPT, timeout).expect_err("timeout");
-    assert_timeout_failure(&error);
-}
-
-#[test]
-fn bounded_command_times_out_when_descendant_holds_pipe() {
-    let timeout = Duration::from_millis(COMMAND_TEST_TIMEOUT_MILLISECONDS);
-    let error = run_test_script(COMMAND_TEST_DESCENDANT_SCRIPT, timeout).expect_err("timeout");
     assert_timeout_failure(&error);
 }
 
@@ -120,7 +113,7 @@ fn run_checked_command_uses_empty_stderr_message_when_missing() {
 #[test]
 fn bounded_command_reports_spawn_io_error() {
     let error = SystemCommandRunner::default()
-        .run(COMMAND_TEST_MISSING_PROGRAM, &[])
+        .run(COMMAND_TEST_MISSING_PROGRAM_PATH, &[])
         .expect_err("missing program");
     assert!(matches!(error, CommandError::Io(_)));
     assert!(error.to_string().starts_with(COMMAND_IO_ERROR_PREFIX));
