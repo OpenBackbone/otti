@@ -1199,7 +1199,7 @@ checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
 
 [[package]]
 name = "otti-agent"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "base16ct",
  "bollard",
@@ -1223,7 +1223,7 @@ dependencies = [
 
 [[package]]
 name = "otti-api"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "base16ct",
  "etcetera",
@@ -1246,7 +1246,7 @@ dependencies = [
 
 [[package]]
 name = "otti-cli"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "base16ct",
  "clap",
@@ -1267,7 +1267,7 @@ dependencies = [
 
 [[package]]
 name = "otti-core"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "base16ct",
  "getrandom 0.4.4",
@@ -1293,7 +1293,7 @@ dependencies = [
 
 [[package]]
 name = "otti-server"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "axum",
  "clap",
@@ -1316,7 +1316,7 @@ dependencies = [
 
 [[package]]
 name = "otti-test-support"
-version = "0.4.0"
+version = "0.4.1"
 dependencies = [
  "otti-api",
  "url",

@@ -15,16 +15,28 @@ use crate::constant::{
     CLI_CONFIG_FORMAT, CONFIG_FILE_NAME, ENV_CONFIG_FILE, ENV_SERVER_URL, ENV_STATE_DIR,
     ENV_TOKEN_FILE, MISSING_CONNECTION_MESSAGE,
 };
+use crate::error::CliError;
 
-/// Resolved server URL and token file path for one CLI invocation.
+/// Resolved server URL, optional token file path and state directory for one
+/// CLI invocation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CliConfig {
     /// Base URL of the Otti server.
     pub server_url: Url,
-    /// Path of the file holding the admin bearer token.
-    pub token_file: PathBuf,
+    /// Path of the file holding the bearer token, when configured.
+    pub token_file: Option<PathBuf>,
     /// Directory holding proxy collect tokens and weak identities.
     pub state_dir: PathBuf,
+}
+
+impl CliConfig {
+    /// Loads the bearer token, or reports that no token file is configured.
+    pub fn load_token(&self) -> Result<String, CliError> {
+        let Some(token_file) = self.token_file.as_deref() else {
+            return Err(ConfigError::MissingConnection.into());
+        };
+        Ok(load_token(token_file)?)
+    }
 }
 
 /// Contents of the CLI configuration file.
@@ -54,8 +66,8 @@ pub enum ConfigError {
     /// The operating system provides no state directory.
     #[error("the operating system provides no state directory")]
     NoStateDirectory,
-    /// No Otti server or token file is configured in flags, environment or the
-    /// config file.
+    /// No Otti server or required token file is configured in flags,
+    /// environment or the config file.
     #[error("{}", MISSING_CONNECTION_MESSAGE)]
     MissingConnection,
     /// The config file could not be read.
@@ -150,7 +162,7 @@ pub fn resolve_config_with_environment(
         _ => load_config_file_setting(get_environment_variable)?,
     };
     let server_url = resolve_server_url(server_url, loaded_config.as_ref())?;
-    let token_file = resolve_token_file(token_file, loaded_config.as_ref())?;
+    let token_file = resolve_token_file(token_file, loaded_config.as_ref());
     Ok(CliConfig {
         server_url,
         token_file,
@@ -294,18 +306,14 @@ fn resolve_server_url(
 fn resolve_token_file(
     configured: Option<PathBuf>,
     loaded_config: Option<&LoadedConfigFile>,
-) -> Result<PathBuf, ConfigError> {
+) -> Option<PathBuf> {
     if let Some(token_file) = configured {
-        return Ok(token_file);
+        return Some(token_file);
     }
-    let Some(loaded) = loaded_config else {
-        return Err(ConfigError::MissingConnection);
-    };
-    let Some(token_file) = &loaded.file.token_file else {
-        return Err(ConfigError::MissingConnection);
-    };
+    let loaded = loaded_config?;
+    let token_file = loaded.file.token_file.as_ref()?;
     let Some(config_dir) = loaded.path.parent() else {
-        return Ok(token_file.clone());
+        return Some(token_file.clone());
     };
-    Ok(config_dir.join(token_file))
+    Some(config_dir.join(token_file))
 }

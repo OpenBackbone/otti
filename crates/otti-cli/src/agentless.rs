@@ -13,7 +13,7 @@ use uuid::Uuid;
 use crate::api::{ApiClient, ApiError};
 use crate::cli::{EnrollOptions, RefreshOptions};
 use crate::command_runner::{CommandRunner, SystemCommandRunner};
-use crate::config::{CliConfig, load_token};
+use crate::config::CliConfig;
 use crate::constant::{
     LINE_TERMINATOR, OUTPUT_FIELD_SEPARATOR, OUTPUT_REFRESH_FAILED_PREFIX, OUTPUT_REFRESHED_PREFIX,
 };
@@ -290,7 +290,7 @@ pub fn run_enroll(
     client: &ApiClient,
     output: &mut dyn Write,
 ) -> Result<(), CliError> {
-    let admin_token = load_token(&config.token_file)?;
+    let admin_token = config.load_token()?;
     let runner = SystemCommandRunner::default();
     let summary = enroll_device(
         &options.inventory,

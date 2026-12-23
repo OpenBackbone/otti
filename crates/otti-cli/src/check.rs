@@ -8,7 +8,7 @@ use otti_api::{LabelCheckRequest, LabelCheckResponse, Severity, Violation};
 
 use crate::api::ApiClient;
 use crate::cli::CheckOptions;
-use crate::config::{CliConfig, load_token};
+use crate::config::CliConfig;
 use crate::constant::{
     KEY_VALUE_SEPARATOR, LINE_TERMINATOR, OUTPUT_FIELD_SEPARATOR, OUTPUT_SEVERITY_ERROR,
     OUTPUT_SEVERITY_WARNING, PROBLEM_CANDIDATE_SEPARATOR, STANDARD_INPUT_PATH,
@@ -82,7 +82,7 @@ pub fn run_check(
     output: &mut dyn Write,
 ) -> Result<(), CliError> {
     let labels = load_candidate_labels(options)?;
-    let token = load_token(&config.token_file)?;
+    let token = config.load_token()?;
     let request = LabelCheckRequest {
         labels,
         host: options.host.clone(),

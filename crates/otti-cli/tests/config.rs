@@ -13,6 +13,7 @@ use otti_cli::config::{
     CliConfig, ConfigError, TokenError, load_token, resolve_config, resolve_config_with_environment,
 };
 use otti_cli::constant::{CLI_CONFIG_FORMAT, CLI_PROGRAM_NAME, CONFIG_FILE_NAME, ENV_STATE_DIR};
+use otti_cli::error::CliError;
 use otti_test_support::constant::{
     STATE_DIRECTORY_NAME, SYNTHETIC_SERVER_URL, UNSUPPORTED_CONFIG_FORMAT, UNSUPPORTED_SERVER_URL,
 };
@@ -37,6 +38,17 @@ fn resolve_with_test_environment(
 
 fn parse_test_graph_command() -> CommandLine {
     CommandLine::try_parse_from([CLI_PROGRAM_NAME, CLI_GRAPH_COMMAND]).expect("parse graph command")
+}
+
+fn resolve_config_from_file(contents: &str) -> (tempfile::TempDir, CliConfig) {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let config_path = write_test_config_file(temp_dir.path(), contents);
+    let config_text = config_path.to_string_lossy().into_owned();
+    let command_line = parse_test_graph_command();
+    let config =
+        resolve_with_test_environment(&command_line, None, None, Some(config_text.as_str()))
+            .expect("resolve config from file");
+    (temp_dir, config)
 }
 
 struct EnvironmentConfigFixture {
@@ -82,7 +94,7 @@ fn flags_override_server_and_token_file() {
         config.server_url,
         Url::parse(SYNTHETIC_SERVER_URL).expect("server URL")
     );
-    assert_eq!(config.token_file, token_path);
+    assert_eq!(config.token_file, Some(token_path));
 }
 
 #[test]
@@ -106,7 +118,7 @@ fn flags_override_environment_values() {
         config.server_url,
         Url::parse(SYNTHETIC_SERVER_URL).expect("server URL")
     );
-    assert_eq!(config.token_file, flag_token_path);
+    assert_eq!(config.token_file, Some(flag_token_path));
 }
 
 #[test]
@@ -124,7 +136,7 @@ fn config_file_is_not_read_when_flags_set_both_fields() {
         config.server_url,
         Url::parse(SYNTHETIC_SERVER_URL).expect("server URL")
     );
-    assert_eq!(config.token_file, flag_token_path);
+    assert_eq!(config.token_file, Some(flag_token_path));
 }
 
 #[test]
@@ -146,7 +158,7 @@ fn environment_values_apply_without_flags() {
         config.server_url,
         Url::parse(ENVIRONMENT_SERVER_URL).expect("environment server URL")
     );
-    assert_eq!(config.token_file, environment_token_path);
+    assert_eq!(config.token_file, Some(environment_token_path));
 }
 
 #[test]
@@ -157,25 +169,19 @@ fn environment_overrides_config_file_values() {
         config.server_url,
         Url::parse(ENVIRONMENT_SERVER_URL).expect("environment server URL")
     );
-    assert_eq!(config.token_file, fixture.environment_token_path);
+    assert_eq!(config.token_file, Some(fixture.environment_token_path));
 }
 
 #[test]
 fn config_file_supplies_server_and_relative_token_file() {
-    let temp_dir = tempfile::tempdir().expect("temp dir");
-    let config_path = write_test_config_file(temp_dir.path(), CONFIG_VALID_YAML);
-    let config_text = config_path.to_string_lossy().into_owned();
-    let command_line = parse_test_graph_command();
-    let config =
-        resolve_with_test_environment(&command_line, None, None, Some(config_text.as_str()))
-            .expect("resolve config from file");
+    let (temp_dir, config) = resolve_config_from_file(CONFIG_VALID_YAML);
     assert_eq!(
         config.server_url,
         Url::parse(CONFIG_SERVER_URL).expect("config server URL")
     );
     assert_eq!(
         config.token_file,
-        temp_dir.path().join(CONFIG_RELATIVE_TOKEN_FILE_NAME)
+        Some(temp_dir.path().join(CONFIG_RELATIVE_TOKEN_FILE_NAME))
     );
 }
 
@@ -187,7 +193,7 @@ fn config_file_is_not_read_when_environment_sets_both_fields() {
         config.server_url,
         Url::parse(ENVIRONMENT_SERVER_URL).expect("environment server URL")
     );
-    assert_eq!(config.token_file, fixture.environment_token_path);
+    assert_eq!(config.token_file, Some(fixture.environment_token_path));
 }
 
 #[test]
@@ -211,7 +217,7 @@ fn config_file_supplies_server_with_token_flag() {
         config.server_url,
         Url::parse(CONFIG_SERVER_URL).expect("config server URL")
     );
-    assert_eq!(config.token_file, flag_token_path);
+    assert_eq!(config.token_file, Some(flag_token_path));
 }
 
 #[test]
@@ -233,7 +239,7 @@ fn config_file_supplies_token_file_with_server_environment() {
     );
     assert_eq!(
         config.token_file,
-        temp_dir.path().join(CONFIG_RELATIVE_TOKEN_FILE_NAME)
+        Some(temp_dir.path().join(CONFIG_RELATIVE_TOKEN_FILE_NAME))
     );
 }
 
@@ -259,18 +265,15 @@ fn missing_explicit_config_file_is_read_error() {
 
 #[test]
 fn config_file_supplies_absolute_token_file() {
-    let temp_dir = tempfile::tempdir().expect("temp dir");
-    let config_path = write_test_config_file(temp_dir.path(), CONFIG_ABSOLUTE_TOKEN_YAML);
-    let config_text = config_path.to_string_lossy().into_owned();
-    let command_line = parse_test_graph_command();
-    let config =
-        resolve_with_test_environment(&command_line, None, None, Some(config_text.as_str()))
-            .expect("resolve config from file");
+    let (_temp_dir, config) = resolve_config_from_file(CONFIG_ABSOLUTE_TOKEN_YAML);
     assert_eq!(
         config.server_url,
         Url::parse(CONFIG_SERVER_URL).expect("config server URL")
     );
-    assert_eq!(config.token_file, PathBuf::from(CONFIG_ABSOLUTE_TOKEN_PATH));
+    assert_eq!(
+        config.token_file,
+        Some(PathBuf::from(CONFIG_ABSOLUTE_TOKEN_PATH))
+    );
 }
 
 #[test]
@@ -286,19 +289,17 @@ fn missing_connection_without_configured_server_or_token() {
 }
 
 #[test]
-fn config_file_without_token_file_is_missing_connection() {
-    let temp_dir = tempfile::tempdir().expect("temp dir");
-    let config_path = write_test_config_file(temp_dir.path(), CONFIG_SERVER_ONLY_YAML);
-    let config_text = config_path.to_string_lossy().into_owned();
-    let command_line = parse_test_graph_command();
-    let error =
-        resolve_with_test_environment(&command_line, None, None, Some(config_text.as_str()))
-            .expect_err("missing token file");
-    assert!(matches!(error, ConfigError::MissingConnection));
+fn config_file_without_token_file_resolves_without_token() {
+    let (_temp_dir, config) = resolve_config_from_file(CONFIG_SERVER_ONLY_YAML);
+    assert_eq!(
+        config.server_url,
+        Url::parse(CONFIG_SERVER_URL).expect("config server URL")
+    );
+    assert_eq!(config.token_file, None);
 }
 
 #[test]
-fn flag_server_without_token_file_is_missing_connection() {
+fn flag_server_without_token_file_resolves_without_token() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let config_path = write_test_config_file(temp_dir.path(), CONFIG_NO_CONNECTION_YAML);
     let config_text = config_path.to_string_lossy().into_owned();
@@ -309,10 +310,24 @@ fn flag_server_without_token_file_is_missing_connection() {
         CLI_GRAPH_COMMAND,
     ])
     .expect("parse graph command with server flag");
-    let error =
+    let config =
         resolve_with_test_environment(&command_line, None, None, Some(config_text.as_str()))
-            .expect_err("missing token file");
-    assert!(matches!(error, ConfigError::MissingConnection));
+            .expect("resolve config without token file");
+    assert_eq!(
+        config.server_url,
+        Url::parse(SYNTHETIC_SERVER_URL).expect("server URL")
+    );
+    assert_eq!(config.token_file, None);
+}
+
+#[test]
+fn load_token_without_token_file_is_missing_connection() {
+    let (_temp_dir, config) = resolve_config_from_file(CONFIG_SERVER_ONLY_YAML);
+    let error = config.load_token().expect_err("missing token file");
+    assert!(matches!(
+        error,
+        CliError::Config(ConfigError::MissingConnection)
+    ));
 }
 
 #[test]
@@ -443,7 +458,7 @@ fn resolve_config_does_not_read_token_file() {
     let command_line =
         parse_test_command_line(SYNTHETIC_SERVER_URL, &missing_path, &[CLI_GRAPH_COMMAND]);
     let config = resolve_config(&command_line).expect("resolve config without reading token");
-    assert_eq!(config.token_file, missing_path);
+    assert_eq!(config.token_file, Some(missing_path));
 }
 
 #[test]

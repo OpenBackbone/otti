@@ -11,7 +11,7 @@ use crate::check::run_check;
 use crate::cli::{
     CommandLine, CommandLineCommand, GraphOptions, ImpactOptions, JoinTokenOptions, WhereOptions,
 };
-use crate::config::{CliConfig, get_process_environment_variable, load_token, resolve_config};
+use crate::config::{CliConfig, get_process_environment_variable, resolve_config};
 use crate::connect::run_connect;
 use crate::constant::USAGE_CONNECT_REJECTS_SERVER_FLAG_MESSAGE;
 use crate::discover::run_discover;
@@ -74,7 +74,7 @@ pub fn run_where(
     output: &mut dyn Write,
 ) -> Result<(), CliError> {
     let metadata_filters = parse_metadata_filters(&options.metadata)?;
-    let token = load_token(&config.token_file)?;
+    let token = config.load_token()?;
     let lookup = client.lookup_nodes(&token, options.query.as_deref(), &metadata_filters)?;
     if lookup.nodes.is_empty() {
         return Err(build_no_match_error(
@@ -109,7 +109,7 @@ pub fn run_impact(
     client: &ApiClient,
     output: &mut dyn Write,
 ) -> Result<(), CliError> {
-    let token = load_token(&config.token_file)?;
+    let token = config.load_token()?;
     let impact = client.compute_impact(&token, &options.root)?;
     let text = format_impact(&impact, options.json)?;
     write_output(output, &text)
@@ -123,7 +123,7 @@ pub fn run_graph(
     output: &mut dyn Write,
 ) -> Result<(), CliError> {
     let metadata_filters = parse_metadata_filters(&options.metadata)?;
-    let token = load_token(&config.token_file)?;
+    let token = config.load_token()?;
     let graph = client.get_graph(&token, &metadata_filters)?;
     let text = format_pretty_json(&graph)?;
     write_output(output, &text)
@@ -136,7 +136,7 @@ pub fn run_join_token(
     client: &ApiClient,
     output: &mut dyn Write,
 ) -> Result<(), CliError> {
-    let token = load_token(&config.token_file)?;
+    let token = config.load_token()?;
     let request = JoinTokenCreateRequest {
         ttl_seconds: options.ttl_seconds,
     };

@@ -239,8 +239,11 @@ path. The config file is `OTTI_CONFIG` or, when unset,
 It has `format: 1` and optional `server` and `token_file` fields; a relative
 `token_file` is resolved against the config file's directory.
 
-Each command resolves the server and token from flags, then environment
-variables, then the config file. The config file is read only when a flag or
+Commands that talk to the server resolve the server from flags, then
+environment variables, then the config file. Commands that send the CLI token
+(`where`, `impact`, `graph`, `check`, `change`, `join-token`, `enroll`) also
+resolve the token file the same way; `refresh` uses each enrolled device's
+stored collect token instead. The config file is read only when a flag or
 environment variable leaves a field unset.
 
 | Flag | Environment | Config file | Default |
@@ -249,7 +252,8 @@ environment variable leaves a field unset.
 | `--token-file` | `OTTI_TOKEN_FILE` | `token_file` | — |
 | `--state-dir` | `OTTI_STATE_DIR` | — | `$XDG_STATE_HOME/otti` (otherwise `~/.local/state/otti`); holds proxy tokens of agentless devices |
 
-With no server or token configured, commands fail with ``no Otti server or token configured; run `otti connect` ``. `--json` on `where`, `impact`,
+When the server is missing, or a command that sends the CLI token has no token
+file, the command fails with ``no Otti server or token configured; run `otti connect` `` (exit code `2`). `--json` on `where`, `impact`,
 `join-token`, `enroll`, `refresh`, `check`, `discover` and `change` prints JSON
 output for scripts and agents. `otti change open` includes the grouped
 `blast_radius` in both human and JSON output; check it for the host or network
