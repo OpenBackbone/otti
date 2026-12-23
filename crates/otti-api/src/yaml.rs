@@ -31,12 +31,9 @@ pub fn parse_yaml<T: DeserializeOwned>(yaml: &str) -> Result<T, YamlError> {
     serde_saphyr::from_str(yaml)
 }
 
-/// Parses versioned configuration YAML and checks its format against
-/// `expected_format`.
-///
-/// First parses a lenient private `FormatHeader { format: u32 }` with no
-/// `deny_unknown_fields`, checks the version against `expected_format`, then
-/// parses the full YAML into `T`.
+/// Parses versioned configuration YAML, reporting a `format` other than
+/// `expected_format` as `UnsupportedFormat` even when the rest of the schema
+/// has changed.
 pub fn parse_versioned_yaml<T: DeserializeOwned>(
     _yaml: &str,
     _expected_format: u32,

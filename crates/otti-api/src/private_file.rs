@@ -12,8 +12,8 @@ pub enum PrivateDirectoryPolicy {
     /// Ensures `path` is a directory with mode `0700`, creating missing
     /// parents with mode `0700`.
     Enforce,
-    /// Ensures `path` is a directory with mode `0700` and rejects a symbolic
-    /// link.
+    /// Ensures `path` is a directory with mode `0700`, creating only `path`
+    /// itself; a missing parent or a symbolic link is an error.
     EnforceNoLink,
 }
 

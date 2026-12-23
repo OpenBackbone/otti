@@ -32,6 +32,14 @@ fn lookup_test_environment(
     }
 }
 
+fn missing_config_file_text(temp_dir: &tempfile::TempDir) -> String {
+    temp_dir
+        .path()
+        .join(CONFIG_FILE_NAME)
+        .to_string_lossy()
+        .into_owned()
+}
+
 #[test]
 fn flags_override_server_and_token_file() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
@@ -51,8 +59,7 @@ fn flags_override_environment_values() {
     let flag_token_path = temp_dir.path().join(ALTERNATE_TOKEN_FILE_NAME);
     let environment_token_path = temp_dir.path().join(MISSING_TOKEN_FILE_NAME);
     let environment_token_text = environment_token_path.to_string_lossy().into_owned();
-    let missing_config_path = temp_dir.path().join(CONFIG_FILE_NAME);
-    let missing_config_text = missing_config_path.to_string_lossy().into_owned();
+    let missing_config_text = missing_config_file_text(&temp_dir);
     let command_line =
         parse_test_command_line(TEST_SERVER_URL, &flag_token_path, &[CLI_GRAPH_COMMAND]);
     let config = resolve_config_with_environment(&command_line, &|name| {
@@ -76,8 +83,7 @@ fn environment_values_apply_without_flags() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let environment_token_path = temp_dir.path().join(MISSING_TOKEN_FILE_NAME);
     let environment_token_text = environment_token_path.to_string_lossy().into_owned();
-    let missing_config_path = temp_dir.path().join(CONFIG_FILE_NAME);
-    let missing_config_text = missing_config_path.to_string_lossy().into_owned();
+    let missing_config_text = missing_config_file_text(&temp_dir);
     let command_line = CommandLine::try_parse_from([CLI_PROGRAM_NAME, CLI_GRAPH_COMMAND])
         .expect("parse graph command");
     let config = resolve_config_with_environment(&command_line, &|name| {
@@ -101,8 +107,7 @@ fn default_server_url_applies_without_flag_or_environment() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let environment_token_path = temp_dir.path().join(MISSING_TOKEN_FILE_NAME);
     let environment_token_text = environment_token_path.to_string_lossy().into_owned();
-    let missing_config_path = temp_dir.path().join(CONFIG_FILE_NAME);
-    let missing_config_text = missing_config_path.to_string_lossy().into_owned();
+    let missing_config_text = missing_config_file_text(&temp_dir);
     let command_line = CommandLine::try_parse_from([CLI_PROGRAM_NAME, CLI_GRAPH_COMMAND])
         .expect("parse graph command");
     let config = resolve_config_with_environment(&command_line, &|name| {
@@ -124,8 +129,7 @@ fn default_server_url_applies_without_flag_or_environment() {
 #[test]
 fn default_token_file_uses_otti_state_directory() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
-    let missing_config_path = temp_dir.path().join(CONFIG_FILE_NAME);
-    let missing_config_text = missing_config_path.to_string_lossy().into_owned();
+    let missing_config_text = missing_config_file_text(&temp_dir);
     let command_line = CommandLine::try_parse_from([CLI_PROGRAM_NAME, CLI_GRAPH_COMMAND])
         .expect("parse graph command");
     let config = resolve_config_with_environment(&command_line, &|name| {
@@ -146,8 +150,7 @@ fn default_token_file_uses_otti_state_directory() {
 #[test]
 fn unsupported_server_url_scheme_is_rejected() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
-    let missing_config_path = temp_dir.path().join(CONFIG_FILE_NAME);
-    let missing_config_text = missing_config_path.to_string_lossy().into_owned();
+    let missing_config_text = missing_config_file_text(&temp_dir);
     let command_line = CommandLine::try_parse_from([CLI_PROGRAM_NAME, CLI_GRAPH_COMMAND])
         .expect("parse graph command");
     let error = resolve_config_with_environment(&command_line, &|name| {
