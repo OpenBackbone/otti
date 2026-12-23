@@ -81,8 +81,7 @@ fn load_or_create_weak_identity_creates_private_persisted_identity() {
     let identity_path = state_dir.join(IDENTITY_FILE_NAME);
     let first = load_or_create_weak_identity(&identity_path, PrivateDirectoryPolicy::Enforce)
         .expect("create weak identity");
-    assert_eq!(first.len(), NODE_IDENTITY_HEX_LENGTH);
-    assert!(is_lowercase_hex(&first, NODE_IDENTITY_HEX_LENGTH));
+    assert!(is_valid_persisted_identity(&first));
     assert_eq!(get_mode(&state_dir), PRIVATE_DIRECTORY_MODE);
     assert_eq!(get_mode(&identity_path), PRIVATE_FILE_MODE);
     assert_eq!(

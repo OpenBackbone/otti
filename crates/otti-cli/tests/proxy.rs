@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
 
 use common::constant::*;
-use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, NODE_KIND_DEVICE, REPORT_FORMAT};
+use otti_api::constant::{NODE_KIND_DEVICE, REPORT_FORMAT};
 use otti_api::{IdentityKey, Report, Timestamp, derive_node_identity};
 use otti_cli::constant::{
     PROXY_DIRECTORY_NAME, PROXY_IDENTITY_FILE_SUFFIX, PROXY_REPORT_SEQUENCE,
@@ -19,6 +19,7 @@ use otti_cli::proxy::{
     derive_proxy_reporter_identity,
 };
 use otti_shared::constant::{PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE, STATE_FILE_TEMP_SUFFIX};
+use otti_shared::identity::is_valid_persisted_identity;
 use otti_test_support::constant::{
     EXISTING_DIRECTORY_MODE, PERMISSIVE_FILE_MODE, STATE_DIRECTORY_NAME, SYMLINK_TARGET_NAME,
     TEST_MACHINE_ID,
@@ -119,13 +120,7 @@ fn weak_identity_is_used_when_no_strong_source_exists() {
     let identity = derive_proxy_reporter_identity(&observation, &state, TEST_NODE_PUBLIC_ID)
         .expect("derive identity");
     assert!(identity.identity_weak);
-    assert_eq!(identity.reporter_id.len(), NODE_IDENTITY_HEX_LENGTH);
-    assert!(
-        identity
-            .reporter_id
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-    );
+    assert!(is_valid_persisted_identity(&identity.reporter_id));
     assert_eq!(
         identity.identity_keys,
         vec![
