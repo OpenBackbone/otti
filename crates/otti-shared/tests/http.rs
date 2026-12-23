@@ -1,5 +1,3 @@
-#![cfg(feature = "http-client")]
-
 //! Shared HTTP client helpers, error mapping displays and request behavior.
 
 mod common;
@@ -28,7 +26,12 @@ use otti_shared::http::{
     send_get_request_with_optional_authorization, send_json_request,
 };
 use otti_test_support::constant::{
-    FAKE_SERVER_BIND_ADDRESS, HTTP_HEADER_TERMINATOR, HTTP_SCHEME_PREFIX,
+    FAKE_SERVER_BIND_ADDRESS, HTTP_GET_METHOD_PREFIX, HTTP_HEADER_TERMINATOR,
+    HTTP_META_OK_RESPONSE, HTTP_POST_METHOD_PREFIX, HTTP_REDIRECT_LOCATION_PLACEHOLDER,
+    HTTP_REDIRECT_RESPONSE_TEMPLATE, HTTP_SCHEME_PREFIX, HTTP_STATUS_INTERNAL_SERVER_ERROR,
+    HTTP_STATUS_SERVICE_UNAVAILABLE, HTTP_STATUS_TEMPORARY_REDIRECT, HTTP_UNAUTHORIZED_RESPONSE,
+    META_JSON, NOT_A_PROBLEM_LARGE_TEXT, NOT_A_PROBLEM_TEXT, PROBLEM_INTERNAL_JSON,
+    PROBLEM_UNAUTHORIZED_JSON, TEST_URL_PASSWORD, TEST_URL_USERNAME,
 };
 use otti_test_support::{ScriptedHttpServer, assert_bearer_authorization};
 use url::Url;
@@ -128,7 +131,7 @@ fn classifies_http_statuses() {
         HttpStatusClass::ServerError
     );
     assert_eq!(
-        classify_http_status(TEST_HTTP_STATUS_TEMPORARY_REDIRECT),
+        classify_http_status(HTTP_STATUS_TEMPORARY_REDIRECT),
         HttpStatusClass::ServerError
     );
 }
@@ -164,19 +167,17 @@ fn parse_json_response_wraps_invalid_json() {
 
 #[test]
 fn fallback_problem_trims_and_truncates_detail() {
-    let trimmed = build_fallback_problem(TEST_HTTP_STATUS_SERVICE_UNAVAILABLE, NOT_A_PROBLEM_TEXT);
+    let trimmed = build_fallback_problem(HTTP_STATUS_SERVICE_UNAVAILABLE, NOT_A_PROBLEM_TEXT);
     assert_eq!(trimmed.problem_type, PROBLEM_TYPE_DEFAULT);
     assert_eq!(trimmed.title, FALLBACK_PROBLEM_TITLE);
-    assert_eq!(trimmed.status, TEST_HTTP_STATUS_SERVICE_UNAVAILABLE);
+    assert_eq!(trimmed.status, HTTP_STATUS_SERVICE_UNAVAILABLE);
     assert_eq!(trimmed.detail, NOT_A_PROBLEM_TEXT.trim());
     assert_eq!(trimmed.code, FALLBACK_PROBLEM_CODE);
     assert!(trimmed.candidates.is_empty());
     assert!(trimmed.conflicts.is_empty());
 
-    let truncated = build_fallback_problem(
-        TEST_HTTP_STATUS_SERVICE_UNAVAILABLE,
-        NOT_A_PROBLEM_LARGE_TEXT,
-    );
+    let truncated =
+        build_fallback_problem(HTTP_STATUS_SERVICE_UNAVAILABLE, NOT_A_PROBLEM_LARGE_TEXT);
     assert_eq!(
         truncated.detail.chars().count(),
         FALLBACK_PROBLEM_DETAIL_MAX_LENGTH
@@ -190,13 +191,13 @@ fn fallback_problem_trims_and_truncates_detail() {
 
 #[test]
 fn build_error_problem_parses_problem_or_uses_fallback() {
-    let parsed = build_error_problem(TEST_HTTP_STATUS_SERVICE_UNAVAILABLE, PROBLEM_INTERNAL_JSON);
+    let parsed = build_error_problem(HTTP_STATUS_SERVICE_UNAVAILABLE, PROBLEM_INTERNAL_JSON);
     let expected = parse_problem(PROBLEM_INTERNAL_JSON).expect("problem fixture");
     assert_eq!(parsed, expected);
-    assert_eq!(parsed.status, TEST_HTTP_STATUS_INTERNAL_SERVER_ERROR);
+    assert_eq!(parsed.status, HTTP_STATUS_INTERNAL_SERVER_ERROR);
 
-    let fallback = build_error_problem(TEST_HTTP_STATUS_SERVICE_UNAVAILABLE, NOT_A_PROBLEM_TEXT);
-    assert_eq!(fallback.status, TEST_HTTP_STATUS_SERVICE_UNAVAILABLE);
+    let fallback = build_error_problem(HTTP_STATUS_SERVICE_UNAVAILABLE, NOT_A_PROBLEM_TEXT);
+    assert_eq!(fallback.status, HTTP_STATUS_SERVICE_UNAVAILABLE);
     assert_eq!(fallback.title, FALLBACK_PROBLEM_TITLE);
     assert_eq!(fallback.code, FALLBACK_PROBLEM_CODE);
     assert_eq!(fallback.detail, NOT_A_PROBLEM_TEXT.trim());
@@ -220,7 +221,7 @@ fn http_error_display_matches_error_prefixes() {
         [API_INVALID_RESPONSE_JSON_PREFIX, TEST_INVALID_JSON_MESSAGE].concat()
     );
 
-    let problem = build_fallback_problem(TEST_HTTP_STATUS_SERVICE_UNAVAILABLE, NOT_A_PROBLEM_TEXT);
+    let problem = build_fallback_problem(HTTP_STATUS_SERVICE_UNAVAILABLE, NOT_A_PROBLEM_TEXT);
     let status_text = problem.status.to_string();
     let expected = [
         HTTP_ERROR_MESSAGE_PREFIX,
@@ -250,7 +251,7 @@ fn get_request_sends_bearer_authorization_and_reads_response_body() {
 
     let requests = server.get_requests();
     assert_eq!(requests.len(), 1);
-    assert!(requests[0].starts_with(TEST_HTTP_GET_METHOD_PREFIX));
+    assert!(requests[0].starts_with(HTTP_GET_METHOD_PREFIX));
     assert!(requests[0].contains(META_PATH));
     assert_bearer_authorization(&requests[0], TEST_BEARER_TOKEN);
     assert!(requests[0].contains(TEST_USER_AGENT));
@@ -287,7 +288,7 @@ fn json_request_posts_json_with_bearer_authorization() {
 
     let requests = server.get_requests();
     assert_eq!(requests.len(), 1);
-    assert!(requests[0].starts_with(TEST_HTTP_POST_METHOD_PREFIX));
+    assert!(requests[0].starts_with(HTTP_POST_METHOD_PREFIX));
     assert_bearer_authorization(&requests[0], TEST_BEARER_TOKEN);
     let terminator =
         std::str::from_utf8(HTTP_HEADER_TERMINATOR).expect("header terminator is UTF-8");
@@ -325,8 +326,8 @@ fn read_json_success_falls_back_for_non_problem_body() {
     let error = read_json_success::<Meta>(response).expect_err("service unavailable");
     match error {
         HttpError::Problem { status, problem } => {
-            assert_eq!(status, TEST_HTTP_STATUS_SERVICE_UNAVAILABLE);
-            assert_eq!(problem.status, TEST_HTTP_STATUS_SERVICE_UNAVAILABLE);
+            assert_eq!(status, HTTP_STATUS_SERVICE_UNAVAILABLE);
+            assert_eq!(problem.status, HTTP_STATUS_SERVICE_UNAVAILABLE);
             assert_eq!(problem.title, FALLBACK_PROBLEM_TITLE);
             assert_eq!(problem.code, FALLBACK_PROBLEM_CODE);
             assert_eq!(problem.detail, NOT_A_PROBLEM_TEXT.trim());
@@ -401,15 +402,12 @@ fn http_agent_does_not_follow_redirects() {
     let agent = build_http_agent(TEST_USER_AGENT);
     let url = build_endpoint_url(&redirect_server.get_url(), META_PATH);
     let response = send_get_request(&agent, &url, TEST_BEARER_TOKEN).expect("redirect response");
-    assert_eq!(
-        response.status().as_u16(),
-        TEST_HTTP_STATUS_TEMPORARY_REDIRECT
-    );
+    assert_eq!(response.status().as_u16(), HTTP_STATUS_TEMPORARY_REDIRECT);
     let error = read_json_success::<Meta>(response).expect_err("redirect not followed");
     match error {
         HttpError::Problem { status, problem } => {
-            assert_eq!(status, TEST_HTTP_STATUS_TEMPORARY_REDIRECT);
-            assert_eq!(problem.status, TEST_HTTP_STATUS_TEMPORARY_REDIRECT);
+            assert_eq!(status, HTTP_STATUS_TEMPORARY_REDIRECT);
+            assert_eq!(problem.status, HTTP_STATUS_TEMPORARY_REDIRECT);
             assert_eq!(problem.code, FALLBACK_PROBLEM_CODE);
         }
         other => panic!("expected redirect problem, got {other:?}"),

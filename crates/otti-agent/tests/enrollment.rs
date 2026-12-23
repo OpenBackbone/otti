@@ -10,7 +10,9 @@ use otti_api::JoinRequest;
 use otti_api::constant::{JOIN_PATH, PROBLEM_CODE_UNAUTHORIZED};
 use otti_test_support::ScriptedHttpServer;
 use otti_test_support::assert_bearer_authorization;
-use otti_test_support::constant::{HTTP_HEADER_TERMINATOR, STATE_DIRECTORY_NAME};
+use otti_test_support::constant::{
+    HTTP_HEADER_TERMINATOR, HTTP_UNAUTHORIZED_RESPONSE, STATE_DIRECTORY_NAME,
+};
 
 fn build_state(directory: &tempfile::TempDir) -> AgentState {
     let state_dir = directory.path().join(STATE_DIRECTORY_NAME);

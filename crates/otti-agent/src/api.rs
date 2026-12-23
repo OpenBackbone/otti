@@ -48,7 +48,8 @@ pub trait AgentApi: Send + Sync {
 }
 
 /// ureq-backed API client configured with system-root TLS, request timeouts
-/// and no redirect that would forward the bearer token.
+/// and no redirect that would forward the bearer token. Request failure
+/// messages redact credentials from the server URL.
 pub struct AgentApiClient {
     agent: ureq::Agent,
     server_url: Url,
@@ -101,7 +102,7 @@ impl AgentApi for AgentApiClient {
 }
 
 /// Classifies an HTTP error status and body into an API error, parsing RFC
-/// 9457 problem bodies.
+/// 9457 problem bodies and truncating non-problem fallback details.
 pub fn classify_http_error(status: u16, body: &str) -> ApiError {
     let problem = build_error_problem(status, body);
     map_agent_http_error(HttpError::Problem {

@@ -15,7 +15,7 @@ use otti_cli::constant::{
     EXIT_CODE_FAILURE, EXIT_CODE_SUCCESS, MISSING_CONNECTION_MESSAGE,
 };
 use otti_cli::error::{CliError, CommandExitCode};
-use otti_test_support::constant::SYNTHETIC_SERVER_URL;
+use otti_test_support::constant::{PROBLEM_UNAUTHORIZED_JSON, SYNTHETIC_SERVER_URL};
 
 fn run_otti_binary(arguments: &[&str], config_directory: &Path) -> Output {
     Command::new(env!("CARGO_BIN_EXE_otti"))

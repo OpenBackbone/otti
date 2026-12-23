@@ -202,12 +202,8 @@ pub const JOIN_REQUEST_JSON: &str = include_str!("../data/join_request.json");
 pub const JOIN_RESPONSE_JSON: &str = include_str!("../data/join_response.json");
 /// Mismatched join response fixture.
 pub const JOIN_RESPONSE_MISMATCH_JSON: &str = include_str!("../data/join_response_mismatch.json");
-/// Unauthorized RFC 9457 problem fixture.
-pub const PROBLEM_UNAUTHORIZED_JSON: &str = include_str!("../data/problem_unauthorized.json");
 /// Bad request RFC 9457 problem fixture.
 pub const PROBLEM_BAD_REQUEST_JSON: &str = include_str!("../data/problem_bad_request.json");
-/// Internal server error RFC 9457 problem fixture.
-pub const PROBLEM_INTERNAL_JSON: &str = include_str!("../data/problem_internal.json");
 /// Heartbeat reply fixture without `want_snapshot`.
 pub const HEARTBEAT_REPLY_NO_SNAPSHOT_JSON: &str =
     include_str!("../data/heartbeat_reply_no_snapshot.json");
@@ -222,15 +218,11 @@ pub const SYNTHETIC_OUTAGE_MESSAGE: &str = "synthetic outage";
 pub const HTTP_JOIN_OK_RESPONSE: &[u8] = include_bytes!("../data/http_join_ok.txt");
 /// Raw HTTP response fixture for a join with a mismatched reporter ID.
 pub const HTTP_JOIN_MISMATCH_RESPONSE: &[u8] = include_bytes!("../data/http_join_mismatch.txt");
-/// Raw HTTP response fixture for an unauthorized request.
-pub const HTTP_UNAUTHORIZED_RESPONSE: &[u8] = include_bytes!("../data/http_unauthorized.txt");
 /// Raw HTTP response fixture for a bad request.
 pub const HTTP_BAD_REQUEST_RESPONSE: &[u8] = include_bytes!("../data/http_bad_request.txt");
 /// Raw HTTP response fixture for a transient server error.
 pub const HTTP_INTERNAL_ERROR_RESPONSE: &[u8] = include_bytes!("../data/http_internal_error.txt");
 
-/// HTTP status code of a transient server error, used by API error tests.
-pub const HTTP_STATUS_SERVICE_UNAVAILABLE: u16 = 503;
 /// HTTP status code of a bad request, used by API error tests.
 pub const HTTP_STATUS_BAD_REQUEST: u16 = 400;
 

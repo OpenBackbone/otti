@@ -25,7 +25,7 @@ use otti_cli::constant::{
 use otti_cli::error::{CliError, CommandExitCode};
 use otti_test_support::ScriptedHttpServer;
 use otti_test_support::assert_bearer_authorization;
-use otti_test_support::constant::HTTP_HEADER_TERMINATOR;
+use otti_test_support::constant::{HTTP_HEADER_TERMINATOR, HTTP_POST_METHOD_PREFIX};
 
 fn build_label_argument(key: &str, value: &str) -> String {
     format!("{key}{KEY_VALUE_SEPARATOR}{value}")

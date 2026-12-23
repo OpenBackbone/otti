@@ -1,7 +1,0 @@
-{
-  "type": "about:blank",
-  "title": "Unauthorized",
-  "status": 401,
-  "detail": "missing or invalid bearer token",
-  "code": "unauthorized"
-}

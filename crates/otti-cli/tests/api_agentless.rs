@@ -8,7 +8,7 @@ use otti_api::{JoinRequest, JoinResponse, Report};
 use otti_cli::api::ApiClient;
 use otti_test_support::ScriptedHttpServer;
 use otti_test_support::assert_bearer_authorization;
-use otti_test_support::constant::HTTP_HEADER_TERMINATOR;
+use otti_test_support::constant::{HTTP_HEADER_TERMINATOR, HTTP_POST_METHOD_PREFIX};
 
 fn get_request_body(request: &str) -> &str {
     let terminator =

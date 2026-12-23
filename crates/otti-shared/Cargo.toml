@@ -28,3 +28,8 @@ ureq = { workspace = true, optional = true }
 
 [dev-dependencies]
 otti-test-support = { path = "../otti-test-support" }
+
+[[test]]
+name = "http"
+path = "tests/http.rs"
+required-features = ["http-client"]

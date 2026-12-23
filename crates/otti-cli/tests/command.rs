@@ -21,6 +21,7 @@ use otti_cli::constant::{
 use otti_cli::error::{CliError, CommandExitCode};
 use otti_shared::constant::HTTP_STATUS_UNAUTHORIZED;
 use otti_test_support::ScriptedHttpServer;
+use otti_test_support::constant::{HTTP_STATUS_INTERNAL_SERVER_ERROR, HTTP_UNAUTHORIZED_RESPONSE};
 
 fn run_test_command(command_line: CommandLine) -> (Result<(), CliError>, String) {
     let mut output = Vec::new();

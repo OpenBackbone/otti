@@ -266,17 +266,22 @@ pub fn classify_problem(problem: &Problem) -> ProblemClass {
     }
 }
 
-/// Classifies an HTTP error status and body into an API error.
+/// Classifies an HTTP error status and body into an API error, using the
+/// actual HTTP status for the problem.
 pub fn classify_http_error(status: u16, body: &str) -> ApiError {
-    let mut problem = build_error_problem(status, body);
-    problem.status = status;
-    ApiError::Problem(Box::new(problem))
+    let problem = build_error_problem(status, body);
+    map_cli_http_error(HttpError::Problem {
+        status,
+        problem: Box::new(problem),
+    })
 }
 
 fn map_cli_http_error(error: HttpError) -> ApiError {
     match error {
-        HttpError::Problem { status, problem } => {
-            let mut problem = problem;
+        HttpError::Problem {
+            status,
+            mut problem,
+        } => {
             problem.status = status;
             ApiError::Problem(problem)
         }

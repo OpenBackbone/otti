@@ -38,7 +38,9 @@ use otti_cli::constant::{
 use otti_cli::error::{CliError, CommandExitCode};
 use otti_test_support::ScriptedHttpServer;
 use otti_test_support::assert_bearer_authorization;
-use otti_test_support::constant::HTTP_HEADER_TERMINATOR;
+use otti_test_support::constant::{
+    HTTP_GET_METHOD_PREFIX, HTTP_HEADER_TERMINATOR, HTTP_POST_METHOD_PREFIX,
+};
 
 fn parse_change(fixture: &str) -> Change {
     serde_json::from_str(fixture).expect("change fixture")
