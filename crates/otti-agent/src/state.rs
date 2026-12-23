@@ -1,10 +1,13 @@
 //! Agent state directory, token storage and join enrollment.
 
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use otti_api::{JoinRequest, PrivateDirectoryPolicy, ensure_private_directory, write_private_file};
+use otti_api::JoinRequest;
+use otti_shared::private_file::{
+    PrivateDirectoryPolicy, TokenFileError, ensure_private_directory, read_token_file,
+    write_private_file,
+};
 
 use crate::api::AgentApi;
 use crate::constant::{COLLECT_TOKEN_FILE_NAME, IDENTITY_FILE_NAME};
@@ -69,16 +72,21 @@ impl AgentState {
     /// Reads the stored collect token, or `None` when no token file exists.
     pub fn load_collect_token(&self) -> Result<Option<String>, StateError> {
         let path = self.get_collect_token_path();
-        let contents = match fs::read_to_string(&path) {
-            Ok(contents) => contents,
-            Err(source) if source.kind() == io::ErrorKind::NotFound => return Ok(None),
-            Err(source) => return Err(StateError::Io { path, source }),
-        };
-        let token = contents.trim();
-        if token.is_empty() {
-            return Err(StateError::InvalidCollectToken { path });
+        match read_token_file(&path) {
+            Ok(token) => Ok(Some(token)),
+            Err(TokenFileError::Io { source, .. }) if source.kind() == io::ErrorKind::NotFound => {
+                Ok(None)
+            }
+            Err(TokenFileError::Io { source, .. })
+                if source.kind() == io::ErrorKind::InvalidData =>
+            {
+                Err(StateError::InvalidCollectToken { path })
+            }
+            Err(TokenFileError::Io { source, .. }) => Err(StateError::Io { path, source }),
+            Err(TokenFileError::Empty { .. } | TokenFileError::ContainsWhitespace { .. }) => {
+                Err(StateError::InvalidCollectToken { path })
+            }
         }
-        Ok(Some(token.to_owned()))
     }
 
     /// Atomically writes the collect token with mode `0600`.

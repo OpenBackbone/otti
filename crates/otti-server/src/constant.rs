@@ -61,8 +61,6 @@ pub const EMPTY_QUERY_COMPONENT: &str = "";
 
 /// `WWW-Authenticate` value sent with `401` responses.
 pub const WWW_AUTHENTICATE_BEARER: &str = "Bearer";
-/// Permission bits a private admin token file may not have (group and other).
-pub const ADMIN_TOKEN_FILE_FORBIDDEN_MODE_MASK: u32 = 0o077;
 /// Line ending written after the bootstrap admin token.
 pub const ADMIN_TOKEN_FILE_TRAILING_NEWLINE: &str = "\n";
 /// Default lifetime of a single-use join token, in seconds (15 minutes).

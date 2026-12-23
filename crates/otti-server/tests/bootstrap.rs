@@ -10,12 +10,12 @@ use std::path::PathBuf;
 use common::constant::*;
 use common::{build_test_config, build_test_timestamp};
 use otti_api::TokenScope;
-use otti_api::constant::PRIVATE_FILE_MODE;
 use otti_core::store::{NewToken, Store};
 use otti_server::bootstrap::{BootstrapError, ensure_admin_token, get_admin_token_path};
 use otti_server::constant::{
     ADMIN_TOKEN_FILE_NAME, ADMIN_TOKEN_FILE_TRAILING_NEWLINE, DATABASE_FILE_NAME,
 };
+use otti_shared::constant::PRIVATE_FILE_MODE;
 use otti_test_support::constant::{STATE_DIRECTORY_NAME, SYMLINK_TARGET_NAME};
 use otti_test_support::get_mode;
 

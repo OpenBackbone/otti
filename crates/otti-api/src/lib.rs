@@ -20,7 +20,6 @@ mod mac;
 mod meta;
 pub mod metadata;
 mod node;
-pub mod private_file;
 mod problem;
 mod read;
 mod report;
@@ -50,7 +49,6 @@ pub use metadata::{
     has_reserved_metadata_prefix, is_valid_metadata_key, merge_metadata,
 };
 pub use node::{CollectError, Collector, IdentityKey, Liveness, ObservedNode, ReportedNode};
-pub use private_file::{PrivateDirectoryPolicy, ensure_private_directory, write_private_file};
 pub use problem::Problem;
 pub use read::{LabelCheckRequest, LabelCheckResponse, NodeLookup};
 pub use report::{Heartbeat, HeartbeatReply, Leaving, Report, ReporterId};

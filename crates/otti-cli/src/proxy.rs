@@ -1,27 +1,25 @@
 //! Proxy reporter identity, per-device state and report building.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fs::File;
-use std::io::{self, Read};
+use std::io;
 use std::path::{Path, PathBuf};
 
-use otti_api::constant::{
-    NODE_IDENTITY_HEX_LENGTH, PERMISSION_BITS_MASK, PRIVATE_FILE_MODE, REPORT_FORMAT,
-};
+use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, REPORT_FORMAT};
 use otti_api::{
-    IdentityKey, PrivateDirectoryPolicy, Report, ReportedNode, Timestamp, derive_node_identity,
-    ensure_private_directory, normalize_mac_address, write_private_file,
+    IdentityKey, Report, ReportedNode, Timestamp, derive_node_identity, normalize_mac_address,
 };
-use rustix::fs::{FileType, Mode, OFlags, Stat, fstat, open};
-use rustix::io::Errno;
+pub use otti_shared::private_file::read_private_file;
+use otti_shared::private_file::{
+    PrivateDirectoryPolicy, TokenFileError, ensure_private_directory, read_token_file,
+    write_private_file,
+};
 use uuid::Uuid;
 
 use crate::constant::{
-    LOWERCASE_HEX_FIRST_BYTE, LOWERCASE_HEX_LAST_BYTE, PRIVATE_FILE_INVALID_MESSAGE,
-    PROXY_DIRECTORY_NAME, PROXY_IDENTITY_FILE_SUFFIX, PROXY_REPORT_SEQUENCE,
-    PROXY_TOKEN_FILE_SUFFIX, PROXY_TRANSPORT_METADATA_KEY, SINGLE_NODE_LIVENESS,
-    TRANSPORT_NAME_ADB, TRANSPORT_NAME_PING, TRANSPORT_NAME_SSH, TRANSPORT_NAME_TCP,
-    WEAK_IDENTITY_BYTES,
+    LOWERCASE_HEX_FIRST_BYTE, LOWERCASE_HEX_LAST_BYTE, PROXY_DIRECTORY_NAME,
+    PROXY_IDENTITY_FILE_SUFFIX, PROXY_REPORT_SEQUENCE, PROXY_TOKEN_FILE_SUFFIX,
+    PROXY_TRANSPORT_METADATA_KEY, SINGLE_NODE_LIVENESS, TRANSPORT_NAME_ADB, TRANSPORT_NAME_PING,
+    TRANSPORT_NAME_SSH, TRANSPORT_NAME_TCP, WEAK_IDENTITY_BYTES,
 };
 use crate::inventory::{InventoryDevice, TransportConfig, is_valid_device_name};
 use crate::probe::{ProbeObservation, parse_machine_id, parse_serial};
@@ -130,19 +128,21 @@ impl ProxyState {
     pub fn load_collect_token(&self, device_name: &str) -> Result<Option<String>, ProxyStateError> {
         validate_device_name(device_name)?;
         let path = self.get_token_path(device_name);
-        let contents = match read_private_file(&path) {
-            Ok(contents) => contents,
-            Err(source) if source.kind() == io::ErrorKind::NotFound => return Ok(None),
-            Err(source) if source.kind() == io::ErrorKind::InvalidData => {
-                return Err(ProxyStateError::InvalidCollectToken { path });
+        match read_token_file(&path) {
+            Ok(token) => Ok(Some(token)),
+            Err(TokenFileError::Io { source, .. }) if source.kind() == io::ErrorKind::NotFound => {
+                Ok(None)
             }
-            Err(source) => return Err(ProxyStateError::Io { path, source }),
-        };
-        let token = contents.trim();
-        if token.is_empty() {
-            return Err(ProxyStateError::InvalidCollectToken { path });
+            Err(TokenFileError::Io { source, .. })
+                if source.kind() == io::ErrorKind::InvalidData =>
+            {
+                Err(ProxyStateError::InvalidCollectToken { path })
+            }
+            Err(TokenFileError::Io { source, .. }) => Err(ProxyStateError::Io { path, source }),
+            Err(TokenFileError::Empty { .. } | TokenFileError::ContainsWhitespace { .. }) => {
+                Err(ProxyStateError::InvalidCollectToken { path })
+            }
         }
-        Ok(Some(token.to_owned()))
     }
 
     /// Atomically writes the collect token of `device_name` with mode `0600`.
@@ -209,45 +209,6 @@ impl ProxyState {
             },
         )
     }
-}
-
-/// Reads a private regular file through one descriptor, rejecting symlinks,
-/// non-regular files and loose permissions; `ELOOP` and `EMLINK` count as
-/// rejected symlinks.
-pub fn read_private_file(path: &Path) -> io::Result<String> {
-    let open_flags = OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::NONBLOCK | OFlags::CLOEXEC;
-    let fd = match open(path, open_flags, Mode::empty()) {
-        Ok(fd) => fd,
-        Err(error) if is_symlink_open_error(error) => {
-            return Err(invalid_private_file_error());
-        }
-        Err(error) => return Err(error.into()),
-    };
-    let stat = fstat(&fd)?;
-    verify_private_regular_file(&stat)?;
-    let mut file = File::from(fd);
-    let mut contents = String::new();
-    file.read_to_string(&mut contents)?;
-    Ok(contents)
-}
-
-fn is_symlink_open_error(error: Errno) -> bool {
-    error == Errno::LOOP || error == Errno::MLINK
-}
-
-fn invalid_private_file_error() -> io::Error {
-    io::Error::new(io::ErrorKind::InvalidData, PRIVATE_FILE_INVALID_MESSAGE)
-}
-
-fn verify_private_regular_file(stat: &Stat) -> io::Result<()> {
-    let file_type = FileType::from_raw_mode(stat.st_mode);
-    let mode = Mode::from_raw_mode(stat.st_mode);
-    let extra_permission_bits =
-        u64::from(mode.bits()) & u64::from(PERMISSION_BITS_MASK) & !u64::from(PRIVATE_FILE_MODE);
-    if file_type == FileType::RegularFile && extra_permission_bits == 0 {
-        return Ok(());
-    }
-    Err(invalid_private_file_error())
 }
 
 /// Resolves the reporter ID, weakness flag and subject identity keys for one

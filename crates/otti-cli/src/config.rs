@@ -7,6 +7,7 @@ use otti_api::{
     HomeDirError, ServerUrlError, YamlConfigError, get_app_directories, parse_server_url,
     parse_versioned_yaml,
 };
+use otti_shared::private_file::{TokenFileError, read_token_file as read_shared_token_file};
 use serde::{Deserialize, Serialize};
 use url::Url;
 
@@ -202,32 +203,24 @@ fn get_default_config_file_path() -> Result<PathBuf, ConfigError> {
 
 /// Reads and trims the bearer token from `token_file`.
 pub fn read_token_file(token_file: &Path) -> Result<String, TokenError> {
-    let contents = match std::fs::read_to_string(token_file) {
-        Ok(contents) => contents,
-        Err(source) if source.kind() == std::io::ErrorKind::NotFound => {
-            return Err(TokenError::Missing {
+    match read_shared_token_file(token_file) {
+        Ok(token) => Ok(token),
+        Err(TokenFileError::Io { source, .. }) if source.kind() == std::io::ErrorKind::NotFound => {
+            Err(TokenError::Missing {
                 path: token_file.to_path_buf(),
-            });
+            })
         }
-        Err(source) => {
-            return Err(TokenError::Read {
-                path: token_file.to_path_buf(),
-                source,
-            });
-        }
-    };
-    let token = contents.trim();
-    if token.is_empty() {
-        return Err(TokenError::Empty {
+        Err(TokenFileError::Io { source, .. }) => Err(TokenError::Read {
             path: token_file.to_path_buf(),
-        });
-    }
-    if token.chars().any(char::is_whitespace) {
-        return Err(TokenError::ContainsWhitespace {
+            source,
+        }),
+        Err(TokenFileError::Empty { .. }) => Err(TokenError::Empty {
             path: token_file.to_path_buf(),
-        });
+        }),
+        Err(TokenFileError::ContainsWhitespace { .. }) => Err(TokenError::ContainsWhitespace {
+            path: token_file.to_path_buf(),
+        }),
     }
-    Ok(token.to_owned())
 }
 
 pub(crate) fn get_process_environment_variable(name: &str) -> Option<String> {

@@ -5,9 +5,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, UNINITIALIZED_MACHINE_ID};
-use otti_api::{
-    IdentityKey, PrivateDirectoryPolicy, derive_node_identity, ensure_private_directory,
-    normalize_mac_address, normalize_smbios_uuid, write_private_file,
+use otti_api::{IdentityKey, derive_node_identity, normalize_mac_address, normalize_smbios_uuid};
+use otti_shared::private_file::{
+    PrivateDirectoryPolicy, ensure_private_directory, write_private_file,
 };
 
 use crate::constant::{

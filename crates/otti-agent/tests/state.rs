@@ -5,7 +5,7 @@ mod common;
 use common::constant::*;
 use otti_agent::constant::{COLLECT_TOKEN_FILE_NAME, IDENTITY_FILE_NAME};
 use otti_agent::state::AgentState;
-use otti_api::constant::{PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE};
+use otti_shared::constant::{PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE};
 use otti_test_support::constant::STATE_DIRECTORY_NAME;
 use otti_test_support::get_mode;
 

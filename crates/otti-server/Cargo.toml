@@ -22,6 +22,7 @@ path = "src/main.rs"
 [dependencies]
 otti-api = { path = "../otti-api" }
 otti-core = { path = "../otti-core" }
+otti-shared = { path = "../otti-shared" }
 axum.workspace = true
 clap.workspace = true
 rustix.workspace = true

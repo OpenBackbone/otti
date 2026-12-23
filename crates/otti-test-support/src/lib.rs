@@ -9,8 +9,8 @@ use std::path::Path;
 
 use otti_api::constant::{
     AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_NAME, AUTHORIZATION_HEADER_SEPARATOR,
-    PERMISSION_BITS_MASK,
 };
+use otti_shared::constant::PERMISSION_BITS_MASK;
 use url::Url;
 
 use crate::constant::{

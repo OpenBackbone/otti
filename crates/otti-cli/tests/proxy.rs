@@ -6,10 +6,7 @@ use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
 
 use common::constant::*;
-use otti_api::constant::{
-    NODE_IDENTITY_HEX_LENGTH, NODE_KIND_DEVICE, PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE,
-    REPORT_FORMAT, STATE_FILE_TEMP_SUFFIX,
-};
+use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, NODE_KIND_DEVICE, REPORT_FORMAT};
 use otti_api::{IdentityKey, Report, Timestamp, derive_node_identity};
 use otti_cli::constant::{
     PROXY_DIRECTORY_NAME, PROXY_IDENTITY_FILE_SUFFIX, PROXY_REPORT_SEQUENCE,
@@ -21,6 +18,7 @@ use otti_cli::proxy::{
     ProxyReporterIdentity, ProxyState, ProxyStateError, build_proxy_report,
     derive_proxy_reporter_identity, read_private_file,
 };
+use otti_shared::constant::{PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE, STATE_FILE_TEMP_SUFFIX};
 use otti_test_support::constant::{EXISTING_DIRECTORY_MODE, STATE_DIRECTORY_NAME};
 use otti_test_support::get_mode;
 use time::OffsetDateTime;

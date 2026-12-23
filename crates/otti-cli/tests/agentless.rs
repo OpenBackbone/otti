@@ -11,7 +11,7 @@ use common::fake_probe::{
     FakeCommandResponse, FakeCommandRunner, build_failure_output, build_success_output,
 };
 use common::{bind_loopback_listener, get_closed_loopback_port};
-use otti_api::constant::{PRIVATE_FILE_MODE, REPORT_FORMAT};
+use otti_api::constant::REPORT_FORMAT;
 use otti_api::{
     IdentityKey, JoinRequest, JoinResponse, Report, ReporterId, TokenCreateResponse,
     derive_node_identity,
@@ -30,6 +30,7 @@ use otti_cli::constant::{
 use otti_cli::inventory::InventoryError;
 use otti_cli::probe::{ProbeError, build_ping_probe_command};
 use otti_cli::proxy::ProxyState;
+use otti_shared::constant::PRIVATE_FILE_MODE;
 use otti_test_support::constant::STATE_DIRECTORY_NAME;
 use otti_test_support::get_mode;
 

@@ -7,12 +7,14 @@ pub mod fake_api;
 pub mod fake_probe;
 
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use clap::Parser;
 use otti_api::constant::ADMIN_TOKEN_FILE_NAME;
 use otti_cli::cli::CommandLine;
 use otti_cli::constant::{CLI_PROGRAM_NAME, ENV_CONFIG_FILE, ENV_SERVER_URL, ENV_TOKEN_FILE};
+use otti_shared::constant::PRIVATE_FILE_MODE;
 
 use crate::common::constant::{ADMIN_TOKEN_FILE_CONTENT, CLI_SERVER_FLAG, CLI_TOKEN_FILE_FLAG};
 
@@ -51,8 +53,15 @@ pub fn lookup_test_environment(
 /// path.
 pub fn write_test_token_file(directory: &Path) -> PathBuf {
     let path = directory.join(ADMIN_TOKEN_FILE_NAME);
-    std::fs::write(&path, ADMIN_TOKEN_FILE_CONTENT).expect("write token file");
+    write_private_test_file(&path, ADMIN_TOKEN_FILE_CONTENT);
     path
+}
+
+/// Writes `contents` to `path` with the private file mode.
+pub fn write_private_test_file(path: &Path, contents: &str) {
+    std::fs::write(path, contents).expect("write private test file");
+    std::fs::set_permissions(path, std::fs::Permissions::from_mode(PRIVATE_FILE_MODE))
+        .expect("set private test file mode");
 }
 
 /// Parses a command line with the fake server URL, token path and trailing

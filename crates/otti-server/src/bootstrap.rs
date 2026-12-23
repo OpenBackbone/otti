@@ -12,12 +12,12 @@ use crate::constant::ADMIN_TOKEN_FILE_NAME;
 use std::os::unix::fs::{MetadataExt, PermissionsExt};
 
 #[cfg(unix)]
-use otti_api::constant::PERMISSION_BITS_MASK;
+use otti_shared::constant::{PERMISSION_BITS_MASK, PRIVATE_FILE_FORBIDDEN_MODE_MASK};
 #[cfg(unix)]
-use otti_api::write_private_file;
+use otti_shared::private_file::write_private_file;
 
 #[cfg(unix)]
-use crate::constant::{ADMIN_TOKEN_FILE_FORBIDDEN_MODE_MASK, ADMIN_TOKEN_FILE_TRAILING_NEWLINE};
+use crate::constant::ADMIN_TOKEN_FILE_TRAILING_NEWLINE;
 
 /// A failure preparing the bootstrap admin token file.
 #[derive(Debug, thiserror::Error)]
@@ -111,7 +111,7 @@ fn check_admin_token_permissions(
     path: &Path,
 ) -> Result<(), BootstrapError> {
     let mode = metadata.permissions().mode() & PERMISSION_BITS_MASK;
-    if mode & ADMIN_TOKEN_FILE_FORBIDDEN_MODE_MASK != 0 {
+    if mode & PRIVATE_FILE_FORBIDDEN_MODE_MASK != 0 {
         return Err(BootstrapError::PermissionsTooWide {
             path: path.to_path_buf(),
             mode,

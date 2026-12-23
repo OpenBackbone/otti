@@ -1255,7 +1255,6 @@ dependencies = [
  "otti-api",
  "otti-shared",
  "otti-test-support",
- "rustix",
  "schemars",
  "serde",
  "serde_json",
@@ -1302,6 +1301,7 @@ dependencies = [
  "http-body-util",
  "otti-api",
  "otti-core",
+ "otti-shared",
  "otti-test-support",
  "rustix",
  "serde",
@@ -1327,6 +1327,7 @@ dependencies = [
  "rustix",
  "serde",
  "serde_json",
+ "tempfile",
  "thiserror",
  "ureq",
  "url",
@@ -1337,6 +1338,7 @@ name = "otti-test-support"
 version = "0.4.1"
 dependencies = [
  "otti-api",
+ "otti-shared",
  "url",
 ]
 
