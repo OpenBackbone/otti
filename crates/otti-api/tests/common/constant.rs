@@ -101,12 +101,8 @@ pub const YAML_TEST_COUNT: u32 = 3;
 /// App name passed to the app directory lookup test.
 pub const APP_DIRECTORY_TEST_NAME: &str = "otti-app-directory-test";
 
-/// HTTPS server URL accepted by the URL parser.
-pub const SECURE_SERVER_URL: &str = "https://otti.example.test";
 /// HTTP loopback server URL accepted by the URL parser.
 pub const LOOPBACK_SERVER_URL: &str = "http://127.0.0.1:8787";
-/// Server URL using a scheme other than HTTP or HTTPS.
-pub const UNSUPPORTED_SERVER_URL: &str = "ftp://otti.example.test";
 /// Text that is not a valid URL.
 pub const INVALID_SERVER_URL: &str = "not a url";
 
@@ -116,7 +112,13 @@ pub const PRIVATE_FILE_TEST_CONTENTS: &str = "private test contents";
 pub const PRIVATE_FILE_REPLACEMENT_CONTENTS: &str = "replacement contents";
 /// File name used by the private file tests.
 pub const PRIVATE_FILE_TEST_NAME: &str = "state.txt";
-/// Existing directory mode preserved by `CreateOnly`.
-pub const EXISTING_DIRECTORY_MODE: u32 = 0o755;
-/// Symlink target directory name used by the private directory tests.
-pub const PRIVATE_DIRECTORY_SYMLINK_TARGET_NAME: &str = "symlink-target";
+/// State directory name used by private directory tests.
+pub const STATE_DIRECTORY_NAME: &str = "state";
+/// Nested state directory path created by the `CreateOnly` test.
+pub const NESTED_STATE_DIRECTORY_PATH: &str = "nested/state";
+/// Existing directory name used by directory mode tests.
+pub const EXISTING_DIRECTORY_NAME: &str = "existing";
+/// Parent directory name created by the `Enforce` test.
+pub const PARENT_DIRECTORY_NAME: &str = "parent";
+/// State directory path with a missing parent used by the `EnforceNoLink` test.
+pub const MISSING_PARENT_STATE_DIRECTORY_PATH: &str = "missing/state";

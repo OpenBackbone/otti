@@ -179,7 +179,7 @@ fn api_client_get_graph_returns_json() {
     let request = &requests[0];
     assert!(request.starts_with(HTTP_GET_METHOD_PREFIX));
     assert!(request.contains(GRAPH_PATH));
-    assert_bearer_authorization(request);
+    assert_bearer_authorization(request, TEST_ADMIN_TOKEN);
 }
 
 #[test]
@@ -199,7 +199,7 @@ fn api_client_lookup_nodes_sends_query_and_parses() {
     assert!(request.contains(NODES_PATH));
     assert!(request.contains(NODES_QUERY_PARAMETER));
     assert!(request.contains(TEST_QUERY));
-    assert_bearer_authorization(request);
+    assert_bearer_authorization(request, TEST_ADMIN_TOKEN);
 }
 
 #[test]
@@ -219,7 +219,7 @@ fn api_client_compute_impact_sends_root_and_parses() {
     assert!(request.contains(IMPACT_PATH));
     assert!(request.contains(IMPACT_ROOT_PARAMETER));
     assert!(request.contains(ENCODED_ROOT_VALUE));
-    assert_bearer_authorization(request);
+    assert_bearer_authorization(request, TEST_ADMIN_TOKEN);
 }
 
 #[test]
@@ -241,7 +241,7 @@ fn api_client_create_join_token_posts_request() {
     let raw_request = &requests[0];
     assert!(raw_request.starts_with(HTTP_POST_METHOD_PREFIX));
     assert!(raw_request.contains(JOIN_TOKENS_PATH));
-    assert_bearer_authorization(raw_request);
+    assert_bearer_authorization(raw_request, TEST_ADMIN_TOKEN);
     let terminator =
         std::str::from_utf8(HTTP_HEADER_TERMINATOR).expect("header terminator is UTF-8");
     let body = raw_request
@@ -323,7 +323,7 @@ fn api_client_does_not_follow_redirects_or_forward_token() {
     }
     let redirect_requests = redirect_server.get_requests();
     assert_eq!(redirect_requests.len(), 1);
-    assert_bearer_authorization(&redirect_requests[0]);
+    assert_bearer_authorization(&redirect_requests[0], TEST_ADMIN_TOKEN);
     assert!(target_server.get_requests().is_empty());
 }
 
@@ -344,7 +344,7 @@ fn api_client_lookup_nodes_encodes_query_and_filters() {
     assert!(request.contains(NODES_PATH));
     assert!(request.contains(&[NODES_QUERY_PARAMETER, KEY_VALUE_SEPARATOR, TEST_QUERY].concat()));
     assert!(request.contains(ENCODED_METADATA_FILTER));
-    assert_bearer_authorization(request);
+    assert_bearer_authorization(request, TEST_ADMIN_TOKEN);
 }
 
 #[test]
@@ -379,7 +379,7 @@ fn api_client_get_graph_encodes_filters() {
     assert!(request.starts_with(HTTP_GET_METHOD_PREFIX));
     assert!(request.contains(GRAPH_PATH));
     assert!(request.contains(ENCODED_GRAPH_METADATA_FILTER));
-    assert_bearer_authorization(request);
+    assert_bearer_authorization(request, TEST_ADMIN_TOKEN);
 }
 
 #[test]

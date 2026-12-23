@@ -229,7 +229,7 @@ The `otti` CLI has no implicit server URL or admin token. Point it at a server
 and token file once:
 
 ```sh
-otti connect http://otti.example.test:8787 --token-file ~/.local/state/otti/admin.token
+otti connect http://otti.example.test:8787 --token-file ~/.local/state/otti/write.token
 ```
 
 `otti connect` verifies the server and token against `/v1/meta` and

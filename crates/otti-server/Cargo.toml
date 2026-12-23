@@ -33,6 +33,7 @@ utoipa.workspace = true
 utoipa-axum.workspace = true
 
 [dev-dependencies]
+otti-test-support = { path = "../otti-test-support" }
 http-body-util.workspace = true
 serde_json.workspace = true
 tempfile.workspace = true

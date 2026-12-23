@@ -8,7 +8,7 @@ use common::constant::*;
 use otti_api::Problem;
 use otti_cli::agentless::AgentlessError;
 use otti_cli::api::ApiError;
-use otti_cli::config::TokenError;
+use otti_cli::config::{ConfigError, TokenError};
 use otti_cli::constant::{EXIT_CODE_DOMAIN, EXIT_CODE_FAILURE, EXIT_CODE_SUCCESS};
 use otti_cli::error::{CliError, CommandExitCode};
 
@@ -50,6 +50,13 @@ fn token_error_has_failure_exit_code() {
         path: PathBuf::from(MISSING_TOKEN_FILE_NAME),
     });
     assert_eq!(error.get_exit_code(), CommandExitCode::Failure);
+}
+
+#[test]
+fn missing_connection_error_has_failure_exit_code() {
+    let error = CliError::Config(ConfigError::MissingConnection);
+    assert_eq!(error.get_exit_code(), CommandExitCode::Failure);
+    assert_eq!(error.get_exit_code().get_code(), EXIT_CODE_FAILURE);
 }
 
 #[test]

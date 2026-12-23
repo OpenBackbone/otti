@@ -16,6 +16,7 @@ use otti_cli::constant::{
     CLI_CONFIG_FORMAT, CLI_PROGRAM_NAME, CONFIG_FILE_NAME, ENV_CONFIG_FILE, ENV_SERVER_URL,
     ENV_STATE_DIR, ENV_TOKEN_FILE,
 };
+use otti_test_support::constant::{SYNTHETIC_SERVER_URL, UNSUPPORTED_SERVER_URL};
 use url::Url;
 
 fn lookup_test_environment(
@@ -57,11 +58,12 @@ fn parse_test_graph_command() -> CommandLine {
 fn flags_override_server_and_token_file() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let token_path = temp_dir.path().join(ALTERNATE_TOKEN_FILE_NAME);
-    let command_line = parse_test_command_line(TEST_SERVER_URL, &token_path, &[CLI_GRAPH_COMMAND]);
+    let command_line =
+        parse_test_command_line(SYNTHETIC_SERVER_URL, &token_path, &[CLI_GRAPH_COMMAND]);
     let config = resolve_config(&command_line).expect("resolve config");
     assert_eq!(
         config.server_url,
-        Url::parse(TEST_SERVER_URL).expect("server URL")
+        Url::parse(SYNTHETIC_SERVER_URL).expect("server URL")
     );
     assert_eq!(config.token_file, token_path);
 }
@@ -75,7 +77,7 @@ fn flags_override_environment_values() {
     let missing_config_path = temp_dir.path().join(CONFIG_FILE_NAME);
     let missing_config_text = missing_config_path.to_string_lossy().into_owned();
     let command_line =
-        parse_test_command_line(TEST_SERVER_URL, &flag_token_path, &[CLI_GRAPH_COMMAND]);
+        parse_test_command_line(SYNTHETIC_SERVER_URL, &flag_token_path, &[CLI_GRAPH_COMMAND]);
     let config = resolve_with_test_environment(
         &command_line,
         Some(ENVIRONMENT_SERVER_URL),
@@ -85,7 +87,7 @@ fn flags_override_environment_values() {
     .expect("resolve config with environment");
     assert_eq!(
         config.server_url,
-        Url::parse(TEST_SERVER_URL).expect("server URL")
+        Url::parse(SYNTHETIC_SERVER_URL).expect("server URL")
     );
     assert_eq!(config.token_file, flag_token_path);
 }
@@ -97,13 +99,13 @@ fn config_file_is_not_read_when_flags_set_both_fields() {
     let config_path = write_test_config_file(temp_dir.path(), CONFIG_UNKNOWN_FIELD_YAML);
     let config_text = config_path.to_string_lossy().into_owned();
     let command_line =
-        parse_test_command_line(TEST_SERVER_URL, &flag_token_path, &[CLI_GRAPH_COMMAND]);
+        parse_test_command_line(SYNTHETIC_SERVER_URL, &flag_token_path, &[CLI_GRAPH_COMMAND]);
     let config =
         resolve_with_test_environment(&command_line, None, None, Some(config_text.as_str()))
             .expect("resolve config without reading config file");
     assert_eq!(
         config.server_url,
-        Url::parse(TEST_SERVER_URL).expect("server URL")
+        Url::parse(SYNTHETIC_SERVER_URL).expect("server URL")
     );
     assert_eq!(config.token_file, flag_token_path);
 }
@@ -308,7 +310,7 @@ fn flag_server_without_token_file_is_missing_connection() {
     let command_line = CommandLine::try_parse_from([
         CLI_PROGRAM_NAME,
         CLI_SERVER_FLAG,
-        TEST_SERVER_URL,
+        SYNTHETIC_SERVER_URL,
         CLI_GRAPH_COMMAND,
     ])
     .expect("parse graph command with server flag");
@@ -367,7 +369,7 @@ fn config_file_with_unsupported_server_url_scheme_is_rejected() {
     assert!(matches!(
         error,
         ConfigError::ServerUrl(ServerUrlError::UnsupportedScheme { value })
-            if value == UNSUPPORTED_SCHEME_SERVER_URL
+            if value == UNSUPPORTED_SERVER_URL
     ));
 }
 
@@ -379,7 +381,7 @@ fn unsupported_server_url_scheme_is_rejected() {
     let command_line = parse_test_graph_command();
     let error = resolve_with_test_environment(
         &command_line,
-        Some(UNSUPPORTED_SCHEME_SERVER_URL),
+        Some(UNSUPPORTED_SERVER_URL),
         None,
         Some(missing_config_text.as_str()),
     )
@@ -387,7 +389,7 @@ fn unsupported_server_url_scheme_is_rejected() {
     assert!(matches!(
         error,
         ConfigError::ServerUrl(ServerUrlError::UnsupportedScheme { value })
-            if value == UNSUPPORTED_SCHEME_SERVER_URL
+            if value == UNSUPPORTED_SERVER_URL
     ));
 }
 
@@ -409,7 +411,7 @@ fn state_dir_flag_overrides_environment_and_default() {
         ENV_STATE_DIR => Some(environment_state_text.clone()),
         _ => lookup_test_environment(
             name,
-            Some(TEST_SERVER_URL),
+            Some(SYNTHETIC_SERVER_URL),
             Some(token_path.to_string_lossy().as_ref()),
             None,
         ),
@@ -428,7 +430,12 @@ fn state_dir_environment_applies_without_flag() {
     let command_line = parse_test_graph_command();
     let config = resolve_config_with_environment(&command_line, &|name| match name {
         ENV_STATE_DIR => Some(environment_state_text.clone()),
-        _ => lookup_test_environment(name, Some(TEST_SERVER_URL), Some(token_text.as_str()), None),
+        _ => lookup_test_environment(
+            name,
+            Some(SYNTHETIC_SERVER_URL),
+            Some(token_text.as_str()),
+            None,
+        ),
     })
     .expect("resolve state directory");
     assert_eq!(config.state_dir, environment_state_dir);
@@ -439,7 +446,7 @@ fn resolve_config_does_not_read_token_file() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let missing_path = temp_dir.path().join(MISSING_TOKEN_FILE_NAME);
     let command_line =
-        parse_test_command_line(TEST_SERVER_URL, &missing_path, &[CLI_GRAPH_COMMAND]);
+        parse_test_command_line(SYNTHETIC_SERVER_URL, &missing_path, &[CLI_GRAPH_COMMAND]);
     let config = resolve_config(&command_line).expect("resolve config without reading token");
     assert_eq!(config.token_file, missing_path);
 }

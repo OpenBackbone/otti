@@ -4,11 +4,12 @@ mod common;
 
 use common::constant::*;
 use otti_api::{ServerUrlError, parse_server_url};
+use otti_test_support::constant::{SYNTHETIC_SERVER_URL, UNSUPPORTED_SERVER_URL};
 use url::Url;
 
 #[test]
 fn parse_server_url_accepts_http_and_https() {
-    for value in [SECURE_SERVER_URL, LOOPBACK_SERVER_URL] {
+    for value in [SYNTHETIC_SERVER_URL, LOOPBACK_SERVER_URL] {
         let parsed = parse_server_url(value).expect("valid server URL");
         assert_eq!(parsed, Url::parse(value).expect("expected URL"));
     }

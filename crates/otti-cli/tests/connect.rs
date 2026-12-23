@@ -6,7 +6,7 @@ use std::path::Path;
 
 use clap::Parser;
 use common::constant::*;
-use common::{assert_bearer_authorization, get_mode, write_test_token_file};
+use common::{assert_bearer_authorization, write_test_token_file};
 use otti_api::constant::{
     ADMIN_TOKEN_FILE_NAME, CHANGES_PATH, META_PATH, PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE,
 };
@@ -21,6 +21,8 @@ use otti_cli::constant::{
 };
 use otti_cli::error::CliError;
 use otti_test_support::ScriptedHttpServer;
+use otti_test_support::constant::SYNTHETIC_SERVER_URL;
+use otti_test_support::get_mode;
 use url::Url;
 
 fn lookup_connect_environment(name: &str, config_file: Option<&str>) -> Option<String> {
@@ -71,11 +73,7 @@ fn assert_connect_requests(requests: &[String]) {
     assert!(!requests[0].contains(AUTHORIZATION_HEADER_NAME));
     assert!(requests[1].starts_with(HTTP_GET_METHOD_PREFIX));
     assert!(requests[1].contains(CHANGES_PATH));
-    assert_bearer_authorization(&requests[1]);
-}
-
-fn build_connect_options(url: Url) -> ConnectOptions {
-    ConnectOptions { url }
+    assert_bearer_authorization(&requests[1], TEST_ADMIN_TOKEN);
 }
 
 #[test]
@@ -86,7 +84,9 @@ fn connect_writes_config_and_prints_only_its_path() {
         HTTP_CHANGES_LIST_OK_RESPONSE.to_vec(),
     ]);
     write_test_token_file(temp_dir.path());
-    let options = build_connect_options(server.get_url());
+    let options = ConnectOptions {
+        url: server.get_url(),
+    };
     let config_path = temp_dir.path().join(CONNECT_CONFIG_RELATIVE_PATH);
     let (result, output) = run_connect_with_environment(
         &options,
@@ -118,7 +118,9 @@ fn connect_writes_absolute_config_path() {
         HTTP_CHANGES_LIST_OK_RESPONSE.to_vec(),
     ]);
     let token_path = write_test_token_file(temp_dir.path());
-    let options = build_connect_options(server.get_url());
+    let options = ConnectOptions {
+        url: server.get_url(),
+    };
     let config_path = temp_dir.path().join(CONFIG_FILE_NAME);
     let config_text = config_path.to_string_lossy().into_owned();
     let (result, output) = run_connect_with_environment(
@@ -141,7 +143,9 @@ fn connect_writes_nothing_when_authenticated_check_fails() {
         HTTP_UNAUTHORIZED_RESPONSE.to_vec(),
     ]);
     write_test_token_file(temp_dir.path());
-    let options = build_connect_options(server.get_url());
+    let options = ConnectOptions {
+        url: server.get_url(),
+    };
     let config_path = temp_dir.path().join(CONNECT_CONFIG_RELATIVE_PATH);
     let config_text = config_path.to_string_lossy().into_owned();
     let (result, output) = run_connect_with_environment(
@@ -162,7 +166,9 @@ fn connect_writes_nothing_when_meta_check_fails() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let server = ScriptedHttpServer::start(vec![HTTP_INTERNAL_ERROR_RESPONSE.to_vec()]);
     write_test_token_file(temp_dir.path());
-    let options = build_connect_options(server.get_url());
+    let options = ConnectOptions {
+        url: server.get_url(),
+    };
     let config_path = temp_dir.path().join(CONNECT_CONFIG_RELATIVE_PATH);
     let config_text = config_path.to_string_lossy().into_owned();
     let (result, output) = run_connect_with_environment(
@@ -184,7 +190,9 @@ fn connect_writes_nothing_when_meta_check_fails() {
 #[test]
 fn connect_requires_token_file_argument() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
-    let options = build_connect_options(Url::parse(TEST_SERVER_URL).expect("server URL"));
+    let options = ConnectOptions {
+        url: Url::parse(SYNTHETIC_SERVER_URL).expect("server URL"),
+    };
     let config_path = temp_dir.path().join(CONNECT_CONFIG_RELATIVE_PATH);
     let config_text = config_path.to_string_lossy().into_owned();
     let (result, output) =
@@ -200,7 +208,9 @@ fn connect_requires_token_file_argument() {
 #[test]
 fn connect_writes_nothing_when_token_file_is_missing() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
-    let options = build_connect_options(Url::parse(TEST_SERVER_URL).expect("server URL"));
+    let options = ConnectOptions {
+        url: Url::parse(SYNTHETIC_SERVER_URL).expect("server URL"),
+    };
     let config_path = temp_dir.path().join(CONNECT_CONFIG_RELATIVE_PATH);
     let config_text = config_path.to_string_lossy().into_owned();
     let (result, output) = run_connect_with_environment(
@@ -220,7 +230,7 @@ fn connect_rejects_global_server_flag_in_dispatch() {
     let command_line = CommandLine::try_parse_from([
         CLI_PROGRAM_NAME,
         CLI_SERVER_FLAG,
-        TEST_SERVER_URL,
+        SYNTHETIC_SERVER_URL,
         CLI_CONNECT_COMMAND,
         ENVIRONMENT_SERVER_URL,
         CLI_TOKEN_FILE_FLAG,

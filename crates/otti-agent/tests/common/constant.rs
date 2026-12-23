@@ -60,8 +60,6 @@ pub const CONFIG_COLLECTOR_UNKNOWN_FIELD_YAML: &str =
 /// Synthetic example config committed with the crate.
 pub const EXAMPLE_CONFIG_YAML: &str = include_str!("../../config.example.yaml");
 
-/// Server URL used by fixtures with default settings.
-pub const SYNTHETIC_SERVER_URL: &str = "https://otti.example.test";
 /// Server URL that the valid config fixture sets.
 pub const TEST_SERVER_URL: &str = "https://otti.example.test:8443";
 /// Agent name that the valid and example config fixtures set.

@@ -2,15 +2,12 @@
 
 mod common;
 
+use common::assert_bearer_authorization;
 use common::constant::*;
-use otti_api::constant::{
-    AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, JOIN_PATH, REPORTS_PATH,
-};
+use otti_api::constant::{JOIN_PATH, REPORTS_PATH};
 use otti_api::{JoinRequest, JoinResponse, Report};
 use otti_cli::api::ApiClient;
-use otti_cli::constant::AUTHORIZATION_HEADER_NAME;
 use otti_test_support::ScriptedHttpServer;
-use otti_test_support::constant::HTTP_HEADER_NAME_VALUE_SEPARATOR;
 use otti_test_support::constant::HTTP_HEADER_TERMINATOR;
 
 fn get_request_body(request: &str) -> &str {
@@ -20,17 +17,6 @@ fn get_request_body(request: &str) -> &str {
         .split_once(terminator)
         .map(|(_, body)| body)
         .expect("request has body")
-}
-
-fn build_expected_authorization(token: &str) -> String {
-    [
-        AUTHORIZATION_HEADER_NAME,
-        HTTP_HEADER_NAME_VALUE_SEPARATOR,
-        AUTHORIZATION_BEARER_SCHEME,
-        AUTHORIZATION_HEADER_SEPARATOR,
-        token,
-    ]
-    .concat()
 }
 
 #[test]
@@ -53,7 +39,7 @@ fn api_client_exchange_join_token_posts_request() {
     let raw_request = &requests[0];
     assert!(raw_request.starts_with(HTTP_POST_METHOD_PREFIX));
     assert!(raw_request.contains(JOIN_PATH));
-    assert!(raw_request.contains(&build_expected_authorization(TEST_JOIN_TOKEN)));
+    assert_bearer_authorization(raw_request, TEST_JOIN_TOKEN);
     let actual_request: JoinRequest =
         serde_json::from_str(get_request_body(raw_request)).expect("join request JSON");
     assert_eq!(actual_request, request);
@@ -72,7 +58,7 @@ fn api_client_put_report_posts_report() {
     let raw_request = &requests[0];
     assert!(raw_request.starts_with(HTTP_POST_METHOD_PREFIX));
     assert!(raw_request.contains(REPORTS_PATH));
-    assert!(raw_request.contains(&build_expected_authorization(TEST_COLLECT_TOKEN)));
+    assert_bearer_authorization(raw_request, TEST_COLLECT_TOKEN);
     let actual_report: Report =
         serde_json::from_str(get_request_body(raw_request)).expect("report JSON");
     assert_eq!(actual_report, report);

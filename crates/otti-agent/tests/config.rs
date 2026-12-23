@@ -14,6 +14,7 @@ use otti_agent::constant::{
     DEFAULT_SNAPSHOT_INTERVAL_SECONDS,
 };
 use otti_api::{ServerUrlError, YamlConfigError};
+use otti_test_support::constant::SYNTHETIC_SERVER_URL;
 use url::Url;
 
 #[test]

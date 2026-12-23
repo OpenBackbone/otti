@@ -557,7 +557,7 @@ fn api_client_list_changes_gets_changes_path_and_parses() {
     let requests = server.get_requests();
     assert_eq!(requests.len(), 1);
     assert_request_line(&requests[0], HTTP_GET_METHOD_PREFIX, CHANGES_PATH);
-    assert_bearer_authorization(&requests[0]);
+    assert_bearer_authorization(&requests[0], TEST_ADMIN_TOKEN);
 }
 
 #[test]
@@ -581,7 +581,7 @@ fn api_client_open_change_posts_request_and_parses_response() {
     let requests = server.get_requests();
     assert_eq!(requests.len(), 1);
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, CHANGES_PATH);
-    assert_bearer_authorization(&requests[0]);
+    assert_bearer_authorization(&requests[0], TEST_ADMIN_TOKEN);
     let actual_request: ChangeOpenRequest =
         serde_json::from_str(parse_request_body(&requests[0])).expect("open request JSON");
     assert_eq!(actual_request, request);
@@ -600,7 +600,7 @@ fn api_client_get_change_gets_change_path_and_parses() {
     assert_eq!(requests.len(), 1);
     let expected_path = build_expected_change_uri(CHANGE_PATH, TEST_CHANGE_ID);
     assert_request_line(&requests[0], HTTP_GET_METHOD_PREFIX, &expected_path);
-    assert_bearer_authorization(&requests[0]);
+    assert_bearer_authorization(&requests[0], TEST_ADMIN_TOKEN);
 }
 
 #[test]
@@ -619,7 +619,7 @@ fn api_client_renew_change_posts_request_with_lease() {
     assert_eq!(requests.len(), 1);
     let expected_path = build_expected_change_uri(CHANGE_RENEW_PATH, TEST_CHANGE_ID);
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, &expected_path);
-    assert_bearer_authorization(&requests[0]);
+    assert_bearer_authorization(&requests[0], TEST_ADMIN_TOKEN);
     let actual_request: ChangeRenewRequest =
         serde_json::from_str(parse_request_body(&requests[0])).expect("renew request JSON");
     assert_eq!(actual_request, request);
@@ -664,7 +664,7 @@ fn api_client_encodes_change_ids_as_one_path_segment() {
         assert_eq!(requests.len(), 1);
         let expected_path = build_expected_change_uri(CHANGE_PATH, encoded_id);
         assert_request_line(&requests[0], HTTP_GET_METHOD_PREFIX, &expected_path);
-        assert_bearer_authorization(&requests[0]);
+        assert_bearer_authorization(&requests[0], TEST_ADMIN_TOKEN);
     }
 }
 
@@ -702,7 +702,7 @@ fn api_client_close_change_encodes_nested_traversal_id() {
     let expected_path =
         build_expected_change_uri(CHANGE_CLOSE_PATH, ENCODED_CHANGE_ID_WITH_NESTED_TRAVERSAL);
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, &expected_path);
-    assert_bearer_authorization(&requests[0]);
+    assert_bearer_authorization(&requests[0], TEST_ADMIN_TOKEN);
 }
 
 #[test]
@@ -792,7 +792,7 @@ fn api_client_close_change_posts_and_parses() {
     assert_eq!(requests.len(), 1);
     let expected_path = build_expected_change_uri(CHANGE_CLOSE_PATH, TEST_CHANGE_ID);
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, &expected_path);
-    assert_bearer_authorization(&requests[0]);
+    assert_bearer_authorization(&requests[0], TEST_ADMIN_TOKEN);
     assert_empty_object_request(&requests[0]);
 }
 
@@ -809,7 +809,7 @@ fn api_client_abandon_change_posts_and_parses() {
     assert_eq!(requests.len(), 1);
     let expected_path = build_expected_change_uri(CHANGE_ABANDON_PATH, TEST_CHANGE_ID);
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, &expected_path);
-    assert_bearer_authorization(&requests[0]);
+    assert_bearer_authorization(&requests[0], TEST_ADMIN_TOKEN);
     assert_empty_object_request(&requests[0]);
 }
 
@@ -932,7 +932,7 @@ fn run_change_open_human_writes_change_and_posts_request() {
     );
     assert_eq!(requests.len(), 1);
     assert_request_line(&requests[0], HTTP_POST_METHOD_PREFIX, CHANGES_PATH);
-    assert_bearer_authorization(&requests[0]);
+    assert_bearer_authorization(&requests[0], TEST_ADMIN_TOKEN);
     let actual_request: ChangeOpenRequest =
         serde_json::from_str(parse_request_body(&requests[0])).expect("open request JSON");
     assert_eq!(actual_request, build_test_change_open_request());

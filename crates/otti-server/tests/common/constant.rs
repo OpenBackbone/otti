@@ -106,8 +106,6 @@ pub const AFTER_JOIN_TOKEN_EXPIRY_SECONDS: i64 =
 pub const TEST_WIDE_ADMIN_TOKEN_MODE: u32 = 0o644;
 /// Owner-only file mode without group or other bits.
 pub const TEST_OWNER_ONLY_ADMIN_TOKEN_MODE: u32 = 0o700;
-/// File name of a symlink target outside the admin token path.
-pub const ADMIN_TOKEN_SYMLINK_TARGET_NAME: &str = "symlink-target";
 /// Content written to the symlink target file.
 pub const ADMIN_TOKEN_SYMLINK_TARGET_CONTENT: &str = "not a token";
 /// Fixed server boot time in test states, in Unix seconds.

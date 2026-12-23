@@ -2,12 +2,11 @@
 
 mod common;
 
-use std::os::unix::fs::PermissionsExt;
-
 use common::constant::*;
 use otti_agent::constant::{COLLECT_TOKEN_FILE_NAME, IDENTITY_FILE_NAME};
 use otti_agent::state::AgentState;
-use otti_api::constant::{PERMISSION_BITS_MASK, PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE};
+use otti_api::constant::{PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE};
+use otti_test_support::get_mode;
 
 #[test]
 fn opening_state_creates_private_directory() {
@@ -23,12 +22,7 @@ fn opening_state_creates_private_directory() {
         state.get_identity_path(),
         state_dir.join(IDENTITY_FILE_NAME)
     );
-    let mode = std::fs::metadata(&state_dir)
-        .expect("state directory metadata")
-        .permissions()
-        .mode()
-        & PERMISSION_BITS_MASK;
-    assert_eq!(mode, PRIVATE_DIRECTORY_MODE);
+    assert_eq!(get_mode(&state_dir), PRIVATE_DIRECTORY_MODE);
 }
 
 #[test]
@@ -48,12 +42,7 @@ fn collect_token_round_trips_with_private_permissions() {
         Some(TEST_COLLECT_TOKEN.to_owned())
     );
     let token_path = state.get_collect_token_path();
-    let mode = std::fs::metadata(&token_path)
-        .expect("token metadata")
-        .permissions()
-        .mode()
-        & PERMISSION_BITS_MASK;
-    assert_eq!(mode, PRIVATE_FILE_MODE);
+    assert_eq!(get_mode(&token_path), PRIVATE_FILE_MODE);
     let entries: Vec<_> = std::fs::read_dir(&state_dir)
         .expect("state directory")
         .map(|entry| entry.expect("state entry").file_name())

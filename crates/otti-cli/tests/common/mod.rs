@@ -7,21 +7,17 @@ pub mod fake_api;
 pub mod fake_probe;
 
 use std::net::{Ipv4Addr, SocketAddr, TcpListener};
-use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use clap::Parser;
 use otti_api::constant::{
     ADMIN_TOKEN_FILE_NAME, AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR,
-    PERMISSION_BITS_MASK,
 };
 use otti_cli::cli::CommandLine;
 use otti_cli::constant::{AUTHORIZATION_HEADER_NAME, CLI_PROGRAM_NAME};
 use otti_test_support::constant::HTTP_HEADER_NAME_VALUE_SEPARATOR;
 
-use crate::common::constant::{
-    ADMIN_TOKEN_FILE_CONTENT, CLI_SERVER_FLAG, CLI_TOKEN_FILE_FLAG, TEST_ADMIN_TOKEN,
-};
+use crate::common::constant::{ADMIN_TOKEN_FILE_CONTENT, CLI_SERVER_FLAG, CLI_TOKEN_FILE_FLAG};
 
 /// Binds an IPv4 loopback listener on an ephemeral port and returns it with its
 /// port.
@@ -39,23 +35,14 @@ pub fn get_closed_loopback_port() -> u16 {
     port
 }
 
-/// Returns the Unix permission bits of `path`.
-pub fn get_mode(path: &Path) -> u32 {
-    std::fs::metadata(path)
-        .expect("path metadata")
-        .permissions()
-        .mode()
-        & PERMISSION_BITS_MASK
-}
-
-/// Asserts that `request` carries the test admin bearer token.
-pub fn assert_bearer_authorization(request: &str) {
+/// Asserts that `request` carries the bearer `token`.
+pub fn assert_bearer_authorization(request: &str, token: &str) {
     let expected = [
         AUTHORIZATION_HEADER_NAME,
         HTTP_HEADER_NAME_VALUE_SEPARATOR,
         AUTHORIZATION_BEARER_SCHEME,
         AUTHORIZATION_HEADER_SEPARATOR,
-        TEST_ADMIN_TOKEN,
+        token,
     ]
     .concat();
     assert!(

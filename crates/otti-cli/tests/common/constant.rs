@@ -86,12 +86,8 @@ pub const HTTP_CHECK_OK_ERRORS_RESPONSE: &[u8] = include_bytes!("../data/http_ch
 
 /// Synthetic admin token stored in the token file fixture.
 pub const TEST_ADMIN_TOKEN: &str = "otti_44444444444444444444444444444444_4444444444444444444444444444444444444444444444444444444444444444";
-/// Synthetic server URL used by configuration tests.
-pub const TEST_SERVER_URL: &str = "https://otti.example.test";
 /// Synthetic server URL used by environment resolution tests.
 pub const ENVIRONMENT_SERVER_URL: &str = "https://otti-environment.example.test";
-/// Synthetic server URL with an unsupported scheme.
-pub const UNSUPPORTED_SCHEME_SERVER_URL: &str = "ftp://otti.example.test";
 /// Synthetic server URL stored in the CLI config file fixture.
 pub const CONFIG_SERVER_URL: &str = "https://otti-config.example.test";
 /// Token file name stored relative to the config file in the config fixture.
@@ -465,8 +461,6 @@ pub const ADB_MDNS_SERVICES_PAIRING_FIXTURE: &str =
 pub const TEST_ADB_SECOND_RESOLVED_TARGET: &str = "192.0.2.11:5555";
 /// Second ADB mDNS instance in the fixtures.
 pub const TEST_ADB_SECOND_MDNS_INSTANCE: &str = "adb-synthetic-0002";
-/// Permission mode of an existing state directory used by regression tests.
-pub const EXISTING_STATE_DIRECTORY_MODE: u32 = 0o755;
 
 /// Fixed `adb mdns services` fixture with a trailing-dot connect service type.
 pub const ADB_MDNS_SERVICES_TRAILING_DOT_FIXTURE: &str =

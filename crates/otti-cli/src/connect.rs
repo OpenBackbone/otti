@@ -1,7 +1,7 @@
 //! Server connection flow for `otti connect`.
 
 use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use otti_api::{
     PrivateDirectoryPolicy, ensure_private_directory, serialize_yaml, write_private_file,
@@ -29,7 +29,7 @@ pub fn run_connect(
             USAGE_CONNECT_REQUIRES_TOKEN_FILE_MESSAGE.to_owned(),
         ));
     };
-    let token_path = resolve_token_file_path(token_file, current_directory);
+    let token_path = current_directory.join(token_file);
     let token = load_token(&token_path)?;
     let client = ApiClient::new(options.url.clone());
     client.get_meta()?;
@@ -43,10 +43,6 @@ pub fn run_connect(
     let yaml = serialize_yaml(&config).map_err(ConfigError::from)?;
     write_config_file(&config_path, &yaml)?;
     write_config_path(output, &config_path)
-}
-
-fn resolve_token_file_path(token_file: &Path, current_directory: &Path) -> PathBuf {
-    current_directory.join(token_file)
 }
 
 fn write_config_file(config_path: &Path, yaml: &str) -> Result<(), ConfigError> {

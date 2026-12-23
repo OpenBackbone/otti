@@ -130,6 +130,7 @@ impl CliError {
             {
                 CommandExitCode::Conflict
             }
+            CliError::Config(ConfigError::MissingConnection) => CommandExitCode::Failure,
             _ => CommandExitCode::Failure,
         }
     }

@@ -1,5 +1,7 @@
-//! Constants of the scripted test HTTP server.
+//! Constants shared by integration tests.
 
+/// Mask selecting Unix permission bits from a file mode.
+pub(crate) const PERMISSION_BITS_MASK: u32 = 0o777;
 /// Bind address of the scripted test HTTP server.
 pub const FAKE_SERVER_BIND_ADDRESS: &str = "127.0.0.1:0";
 /// Prefix of an HTTP URL in test helpers.
@@ -16,3 +18,11 @@ pub const HTTP_READ_TIMEOUT_MILLISECONDS: u64 = 500;
 pub const SERVER_POLL_INTERVAL_MILLISECONDS: u64 = 2;
 /// Buffer size for reading test HTTP requests, in bytes.
 pub const HTTP_READ_BUFFER_BYTES: usize = 4096;
+/// Server URL whose scheme is not HTTP or HTTPS.
+pub const UNSUPPORTED_SERVER_URL: &str = "ftp://otti.example.test";
+/// Synthetic HTTPS server URL used by tests.
+pub const SYNTHETIC_SERVER_URL: &str = "https://otti.example.test";
+/// Existing directory mode preserved by directory policy tests.
+pub const EXISTING_DIRECTORY_MODE: u32 = 0o755;
+/// Symlink target name used by symlink tests.
+pub const SYMLINK_TARGET_NAME: &str = "symlink-target";

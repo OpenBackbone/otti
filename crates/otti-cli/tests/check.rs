@@ -390,7 +390,7 @@ fn api_client_check_labels_posts_request_and_parses_response() {
     let raw_request = &requests[0];
     assert!(raw_request.starts_with(HTTP_POST_METHOD_PREFIX));
     assert!(raw_request.contains(CHECK_PATH));
-    assert_bearer_authorization(raw_request);
+    assert_bearer_authorization(raw_request, TEST_ADMIN_TOKEN);
     let actual_request: LabelCheckRequest =
         serde_json::from_str(parse_request_body(raw_request)).expect("label check request JSON");
     assert_eq!(actual_request, request);
