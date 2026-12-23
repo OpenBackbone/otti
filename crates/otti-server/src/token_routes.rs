@@ -9,7 +9,7 @@ use otti_api::{
     TokenCreateRequest, TokenCreateResponse, TokenScope, TokenSummary,
 };
 use otti_core::store::{NewToken, StoreError};
-use otti_core::token::is_lowercase_hex;
+use otti_shared::identity::is_lowercase_hex;
 
 use crate::auth::{Caller, Scope};
 use crate::blocking::run_store_operation;

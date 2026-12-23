@@ -1,8 +1,17 @@
 //! Shared weak identity and machine ID helpers for the Otti binaries.
 
+use std::io;
 use std::path::{Path, PathBuf};
 
-use crate::private_file::PrivateDirectoryPolicy;
+use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, UNINITIALIZED_MACHINE_ID};
+
+use crate::constant::{
+    IDENTITY_PATH_MISSING_PARENT_MESSAGE, LOWERCASE_HEX_FIRST_BYTE, LOWERCASE_HEX_LAST_BYTE,
+    WEAK_IDENTITY_BYTES,
+};
+use crate::private_file::{
+    PrivateDirectoryPolicy, ensure_private_directory, read_private_file, write_private_file,
+};
 
 /// Errors resolving or persisting a weak identity.
 #[derive(Debug, thiserror::Error)]
@@ -29,26 +38,91 @@ pub enum IdentityError {
 
 /// Parses a machine ID file's contents, returning the trimmed slice unless it
 /// is empty or uninitialized.
-pub fn parse_machine_id(_contents: &str) -> Option<&str> {
-    todo!()
+pub fn parse_machine_id(contents: &str) -> Option<&str> {
+    let trimmed = contents.trim();
+    if trimmed.is_empty() || trimmed.as_bytes() == UNINITIALIZED_MACHINE_ID {
+        return None;
+    }
+    Some(trimmed)
 }
 
 /// Returns whether `value` is exactly `length` lowercase hexadecimal digits.
-pub fn is_lowercase_hex(_value: &str, _length: usize) -> bool {
-    todo!()
+pub fn is_lowercase_hex(value: &str, length: usize) -> bool {
+    value.len() == length
+        && value.bytes().all(|byte| {
+            byte.is_ascii_digit()
+                || (LOWERCASE_HEX_FIRST_BYTE..=LOWERCASE_HEX_LAST_BYTE).contains(&byte)
+        })
 }
 
 /// Returns whether `value` is a valid persisted identity of
 /// `NODE_IDENTITY_HEX_LENGTH` lowercase hexadecimal digits.
-pub fn is_valid_persisted_identity(_value: &str) -> bool {
-    todo!()
+pub fn is_valid_persisted_identity(value: &str) -> bool {
+    is_lowercase_hex(value, NODE_IDENTITY_HEX_LENGTH)
 }
 
 /// Loads the valid persisted weak identity at `identity_path`, or creates a
 /// random one with mode `0600` under `directory_policy`.
 pub fn load_or_create_weak_identity(
-    _identity_path: &Path,
-    _directory_policy: PrivateDirectoryPolicy,
+    identity_path: &Path,
+    directory_policy: PrivateDirectoryPolicy,
 ) -> Result<String, IdentityError> {
-    todo!()
+    match read_private_file(identity_path) {
+        Ok(contents) => {
+            let value = contents.trim();
+            if is_valid_persisted_identity(value) {
+                return Ok(value.to_owned());
+            }
+            Err(IdentityError::InvalidPersistedIdentity {
+                path: identity_path.to_path_buf(),
+            })
+        }
+        Err(source) if source.kind() == io::ErrorKind::NotFound => {
+            create_weak_identity(identity_path, directory_policy)
+        }
+        Err(source) if source.kind() == io::ErrorKind::InvalidData => {
+            Err(IdentityError::InvalidPersistedIdentity {
+                path: identity_path.to_path_buf(),
+            })
+        }
+        Err(source) => Err(IdentityError::Io {
+            path: identity_path.to_path_buf(),
+            source,
+        }),
+    }
+}
+
+fn create_weak_identity(
+    identity_path: &Path,
+    directory_policy: PrivateDirectoryPolicy,
+) -> Result<String, IdentityError> {
+    let directory = get_identity_parent_directory(identity_path)?;
+    ensure_private_directory(directory, directory_policy).map_err(|source| IdentityError::Io {
+        path: directory.to_path_buf(),
+        source,
+    })?;
+    let mut bytes = [0_u8; WEAK_IDENTITY_BYTES];
+    getrandom::fill(&mut bytes)?;
+    let identity = base16ct::lower::encode_string(&bytes);
+    write_private_file(identity_path, &identity).map_err(|source| IdentityError::Io {
+        path: identity_path.to_path_buf(),
+        source,
+    })?;
+    Ok(identity)
+}
+
+fn get_identity_parent_directory(identity_path: &Path) -> Result<&Path, IdentityError> {
+    let directory = identity_path
+        .parent()
+        .filter(|parent| !parent.as_os_str().is_empty());
+    let Some(directory) = directory else {
+        return Err(IdentityError::Io {
+            path: identity_path.to_path_buf(),
+            source: io::Error::new(
+                io::ErrorKind::InvalidInput,
+                IDENTITY_PATH_MISSING_PARENT_MESSAGE,
+            ),
+        });
+    };
+    Ok(directory)
 }

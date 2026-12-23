@@ -130,15 +130,6 @@ pub const CLI_CONFIG_FLAG: &str = "--config";
 /// Config path passed in CLI parsing tests.
 pub const CLI_CONFIG_FILE_NAME: &str = "agent.yaml";
 
-/// Machine ID fixture with a valid value and trailing newline.
-pub const MACHINE_ID_VALID_FIXTURE: &str = include_str!("../data/machine_id_valid.txt");
-/// Machine ID value without the fixture's trailing newline.
-pub const MACHINE_ID_VALID: &str = "0123456789abcdef0123456789abcdef";
-/// Machine ID fixture with systemd's uninitialized placeholder.
-pub const MACHINE_ID_UNINITIALIZED_FIXTURE: &str =
-    include_str!("../data/machine_id_uninitialized.txt");
-/// Machine ID fixture containing only a newline.
-pub const MACHINE_ID_EMPTY_FIXTURE: &str = include_str!("../data/machine_id_empty.txt");
 /// `ioreg` fixture carrying a synthetic IOPlatformUUID.
 pub const IOREG_PLATFORM_UUID_FIXTURE: &str = include_str!("../data/ioreg_platform_uuid.txt");
 /// `ioreg` fixture without an IOPlatformUUID property.

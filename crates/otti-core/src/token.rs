@@ -9,6 +9,7 @@ use otti_api::constant::{
     TOKEN_FIELD_SEPARATOR, TOKEN_ID_BYTES, TOKEN_ID_HEX_LENGTH, TOKEN_PREFIX, TOKEN_SECRET_BYTES,
     TOKEN_SECRET_HEX_LENGTH,
 };
+use otti_shared::identity::is_lowercase_hex;
 
 use crate::store::TokenRejection;
 
@@ -19,14 +20,6 @@ pub struct ParsedToken {
     pub id: String,
     /// Secret part.
     pub secret: String,
-}
-
-/// Returns true when `value` is exactly `length` lowercase hex digits.
-pub fn is_lowercase_hex(value: &str, length: usize) -> bool {
-    value.len() == length
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 /// Generates `byte_count` random bytes as lowercase hex.

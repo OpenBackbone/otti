@@ -31,6 +31,10 @@ use otti_cli::probe::{
     parse_ssh_probe_output, resolve_adb_mdns_target, validate_adb_target, validate_ping_address,
     validate_ssh_destination, validate_tcp_target,
 };
+use otti_test_support::constant::{
+    MACHINE_ID_EMPTY_FIXTURE, MACHINE_ID_UNINITIALIZED_FIXTURE, MACHINE_ID_VALID_FIXTURE,
+    TEST_MACHINE_ID,
+};
 use uuid::Uuid;
 
 #[test]

@@ -9,6 +9,7 @@ use otti_cli::api::ApiClient;
 use otti_test_support::ScriptedHttpServer;
 use otti_test_support::assert_bearer_authorization;
 use otti_test_support::constant::HTTP_POST_METHOD_PREFIX;
+use otti_test_support::constant::TEST_MACHINE_ID;
 use otti_test_support::get_request_body;
 
 #[test]

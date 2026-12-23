@@ -5,7 +5,7 @@ use axum::http::StatusCode;
 use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, PROBLEM_CONTENT_TYPE};
 use otti_api::{ConflictResolveRequest, IdentityLinkRequest, Problem, ReporterId};
 use otti_core::store::StoreError;
-use otti_core::token::is_lowercase_hex;
+use otti_shared::identity::is_lowercase_hex;
 
 use crate::auth::{Caller, Scope};
 use crate::blocking::run_store_operation;

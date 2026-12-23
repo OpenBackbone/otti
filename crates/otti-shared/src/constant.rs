@@ -66,6 +66,9 @@ pub const PRIVATE_FILE_FORBIDDEN_MODE_MASK: u32 = 0o077;
 /// Message returned when a private file is not a private regular file.
 pub const PRIVATE_FILE_INVALID_MESSAGE: &str = "state file is not a private regular file";
 
+/// Message returned when an identity path has no parent directory.
+pub const IDENTITY_PATH_MISSING_PARENT_MESSAGE: &str = "identity path has no parent directory";
+
 /// Random bytes in a persisted weak identity.
 pub const WEAK_IDENTITY_BYTES: usize = otti_api::constant::NODE_IDENTITY_HEX_LENGTH / 2;
 /// File name of the agent's persisted weak identity.

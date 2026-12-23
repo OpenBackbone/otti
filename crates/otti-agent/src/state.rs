@@ -10,7 +10,9 @@ use otti_shared::private_file::{
 };
 
 use crate::api::AgentApi;
-use crate::constant::{COLLECT_TOKEN_FILE_NAME, IDENTITY_FILE_NAME};
+use otti_shared::constant::IDENTITY_FILE_NAME;
+
+use crate::constant::COLLECT_TOKEN_FILE_NAME;
 use crate::error::AgentError;
 
 /// Agent state directory and its token and identity files.

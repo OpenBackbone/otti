@@ -4,21 +4,23 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, REPORT_FORMAT};
+use otti_api::constant::REPORT_FORMAT;
 use otti_api::{
     IdentityKey, Report, ReportedNode, Timestamp, derive_node_identity, normalize_mac_address,
 };
+use otti_shared::identity::{
+    IdentityError, load_or_create_weak_identity as load_shared_weak_identity,
+};
 use otti_shared::private_file::{
-    PrivateDirectoryPolicy, TokenFileError, ensure_private_directory, read_private_file,
-    read_token_file, write_private_file,
+    PrivateDirectoryPolicy, TokenFileError, ensure_private_directory, read_token_file,
+    write_private_file,
 };
 use uuid::Uuid;
 
 use crate::constant::{
-    LOWERCASE_HEX_FIRST_BYTE, LOWERCASE_HEX_LAST_BYTE, PROXY_DIRECTORY_NAME,
-    PROXY_IDENTITY_FILE_SUFFIX, PROXY_REPORT_SEQUENCE, PROXY_TOKEN_FILE_SUFFIX,
-    PROXY_TRANSPORT_METADATA_KEY, SINGLE_NODE_LIVENESS, TRANSPORT_NAME_ADB, TRANSPORT_NAME_PING,
-    TRANSPORT_NAME_SSH, TRANSPORT_NAME_TCP, WEAK_IDENTITY_BYTES,
+    PROXY_DIRECTORY_NAME, PROXY_IDENTITY_FILE_SUFFIX, PROXY_REPORT_SEQUENCE,
+    PROXY_TOKEN_FILE_SUFFIX, PROXY_TRANSPORT_METADATA_KEY, SINGLE_NODE_LIVENESS,
+    TRANSPORT_NAME_ADB, TRANSPORT_NAME_PING, TRANSPORT_NAME_SSH, TRANSPORT_NAME_TCP,
 };
 use crate::inventory::{InventoryDevice, TransportConfig, is_valid_device_name};
 use crate::probe::{ProbeObservation, parse_machine_id, parse_serial};
@@ -169,34 +171,14 @@ impl ProxyState {
     ) -> Result<String, ProxyStateError> {
         validate_device_name(device_name)?;
         let path = self.get_identity_path(device_name);
-        match read_private_file(&path) {
-            Ok(contents) => {
-                let value = contents.trim();
-                if !is_valid_persisted_identity(value) {
-                    return Err(ProxyStateError::InvalidIdentity { path });
-                }
-                Ok(value.to_owned())
-            }
-            Err(source) if source.kind() == io::ErrorKind::NotFound => {
-                self.create_weak_identity(&path)
-            }
-            Err(source) if source.kind() == io::ErrorKind::InvalidData => {
+        match load_shared_weak_identity(&path, PrivateDirectoryPolicy::EnforceNoLink) {
+            Ok(identity) => Ok(identity),
+            Err(IdentityError::InvalidPersistedIdentity { path }) => {
                 Err(ProxyStateError::InvalidIdentity { path })
             }
-            Err(source) => Err(ProxyStateError::Io { path, source }),
+            Err(IdentityError::Io { path, source }) => Err(ProxyStateError::Io { path, source }),
+            Err(IdentityError::Random(error)) => Err(ProxyStateError::Random(error)),
         }
-    }
-
-    fn create_weak_identity(&self, path: &Path) -> Result<String, ProxyStateError> {
-        self.ensure_proxy_directory()?;
-        let mut bytes = [0_u8; WEAK_IDENTITY_BYTES];
-        getrandom::fill(&mut bytes)?;
-        let reporter_id = base16ct::lower::encode_string(&bytes);
-        write_private_file(path, &reporter_id).map_err(|source| ProxyStateError::Io {
-            path: path.to_path_buf(),
-            source,
-        })?;
-        Ok(reporter_id)
     }
 
     fn ensure_proxy_directory(&self) -> Result<(), ProxyStateError> {
@@ -277,14 +259,6 @@ fn validate_device_name(device_name: &str) -> Result<(), ProxyStateError> {
         });
     }
     Ok(())
-}
-
-fn is_lowercase_hex_byte(byte: u8) -> bool {
-    byte.is_ascii_digit() || (LOWERCASE_HEX_FIRST_BYTE..=LOWERCASE_HEX_LAST_BYTE).contains(&byte)
-}
-
-fn is_valid_persisted_identity(value: &str) -> bool {
-    value.len() == NODE_IDENTITY_HEX_LENGTH && value.bytes().all(is_lowercase_hex_byte)
 }
 
 fn derive_strong_reporter_id(observation: &ProbeObservation) -> Option<String> {

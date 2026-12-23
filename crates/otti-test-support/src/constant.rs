@@ -34,6 +34,15 @@ pub const FORBIDDEN_PRIVATE_FILE_MODES: [u32; 2] = [0o640, 0o604];
 pub const SYMLINK_TARGET_NAME: &str = "symlink-target";
 /// State directory name used by tests under a temporary directory.
 pub const STATE_DIRECTORY_NAME: &str = "state";
+/// Machine ID fixture with a valid value and trailing newline.
+pub const MACHINE_ID_VALID_FIXTURE: &str = include_str!("../tests/data/machine_id_valid.txt");
+/// Synthetic valid machine ID without the fixture's trailing newline.
+pub const TEST_MACHINE_ID: &str = "0123456789abcdef0123456789abcdef";
+/// Machine ID fixture with systemd's uninitialized placeholder.
+pub const MACHINE_ID_UNINITIALIZED_FIXTURE: &str =
+    include_str!("../tests/data/machine_id_uninitialized.txt");
+/// Machine ID fixture containing only a newline.
+pub const MACHINE_ID_EMPTY_FIXTURE: &str = include_str!("../tests/data/machine_id_empty.txt");
 /// Configuration format version rejected by tests.
 pub const UNSUPPORTED_CONFIG_FORMAT: u32 = 2;
 

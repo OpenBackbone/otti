@@ -6,7 +6,7 @@ use std::fs;
 use std::path::Path;
 
 use common::constant::*;
-use otti_agent::constant::{IDENTITY_FILE_NAME, LINUX_SYSFS_ADDRESS_FILE_NAME};
+use otti_agent::constant::LINUX_SYSFS_ADDRESS_FILE_NAME;
 use otti_agent::identity::{
     build_identity_keys, load_or_create_weak_identity, parse_ifconfig_mac_addresses,
     parse_ioreg_platform_uuid, parse_linux_mac_addresses, parse_machine_id,
@@ -14,14 +14,18 @@ use otti_agent::identity::{
 };
 use otti_api::constant::NODE_IDENTITY_HEX_LENGTH;
 use otti_api::{IdentityKey, derive_node_identity, normalize_smbios_uuid};
-use otti_shared::constant::PRIVATE_FILE_MODE;
+use otti_shared::constant::{IDENTITY_FILE_NAME, PRIVATE_FILE_MODE};
+use otti_test_support::constant::{
+    MACHINE_ID_EMPTY_FIXTURE, MACHINE_ID_UNINITIALIZED_FIXTURE, MACHINE_ID_VALID_FIXTURE,
+    TEST_MACHINE_ID,
+};
 use otti_test_support::get_mode;
 use uuid::Uuid;
 
 #[test]
 fn valid_machine_id_derives_reporter_id() {
     let machine_id = parse_machine_id(MACHINE_ID_VALID_FIXTURE).expect("valid machine ID");
-    assert_eq!(machine_id, MACHINE_ID_VALID.as_bytes());
+    assert_eq!(machine_id, TEST_MACHINE_ID.as_bytes());
     let reporter_id = derive_node_identity(&machine_id).expect("derived reporter ID");
     assert_eq!(reporter_id.len(), NODE_IDENTITY_HEX_LENGTH);
     assert!(

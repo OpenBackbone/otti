@@ -20,7 +20,8 @@ use otti_cli::proxy::{
 };
 use otti_shared::constant::{PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE, STATE_FILE_TEMP_SUFFIX};
 use otti_test_support::constant::{
-    EXISTING_DIRECTORY_MODE, PERMISSIVE_FILE_MODE, STATE_DIRECTORY_NAME,
+    EXISTING_DIRECTORY_MODE, PERMISSIVE_FILE_MODE, STATE_DIRECTORY_NAME, SYMLINK_TARGET_NAME,
+    TEST_MACHINE_ID,
 };
 use otti_test_support::{get_mode, write_file_with_mode};
 use time::OffsetDateTime;
@@ -467,7 +468,7 @@ fn load_collect_token_rejects_symlink() {
 fn load_or_create_weak_identity_rejects_symlink() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let state = ProxyState::open(temp_dir.path()).expect("open proxy state");
-    let target_path = temp_dir.path().join(TEST_IDENTITY_TARGET_FILE_NAME);
+    let target_path = temp_dir.path().join(SYMLINK_TARGET_NAME);
     write_file_with_mode(&target_path, TEST_MACHINE_ID, PRIVATE_FILE_MODE);
     let identity_path = state.get_identity_path(TEST_NODE_PUBLIC_ID);
     std::os::unix::fs::symlink(&target_path, &identity_path).expect("create identity symlink");
