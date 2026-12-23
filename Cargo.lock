@@ -1237,6 +1237,7 @@ dependencies = [
  "sha2",
  "thiserror",
  "time",
+ "url",
  "utoipa",
  "uuid",
 ]

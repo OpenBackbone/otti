@@ -24,6 +24,7 @@ pub mod private_file;
 mod problem;
 mod read;
 mod report;
+pub mod server_url;
 pub mod smbios;
 mod timestamp;
 mod token;
@@ -53,6 +54,7 @@ pub use private_file::{PrivateDirectoryPolicy, ensure_private_directory, write_p
 pub use problem::Problem;
 pub use read::{LabelCheckRequest, LabelCheckResponse, NodeLookup};
 pub use report::{Heartbeat, HeartbeatReply, Leaving, Report, ReporterId};
+pub use server_url::{ServerUrlError, parse_server_url};
 pub use smbios::{build_smbios_uuid_variants, normalize_smbios_uuid};
 pub use timestamp::Timestamp;
 pub use token::{

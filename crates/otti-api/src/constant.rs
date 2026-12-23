@@ -5,6 +5,11 @@ use uuid::Uuid;
 /// The only report format this version accepts.
 pub const REPORT_FORMAT: u32 = 1;
 
+/// Scheme of plain HTTP server URLs.
+pub const HTTP_SCHEME: &str = "http";
+/// Scheme of HTTPS server URLs.
+pub const HTTPS_SCHEME: &str = "https";
+
 /// Key of the node identity HMAC. Fixed and public so the hash is specific to Otti.
 pub const NODE_IDENTITY_KEY: &[u8] = b"otti-node-identity-v1";
 
