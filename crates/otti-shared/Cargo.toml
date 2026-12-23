@@ -1,0 +1,27 @@
+[package]
+name = "otti-shared"
+description = "Shared helpers of the Otti binaries and clients. Never depends on otti-core."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[features]
+default = []
+http-client = ["dep:serde", "dep:serde_json", "dep:ureq", "dep:url"]
+
+[dependencies]
+otti-api = { path = "../otti-api" }
+base16ct.workspace = true
+getrandom.workspace = true
+rustix = { workspace = true, features = ["fs", "std"] }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+thiserror.workspace = true
+url = { workspace = true, optional = true }
+ureq = { workspace = true, optional = true }
