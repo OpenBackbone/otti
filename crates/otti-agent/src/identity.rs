@@ -2,20 +2,26 @@
 
 use std::collections::BTreeSet;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(target_os = "macos")]
+use std::path::PathBuf;
 
-use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, UNINITIALIZED_MACHINE_ID};
 use otti_api::{IdentityKey, derive_node_identity, normalize_mac_address, normalize_smbios_uuid};
-use otti_shared::private_file::{
-    PrivateDirectoryPolicy, ensure_private_directory, write_private_file,
+use otti_shared::constant::IDENTITY_FILE_NAME;
+use otti_shared::identity::{
+    load_or_create_weak_identity as load_shared_weak_identity,
+    parse_machine_id as parse_shared_machine_id,
 };
+use otti_shared::private_file::PrivateDirectoryPolicy;
+
+pub use otti_shared::identity::IdentityError;
 
 use crate::constant::{
-    IDENTITY_FILE_NAME, IFCONFIG_ETHER_KEYWORD, IFCONFIG_ETHERNET_INTERFACE_PREFIX,
-    IFCONFIG_HEADER_FIELD_SEPARATOR, IFCONFIG_LOOPBACK_FLAG, IFCONFIG_LOOPBACK_PREFIX,
-    IOREG_KEY_VALUE_SEPARATOR, IOREG_PLATFORM_UUID_KEY, IOREG_QUOTE, LINUX_LOOPBACK_INTERFACE_NAME,
-    LINUX_SYSFS_ADDRESS_FILE_NAME, LINUX_SYSFS_DEVICE_ENTRY_NAME, LOWERCASE_HEX_FIRST_BYTE,
-    LOWERCASE_HEX_LAST_BYTE, TEXT_INDENT_SPACE, TEXT_INDENT_TAB, WEAK_IDENTITY_BYTES,
+    IFCONFIG_ETHER_KEYWORD, IFCONFIG_ETHERNET_INTERFACE_PREFIX, IFCONFIG_HEADER_FIELD_SEPARATOR,
+    IFCONFIG_LOOPBACK_FLAG, IFCONFIG_LOOPBACK_PREFIX, IOREG_KEY_VALUE_SEPARATOR,
+    IOREG_PLATFORM_UUID_KEY, IOREG_QUOTE, LINUX_LOOPBACK_INTERFACE_NAME,
+    LINUX_SYSFS_ADDRESS_FILE_NAME, LINUX_SYSFS_DEVICE_ENTRY_NAME, TEXT_INDENT_SPACE,
+    TEXT_INDENT_TAB,
 };
 
 /// Reporter identity and identity keys observed on the agent's host.
@@ -30,37 +36,10 @@ pub struct AgentIdentity {
     pub identity_keys: Vec<IdentityKey>,
 }
 
-/// Errors resolving the agent identity.
-#[derive(Debug, thiserror::Error)]
-pub enum IdentityError {
-    /// A file or directory operation failed.
-    #[error("I/O error at {path}: {source}")]
-    Io {
-        /// The path whose operation failed.
-        path: PathBuf,
-        /// The underlying I/O error.
-        #[source]
-        source: std::io::Error,
-    },
-    /// The operating system random source failed.
-    #[error("random source failed: {0}")]
-    Random(#[from] getrandom::Error),
-    /// The persisted identity file has unusable contents.
-    #[error("persisted identity file {path} is invalid")]
-    InvalidPersistedIdentity {
-        /// Path of the invalid identity file.
-        path: PathBuf,
-    },
-}
-
 /// Parses a machine ID file's contents, trimming whitespace and rejecting
 /// empty or uninitialized values.
 pub fn parse_machine_id(contents: &str) -> Option<Vec<u8>> {
-    let trimmed = contents.trim();
-    if trimmed.is_empty() || trimmed.as_bytes() == UNINITIALIZED_MACHINE_ID {
-        return None;
-    }
-    Some(trimmed.as_bytes().to_vec())
+    parse_shared_machine_id(contents).map(|value| value.as_bytes().to_vec())
 }
 
 /// Extracts the `IOPlatformUUID` value from `ioreg` output.
@@ -262,39 +241,10 @@ pub fn read_macos_mac_addresses() -> Result<Vec<String>, IdentityError> {
 /// Loads or creates the random persisted 32-lowercase-hex weak reporter ID in
 /// `state_dir`, stored with mode `0600`.
 pub fn load_or_create_weak_identity(state_dir: &Path) -> Result<String, IdentityError> {
-    let identity_path = state_dir.join(IDENTITY_FILE_NAME);
-    match fs::read_to_string(&identity_path) {
-        Ok(contents) => {
-            let value = contents.trim();
-            if is_valid_persisted_identity(value) {
-                return Ok(value.to_owned());
-            }
-            return Err(IdentityError::InvalidPersistedIdentity {
-                path: identity_path,
-            });
-        }
-        Err(source) if source.kind() == std::io::ErrorKind::NotFound => {}
-        Err(source) => {
-            return Err(IdentityError::Io {
-                path: identity_path,
-                source,
-            });
-        }
-    }
-    ensure_private_directory(state_dir, PrivateDirectoryPolicy::Enforce).map_err(|source| {
-        IdentityError::Io {
-            path: state_dir.to_path_buf(),
-            source,
-        }
-    })?;
-    let mut bytes = [0_u8; WEAK_IDENTITY_BYTES];
-    getrandom::fill(&mut bytes)?;
-    let reporter_id = base16ct::lower::encode_string(&bytes);
-    write_private_file(&identity_path, &reporter_id).map_err(|source| IdentityError::Io {
-        path: identity_path,
-        source,
-    })?;
-    Ok(reporter_id)
+    load_shared_weak_identity(
+        &state_dir.join(IDENTITY_FILE_NAME),
+        PrivateDirectoryPolicy::Enforce,
+    )
 }
 
 /// Resolves the reporter ID, weakness flag and subject identity keys from the
@@ -328,14 +278,6 @@ fn is_macos_ethernet_interface(interface_name: &str) -> bool {
         return false;
     };
     !suffix.is_empty() && suffix.bytes().all(|byte| byte.is_ascii_digit())
-}
-
-fn is_valid_persisted_identity(value: &str) -> bool {
-    value.len() == NODE_IDENTITY_HEX_LENGTH && value.bytes().all(is_lowercase_hex_byte)
-}
-
-fn is_lowercase_hex_byte(byte: u8) -> bool {
-    byte.is_ascii_digit() || (LOWERCASE_HEX_FIRST_BYTE..=LOWERCASE_HEX_LAST_BYTE).contains(&byte)
 }
 
 #[cfg(target_os = "linux")]

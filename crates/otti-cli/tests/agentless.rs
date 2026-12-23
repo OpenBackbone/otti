@@ -30,7 +30,7 @@ use otti_cli::inventory::InventoryError;
 use otti_cli::probe::{ProbeError, build_ping_probe_command};
 use otti_cli::proxy::ProxyState;
 use otti_shared::constant::PRIVATE_FILE_MODE;
-use otti_test_support::constant::STATE_DIRECTORY_NAME;
+use otti_test_support::constant::{STATE_DIRECTORY_NAME, TEST_MACHINE_ID};
 use otti_test_support::{get_mode, write_file_with_mode};
 
 fn write_inventory(directory: &Path, yaml: &str) -> PathBuf {

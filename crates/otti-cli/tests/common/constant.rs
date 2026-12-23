@@ -319,15 +319,6 @@ pub const TEST_ADB_DEVICE_NAME: &str = "phone-a";
 /// Inventory file name used by flow tests.
 pub const TEST_INVENTORY_FILE_NAME: &str = "inventory.yaml";
 
-/// Machine ID fixture with a valid value and trailing newline.
-pub const MACHINE_ID_VALID_FIXTURE: &str = include_str!("../data/machine_id_valid.txt");
-/// Synthetic valid machine ID without the fixture's trailing newline.
-pub const TEST_MACHINE_ID: &str = "0123456789abcdef0123456789abcdef";
-/// Machine ID fixture with systemd's uninitialized placeholder.
-pub const MACHINE_ID_UNINITIALIZED_FIXTURE: &str =
-    include_str!("../data/machine_id_uninitialized.txt");
-/// Machine ID fixture containing only a newline.
-pub const MACHINE_ID_EMPTY_FIXTURE: &str = include_str!("../data/machine_id_empty.txt");
 /// Fixed SSH probe output fixture.
 pub const SSH_PROBE_OUTPUT_FIXTURE: &str = include_str!("../data/ssh_probe_output.txt");
 /// Fixed SSH probe output fixture with placeholders and one MAC address.
@@ -375,8 +366,6 @@ pub const TEST_ADB_DEVICE_PROPERTY_VALUE: &str = "synthetic-device";
 /// Synthetic collect token returned by the join fixture.
 pub const TEST_COLLECT_TOKEN: &str = "otti_66666666666666666666666666666666_6666666666666666666666666666666666666666666666666666666666666666";
 
-/// Identity file name used as a symlink target in weak identity tests.
-pub const TEST_IDENTITY_TARGET_FILE_NAME: &str = "identity-target";
 /// Join response fixture.
 pub const JOIN_RESPONSE_JSON: &str = include_str!("../data/join_response.json");
 /// HTTP response fixture for a successful join exchange.

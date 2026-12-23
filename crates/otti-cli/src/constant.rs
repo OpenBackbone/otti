@@ -1,7 +1,6 @@
 //! Constants of the crate.
 
 use otti_api::Liveness;
-use otti_api::constant::NODE_IDENTITY_HEX_LENGTH;
 
 pub use otti_api::constant::{AUTHORIZATION_HEADER_NAME, PROXY_TRANSPORT_METADATA_KEY};
 
@@ -85,8 +84,6 @@ pub const PROXY_DIRECTORY_NAME: &str = "proxy";
 pub const PROXY_TOKEN_FILE_SUFFIX: &str = ".token";
 /// Suffix of a proxy device's persisted weak identity file.
 pub const PROXY_IDENTITY_FILE_SUFFIX: &str = ".identity";
-/// Random bytes in a persisted weak proxy identity.
-pub const WEAK_IDENTITY_BYTES: usize = NODE_IDENTITY_HEX_LENGTH / 2;
 
 /// Metadata value of the SSH transport.
 pub const TRANSPORT_NAME_SSH: &str = "ssh";
@@ -186,11 +183,6 @@ pub const SINGLE_NODE_LIVENESS: Liveness = Liveness {
     replicas: 1,
     running_replicas: 1,
 };
-
-/// First lowercase hex letter byte.
-pub const LOWERCASE_HEX_FIRST_BYTE: u8 = b'a';
-/// Last lowercase hex letter byte.
-pub const LOWERCASE_HEX_LAST_BYTE: u8 = b'f';
 
 /// SSH destination or ADB target prefix that starts an unsafe option
 /// argument.

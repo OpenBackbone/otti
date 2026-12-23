@@ -13,6 +13,7 @@ workspace = true
 
 [dependencies]
 otti-api = { path = "../otti-api" }
+otti-shared = { path = "../otti-shared" }
 base16ct.workspace = true
 getrandom.workspace = true
 hostname-validator.workspace = true

@@ -20,10 +20,6 @@ pub const AGENT_APP_NAME: &str = "otti-agent";
 
 /// File name of the collect token inside the state directory.
 pub const COLLECT_TOKEN_FILE_NAME: &str = "collect.token";
-/// File name of the persisted weak reporter identity inside the state directory.
-pub const IDENTITY_FILE_NAME: &str = "identity";
-/// Random bytes in a persisted weak reporter identity.
-pub const WEAK_IDENTITY_BYTES: usize = 16;
 
 /// Platform metadata value on Linux.
 pub const PLATFORM_LINUX: &str = "linux";
@@ -88,11 +84,6 @@ pub const COLLECTOR_ERROR_LOG_PREFIX: &str = "otti-agent collector error: ";
 pub const API_ERROR_LOG_PREFIX: &str = "otti-agent API error: ";
 /// Prefix of an API request rejection logged to stderr.
 pub const API_REJECTED_LOG_PREFIX: &str = "otti-agent API rejected: ";
-
-/// First lowercase hex letter byte.
-pub const LOWERCASE_HEX_FIRST_BYTE: u8 = b'a';
-/// Last lowercase hex letter byte.
-pub const LOWERCASE_HEX_LAST_BYTE: u8 = b'f';
 
 /// Liveness of a node that runs as a single instance.
 pub const SINGLE_NODE_LIVENESS: Liveness = Liveness {

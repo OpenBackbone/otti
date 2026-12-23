@@ -10,7 +10,6 @@ use common::fake_probe::{
     FakeCommandResponse, FakeCommandRunner, build_failure_output, build_success_output,
 };
 use common::{bind_loopback_listener, get_closed_loopback_port};
-use otti_api::constant::UNINITIALIZED_MACHINE_ID;
 use otti_cli::command_runner::{CommandError, ProbeCommand};
 use otti_cli::constant::{
     ADB_COMMAND, ADB_GETPROP_COMMAND, ADB_MDNS_SERVICES_ARGUMENTS, ADB_MDNS_TARGET_PREFIX,
@@ -27,24 +26,12 @@ use otti_cli::probe::{
     AdbProbe, PingProbe, ProbeError, ProbeObservation, SshProbe, TcpProbe,
     build_adb_mdns_services_command, build_adb_probe_command, build_ping_probe_command,
     build_ssh_probe_command, parse_adb_getprop_output, parse_adb_probe_output,
-    parse_mac_address_lines, parse_machine_id, parse_product_uuid, parse_serial,
-    parse_ssh_probe_output, resolve_adb_mdns_target, validate_adb_target, validate_ping_address,
-    validate_ssh_destination, validate_tcp_target,
+    parse_mac_address_lines, parse_product_uuid, parse_serial, parse_ssh_probe_output,
+    resolve_adb_mdns_target, validate_adb_target, validate_ping_address, validate_ssh_destination,
+    validate_tcp_target,
 };
+use otti_test_support::constant::TEST_MACHINE_ID;
 use uuid::Uuid;
-
-#[test]
-fn parse_machine_id_accepts_valid_and_rejects_placeholders() {
-    assert_eq!(
-        parse_machine_id(MACHINE_ID_VALID_FIXTURE),
-        Some(TEST_MACHINE_ID.to_owned())
-    );
-    assert_eq!(parse_machine_id(MACHINE_ID_UNINITIALIZED_FIXTURE), None);
-    assert_eq!(parse_machine_id(MACHINE_ID_EMPTY_FIXTURE), None);
-    let uninitialized =
-        std::str::from_utf8(UNINITIALIZED_MACHINE_ID).expect("placeholder is UTF-8");
-    assert_eq!(parse_machine_id(uninitialized), None);
-}
 
 #[test]
 fn parse_product_uuid_accepts_canonical_and_rejects_placeholders() {

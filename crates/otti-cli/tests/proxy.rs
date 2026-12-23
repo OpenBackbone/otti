@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
 
 use common::constant::*;
-use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, NODE_KIND_DEVICE, REPORT_FORMAT};
+use otti_api::constant::{NODE_KIND_DEVICE, REPORT_FORMAT};
 use otti_api::{IdentityKey, Report, Timestamp, derive_node_identity};
 use otti_cli::constant::{
     PROXY_DIRECTORY_NAME, PROXY_IDENTITY_FILE_SUFFIX, PROXY_REPORT_SEQUENCE,
@@ -19,8 +19,10 @@ use otti_cli::proxy::{
     derive_proxy_reporter_identity,
 };
 use otti_shared::constant::{PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE, STATE_FILE_TEMP_SUFFIX};
+use otti_shared::identity::is_valid_persisted_identity;
 use otti_test_support::constant::{
-    EXISTING_DIRECTORY_MODE, PERMISSIVE_FILE_MODE, STATE_DIRECTORY_NAME,
+    EXISTING_DIRECTORY_MODE, PERMISSIVE_FILE_MODE, STATE_DIRECTORY_NAME, SYMLINK_TARGET_NAME,
+    TEST_MACHINE_ID,
 };
 use otti_test_support::{get_mode, write_file_with_mode};
 use time::OffsetDateTime;
@@ -118,13 +120,7 @@ fn weak_identity_is_used_when_no_strong_source_exists() {
     let identity = derive_proxy_reporter_identity(&observation, &state, TEST_NODE_PUBLIC_ID)
         .expect("derive identity");
     assert!(identity.identity_weak);
-    assert_eq!(identity.reporter_id.len(), NODE_IDENTITY_HEX_LENGTH);
-    assert!(
-        identity
-            .reporter_id
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-    );
+    assert!(is_valid_persisted_identity(&identity.reporter_id));
     assert_eq!(
         identity.identity_keys,
         vec![
@@ -467,43 +463,13 @@ fn load_collect_token_rejects_symlink() {
 fn load_or_create_weak_identity_rejects_symlink() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let state = ProxyState::open(temp_dir.path()).expect("open proxy state");
-    let target_path = temp_dir.path().join(TEST_IDENTITY_TARGET_FILE_NAME);
+    let target_path = temp_dir.path().join(SYMLINK_TARGET_NAME);
     write_file_with_mode(&target_path, TEST_MACHINE_ID, PRIVATE_FILE_MODE);
     let identity_path = state.get_identity_path(TEST_NODE_PUBLIC_ID);
     std::os::unix::fs::symlink(&target_path, &identity_path).expect("create identity symlink");
     let error = state
         .load_or_create_weak_identity(TEST_NODE_PUBLIC_ID)
         .expect_err("symlink identity file");
-    assert!(matches!(
-        error,
-        ProxyStateError::InvalidIdentity { path } if path == identity_path
-    ));
-}
-
-#[test]
-fn load_or_create_weak_identity_rejects_non_regular_file() {
-    let temp_dir = tempfile::tempdir().expect("temp dir");
-    let state = ProxyState::open(temp_dir.path()).expect("open proxy state");
-    let identity_path = state.get_identity_path(TEST_NODE_PUBLIC_ID);
-    std::fs::create_dir(&identity_path).expect("create identity directory");
-    let error = state
-        .load_or_create_weak_identity(TEST_NODE_PUBLIC_ID)
-        .expect_err("non-regular identity file");
-    assert!(matches!(
-        error,
-        ProxyStateError::InvalidIdentity { path } if path == identity_path
-    ));
-}
-
-#[test]
-fn load_or_create_weak_identity_rejects_permissive_file() {
-    let temp_dir = tempfile::tempdir().expect("temp dir");
-    let state = ProxyState::open(temp_dir.path()).expect("open proxy state");
-    let identity_path = state.get_identity_path(TEST_NODE_PUBLIC_ID);
-    write_file_with_mode(&identity_path, TEST_MACHINE_ID, PERMISSIVE_FILE_MODE);
-    let error = state
-        .load_or_create_weak_identity(TEST_NODE_PUBLIC_ID)
-        .expect_err("permissive identity file");
     assert!(matches!(
         error,
         ProxyStateError::InvalidIdentity { path } if path == identity_path

@@ -3,9 +3,9 @@
 mod common;
 
 use common::constant::*;
-use otti_agent::constant::{COLLECT_TOKEN_FILE_NAME, IDENTITY_FILE_NAME};
+use otti_agent::constant::COLLECT_TOKEN_FILE_NAME;
 use otti_agent::state::{AgentState, StateError};
-use otti_shared::constant::{PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE};
+use otti_shared::constant::{IDENTITY_FILE_NAME, PRIVATE_DIRECTORY_MODE, PRIVATE_FILE_MODE};
 use otti_test_support::constant::{
     PERMISSIVE_FILE_MODE, STATE_DIRECTORY_NAME, TOKEN_FILE_INTERNAL_WHITESPACE,
 };

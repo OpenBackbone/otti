@@ -1,7 +1,6 @@
 //! Token format, random generation and hashing helpers.
 
 use base16ct::lower;
-use getrandom::fill;
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 
@@ -9,6 +8,8 @@ use otti_api::constant::{
     TOKEN_FIELD_SEPARATOR, TOKEN_ID_BYTES, TOKEN_ID_HEX_LENGTH, TOKEN_PREFIX, TOKEN_SECRET_BYTES,
     TOKEN_SECRET_HEX_LENGTH,
 };
+use otti_shared::generate_lowercase_hex;
+use otti_shared::identity::is_lowercase_hex;
 
 use crate::store::TokenRejection;
 
@@ -19,21 +20,6 @@ pub struct ParsedToken {
     pub id: String,
     /// Secret part.
     pub secret: String,
-}
-
-/// Returns true when `value` is exactly `length` lowercase hex digits.
-pub fn is_lowercase_hex(value: &str, length: usize) -> bool {
-    value.len() == length
-        && value
-            .bytes()
-            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-}
-
-/// Generates `byte_count` random bytes as lowercase hex.
-fn generate_hex_bytes(byte_count: usize) -> Result<String, getrandom::Error> {
-    let mut bytes = vec![0_u8; byte_count];
-    fill(&mut bytes)?;
-    Ok(lower::encode_string(&bytes))
 }
 
 /// Parses a presented token in `otti_<id>_<secret>` format.
@@ -67,10 +53,10 @@ pub fn hash_token_secret(secret: &str) -> String {
 
 /// Generates a random token ID as lowercase hex.
 pub fn generate_token_id() -> Result<String, getrandom::Error> {
-    generate_hex_bytes(TOKEN_ID_BYTES)
+    generate_lowercase_hex(TOKEN_ID_BYTES)
 }
 
 /// Generates a random token secret as lowercase hex.
 pub fn generate_token_secret() -> Result<String, getrandom::Error> {
-    generate_hex_bytes(TOKEN_SECRET_BYTES)
+    generate_lowercase_hex(TOKEN_SECRET_BYTES)
 }

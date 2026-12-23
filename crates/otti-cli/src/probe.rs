@@ -5,8 +5,8 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::net::{IpAddr, SocketAddr, TcpStream};
 use std::time::Duration;
 
-use otti_api::constant::UNINITIALIZED_MACHINE_ID;
 use otti_api::{normalize_mac_address, normalize_smbios_uuid};
+use otti_shared::identity::parse_machine_id as parse_shared_machine_id;
 use uuid::Uuid;
 
 use crate::command_runner::{CommandError, CommandRunner, ProbeCommand, run_checked_command};
@@ -343,11 +343,7 @@ pub fn resolve_adb_mdns_target(mdns_services_output: &str, instance: &str) -> Op
 
 /// Parses a machine ID value, rejecting empty and uninitialized text.
 pub fn parse_machine_id(raw: &str) -> Option<String> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() || trimmed.as_bytes() == UNINITIALIZED_MACHINE_ID {
-        return None;
-    }
-    Some(trimmed.to_owned())
+    parse_shared_machine_id(raw).map(str::to_owned)
 }
 
 /// Parses a best-effort SMBIOS product UUID.
