@@ -23,7 +23,7 @@ use otti_api::constant::NODE_KIND_VM;
 use otti_api::{CollectError, Collector, IdentityKey, Liveness, Timestamp};
 use otti_test_support::constant::{
     COMMAND_TEST_INVALID_UTF8_SCRIPT, COMMAND_TEST_MISSING_PROGRAM_PATH,
-    COMMAND_TEST_SHELL_COMMAND_FLAG, COMMAND_TEST_SHELL_PROGRAM, COMMAND_TEST_SUCCESS_OUTPUT,
+    COMMAND_TEST_SHELL_ARGUMENTS, COMMAND_TEST_SHELL_PROGRAM, COMMAND_TEST_SUCCESS_OUTPUT,
     COMMAND_TEST_SUCCESS_SCRIPT,
 };
 use time::OffsetDateTime;
@@ -435,7 +435,7 @@ fn bounded_command_returns_stdout() {
     let output = runner
         .run_command(
             Path::new(COMMAND_TEST_SHELL_PROGRAM),
-            &[COMMAND_TEST_SHELL_COMMAND_FLAG, COMMAND_TEST_SUCCESS_SCRIPT],
+            &[COMMAND_TEST_SHELL_ARGUMENTS[0], COMMAND_TEST_SUCCESS_SCRIPT],
         )
         .expect("bounded output");
     assert_eq!(output, COMMAND_TEST_SUCCESS_OUTPUT);
@@ -448,7 +448,7 @@ fn bounded_command_rejects_invalid_utf8_stdout() {
         .run_command(
             Path::new(COMMAND_TEST_SHELL_PROGRAM),
             &[
-                COMMAND_TEST_SHELL_COMMAND_FLAG,
+                COMMAND_TEST_SHELL_ARGUMENTS[0],
                 COMMAND_TEST_INVALID_UTF8_SCRIPT,
             ],
         )
@@ -467,7 +467,7 @@ fn system_vmrun_runner_reports_nonzero_exit_with_trimmed_stdout() {
     match runner.run_command(
         Path::new(COMMAND_TEST_SHELL_PROGRAM),
         &[
-            COMMAND_TEST_SHELL_COMMAND_FLAG,
+            COMMAND_TEST_SHELL_ARGUMENTS[0],
             FUSION_TEST_VMRUN_FAILURE_SCRIPT,
         ],
     ) {

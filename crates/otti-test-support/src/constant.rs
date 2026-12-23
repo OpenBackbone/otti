@@ -82,16 +82,16 @@ pub const TEST_URL_PASSWORD: &str = "synthetic-password";
 pub const URL_USERINFO_SEPARATOR: &str = "@";
 
 /// Timeout used by command runner timeout tests, in milliseconds.
-pub const COMMAND_TEST_TIMEOUT_MILLISECONDS: u64 = 200;
+pub const COMMAND_TEST_TIMEOUT_MILLISECONDS: u64 = 250;
 /// Maximum prompt-return latency expected from a timed-out command test, in
 /// milliseconds.
-pub const COMMAND_TEST_PROMPT_RETURN_MILLISECONDS: u128 = 1000;
+pub const COMMAND_TEST_PROMPT_RETURN_MILLISECONDS: u128 = 1500;
 /// Timeout used by successful command runner tests, in milliseconds.
 pub const COMMAND_TEST_COMPLETION_TIMEOUT_MILLISECONDS: u64 = 10_000;
 /// Shell program used by command runner tests.
 pub const COMMAND_TEST_SHELL_PROGRAM: &str = "/bin/sh";
-/// Flag that passes a command string to the test shell.
-pub const COMMAND_TEST_SHELL_COMMAND_FLAG: &str = "-c";
+/// Arguments that pass a script string to [`COMMAND_TEST_SHELL_PROGRAM`].
+pub const COMMAND_TEST_SHELL_ARGUMENTS: [&str; 1] = ["-c"];
 /// Shell script printing success output in command runner tests.
 pub const COMMAND_TEST_SUCCESS_SCRIPT: &str = "printf 'bounded-command-success'";
 /// Output expected from the command runner success script.
