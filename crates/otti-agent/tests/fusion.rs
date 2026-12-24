@@ -11,7 +11,8 @@ use common::constant::*;
 use otti_agent::constant::{
     VM_KEY_PREFIX, VMRUN_COMMAND, VMRUN_DUPLICATE_VM_ERROR_PREFIX, VMRUN_EXIT_ERROR_PREFIX,
     VMRUN_FUSION_LIST_ARGUMENTS, VMRUN_LIST_COUNT_MISMATCH_ERROR, VMRUN_LIST_PATH_ERROR,
-    VMRUN_SPAWN_ERROR_PREFIX, VMX_KEY_VALUE_SEPARATOR, VMX_UUID_BIOS_KEY, VMX_VALUE_QUOTE,
+    VMRUN_OUTPUT_ENCODING_ERROR_PREFIX, VMRUN_SPAWN_ERROR_PREFIX, VMX_KEY_VALUE_SEPARATOR,
+    VMX_UUID_BIOS_KEY, VMX_VALUE_QUOTE,
 };
 use otti_agent::fusion::{
     FusionCollector, SystemVmrunRunner, VmrunRunner, parse_smbios_wire_uuid,
@@ -20,6 +21,11 @@ use otti_agent::fusion::{
 use otti_agent::snapshot::SnapshotBuilder;
 use otti_api::constant::NODE_KIND_VM;
 use otti_api::{CollectError, Collector, IdentityKey, Liveness, Timestamp};
+use otti_test_support::build_shell_script_arguments;
+use otti_test_support::constant::{
+    COMMAND_TEST_INVALID_UTF8_SCRIPT, COMMAND_TEST_MISSING_PROGRAM_PATH,
+    COMMAND_TEST_SHELL_PROGRAM, COMMAND_TEST_SUCCESS_OUTPUT, COMMAND_TEST_SUCCESS_SCRIPT,
+};
 use time::OffsetDateTime;
 use uuid::Uuid;
 
@@ -425,14 +431,41 @@ fn snapshot_builder_retains_last_good_children_after_duplicate_names() {
 
 #[cfg(unix)]
 #[test]
+fn bounded_command_returns_stdout() {
+    let runner = SystemVmrunRunner;
+    let output = runner
+        .run_command(
+            Path::new(COMMAND_TEST_SHELL_PROGRAM),
+            &build_shell_script_arguments(COMMAND_TEST_SUCCESS_SCRIPT),
+        )
+        .expect("bounded output");
+    assert_eq!(output, COMMAND_TEST_SUCCESS_OUTPUT);
+}
+
+#[cfg(unix)]
+#[test]
+fn bounded_command_rejects_invalid_utf8_stdout() {
+    let runner = SystemVmrunRunner;
+    let error = runner
+        .run_command(
+            Path::new(COMMAND_TEST_SHELL_PROGRAM),
+            &build_shell_script_arguments(COMMAND_TEST_INVALID_UTF8_SCRIPT),
+        )
+        .expect_err("invalid UTF-8 stdout");
+    assert!(matches!(
+        error,
+        CollectError::Unreadable(message)
+            if message.starts_with(VMRUN_OUTPUT_ENCODING_ERROR_PREFIX)
+    ));
+}
+
+#[cfg(unix)]
+#[test]
 fn system_vmrun_runner_reports_nonzero_exit_with_trimmed_stdout() {
     let runner = SystemVmrunRunner;
     match runner.run_command(
-        Path::new(FUSION_TEST_SHELL_PROGRAM),
-        &[
-            FUSION_TEST_SHELL_COMMAND_FLAG,
-            FUSION_TEST_VMRUN_FAILURE_SCRIPT,
-        ],
+        Path::new(COMMAND_TEST_SHELL_PROGRAM),
+        &build_shell_script_arguments(FUSION_TEST_VMRUN_FAILURE_SCRIPT),
     ) {
         Err(CollectError::Unavailable(message)) => {
             assert!(message.starts_with(VMRUN_EXIT_ERROR_PREFIX));
@@ -447,7 +480,7 @@ fn system_vmrun_runner_reports_nonzero_exit_with_trimmed_stdout() {
 fn system_vmrun_runner_reports_missing_program_as_unavailable() {
     let runner = SystemVmrunRunner;
     let error = runner
-        .run_command(Path::new(FUSION_TEST_MISSING_PROGRAM_PATH), &[])
+        .run_command(Path::new(COMMAND_TEST_MISSING_PROGRAM_PATH), &[])
         .expect_err("missing program");
     assert!(matches!(
         error,

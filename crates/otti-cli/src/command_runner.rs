@@ -1,16 +1,15 @@
 //! Shared bounded system-command runner for probes and host discovery.
 
-use std::io::{self, Read};
-use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
-use std::thread;
-use std::time::{Duration, Instant};
+use std::io;
+use std::time::Duration;
 
-use crate::constant::{
+use otti_shared::constant::{
     COMMAND_FAILED_EMPTY_STDERR_MESSAGE, COMMAND_FAILED_MESSAGE_PREFIX,
-    COMMAND_FAILED_MESSAGE_SEPARATOR, COMMAND_IO_ERROR_PREFIX, COMMAND_PIPE_MISSING_MESSAGE,
-    COMMAND_PIPE_READER_DISCONNECTED_MESSAGE, COMMAND_PROCESS_POLL_INTERVAL_MILLISECONDS,
-    COMMAND_TIMEOUT_MESSAGE_PREFIX, COMMAND_TIMEOUT_SECONDS,
+    COMMAND_FAILED_MESSAGE_SEPARATOR, COMMAND_IO_ERROR_PREFIX, COMMAND_TIMEOUT_MESSAGE_PREFIX,
+    COMMAND_TIMEOUT_SECONDS,
+};
+use otti_shared::process::{
+    CommandError as SharedCommandError, CommandOutput as SharedCommandOutput, run_bounded_command,
 };
 
 /// Command line passed to a system binary used by a probe or discovery
@@ -98,6 +97,8 @@ impl SystemCommandRunner {
 impl CommandRunner for SystemCommandRunner {
     fn run(&self, program: &str, arguments: &[String]) -> Result<CommandOutput, CommandError> {
         run_bounded_command(program, arguments, self.timeout)
+            .map(convert_command_output)
+            .map_err(convert_command_error)
     }
 }
 
@@ -117,77 +118,26 @@ pub fn run_checked_command(
     Ok(output.stdout)
 }
 
-fn run_bounded_command(
-    program: &str,
-    arguments: &[String],
-    timeout: Duration,
-) -> Result<CommandOutput, CommandError> {
-    let deadline = Instant::now() + timeout;
-    let mut child = Command::new(program)
-        .args(arguments)
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()?;
-    let stdout_receiver = spawn_pipe_reader(child.stdout.take())?;
-    let stderr_receiver = spawn_pipe_reader(child.stderr.take())?;
-    let status = wait_for_child(&mut child, program, deadline)?;
-    let stdout = receive_pipe_output(stdout_receiver, program, deadline)?;
-    let stderr = receive_pipe_output(stderr_receiver, program, deadline)?;
-    Ok(CommandOutput {
-        success: status.success(),
-        stdout: String::from_utf8_lossy(&stdout).into_owned(),
-        stderr: String::from_utf8_lossy(&stderr).into_owned(),
-    })
-}
-
-fn spawn_pipe_reader<T: Read + Send + 'static>(
-    pipe: Option<T>,
-) -> Result<Receiver<io::Result<Vec<u8>>>, CommandError> {
-    let mut pipe =
-        pipe.ok_or_else(|| CommandError::Io(io::Error::other(COMMAND_PIPE_MISSING_MESSAGE)))?;
-    let (sender, receiver) = mpsc::channel();
-    thread::spawn(move || {
-        let mut contents = Vec::new();
-        let result = pipe.read_to_end(&mut contents).map(|_| contents);
-        let _ = sender.send(result);
-    });
-    Ok(receiver)
-}
-
-fn wait_for_child(
-    child: &mut Child,
-    program: &str,
-    deadline: Instant,
-) -> Result<ExitStatus, CommandError> {
-    loop {
-        if let Some(status) = child.try_wait()? {
-            return Ok(status);
-        }
-        if Instant::now() >= deadline {
-            let _ = child.kill();
-            let _ = child.wait();
-            return Err(build_timeout_error(program));
-        }
-        thread::sleep(Duration::from_millis(
-            COMMAND_PROCESS_POLL_INTERVAL_MILLISECONDS,
-        ));
+fn convert_command_output(output: SharedCommandOutput) -> CommandOutput {
+    CommandOutput {
+        success: output.status.success(),
+        stdout: String::from_utf8_lossy(&output.stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&output.stderr).into_owned(),
     }
 }
 
-fn receive_pipe_output(
-    receiver: Receiver<io::Result<Vec<u8>>>,
-    program: &str,
-    deadline: Instant,
-) -> Result<Vec<u8>, CommandError> {
-    let remaining = deadline.saturating_duration_since(Instant::now());
-    match receiver.recv_timeout(remaining) {
-        Ok(Ok(contents)) => Ok(contents),
-        Ok(Err(source)) => Err(CommandError::Io(source)),
-        Err(RecvTimeoutError::Timeout) => Err(build_timeout_error(program)),
-        Err(RecvTimeoutError::Disconnected) => Err(CommandError::Io(io::Error::other(
-            COMMAND_PIPE_READER_DISCONNECTED_MESSAGE,
-        ))),
+fn convert_command_error(error: SharedCommandError) -> CommandError {
+    match error {
+        SharedCommandError::Failed { program, message } => {
+            CommandError::Failed { program, message }
+        }
+        SharedCommandError::Spawn { source, .. }
+        | SharedCommandError::Wait { source, .. }
+        | SharedCommandError::Io(source) => CommandError::Io(source),
+        SharedCommandError::Timeout { program, .. } => CommandError::Failed {
+            program,
+            message: COMMAND_TIMEOUT_MESSAGE_PREFIX.to_owned(),
+        },
     }
 }
 
@@ -204,11 +154,4 @@ fn build_command_failure_message(stderr: &str) -> String {
         return COMMAND_FAILED_EMPTY_STDERR_MESSAGE.to_owned();
     }
     trimmed_stderr.to_owned()
-}
-
-fn build_timeout_error(program: &str) -> CommandError {
-    CommandError::Failed {
-        program: program.to_owned(),
-        message: COMMAND_TIMEOUT_MESSAGE_PREFIX.to_owned(),
-    }
 }

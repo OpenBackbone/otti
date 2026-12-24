@@ -14,11 +14,17 @@ use otti_shared::constant::PERMISSION_BITS_MASK;
 use url::Url;
 
 use crate::constant::{
-    FAKE_SERVER_BIND_ADDRESS, HTTP_HEADER_NAME_VALUE_SEPARATOR, HTTP_HEADER_TERMINATOR,
-    HTTP_SCHEME_PREFIX, TEST_URL_PASSWORD, TEST_URL_USERNAME,
+    COMMAND_TEST_SHELL_ARGUMENTS, FAKE_SERVER_BIND_ADDRESS, HTTP_HEADER_NAME_VALUE_SEPARATOR,
+    HTTP_HEADER_TERMINATOR, HTTP_SCHEME_PREFIX, TEST_URL_PASSWORD, TEST_URL_USERNAME,
 };
 
 pub use fake_server::ScriptedHttpServer;
+
+/// Builds shell arguments that run `script` with
+/// [`COMMAND_TEST_SHELL_PROGRAM`](crate::constant::COMMAND_TEST_SHELL_PROGRAM).
+pub fn build_shell_script_arguments(script: &str) -> Vec<&str> {
+    [COMMAND_TEST_SHELL_ARGUMENTS.as_slice(), &[script]].concat()
+}
 
 /// Returns the Unix permission bits of `path`.
 pub fn get_mode(path: &Path) -> u32 {

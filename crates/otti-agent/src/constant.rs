@@ -226,8 +226,6 @@ pub const SMBIOS_WIRE_UUID_HEX_RADIX: u32 = 16;
 
 /// Timeout of a `vmrun` command, in seconds.
 pub const VMRUN_TIMEOUT_SECONDS: u64 = 10;
-/// Interval between checks for a bounded `vmrun` child process to exit, in milliseconds.
-pub const VMRUN_POLL_INTERVAL_MILLISECONDS: u64 = 10;
 
 /// Error detail when `vmrun` cannot be started.
 pub const VMRUN_SPAWN_ERROR_PREFIX: &str = "cannot run vmrun: ";
@@ -241,6 +239,8 @@ pub const VMRUN_EXIT_ERROR_PREFIX: &str = "vmrun exited with status ";
 pub const VMRUN_EXIT_OUTPUT_SEPARATOR: &str = ": ";
 /// Error detail when `vmrun` stdout is not UTF-8.
 pub const VMRUN_OUTPUT_ENCODING_ERROR_PREFIX: &str = "vmrun output is not UTF-8: ";
+/// Error detail when reading `vmrun` output fails.
+pub const VMRUN_OUTPUT_ERROR_PREFIX: &str = "cannot read vmrun output: ";
 /// Prefix of an error when `vmrun` lists two VMs with the same name.
 pub const VMRUN_DUPLICATE_VM_ERROR_PREFIX: &str = "vmrun listed duplicate VM name: ";
 /// Error detail when `vmrun` list output lacks its header.
@@ -253,35 +253,3 @@ pub const VMRUN_LIST_PATH_ERROR: &str = "running VM path is not a .vmx file";
 pub const VMRUN_LIST_COUNT_MISMATCH_ERROR: &str = "running VM count does not match listed paths";
 /// Error detail prefix when a `.vmx` file cannot be read.
 pub const VMX_FILE_READ_ERROR_PREFIX: &str = "cannot read vmx file: ";
-
-/// Timeout used by bounded `vmrun` timeout unit tests, in milliseconds.
-#[cfg(test)]
-pub const VMRUN_TEST_TIMEOUT_MILLISECONDS: u64 = 100;
-/// Timeout used by bounded `vmrun` non-timeout unit tests, in milliseconds;
-/// generous so scheduler stalls under parallel test load do not fail them.
-#[cfg(test)]
-pub const VMRUN_TEST_COMPLETION_TIMEOUT_MILLISECONDS: u64 = 10_000;
-/// Maximum prompt-return latency expected from a timed-out `vmrun` unit test, in milliseconds.
-#[cfg(test)]
-pub const VMRUN_TEST_PROMPT_RETURN_MILLISECONDS: u128 = 1000;
-/// Shell program used by bounded `vmrun` unit tests.
-#[cfg(test)]
-pub const VMRUN_TEST_SHELL_PROGRAM: &str = "/bin/sh";
-/// Flag that passes a command string to [`VMRUN_TEST_SHELL_PROGRAM`].
-#[cfg(test)]
-pub const VMRUN_TEST_SHELL_COMMAND_FLAG: &str = "-c";
-/// Shell script that writes partial output and keeps a pipe open beyond the timeout.
-#[cfg(test)]
-pub const VMRUN_TEST_SLOW_SCRIPT: &str = "printf 'partial'; sleep 2";
-/// Shell script that writes valid stdout.
-#[cfg(test)]
-pub const VMRUN_TEST_SUCCESS_SCRIPT: &str = "printf 'vmrun ok'";
-/// Stdout expected from [`VMRUN_TEST_SUCCESS_SCRIPT`].
-#[cfg(test)]
-pub const VMRUN_TEST_SUCCESS_OUTPUT: &str = "vmrun ok";
-/// Shell script that writes bytes that are not UTF-8.
-#[cfg(test)]
-pub const VMRUN_TEST_INVALID_UTF8_SCRIPT: &str = "printf '\\377'";
-/// Shell script that exits immediately while a background child keeps the pipes open.
-#[cfg(test)]
-pub const VMRUN_TEST_BACKGROUND_SCRIPT: &str = "sleep 2 & printf ok";
