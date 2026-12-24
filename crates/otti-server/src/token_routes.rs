@@ -5,8 +5,8 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use otti_api::constant::{NODE_IDENTITY_HEX_LENGTH, PROBLEM_CONTENT_TYPE};
 use otti_api::{
-    JoinRequest, JoinResponse, JoinTokenCreateRequest, Problem, ReporterId, Timestamp,
-    TokenCreateRequest, TokenCreateResponse, TokenScope, TokenSummary,
+    JoinRequest, JoinResponse, JoinTokenCreateRequest, Problem, ReporterId, TokenCreateRequest,
+    TokenCreateResponse, TokenScope, TokenSummary,
 };
 use otti_core::store::{NewToken, StoreError};
 use otti_shared::identity::is_lowercase_hex;
@@ -25,10 +25,6 @@ use crate::constant::{
 use crate::error::ServerError;
 use crate::extract::{ApiJson, OptionalApiJson};
 use crate::state::AppState;
-
-fn add_seconds(now: Timestamp, seconds: u32) -> Timestamp {
-    Timestamp(now.0 + time::Duration::seconds(i64::from(seconds)))
-}
 
 fn convert_to_join_error(error: ServerError) -> ServerError {
     match error {
@@ -147,7 +143,7 @@ pub async fn create_join_token(
     let new_token = NewToken {
         scope: TokenScope::Join,
         reporter_id: None,
-        expires_at: Some(add_seconds(now, ttl_seconds)),
+        expires_at: Some(now.add_seconds(ttl_seconds)),
     };
     let created = run_store_operation(state.store.clone(), move |store| {
         store.create_token(&new_token, now)
@@ -209,7 +205,7 @@ pub async fn create_token(
     let now = state.get_now();
     let expires_at = request
         .ttl_seconds
-        .map(|ttl_seconds| add_seconds(now, ttl_seconds));
+        .map(|ttl_seconds| now.add_seconds(ttl_seconds));
     let new_token = NewToken {
         scope: request.scope,
         reporter_id: request.reporter_id,

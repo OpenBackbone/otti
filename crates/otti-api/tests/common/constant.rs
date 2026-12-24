@@ -39,6 +39,8 @@ pub const CHANGE_LEASE_SECONDS: u32 = 120;
 pub const CHANGE_OVERRIDE_REASON: &str = "planned maintenance";
 /// Lease length in the change renew fixture, in seconds.
 pub const CHANGE_RENEW_LEASE_SECONDS: u32 = 300;
+/// Positive whole seconds added to a timestamp in `add_seconds` tests.
+pub const TIMESTAMP_ADD_SECONDS: u32 = 3661;
 /// Change ID used when constructing a change.
 pub const CHANGE_ID: &str = "change-1";
 /// Token ID that owns the constructed change.

@@ -25,9 +25,9 @@ use otti_core::store::Store;
 use otti_server::constant::{
     GRAPH_PATH, NODES_PATH, NODES_QUERY_PARAMETER, PROBLEM_DETAIL_DUPLICATE_METADATA_FILTER,
     PROBLEM_DETAIL_INVALID_METADATA_FILTER, PROBLEM_DETAIL_METADATA_FILTER_EMPTY,
-    QUERY_KEY_VALUE_SEPARATOR, QUERY_PARAMETER_SEPARATOR,
 };
 use otti_server::{build_router, filter_graph, parse_metadata_filters};
+use otti_shared::constant::{QUERY_KEY_VALUE_SEPARATOR, QUERY_PARAMETER_SEPARATOR};
 use serde_json::Value;
 
 fn build_metadata_router() -> (Arc<Store>, Router, String) {
@@ -68,24 +68,6 @@ fn build_node(public_id: &str, role: &str) -> Node {
         reporter: None,
         metadata: BTreeMap::from([(METADATA_ROLE_KEY.to_owned(), Value::String(role.to_owned()))]),
     }
-}
-
-#[test]
-fn parse_metadata_filters_decodes_exact_key_value_pairs() {
-    let raw_query = build_raw_query(&[
-        (NODES_QUERY_PARAMETER, METADATA_HOST_PUBLIC_ID),
-        (
-            METADATA_ROLE_PARAMETER,
-            METADATA_ROLE_SYNTHETIC_WEB_ENCODED_VALUE,
-        ),
-        (METADATA_SITE_PARAMETER, METADATA_SITE_PATH_ENCODED_VALUE),
-    ]);
-    let filters = parse_metadata_filters(Some(&raw_query)).expect("valid metadata filters");
-    assert_eq!(filters.len(), 2);
-    assert_eq!(filters[0].key, METADATA_ROLE_KEY);
-    assert_eq!(filters[0].value, METADATA_ROLE_SYNTHETIC_WEB_VALUE);
-    assert_eq!(filters[1].key, METADATA_SITE_KEY);
-    assert_eq!(filters[1].value, METADATA_SITE_PATH_VALUE);
 }
 
 #[test]

@@ -589,10 +589,6 @@ fn load_inputs(connection: &Connection) -> Result<Inputs, StoreError> {
     })
 }
 
-fn add_seconds(now: Timestamp, seconds: u32) -> Timestamp {
-    Timestamp(now.0 + time::Duration::seconds(i64::from(seconds)))
-}
-
 /// Converts a timestamp to unix nanoseconds, clamped to the 64-bit integer
 /// range.
 fn encode_timestamp_nanoseconds(timestamp: Timestamp) -> i64 {
@@ -1318,7 +1314,7 @@ impl Store {
         if !conflicts.is_empty() && request.override_reason.is_none() {
             return Err(ChangeError::Conflict { conflicts }.into());
         }
-        let expires_at = add_seconds(now, lease_seconds);
+        let expires_at = now.add_seconds(lease_seconds);
         let row = ChangeRow {
             id: Uuid::new_v4().to_string(),
             intent: request.intent.clone(),
@@ -1374,7 +1370,7 @@ impl Store {
         ensure_change_open_and_owned(&row, caller_token_id, is_admin, now)?;
         let lease_seconds = lease_seconds.unwrap_or(row.lease_seconds);
         validate_change_lease(lease_seconds, max_lease_seconds)?;
-        let expires_at = add_seconds(now, lease_seconds);
+        let expires_at = now.add_seconds(lease_seconds);
         let expires_at_text = encode_timestamp(expires_at)?;
         let expires_at_unix_nanoseconds = encode_timestamp_nanoseconds(expires_at);
         transaction.execute(

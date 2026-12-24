@@ -42,23 +42,6 @@ pub const IF_NONE_MATCH_LIST_SEPARATOR: char = ',';
 /// bearer token.
 pub const VARY_AUTHORIZATION: &str = "Authorization";
 
-/// Separator between query parameters in a raw query string.
-pub const QUERY_PARAMETER_SEPARATOR: char = '&';
-/// Separator between a query parameter name and its value.
-pub const QUERY_KEY_VALUE_SEPARATOR: char = '=';
-/// Byte value of a `+` encoding a space in a query component.
-pub const QUERY_SPACE_ENCODING: u8 = b'+';
-/// Byte value of a space in a decoded query component.
-pub const QUERY_SPACE_BYTE: u8 = b' ';
-/// Prefix of a percent-encoded byte in a query component.
-pub const QUERY_PERCENT_ENCODING_PREFIX: u8 = b'%';
-/// Length of a percent-encoded escape sequence (`%XX`).
-pub const QUERY_PERCENT_ENCODING_LENGTH: usize = 3;
-/// Radix of percent-encoding hex digits.
-pub const QUERY_PERCENT_ENCODING_RADIX: u32 = 16;
-/// Empty value used when a query pair has no `=`.
-pub const EMPTY_QUERY_COMPONENT: &str = "";
-
 /// `WWW-Authenticate` value sent with `401` responses.
 pub const WWW_AUTHENTICATE_BEARER: &str = "Bearer";
 /// Line ending written after the bootstrap admin token.

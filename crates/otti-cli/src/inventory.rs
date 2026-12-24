@@ -3,9 +3,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use otti_api::constant::{LABEL_PREFIX, NODE_KIND_DEVICE};
+use otti_api::constant::NODE_KIND_DEVICE;
 use otti_api::normalize_mac_address;
 use otti_shared::constant::URL_PATH_SEPARATOR;
+use otti_shared::metadata::{MetadataError, validate_label_keys, validate_metadata_keys};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -244,8 +245,8 @@ fn build_inventory_device(
             name: file_device.name,
         });
     }
-    validate_label_keys(&file_device.labels)?;
-    validate_metadata_keys(&file_device.metadata)?;
+    validate_label_keys(&file_device.labels).map_err(convert_to_inventory_error)?;
+    validate_metadata_keys(&file_device.metadata).map_err(convert_to_inventory_error)?;
     let ttl_seconds = resolve_ttl_seconds(&file_device.name, file_device.ttl_seconds)?;
     validate_transport(&file_device.name, &file_device.transport)?;
     let mac_address = resolve_mac_address(&file_device.name, file_device.mac_address)?;
@@ -262,25 +263,16 @@ fn build_inventory_device(
     })
 }
 
-fn validate_metadata_keys(metadata: &BTreeMap<String, String>) -> Result<(), InventoryError> {
-    match otti_api::find_invalid_metadata_key(metadata.keys().map(String::as_str)) {
-        Some(key) => Err(InventoryError::InvalidMetadataKey {
-            key: key.to_owned(),
-        }),
-        None => Ok(()),
-    }
-}
-
-fn validate_label_keys(labels: &BTreeMap<String, String>) -> Result<(), InventoryError> {
-    for key in labels.keys() {
-        if !key.starts_with(LABEL_PREFIX) {
-            return Err(InventoryError::InvalidLabelKey {
-                key: key.clone(),
-                prefix: LABEL_PREFIX,
-            });
+fn convert_to_inventory_error(error: MetadataError) -> InventoryError {
+    match error {
+        MetadataError::InvalidLabelKey { key, prefix } => {
+            InventoryError::InvalidLabelKey { key, prefix }
         }
+        MetadataError::InvalidMetadataKey { key } => InventoryError::InvalidMetadataKey { key },
+        other => InventoryError::InvalidMetadataKey {
+            key: other.to_string(),
+        },
     }
-    Ok(())
 }
 
 fn resolve_ttl_seconds(device_name: &str, configured: Option<u32>) -> Result<u32, InventoryError> {

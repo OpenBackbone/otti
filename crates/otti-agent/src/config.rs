@@ -3,11 +3,12 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use otti_api::constant::{LABEL_PREFIX, NODE_KIND_MACHINE, NODE_KIND_VM};
+use otti_api::constant::{NODE_KIND_MACHINE, NODE_KIND_VM};
 use otti_api::{
     HomeDirError, ServerUrlError, YamlConfigError, get_app_directories, parse_server_url,
     parse_versioned_yaml,
 };
+use otti_shared::metadata::{MetadataError, validate_label_keys, validate_metadata_keys};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use url::Url;
@@ -233,8 +234,8 @@ pub fn parse_agent_config(yaml: &str) -> Result<AgentConfig, ConfigError> {
     if name.trim().is_empty() {
         return Err(ConfigError::EmptyName);
     }
-    validate_label_keys(&labels)?;
-    validate_metadata_keys(&metadata)?;
+    validate_label_keys(&labels).map_err(convert_to_config_error)?;
+    validate_metadata_keys(&metadata).map_err(convert_to_config_error)?;
     validate_native_services(&native_services)?;
     validate_collectors(&collectors)?;
     let state_dir = match state_dir {
@@ -295,24 +296,15 @@ fn resolve_interval(
     Ok(value)
 }
 
-fn validate_label_keys(labels: &BTreeMap<String, String>) -> Result<(), ConfigError> {
-    for key in labels.keys() {
-        if !key.starts_with(LABEL_PREFIX) {
-            return Err(ConfigError::InvalidLabelKey {
-                key: key.clone(),
-                prefix: LABEL_PREFIX,
-            });
+fn convert_to_config_error(error: MetadataError) -> ConfigError {
+    match error {
+        MetadataError::InvalidLabelKey { key, prefix } => {
+            ConfigError::InvalidLabelKey { key, prefix }
         }
-    }
-    Ok(())
-}
-
-fn validate_metadata_keys(metadata: &BTreeMap<String, String>) -> Result<(), ConfigError> {
-    match otti_api::find_invalid_metadata_key(metadata.keys().map(String::as_str)) {
-        Some(key) => Err(ConfigError::InvalidMetadataKey {
-            key: key.to_owned(),
-        }),
-        None => Ok(()),
+        MetadataError::InvalidMetadataKey { key } => ConfigError::InvalidMetadataKey { key },
+        other => ConfigError::InvalidMetadataKey {
+            key: other.to_string(),
+        },
     }
 }
 
@@ -327,8 +319,8 @@ fn validate_native_services(services: &[NativeServiceConfig]) -> Result<(), Conf
                 name: service.name.clone(),
             });
         }
-        validate_label_keys(&service.labels)?;
-        validate_metadata_keys(&service.metadata)?;
+        validate_label_keys(&service.labels).map_err(convert_to_config_error)?;
+        validate_metadata_keys(&service.metadata).map_err(convert_to_config_error)?;
     }
     Ok(())
 }

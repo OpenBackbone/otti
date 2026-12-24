@@ -14,7 +14,7 @@ pub struct Timestamp(#[serde(with = "time::serde::rfc3339")] pub time::OffsetDat
 
 impl Timestamp {
     /// Returns this timestamp moved forward by `seconds`.
-    pub fn add_seconds(self, _seconds: u32) -> Timestamp {
-        todo!()
+    pub fn add_seconds(self, seconds: u32) -> Timestamp {
+        Timestamp(self.0 + time::Duration::seconds(i64::from(seconds)))
     }
 }
