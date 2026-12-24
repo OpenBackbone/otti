@@ -25,10 +25,11 @@ use otti_server::config::ServerConfig;
 use otti_server::constant::{
     AUTHORIZATION_BEARER_SCHEME, AUTHORIZATION_HEADER_SEPARATOR, DEFAULT_BIND_ADDRESS,
     DEFAULT_MAX_REQUEST_BODY_BYTES, ENTITY_TAG_WEAK_PREFIX, IF_NONE_MATCH_ANY,
-    IF_NONE_MATCH_LIST_SEPARATOR, QUERY_KEY_VALUE_SEPARATOR, SERVER_CONFIG_FORMAT,
+    IF_NONE_MATCH_LIST_SEPARATOR, SERVER_CONFIG_FORMAT,
 };
 use otti_server::router::build_router;
 use otti_server::state::{AppState, Clock};
+use otti_shared::constant::QUERY_KEY_VALUE_SEPARATOR;
 use tower::ServiceExt;
 
 /// Clock fixed at the test `now`, so handlers and tests share one time.

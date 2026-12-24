@@ -2,19 +2,17 @@
 
 use std::collections::BTreeSet;
 
+use otti_api::{Graph, Node, NodeLookup};
+use otti_shared::constant::EMPTY_QUERY_COMPONENT;
+use otti_shared::metadata::{MetadataError, parse_metadata_query_filters};
+
 use crate::constant::{
-    EMPTY_QUERY_COMPONENT, NODES_QUERY_PARAMETER, PROBLEM_DETAIL_DUPLICATE_METADATA_FILTER,
+    NODES_QUERY_PARAMETER, PROBLEM_DETAIL_DUPLICATE_METADATA_FILTER,
     PROBLEM_DETAIL_INVALID_METADATA_FILTER, PROBLEM_DETAIL_METADATA_FILTER_EMPTY,
     PROBLEM_DETAIL_NODES_FILTER_REQUIRED, PROBLEM_DETAIL_QUERY_VALUE_EMPTY,
-    QUERY_PARAMETER_SEPARATOR,
 };
 use crate::error::ServerError;
-use crate::query::{
-    build_invalid_query_error, decode_query_component, get_optional_query_parameter,
-    split_query_pair,
-};
-use otti_api::constant::METADATA_FILTER_PARAMETER_PREFIX;
-use otti_api::{Graph, Node, NodeLookup};
+use crate::query::{build_invalid_query_error, get_optional_query_parameter};
 
 pub use otti_api::MetadataFilter;
 
@@ -30,20 +28,18 @@ fn build_duplicate_metadata_filter_error() -> ServerError {
     ServerError::InvalidRequest(PROBLEM_DETAIL_DUPLICATE_METADATA_FILTER)
 }
 
-/// Builds one filter from a decoded metadata key and raw query value.
-fn build_metadata_filter(key: &str, raw_value: &str) -> Result<MetadataFilter, ServerError> {
-    if !otti_api::is_valid_metadata_key(key) {
-        return Err(build_empty_metadata_filter_error());
+fn convert_to_server_error(error: MetadataError) -> ServerError {
+    match error {
+        MetadataError::InvalidQueryEncoding => build_invalid_query_error(),
+        MetadataError::InvalidFilterEncoding => build_invalid_metadata_filter_error(),
+        MetadataError::EmptyFilterKey | MetadataError::EmptyFilterValue => {
+            build_empty_metadata_filter_error()
+        }
+        MetadataError::DuplicateFilterKey { .. } => build_duplicate_metadata_filter_error(),
+        MetadataError::InvalidLabelKey { .. }
+        | MetadataError::InvalidMetadataKey { .. }
+        | MetadataError::InvalidFilterArgument { .. } => build_invalid_metadata_filter_error(),
     }
-    let value =
-        decode_query_component(raw_value).ok_or_else(build_invalid_metadata_filter_error)?;
-    if value.is_empty() {
-        return Err(build_empty_metadata_filter_error());
-    }
-    Ok(MetadataFilter {
-        key: key.to_owned(),
-        value,
-    })
 }
 
 /// Parses repeatable percent-decoded `metadata.<key>=<value>` query
@@ -51,30 +47,7 @@ fn build_metadata_filter(key: &str, raw_value: &str) -> Result<MetadataFilter, S
 /// metadata filter value, empty keys or values and duplicate keys with `400
 /// invalid_request`.
 pub fn parse_metadata_filters(raw_query: Option<&str>) -> Result<Vec<MetadataFilter>, ServerError> {
-    let Some(raw_query) = raw_query else {
-        return Ok(Vec::new());
-    };
-    let mut filters = Vec::new();
-    let mut keys = BTreeSet::new();
-    for pair in raw_query.split(QUERY_PARAMETER_SEPARATOR) {
-        let (raw_key, raw_value) = split_query_pair(pair);
-        let key = match decode_query_component(raw_key) {
-            Some(key) => key,
-            None if raw_key.starts_with(METADATA_FILTER_PARAMETER_PREFIX) => {
-                return Err(build_invalid_metadata_filter_error());
-            }
-            None => return Err(build_invalid_query_error()),
-        };
-        let Some(metadata_key) = key.strip_prefix(METADATA_FILTER_PARAMETER_PREFIX) else {
-            continue;
-        };
-        let filter = build_metadata_filter(metadata_key, raw_value)?;
-        if !keys.insert(filter.key.clone()) {
-            return Err(build_duplicate_metadata_filter_error());
-        }
-        filters.push(filter);
-    }
-    Ok(filters)
+    parse_metadata_query_filters(raw_query).map_err(convert_to_server_error)
 }
 
 /// Parses the `/v1/nodes` query and metadata filters, requiring `query` or at

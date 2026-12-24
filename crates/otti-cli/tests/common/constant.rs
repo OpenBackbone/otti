@@ -149,6 +149,13 @@ pub const EMPTY_KEY_METADATA_ARGUMENT: &str = "=web";
 pub const EMPTY_VALUE_METADATA_ARGUMENT: &str = "role=";
 /// Metadata filter argument with a whitespace-only key.
 pub const WHITESPACE_KEY_METADATA_ARGUMENT: &str = "   =web";
+/// Malformed metadata filter arguments rejected by CLI parsing tests.
+pub const INVALID_METADATA_ARGUMENTS: [&str; 4] = [
+    TEST_METADATA_KEY,
+    EMPTY_KEY_METADATA_ARGUMENT,
+    EMPTY_VALUE_METADATA_ARGUMENT,
+    WHITESPACE_KEY_METADATA_ARGUMENT,
+];
 /// Root query used by impact tests.
 pub const TEST_ROOT: &str = "host-a/app/db";
 /// Expected encoded root query in impact request tests.
