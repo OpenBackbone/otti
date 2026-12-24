@@ -135,10 +135,6 @@ pub const TEST_SECOND_METADATA_KEY: &str = "site";
 pub const TEST_SECOND_METADATA_VALUE: &str = "hq";
 /// Second metadata filter argument used by CLI parsing tests.
 pub const TEST_SECOND_METADATA_ARGUMENT: &str = "site=hq";
-/// Metadata filter argument whose value contains the key-value separator.
-pub const TEST_METADATA_EQUALS_ARGUMENT: &str = "role=synthetic=web";
-/// Value of the metadata filter argument containing a key-value separator.
-pub const TEST_METADATA_EQUALS_VALUE: &str = "synthetic=web";
 /// Graph metadata filter argument used by CLI tests.
 pub const TEST_GRAPH_METADATA_ARGUMENT: &str = "tier=core edge";
 /// URL-encoded graph metadata filter expected in request tests.
