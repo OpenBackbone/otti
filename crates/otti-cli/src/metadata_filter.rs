@@ -34,12 +34,9 @@ pub fn parse_metadata_filter(argument: &str) -> Result<MetadataFilter, CliError>
 
 /// Parses repeated `--metadata` arguments, rejecting malformed, empty or
 /// duplicate-key filters.
-pub fn parse_cli_metadata_filters(arguments: &[String]) -> Result<Vec<MetadataFilter>, CliError> {
+pub fn parse_metadata_filters(arguments: &[String]) -> Result<Vec<MetadataFilter>, CliError> {
     parse_metadata_filter_arguments(arguments).map_err(convert_to_cli_error)
 }
-
-/// Parses repeated `--metadata` arguments under the CLI metadata filter name.
-pub use self::parse_cli_metadata_filters as parse_metadata_filters;
 
 /// Formats metadata filters as `key=value` pairs for an error message.
 pub fn format_metadata_filters(filters: &[MetadataFilter]) -> String {
