@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/otti.svg" width="128" height="128" alt="otti">
+  <img src="assets/otti.png" width="128" height="128" alt="otti">
 </p>
 
 <h1 align="center">otti</h1>
