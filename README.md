@@ -32,14 +32,14 @@ You don't need new hardware. My homelab is mostly devices I already had:
 - the router, a projector and a small remote-console dongle are on the map too,
   so agents know what each one does and what depends on it.
 
-Each device reports itself to Otti. Agents then find the spare capacity and put
-it to work.
+Computers report themselves to Otti; phones and appliances are reported over
+SSH or ADB. Agents then find the spare capacity and put it to work.
 
 ## Why not a NAS, or doing it by hand?
 
 | | You get | You pay |
 | --- | --- | --- |
-| A NAS | The apps someone else chose | Money for new hardware, and the limits of its app store |
+| A NAS | Ready-made apps from its catalogue | New hardware, and your own time for anything beyond the catalogue |
 | Running it by hand | Full control | Your evenings and weekends |
 | Agents with Otti | The apps you actually want, on hardware you already own, looked after for you | An agent subscription |
 
@@ -56,12 +56,12 @@ An agent working alone sees only its task. It doesn't know that the proxy it
 restarts also carries the family photo backup, or that another agent is halfway
 through a gateway upgrade. Otti gives every agent the same picture:
 
-- **what you have**, and where it runs, reported by the devices themselves;
+- **what you have**, and where it runs, kept up to date automatically;
 - **what breaks** if something goes down;
-- **who is working on what**, so two agents never change the same thing at
+- **who is working on what**, so two agents don't change the same thing at
   once.
 
-Your hardware and your data stay at home.
+Your apps and their data run on your own hardware.
 
 ## Get started
 

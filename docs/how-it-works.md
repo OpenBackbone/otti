@@ -29,8 +29,8 @@ flowchart LR
 
 Before changing something, an agent checks its blast radius with `otti impact`,
 then reserves it with `otti change open`. A second agent whose work overlaps an
-open change is refused (HTTP `409 change_conflict`, CLI exit code `3`) and told
-whose change is in the way, so it waits or asks a person.
+open change is refused (HTTP `409 change_conflict`, CLI exit code `3`) and
+gets the IDs of the changes in the way, so it waits or asks a person.
 
 ```mermaid
 sequenceDiagram
