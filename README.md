@@ -18,7 +18,9 @@ own machines and keep it running. I try an idea, keep what works and throw away
 what doesn't, and the app changes within hours. My job is to decide what I want
 and steer.
 
-A few agent subscriptions buy back your time and energy, so you can aim higher
+It doesn't take an expensive setup. The main model behind my work is DeepSeek
+Flash on the $10-a-month [OpenCode Go](https://opencode.ai/docs/go/) plan. A
+cheap subscription buys back your time and energy, so you can aim higher
 instead of maintaining servers.
 
 ## Give your old devices a job
@@ -41,7 +43,7 @@ SSH or ADB. Agents then find the spare capacity and put it to work.
 | --- | --- | --- |
 | A NAS | Ready-made apps from its catalogue | New hardware, and your own time for anything beyond the catalogue |
 | Running it by hand | Full control | Your evenings and weekends |
-| Agents with Otti | The apps you actually want, on hardware you already own, looked after for you | An agent subscription |
+| Agents with Otti | The apps you actually want, on hardware you already own, looked after for you | An agent subscription, from $10 a month |
 
 ## What Otti does for your agents
 
