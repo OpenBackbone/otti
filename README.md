@@ -130,6 +130,18 @@ otti check --host host-a --label io.otti.depends_on=db   # validate labels befor
 `--json` prints the API response for scripts and agents. A conflicting
 `change open` exits `3` and lists the change in the way.
 
+## Full stack
+
+Otti works standalone on any existing machines. If you want the complete
+declarative homelab infrastructure built around it:
+
+- [`OpenBackbone/otti-platform`](https://github.com/OpenBackbone/otti-platform):
+  declarative config validation and rendering, SSH deploy runner, optional
+  reference stacks, and guided first tasks after setup.
+- [`OpenBackbone/otti-dashboard`](https://github.com/OpenBackbone/otti-dashboard):
+  read-only web UI for the live Otti graph, blast radius, open changes, and
+  live container and probe status from Prometheus.
+
 ## Documentation
 
 - [Reference](docs/reference.md): labels, node references, rules, metadata,
