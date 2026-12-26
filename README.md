@@ -136,11 +136,12 @@ Otti works standalone on any existing machines. If you want the complete
 declarative homelab infrastructure built around it:
 
 - [`OpenBackbone/otti-platform`](https://github.com/OpenBackbone/otti-platform):
-  config validation and rendering, SSH deploy runner, ingress/observability/Gitea
-  blueprints, and guided first tasks after setup.
+  config validation and rendering, Traefik/Caddy/Authelia ingress, SSH deploy
+  runner, Gitea/observability/Otti blueprints, and guided first tasks after
+  setup.
 - [`OpenBackbone/otti-dashboard`](https://github.com/OpenBackbone/otti-dashboard):
   read-only web UI for the live Otti graph, blast radius, open changes, and
-  Prometheus container status.
+  live container and probe status from Prometheus.
 
 ## Documentation
 
