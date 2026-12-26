@@ -67,17 +67,17 @@ Your apps and their data run on your own hardware.
 
 ## Get started
 
-1. Use any coding agent that supports skills.
-2. Install the Otti skill:
+Copy this prompt into your coding agent:
 
-   ```sh
-   npx skills add OpenBackbone/otti
-   ```
+```text
+Set up Otti on my machines. First install the Otti skill with
+`npx skills add OpenBackbone/otti`, then follow its setup guide:
+https://github.com/OpenBackbone/otti/blob/main/skills/otti/setup.md
+Ask me which machines to use, and ask before installing anything,
+opening a port or storing a token.
+```
 
-3. Ask your agent: *"Set up Otti on my machines."*
-
-It asks you which machines to use and installs everything, asking you before
-each step.
+Your agent does the rest and checks with you along the way.
 
 ## Go further
 
