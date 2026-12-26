@@ -4,163 +4,102 @@
 
 <h1 align="center">otti</h1>
 
-<p align="center">The safeguard that lets agents run your small infrastructure without blasting it.</p>
+<p align="center">Your own infrastructure, built and run by your agents.</p>
 
-## Why Otti
+## Why
 
-Agents are good plumbers. Hand them the pipes and they fix the leak while you
-spend your time on bigger things. I used to run my homelab by hand: the network
-gateway, the proxy, a handful of web apps. Now agents fix the network when it
-breaks, and they build and deploy demo apps that I either scrap or grow into
-real ones. With the same few hours I get about ten times as much done.
+Infrastructure should help you reach your goals. It shouldn't be one more
+thing to look after.
 
-That upside has a downside. An agent sees only the task in front of it. It
-doesn't know that the proxy it restarts also carries your partner's photo
-backup, or that another agent is already halfway through a gateway upgrade.
-Several agents behave like a team of people with no shared calendar. They need
-the same things a human team needs: a shared picture of what exists, and the
-rule that one person works on the gateway while everyone else stays off it.
+I wanted to learn new subjects through lessons made for me, so I could listen
+to them. No app did quite what I needed, and building one myself used to take
+more evenings than the idea was worth. Now my agents build it, deploy it on my
+own machines and keep it running. I try an idea, keep what works and throw away
+what doesn't, and the app changes within hours. My job is to decide what I want
+and steer.
 
-Otti is that foundation. It tells every agent:
+A few agent subscriptions buy back your time and energy, so you can aim higher
+instead of maintaining servers.
 
-- **what you have**: a live graph of machines, VMs, containers, services and
-  public routes, reported by the hosts themselves;
-- **how to reach it**: where each node runs and what it is for;
-- **the blast radius**: everything that breaks if a node goes down;
-- **who is working where**: changes that reserve a blast radius, so a second
-  agent whose work overlaps is told to wait.
+## Give your old devices a job
 
-Otti takes care of the downside so the agents' upside can shine.
+You don't need new hardware. My homelab is mostly devices I already had:
 
-```mermaid
-sequenceDiagram
-  participant A as Agent A
-  participant O as otti-server
-  participant B as Agent B
-  A->>O: impact gateway
-  O-->>A: dns, proxy, app.example.test
-  A->>O: change open --touch gateway
-  O-->>A: 201 change opened
-  B->>O: change open --touch app.example.test
-  O-->>B: 409 change_conflict (Agent A's change)
-  Note over B: waits, or asks a person
-  A->>O: change close
-  B->>O: change open --touch app.example.test
-  O-->>B: 201 change opened
-```
+- a Mac mini runs the network gateway, my apps and their monitoring in six
+  virtual machines;
+- a 2019 budget Android phone that would otherwise sit in a drawer runs a
+  coding agent;
+- the router, a projector and a small remote-console dongle are on the map too,
+  so agents know what each one does and what depends on it.
 
-## Let your agent set it up
+Each device reports itself to Otti. Agents then find the spare capacity and put
+it to work.
 
-Install the Otti skill into your agents, then ask one of them to set Otti up for
-your machines:
+## Why not a NAS, or doing it by hand?
 
-```sh
-npx skills add OpenBackbone/otti
-```
+| | You get | You pay |
+| --- | --- | --- |
+| A NAS | The apps someone else chose | Money for new hardware, and the limits of its app store |
+| Running it by hand | Full control | Your evenings and weekends |
+| Agents with Otti | The apps you actually want, on hardware you already own, looked after for you | An agent subscription |
 
-[`skills/otti`](skills/otti/SKILL.md) teaches an agent to install the server,
-enroll hosts and devices with least-privilege tokens, declare dependencies and
-routes, and check and reserve the blast radius before every change.
-
-## How it works
+## What Otti does for your agents
 
 ```mermaid
 flowchart LR
-  Agent["otti-agent<br/>on each host"] -->|"reports, heartbeats"| Server
-  Proxy["otti CLI<br/>agentless devices"] -->|"reports"| Server
-  Server["otti-server<br/>graph, impact, changes<br/>SQLite"]
-  Client["agents, CLI, CI"] -->|"/v1 API"| Server
+  You -->|goals| Agents
+  Agents -->|build and run| Apps["Your apps"]
+  Otti -->|map and guard rails| Agents
 ```
 
-- `otti-agent` runs on each host and reports the host and what runs on it:
-  Compose services, VMware Fusion VMs and native services you list.
-- `otti` is the CLI for people and agents. It also reports devices that can't
-  run an agent (phones, appliances) over SSH or ADB.
-- `otti-server` builds the graph, computes impact and coordinates changes. It
-  never connects to your hosts; everything is pushed to it.
-- Dependencies and routes come from `io.otti.*` labels next to the code that
-  creates them. Otti never guesses an edge.
+An agent working alone sees only its task. It doesn't know that the proxy it
+restarts also carries the family photo backup, or that another agent is halfway
+through a gateway upgrade. Otti gives every agent the same picture:
 
-## Install
+- **what you have**, and where it runs, reported by the devices themselves;
+- **what breaks** if something goes down;
+- **who is working on what**, so two agents never change the same thing at
+  once.
 
-Releases ship `otti`, `otti-agent` and `otti-server` for
-`aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-musl` and
-`aarch64-unknown-linux-musl`, each with a `.sha256` file. Download them from
-[GitHub Releases](https://github.com/OpenBackbone/otti/releases):
+Your hardware and your data stay at home.
 
-```sh
-curl -LO https://github.com/OpenBackbone/otti/releases/download/v0.4.1/otti-cli-x86_64-unknown-linux-musl.tar.xz
-curl -LO https://github.com/OpenBackbone/otti/releases/download/v0.4.1/otti-cli-x86_64-unknown-linux-musl.tar.xz.sha256
-sha256sum -c otti-cli-x86_64-unknown-linux-musl.tar.xz.sha256
-tar --strip-components=1 -xJf otti-cli-x86_64-unknown-linux-musl.tar.xz
-sudo install -m 0755 otti /usr/local/bin/otti
-```
+## Get started
 
-The server also ships as a container image for `linux/amd64` and `linux/arm64`:
+1. Use any coding agent that supports skills.
+2. Install the Otti skill:
 
-```sh
-docker run -d --name otti-server -p 127.0.0.1:8787:8787 \
-  -v otti-server-state:/var/lib/otti ghcr.io/openbackbone/otti-server:0.4.1
-```
+   ```sh
+   npx skills add OpenBackbone/otti
+   ```
 
-To build from source, run `cargo build --workspace --locked` (Rust is pinned by
-`rust-toolchain.toml`; a C compiler is needed).
+3. Ask your agent: *"Set up Otti on my machines."*
 
-The [server](crates/otti-server/README.md) and
-[agent](crates/otti-agent/README.md) READMEs cover configuration, service units
-for systemd and launchd, backup, upgrade and rollback.
+It asks you which machines to use and installs everything, asking you before
+each step.
 
-## Everyday use
+## Go further
 
-Point the CLI at your server once with `otti connect <server-url> --token-file <token-file>`;
-[CLI settings](docs/reference.md#cli-settings) covers tokens, config resolution and environment variables.
-
-Then inspect, check and reserve what you touch:
-
-```sh
-otti where gateway                  # what is it, where does it run
-otti impact gateway                 # what breaks if it goes down
-otti change list                    # who is working on what
-otti change open --intent "upgrade gateway firmware" --actor agent-a --touch gateway
-otti change renew <change-id> --lease-seconds 1800
-otti change close <change-id>       # or: otti change abandon <change-id>
-otti check --host host-a --label io.otti.depends_on=db   # validate labels before merging
-```
-
-`--json` prints the API response for scripts and agents. A conflicting
-`change open` exits `3` and lists the change in the way.
-
-## Full stack
-
-Otti works standalone on any existing machines. If you want the complete
-declarative homelab infrastructure built around it:
-
-- [`OpenBackbone/otti-platform`](https://github.com/OpenBackbone/otti-platform):
-  declarative config validation and rendering, SSH deploy runner, optional
-  reference stacks, and guided first tasks after setup.
-- [`OpenBackbone/otti-dashboard`](https://github.com/OpenBackbone/otti-dashboard):
-  read-only web UI for the live Otti graph, blast radius, open changes, and
-  live container and probe status from Prometheus.
+- [otti-platform](https://github.com/OpenBackbone/otti-platform): let agents
+  deploy and update your apps.
+- [otti-dashboard](https://github.com/OpenBackbone/otti-dashboard): see
+  everything in your browser.
+- [pudu](https://github.com/OpenBackbone/pudu): keep your agents' instructions
+  free of contradictions.
 
 ## Documentation
 
-- [Reference](docs/reference.md): labels, node references, rules, metadata,
-  agentless devices and CLI settings.
-- [API guide](docs/api.md): tokens, errors and every `/v1` endpoint;
-  [`openapi.json`](crates/otti-server/openapi.json) is the schema.
-- [CI extension](docs/ci-extension.md): check labels in pull requests with
-  `otti check`.
-- [Server](crates/otti-server/README.md) and
-  [agent](crates/otti-agent/README.md) runbooks.
-- [Contributing](CONTRIBUTING.md): build, test, coding style, releases and the
-  synthetic-data rule.
+- [How it works](docs/how-it-works.md): the pieces, how agents coordinate, and
+  installing by hand.
+- [Reference](docs/reference.md), [API](docs/api.md) and
+  [CI checks](docs/ci-extension.md).
+- [Contributing](CONTRIBUTING.md).
 
 ## Security
 
-Don't open a public issue for a suspected vulnerability. Use the Security tab's
-"Report a vulnerability" flow if it is enabled, or contact the maintainers
-privately. Fixes ship in a new patch release; use the latest one.
+Please don't open a public issue for a suspected vulnerability. Use the
+Security tab's "Report a vulnerability" form, or contact the maintainers
+privately.
 
 ## License
 
-Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE).
+[Apache-2.0](LICENSE).
