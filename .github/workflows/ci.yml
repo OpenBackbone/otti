@@ -26,6 +26,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: cargo fmt --all --check
 
+  # Tests live in each crate's tests/ and use only its public API.
+  test-layout:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: |
+          for source in crates/*/src; do
+            test -d "$source" && ! grep -rnE '#\[(cfg\([^]]*\btest\b|test\])' "$source" || exit 1
+          done
+
   clippy:
     runs-on: ubuntu-latest
     steps:
@@ -84,7 +94,7 @@ jobs:
   # job above never needs a settings change.
   ci:
     if: always()
-    needs: [fmt, clippy, test, test-macos, deny, dist-check]
+    needs: [fmt, test-layout, clippy, test, test-macos, deny, dist-check]
     runs-on: ubuntu-latest
     steps:
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
