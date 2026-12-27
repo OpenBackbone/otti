@@ -1,5 +1,7 @@
 //! Formatting of command output.
 
+use std::io::Write;
+
 use otti_api::{EdgeKind, Impact, ImpactEntry, Node, NodeLookup, TokenCreateResponse};
 
 use crate::constant::{
@@ -46,6 +48,13 @@ fn convert_to_output_error(error: serde_json::Error) -> CliError {
     CliError::Io(std::io::Error::other(error))
 }
 
+/// Writes formatted command output to the caller's stream.
+pub(crate) fn write_output(output: &mut dyn Write, text: &str) -> Result<(), CliError> {
+    output.write_all(text.as_bytes())?;
+    Ok(())
+}
+
+/// Joins output lines into one text block ending in a line terminator.
 pub(crate) fn join_output_lines(lines: &[String]) -> String {
     if lines.is_empty() {
         return String::new();
