@@ -84,9 +84,8 @@ Not constants: values that only name what one test checks inside its assertion, 
 ### Functions hold only logic
 
 Don't define items inside functions or other items: no nested `struct`, `enum`,
-`fn`, `const`, `static` or `use` (the `#[cfg(test)] mod tests` at the end of a
-file is the one allowed nested module). Declare them at module level, private if
-nothing else needs them.
+`fn`, `const`, `static` or `use`. Declare them at module level, private if nothing
+else needs them.
 
 ```rust
 // Wrong
@@ -135,6 +134,13 @@ match instance_role(&row, hb.instance_id) {
 If a function grows past what reads comfortably on one screen or needs nested
 state or branches, extract module-level helpers or a small state type. The entry
 function should show the flow at a glance. Tests follow the same rule.
+
+### Tests live in `tests/`
+
+Tests go in `crates/<crate>/tests/*.rs` and call only the crate's public API; no
+`#[cfg(test)]` or `#[test]` under `src/` (the `test-layout` CI job fails on one).
+Reach failure paths through a public seam, such as a constructor that takes a
+spawner (`BollardDockerSource::with_spawner`), not through private access.
 
 ### Templates and test data live in files
 
