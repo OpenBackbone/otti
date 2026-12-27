@@ -32,8 +32,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: |
-          for source in crates/*/src; do
-            test -d "$source" && ! grep -rnE '#\[(cfg\([^]]*\btest\b|test\])' "$source" || exit 1
+          for crate in crates/*/; do
+            test -d "${crate}src" && ! grep -rnE '#\[(cfg\([^]]*\btest\b|test\])' "${crate}src" || exit 1
           done
 
   clippy:
