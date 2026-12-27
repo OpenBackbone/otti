@@ -37,6 +37,11 @@ You don't need new hardware. My homelab is mostly devices I already had:
 Computers report themselves to Otti; phones and appliances are reported over
 SSH or ADB. Agents then find the spare capacity and put it to work.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/topology-dark.png">
+  <img src="assets/screenshots/topology-light.png" alt="Otti Dashboard network view: a home server hosting six VMs, next to a phone, a KVM, a projector and the router they depend on">
+</picture>
+
 ## Why not a NAS, or doing it by hand?
 
 | | You get | You pay |
@@ -62,6 +67,22 @@ through a gateway upgrade. Otti gives every agent the same picture:
 - **what breaks** if something goes down;
 - **who is working on what**, so two agents don't change the same thing at
   once.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/blast-radius-dark.png">
+  <img src="assets/screenshots/blast-radius-light.png" alt="Blast radius of the gateway VM: its proxy, the photo backup that depends on the proxy, four routes, and another agent's open change on the gateway">
+</picture>
+
+When a second agent tries to restart the proxy, Otti refuses until the gateway
+upgrade is done:
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/terminal-dark.png">
+  <img src="assets/screenshots/terminal-light.png" alt="Terminal: otti change list shows agent-a's open gateway upgrade; agent-b's otti change open on the proxy fails with HTTP 409 change_conflict">
+</picture>
+
+The screenshots come from a synthetic demo; [assets/demo](assets/demo/README.md)
+recreates them.
 
 Your apps and their data run on your own hardware.
 

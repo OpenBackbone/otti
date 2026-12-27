@@ -1,0 +1,73 @@
+{
+  "dashboard_listen": "127.0.0.1:18099",
+  "unreachable_observability_url": "http://127.0.0.1:1",
+  "chrome_debugging_port": 19222,
+  "viewport": {
+    "width": 1440,
+    "height": 1180,
+    "device_scale_factor": 1
+  },
+  "color_schemes": [
+    "light",
+    "dark"
+  ],
+  "open_changes": [
+    {
+      "args": [
+        "change",
+        "open",
+        "--intent",
+        "Upgrade the gateway VM",
+        "--actor",
+        "agent-a",
+        "--touch",
+        "gateway"
+      ],
+      "exit_code": 0
+    }
+  ],
+  "terminal_commands": [
+    {
+      "args": [
+        "change",
+        "list"
+      ],
+      "exit_code": 0
+    },
+    {
+      "args": [
+        "change",
+        "open",
+        "--intent",
+        "Restart the reverse proxy",
+        "--actor",
+        "agent-b",
+        "--touch",
+        "gateway/edge/caddy"
+      ],
+      "exit_code": 3
+    }
+  ],
+  "terminal_prompt": "$ otti ",
+  "dashboard_shots": [
+    {
+      "file": "topology",
+      "view": "#network",
+      "select": null
+    },
+    {
+      "file": "blast-radius",
+      "view": "#services",
+      "select": "gateway"
+    }
+  ],
+  "terminal_shot": "terminal",
+  "graph_selector": "#graph-view",
+  "terminal_selector": "#terminal",
+  "blast_button_selector": "#blast-btn",
+  "fit_button_selector": "#zoom-fit",
+  "animation_settle_milliseconds": 800,
+  "ready_timeout_milliseconds": 15000,
+  "dashboard_ready_expression": "document.readyState === 'complete' && (window.homelab?.cy?.nodes().length ?? 0) > 0",
+  "blast_ready_expression": "!!document.querySelector('#blast-btn.active') && !!document.querySelector('#blast-out .blast-summary')"
+}

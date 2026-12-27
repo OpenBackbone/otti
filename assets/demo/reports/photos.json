@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "instance_id": "00000000-0000-4000-8000-000000000004",
+  "sequence": 1,
+  "sent_at": "2026-01-01T00:00:00Z",
+  "ttl_seconds": null,
+  "identity_weak": false,
+  "subject": {"key": "photos", "kind": "vm", "name": "photos", "group": null, "liveness": {"running": true, "replicas": 1, "running_replicas": 1}, "identity_keys": [{"smbios_uuid": "00000000-0000-4000-a000-000000000003"}], "starts_after": [], "labels": {}, "metadata": {}},
+  "children": [
+    {"key": "photos/server", "kind": "container", "name": "server", "group": "photos", "liveness": {"running": true, "replicas": 1, "running_replicas": 1}, "identity_keys": [], "starts_after": [], "labels": {"io.otti.route.web.host": "photos.example.test", "io.otti.route.web.via": "svc:gateway/edge/caddy", "io.otti.depends_on": "db"}, "metadata": {}},
+    {"key": "photos/backup", "kind": "container", "name": "backup", "group": "photos", "liveness": {"running": true, "replicas": 1, "running_replicas": 1}, "identity_keys": [], "starts_after": [], "labels": {"io.otti.depends_on.upload.target": "svc:gateway/edge/caddy", "io.otti.depends_on.upload.note": "phones upload through the proxy", "io.otti.depends_on.store.target": "server"}, "metadata": {}},
+    {"key": "photos/db", "kind": "container", "name": "db", "group": "photos", "liveness": {"running": true, "replicas": 1, "running_replicas": 1}, "identity_keys": [], "starts_after": [], "labels": {}, "metadata": {}}
+  ]
+}

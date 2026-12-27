@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "instance_id": "00000000-0000-4000-8000-000000000005",
+  "sequence": 1,
+  "sent_at": "2026-01-01T00:00:00Z",
+  "ttl_seconds": null,
+  "identity_weak": false,
+  "subject": {"key": "monitoring", "kind": "vm", "name": "monitoring", "group": null, "liveness": {"running": true, "replicas": 1, "running_replicas": 1}, "identity_keys": [{"smbios_uuid": "00000000-0000-4000-a000-000000000004"}], "starts_after": [], "labels": {}, "metadata": {}},
+  "children": [
+    {"key": "monitoring/grafana", "kind": "container", "name": "grafana", "group": "monitoring", "liveness": {"running": true, "replicas": 1, "running_replicas": 1}, "identity_keys": [], "starts_after": [], "labels": {"io.otti.route.web.host": "grafana.example.test", "io.otti.route.web.via": "svc:gateway/edge/caddy", "io.otti.depends_on": "prometheus"}, "metadata": {}},
+    {"key": "monitoring/prometheus", "kind": "container", "name": "prometheus", "group": "monitoring", "liveness": {"running": true, "replicas": 1, "running_replicas": 1}, "identity_keys": [], "starts_after": [], "labels": {}, "metadata": {}}
+  ]
+}

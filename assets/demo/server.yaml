@@ -1,0 +1,8 @@
+# otti-server configuration for the README screenshots. The state directory
+# comes from XDG_STATE_HOME, set by capture.mjs to a temporary directory.
+# Leases last a day so the agent-style demo reports stay alive without a
+# heartbeat loop.
+format: 1
+bind_address: 127.0.0.1:18787
+core:
+  heartbeat_ttl_seconds: 86400
