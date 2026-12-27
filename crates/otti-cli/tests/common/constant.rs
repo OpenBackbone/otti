@@ -361,9 +361,10 @@ pub const TEST_ADB_BOTH_TLS_TARGET: &str = "192.0.2.16:5555";
 /// Fixed `adb mdns services` listing fixture with classic-mode entries.
 pub const ADB_MDNS_SERVICES_CLASSIC_FIXTURE: &str =
     include_str!("../data/adb_mdns_services_classic.txt");
-/// Prefix of the synthetic `adb connect` failure output used by probe tests.
-pub const TEST_ADB_CONNECT_FAILED_PREFIX: &str = "failed to connect to ";
-/// Detail of the synthetic `adb connect` refusal used by probe tests.
+/// Fixed `adb connect` failure output fixture, in the shape adb prints for a
+/// refused connection.
+pub const ADB_CONNECT_FAILED_FIXTURE: &str = include_str!("../data/adb_connect_failed.txt");
+/// Detail of the `adb connect` refusal in the failure fixture.
 pub const TEST_ADB_CONNECT_REFUSED_DETAIL: &str = "Connection refused";
 /// Fixed `adb shell getprop` output fixture.
 pub const ADB_GETPROP_FIXTURE: &str = include_str!("../data/adb_getprop.txt");
