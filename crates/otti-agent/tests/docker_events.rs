@@ -1,14 +1,20 @@
-//! Docker event filtering for rescan triggers.
+//! Docker event filtering for rescan triggers, reconnect backoff and failure
+//! log throttling.
 
 mod common;
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use common::constant::*;
 use otti_agent::agent::RescanTrigger;
-use otti_agent::constant::RESCAN_CHANNEL_CAPACITY;
+use otti_agent::constant::{
+    DOCKER_EVENT_FAILURE_LOG_INTERVAL_SECONDS, DOCKER_EVENT_RECONNECT_BACKOFF_MULTIPLIER,
+    DOCKER_EVENT_RECONNECT_DELAY_SECONDS, DOCKER_EVENT_RECONNECT_MAX_DELAY_SECONDS,
+    RESCAN_CHANNEL_CAPACITY,
+};
 use otti_agent::docker::{
-    DockerEventWatcher, should_rescan_for_docker_event, try_send_rescan_trigger,
+    DockerEventFailureKind, DockerEventWatcher, FailureLogThrottle, ReconnectBackoff,
+    should_rescan_for_docker_event, try_send_rescan_trigger,
 };
 use tokio::sync::{mpsc, oneshot};
 
@@ -65,4 +71,48 @@ fn rescan_trigger_coalesces_when_channel_is_full_and_stops_when_closed() {
     assert_eq!(received, RESCAN_CHANNEL_CAPACITY);
     drop(receiver);
     assert!(!try_send_rescan_trigger(&sender));
+}
+
+#[test]
+fn reconnect_backoff_grows_exponentially_and_resets() {
+    let base = DOCKER_EVENT_RECONNECT_DELAY_SECONDS;
+    let maximum = DOCKER_EVENT_RECONNECT_MAX_DELAY_SECONDS;
+    let mut backoff = ReconnectBackoff::new();
+    let mut expected = base;
+    for _ in 0..8 {
+        assert_eq!(backoff.next_delay(), Duration::from_secs(expected));
+        expected = std::cmp::min(
+            expected * u64::from(DOCKER_EVENT_RECONNECT_BACKOFF_MULTIPLIER),
+            maximum,
+        );
+    }
+    backoff.reset();
+    assert_eq!(backoff.next_delay(), Duration::from_secs(base));
+}
+
+#[test]
+fn failure_log_throttle_logs_first_transition_interval_and_reset() {
+    let mut throttle = FailureLogThrottle::new();
+    let start = Instant::now();
+    assert!(throttle.should_log(DockerEventFailureKind::Connect, start));
+    assert!(!throttle.should_log(
+        DockerEventFailureKind::Connect,
+        start + Duration::from_secs(1)
+    ));
+    assert!(throttle.should_log(
+        DockerEventFailureKind::Stream,
+        start + Duration::from_secs(1)
+    ));
+    assert!(!throttle.should_log(
+        DockerEventFailureKind::Stream,
+        start + Duration::from_secs(2)
+    ));
+    assert!(throttle.should_log(
+        DockerEventFailureKind::Stream,
+        start
+            + Duration::from_secs(1)
+            + Duration::from_secs(DOCKER_EVENT_FAILURE_LOG_INTERVAL_SECONDS)
+    ));
+    throttle.reset();
+    assert!(throttle.should_log(DockerEventFailureKind::Connect, start));
 }

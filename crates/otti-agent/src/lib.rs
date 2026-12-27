@@ -24,7 +24,9 @@ pub use config::{
     build_agent_config_schema, get_default_agent_name, load_agent_config, parse_agent_config,
 };
 pub use docker::{
-    DockerCollector, DockerContainer, DockerContainerSource, DockerEventWatcher, DockerServiceNode,
+    BollardDockerSource, DockerCollector, DockerContainer, DockerContainerSource,
+    DockerEventFailureKind, DockerEventWatcher, DockerListRequest, DockerServiceNode,
+    DockerWorkerConnection, DockerWorkerSpawner, FailureLogThrottle, ReconnectBackoff,
     aggregate_docker_containers, parse_compose_depends_on, should_rescan_for_docker_event,
 };
 pub use error::AgentError;
