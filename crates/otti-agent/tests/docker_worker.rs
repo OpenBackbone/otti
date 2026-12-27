@@ -7,7 +7,11 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::mpsc;
 
-use common::constant::TEST_DOCKER_WORKER_PANIC_MESSAGE;
+use common::constant::{
+    TEST_DOCKER_WORKER_FIRST_FAILING_SPAWN, TEST_DOCKER_WORKER_PANIC_MESSAGE,
+    TEST_DOCKER_WORKER_PANIC_ON_FIRST_AND_THIRD_REQUESTS,
+    TEST_DOCKER_WORKER_PANIC_ON_FIRST_REQUEST,
+};
 use otti_agent::constant::DOCKER_WORKER_STOPPED_MESSAGE;
 use otti_agent::docker::{
     BollardDockerSource, DockerContainerSource, DockerListRequest, DockerWorkerConnection,
@@ -63,7 +67,11 @@ fn build_fake_spawner(
 #[test]
 fn docker_worker_respawns_and_retries_after_panic() {
     let counts = Arc::new(WorkerCounts::default());
-    let source = BollardDockerSource::with_spawner(build_fake_spawner(&counts, &[0], None));
+    let source = BollardDockerSource::with_spawner(build_fake_spawner(
+        &counts,
+        &TEST_DOCKER_WORKER_PANIC_ON_FIRST_REQUEST,
+        None,
+    ));
     let containers = source
         .list_containers()
         .expect("retry after respawn succeeds");
@@ -75,7 +83,11 @@ fn docker_worker_respawns_and_retries_after_panic() {
 #[test]
 fn docker_worker_respawns_again_after_a_later_death() {
     let counts = Arc::new(WorkerCounts::default());
-    let source = BollardDockerSource::with_spawner(build_fake_spawner(&counts, &[0, 2], None));
+    let source = BollardDockerSource::with_spawner(build_fake_spawner(
+        &counts,
+        &TEST_DOCKER_WORKER_PANIC_ON_FIRST_AND_THIRD_REQUESTS,
+        None,
+    ));
     assert!(source.list_containers().expect("first request").is_empty());
     assert!(source.list_containers().expect("second request").is_empty());
     assert_eq!(counts.get_spawns(), 3);
@@ -85,7 +97,11 @@ fn docker_worker_respawns_again_after_a_later_death() {
 #[test]
 fn docker_worker_spawn_failure_returns_unavailable() {
     let counts = Arc::new(WorkerCounts::default());
-    let source = BollardDockerSource::with_spawner(build_fake_spawner(&counts, &[0], Some(1)));
+    let source = BollardDockerSource::with_spawner(build_fake_spawner(
+        &counts,
+        &TEST_DOCKER_WORKER_PANIC_ON_FIRST_REQUEST,
+        Some(TEST_DOCKER_WORKER_FIRST_FAILING_SPAWN),
+    ));
     let error = match source.list_containers() {
         Ok(_) => panic!("expected unavailable worker error"),
         Err(error) => error,
