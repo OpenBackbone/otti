@@ -12,32 +12,41 @@
     "dark"
   ],
   "open_changes": [
-    [
-      "change",
-      "open",
-      "--intent",
-      "Upgrade the gateway VM",
-      "--actor",
-      "agent-a",
-      "--touch",
-      "gateway"
-    ]
+    {
+      "args": [
+        "change",
+        "open",
+        "--intent",
+        "Upgrade the gateway VM",
+        "--actor",
+        "agent-a",
+        "--touch",
+        "gateway"
+      ],
+      "exit_code": 0
+    }
   ],
   "terminal_commands": [
-    [
-      "change",
-      "list"
-    ],
-    [
-      "change",
-      "open",
-      "--intent",
-      "Restart the reverse proxy",
-      "--actor",
-      "agent-b",
-      "--touch",
-      "gateway/edge/caddy"
-    ]
+    {
+      "args": [
+        "change",
+        "list"
+      ],
+      "exit_code": 0
+    },
+    {
+      "args": [
+        "change",
+        "open",
+        "--intent",
+        "Restart the reverse proxy",
+        "--actor",
+        "agent-b",
+        "--touch",
+        "gateway/edge/caddy"
+      ],
+      "exit_code": 3
+    }
   ],
   "terminal_prompt": "$ otti ",
   "dashboard_shots": [
@@ -56,7 +65,9 @@
   "graph_selector": "#graph-view",
   "terminal_selector": "#terminal",
   "blast_button_selector": "#blast-btn",
-  "active_blast_selector": "#blast-btn.active",
-  "settle_milliseconds": 2500,
-  "fit_button_selector": "#zoom-fit"
+  "fit_button_selector": "#zoom-fit",
+  "animation_settle_milliseconds": 800,
+  "ready_timeout_milliseconds": 15000,
+  "dashboard_ready_expression": "document.readyState === 'complete' && (window.homelab?.cy?.nodes().length ?? 0) > 0",
+  "blast_ready_expression": "!!document.querySelector('#blast-btn.active') && !!document.querySelector('#blast-out .blast-summary')"
 }

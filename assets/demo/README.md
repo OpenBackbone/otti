@@ -25,4 +25,8 @@ node assets/demo/capture.mjs <path to otti-dashboard binary>
 `OTTI_BIN_DIR` overrides the `target/release` binaries and `CHROME` the Chrome
 path (default: macOS). The script starts the server, dashboard and headless
 Chrome on local ports from `server.yaml` and `demo.json`, captures a light and
-a dark version of each shot, and removes its temporary state on exit.
+a dark version of each shot, and removes its temporary state on exit. The
+processes it starts never inherit your environment, so an `OTTI_*` setting
+pointing at a real server is ignored. Each `otti` command must exit with the
+code `demo.json` expects (the conflicting change must fail with 3), or the
+capture stops.
