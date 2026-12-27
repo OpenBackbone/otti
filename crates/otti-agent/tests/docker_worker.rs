@@ -36,15 +36,15 @@ impl WorkerCounts {
     }
 }
 
-/// Builds a spawner of fake workers that panic on the request numbers in
+/// Builds a source over fake workers that panic on the request numbers in
 /// `panicking_requests` and fail to spawn from `first_failing_spawn` on.
-fn build_fake_spawner(
+fn build_fake_source(
     counts: &Arc<WorkerCounts>,
     panicking_requests: &'static [usize],
     first_failing_spawn: Option<usize>,
-) -> DockerWorkerSpawner {
+) -> BollardDockerSource {
     let counts = Arc::clone(counts);
-    Arc::new(move || {
+    let spawner: DockerWorkerSpawner = Arc::new(move || {
         let spawn = counts.spawns.fetch_add(1, Ordering::SeqCst);
         if first_failing_spawn.is_some_and(|first| spawn >= first) {
             return Err(DOCKER_WORKER_STOPPED_MESSAGE.to_owned());
@@ -61,17 +61,14 @@ fn build_fake_spawner(
             }
         });
         Ok(DockerWorkerConnection { sender, handle })
-    })
+    });
+    BollardDockerSource::with_spawner(spawner)
 }
 
 #[test]
 fn docker_worker_respawns_and_retries_after_panic() {
     let counts = Arc::new(WorkerCounts::default());
-    let source = BollardDockerSource::with_spawner(build_fake_spawner(
-        &counts,
-        &TEST_DOCKER_WORKER_PANIC_ON_FIRST_REQUEST,
-        None,
-    ));
+    let source = build_fake_source(&counts, &TEST_DOCKER_WORKER_PANIC_ON_FIRST_REQUEST, None);
     let containers = source
         .list_containers()
         .expect("retry after respawn succeeds");
@@ -83,11 +80,11 @@ fn docker_worker_respawns_and_retries_after_panic() {
 #[test]
 fn docker_worker_respawns_again_after_a_later_death() {
     let counts = Arc::new(WorkerCounts::default());
-    let source = BollardDockerSource::with_spawner(build_fake_spawner(
+    let source = build_fake_source(
         &counts,
         &TEST_DOCKER_WORKER_PANIC_ON_FIRST_AND_THIRD_REQUESTS,
         None,
-    ));
+    );
     assert!(source.list_containers().expect("first request").is_empty());
     assert!(source.list_containers().expect("second request").is_empty());
     assert_eq!(counts.get_spawns(), 3);
@@ -97,11 +94,11 @@ fn docker_worker_respawns_again_after_a_later_death() {
 #[test]
 fn docker_worker_spawn_failure_returns_unavailable() {
     let counts = Arc::new(WorkerCounts::default());
-    let source = BollardDockerSource::with_spawner(build_fake_spawner(
+    let source = build_fake_source(
         &counts,
         &TEST_DOCKER_WORKER_PANIC_ON_FIRST_REQUEST,
         Some(TEST_DOCKER_WORKER_FIRST_FAILING_SPAWN),
-    ));
+    );
     let error = match source.list_containers() {
         Ok(_) => panic!("expected unavailable worker error"),
         Err(error) => error,
