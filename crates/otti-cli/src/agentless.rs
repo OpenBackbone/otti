@@ -22,7 +22,7 @@ use crate::inventory::{
     Inventory, InventoryDevice, InventoryError, TransportConfig, get_inventory_device,
     load_inventory,
 };
-use crate::output::format_pretty_json;
+use crate::output::{format_pretty_json, join_output_lines, write_output};
 use crate::probe::{AdbProbe, PingProbe, ProbeError, ProbeObservation, SshProbe, TcpProbe};
 use crate::proxy::{
     ProxyReporterIdentity, ProxyState, ProxyStateError, build_proxy_report,
@@ -434,18 +434,4 @@ fn build_current_report(device: &InventoryDevice, identity: &ProxyReporterIdenti
         Uuid::new_v4(),
         Timestamp(OffsetDateTime::now_utc()),
     )
-}
-
-fn join_output_lines(lines: &[String]) -> String {
-    if lines.is_empty() {
-        return String::new();
-    }
-    let mut text = lines.join(LINE_TERMINATOR);
-    text.push_str(LINE_TERMINATOR);
-    text
-}
-
-fn write_output(output: &mut dyn Write, text: &str) -> Result<(), CliError> {
-    output.write_all(text.as_bytes())?;
-    Ok(())
 }

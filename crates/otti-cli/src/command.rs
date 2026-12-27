@@ -17,7 +17,9 @@ use crate::constant::USAGE_CONNECT_REJECTS_SERVER_FLAG_MESSAGE;
 use crate::discover::run_discover;
 use crate::error::CliError;
 use crate::metadata_filter::{MetadataFilter, format_metadata_filters, parse_metadata_filters};
-use crate::output::{format_impact, format_join_token, format_node_lookup, format_pretty_json};
+use crate::output::{
+    format_impact, format_join_token, format_node_lookup, format_pretty_json, write_output,
+};
 
 /// Runs the parsed command line and writes command output to `output`.
 pub fn run_command_line(command_line: CommandLine, output: &mut dyn Write) -> Result<(), CliError> {
@@ -143,9 +145,4 @@ pub fn run_join_token(
     let response = client.create_join_token(&token, &request)?;
     let text = format_join_token(&response, options.json)?;
     write_output(output, &text)
-}
-
-fn write_output(output: &mut dyn Write, text: &str) -> Result<(), CliError> {
-    output.write_all(text.as_bytes())?;
-    Ok(())
 }
