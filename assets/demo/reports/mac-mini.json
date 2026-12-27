@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "instance_id": "00000000-0000-4000-8000-000000000001",
+  "sequence": 1,
+  "sent_at": "2026-01-01T00:00:00Z",
+  "ttl_seconds": null,
+  "identity_weak": false,
+  "subject": {"key": "mac-mini", "kind": "machine", "name": "mac-mini", "group": null, "liveness": {"running": true, "replicas": 1, "running_replicas": 1}, "identity_keys": [{"serial": "DEMO-MACMINI-0001"}], "starts_after": [], "labels": {"io.otti.depends_on": "host:router"}, "metadata": {}},
+  "children": [
+    {"key": "vm:gateway", "kind": "vm", "name": "gateway", "group": null, "liveness": {"running": true, "replicas": 1, "running_replicas": 1}, "identity_keys": [{"smbios_uuid": "00000000-0000-4000-a000-000000000001"}], "starts_after": [], "labels": {}, "metadata": {}},
+    {"key": "vm:apps", "kind": "vm", "name": "apps", "group": null, "liveness": {"running": true, "replicas": 1, "running_replicas": 1}, "identity_keys": [{"smbios_uuid": "00000000-0000-4000-a000-000000000002"}], "starts_after": [], "labels": {}, "metadata": {}},
+    {"key": "vm:photos", "kind": "vm", "name": "photos", "group": null, "liveness": {"running": true, "replicas": 1, "running_replicas": 1}, "identity_keys": [{"smbios_uuid": "00000000-0000-4000-a000-000000000003"}], "starts_after": [], "labels": {}, "metadata": {}},
+    {"key": "vm:monitoring", "kind": "vm", "name": "monitoring", "group": null, "liveness": {"running": true, "replicas": 1, "running_replicas": 1}, "identity_keys": [{"smbios_uuid": "00000000-0000-4000-a000-000000000004"}], "starts_after": [], "labels": {}, "metadata": {}},
+    {"key": "vm:media", "kind": "vm", "name": "media", "group": null, "liveness": {"running": true, "replicas": 1, "running_replicas": 1}, "identity_keys": [{"smbios_uuid": "00000000-0000-4000-a000-000000000005"}], "starts_after": [], "labels": {}, "metadata": {}},
+    {"key": "vm:sandbox", "kind": "vm", "name": "sandbox", "group": null, "liveness": {"running": true, "replicas": 1, "running_replicas": 1}, "identity_keys": [{"smbios_uuid": "00000000-0000-4000-a000-000000000006"}], "starts_after": [], "labels": {}, "metadata": {}}
+  ]
+}

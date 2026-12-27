@@ -1,0 +1,62 @@
+{
+  "dashboard_listen": "127.0.0.1:18099",
+  "unreachable_observability_url": "http://127.0.0.1:1",
+  "chrome_debugging_port": 19222,
+  "viewport": {
+    "width": 1440,
+    "height": 1180,
+    "device_scale_factor": 1
+  },
+  "color_schemes": [
+    "light",
+    "dark"
+  ],
+  "open_changes": [
+    [
+      "change",
+      "open",
+      "--intent",
+      "Upgrade the gateway VM",
+      "--actor",
+      "agent-a",
+      "--touch",
+      "gateway"
+    ]
+  ],
+  "terminal_commands": [
+    [
+      "change",
+      "list"
+    ],
+    [
+      "change",
+      "open",
+      "--intent",
+      "Restart the reverse proxy",
+      "--actor",
+      "agent-b",
+      "--touch",
+      "gateway/edge/caddy"
+    ]
+  ],
+  "terminal_prompt": "$ otti ",
+  "dashboard_shots": [
+    {
+      "file": "topology",
+      "view": "#network",
+      "select": null
+    },
+    {
+      "file": "blast-radius",
+      "view": "#services",
+      "select": "gateway"
+    }
+  ],
+  "terminal_shot": "terminal",
+  "graph_selector": "#graph-view",
+  "terminal_selector": "#terminal",
+  "blast_button_selector": "#blast-btn",
+  "active_blast_selector": "#blast-btn.active",
+  "settle_milliseconds": 2500,
+  "fit_button_selector": "#zoom-fit"
+}
