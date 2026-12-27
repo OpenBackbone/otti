@@ -141,6 +141,12 @@ pub const ADB_SELECT_DEVICE_FLAG: &str = "-s";
 pub const ADB_SHELL_COMMAND: &str = "shell";
 /// ADB command printing device system properties.
 pub const ADB_GETPROP_COMMAND: &str = "getprop";
+/// ADB subcommand connecting to one explicit target.
+pub const ADB_CONNECT_COMMAND: &str = "connect";
+/// Prefix of `adb connect` output when the connection was opened.
+pub const ADB_CONNECT_CONNECTED_PREFIX: &str = "connected to ";
+/// Prefix of `adb connect` output when the target was already connected.
+pub const ADB_CONNECT_ALREADY_CONNECTED_PREFIX: &str = "already connected to ";
 /// Android system property holding the device serial number.
 pub const ADB_PROPERTY_SERIAL: &str = "ro.serialno";
 /// Android system property holding the device model.
@@ -343,8 +349,11 @@ pub const PATH_PARENT_DIRECTORY: &str = "..";
 /// Backslash path separator rejected in state file names.
 pub const PATH_BACKSLASH_SEPARATOR: char = '\\';
 
-/// ADB mDNS service type accepted for probe targets.
+/// ADB mDNS service type preferred when resolving probe targets.
 pub const ADB_MDNS_SERVICE_TYPE: &str = "_adb-tls-connect._tcp";
+/// Classic-mode ADB mDNS service type accepted when no wireless-debugging
+/// entry exists for the instance.
+pub const ADB_MDNS_CLASSIC_SERVICE_TYPE: &str = "_adb._tcp";
 
 /// Separator between a key and value in CLI arguments and query parameters.
 pub const KEY_VALUE_SEPARATOR: &str = "=";

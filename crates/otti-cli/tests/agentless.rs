@@ -21,10 +21,11 @@ use otti_cli::agentless::{
 };
 use otti_cli::command_runner::CommandError;
 use otti_cli::constant::{
-    ADB_COMMAND, ADB_GETPROP_COMMAND, ADB_SELECT_DEVICE_FLAG, ADB_SHELL_COMMAND,
-    DEFAULT_INVENTORY_TTL_SECONDS, PING_COMMAND, PROXY_DIRECTORY_NAME, PROXY_IDENTITY_FILE_SUFFIX,
-    PROXY_REPORT_SEQUENCE, PROXY_TOKEN_FILE_SUFFIX, PROXY_TRANSPORT_METADATA_KEY, SSH_COMMAND,
-    TRANSPORT_NAME_ADB, TRANSPORT_NAME_PING, TRANSPORT_NAME_SSH, TRANSPORT_NAME_TCP,
+    ADB_COMMAND, ADB_CONNECT_COMMAND, ADB_CONNECT_CONNECTED_PREFIX, ADB_GETPROP_COMMAND,
+    ADB_SELECT_DEVICE_FLAG, ADB_SHELL_COMMAND, DEFAULT_INVENTORY_TTL_SECONDS, PING_COMMAND,
+    PROXY_DIRECTORY_NAME, PROXY_IDENTITY_FILE_SUFFIX, PROXY_REPORT_SEQUENCE,
+    PROXY_TOKEN_FILE_SUFFIX, PROXY_TRANSPORT_METADATA_KEY, SSH_COMMAND, TRANSPORT_NAME_ADB,
+    TRANSPORT_NAME_PING, TRANSPORT_NAME_SSH, TRANSPORT_NAME_TCP,
 };
 use otti_cli::inventory::InventoryError;
 use otti_cli::probe::{ProbeError, build_ping_probe_command};
@@ -168,9 +169,11 @@ fn enroll_adb_device_uses_strong_serial_identity() {
     let expected_reporter =
         derive_node_identity(TEST_ADB_SERIAL.as_bytes()).expect("derived reporter ID");
     let api = build_fake_api(build_join_response(&expected_reporter));
-    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_success_output(
-        ADB_GETPROP_FIXTURE,
-    ))]);
+    let connect_output = format!("{ADB_CONNECT_CONNECTED_PREFIX}{TEST_ADB_EXPLICIT_TARGET}");
+    let runner = FakeCommandRunner::new(vec![
+        FakeCommandResponse::Output(build_success_output(&connect_output)),
+        FakeCommandResponse::Output(build_success_output(ADB_GETPROP_FIXTURE)),
+    ]);
     let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     let summary = enroll_device(
         &inventory_path,
@@ -184,10 +187,18 @@ fn enroll_adb_device_uses_strong_serial_identity() {
     assert_eq!(summary.reporter_id, expected_reporter);
     assert!(!summary.identity_weak);
     let commands = runner.get_commands();
-    assert_eq!(commands.len(), 1);
+    assert_eq!(commands.len(), 2);
     assert_eq!(commands[0].program, ADB_COMMAND);
     assert_eq!(
         commands[0].arguments,
+        vec![
+            ADB_CONNECT_COMMAND.to_owned(),
+            TEST_ADB_EXPLICIT_TARGET.to_owned(),
+        ]
+    );
+    assert_eq!(commands[1].program, ADB_COMMAND);
+    assert_eq!(
+        commands[1].arguments,
         vec![
             ADB_SELECT_DEVICE_FLAG.to_owned(),
             TEST_ADB_EXPLICIT_TARGET.to_owned(),
@@ -480,8 +491,10 @@ fn refresh_all_devices_reports_every_device() {
     write_stored_collect_token(&state_dir, TEST_NODE_PUBLIC_ID, TEST_COLLECT_TOKEN);
     write_stored_collect_token(&state_dir, TEST_ADB_DEVICE_NAME, TEST_COLLECT_TOKEN);
     let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
+    let connect_output = format!("{ADB_CONNECT_CONNECTED_PREFIX}{TEST_ADB_EXPLICIT_TARGET}");
     let runner = FakeCommandRunner::new(vec![
         FakeCommandResponse::Output(build_success_output(SSH_PROBE_OUTPUT_FIXTURE)),
+        FakeCommandResponse::Output(build_success_output(&connect_output)),
         FakeCommandResponse::Output(build_success_output(ADB_GETPROP_FIXTURE)),
     ]);
     let report = refresh_all_devices(&inventory_path, &state_dir, &api, &runner)

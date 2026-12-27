@@ -11,12 +11,14 @@ use uuid::Uuid;
 
 use crate::command_runner::{CommandError, CommandRunner, ProbeCommand, run_checked_command};
 use crate::constant::{
-    ADB_COMMAND, ADB_GETPROP_COMMAND, ADB_HOST_PORT_SEPARATOR, ADB_MDNS_SERVICE_TRAILING_DOT,
-    ADB_MDNS_SERVICE_TYPE, ADB_MDNS_SERVICES_ARGUMENTS, ADB_MDNS_SERVICES_FIELD_COUNT,
-    ADB_MDNS_SERVICES_FIELD_SEPARATOR, ADB_MDNS_TARGET_PREFIX, ADB_PORT_MAX, ADB_PORT_MIN,
-    ADB_PROPERTY_BRACKET_CLOSE, ADB_PROPERTY_BRACKET_OPEN, ADB_PROPERTY_KEY_VALUE_SEPARATOR,
-    ADB_PROPERTY_MODEL, ADB_PROPERTY_SERIAL, ADB_SELECT_DEVICE_FLAG, ADB_SHELL_COMMAND,
-    PING_COMMAND, PING_COUNT_ARGUMENT, PING_COUNT_OPTION, PING_WAIT_OPTION, PING6_COMMAND,
+    ADB_COMMAND, ADB_CONNECT_ALREADY_CONNECTED_PREFIX, ADB_CONNECT_COMMAND,
+    ADB_CONNECT_CONNECTED_PREFIX, ADB_GETPROP_COMMAND, ADB_HOST_PORT_SEPARATOR,
+    ADB_MDNS_CLASSIC_SERVICE_TYPE, ADB_MDNS_SERVICE_TRAILING_DOT, ADB_MDNS_SERVICE_TYPE,
+    ADB_MDNS_SERVICES_ARGUMENTS, ADB_MDNS_SERVICES_FIELD_COUNT, ADB_MDNS_SERVICES_FIELD_SEPARATOR,
+    ADB_MDNS_TARGET_PREFIX, ADB_PORT_MAX, ADB_PORT_MIN, ADB_PROPERTY_BRACKET_CLOSE,
+    ADB_PROPERTY_BRACKET_OPEN, ADB_PROPERTY_KEY_VALUE_SEPARATOR, ADB_PROPERTY_MODEL,
+    ADB_PROPERTY_SERIAL, ADB_SELECT_DEVICE_FLAG, ADB_SHELL_COMMAND, PING_COMMAND,
+    PING_COUNT_ARGUMENT, PING_COUNT_OPTION, PING_WAIT_OPTION, PING6_COMMAND,
     PROBE_OUTPUT_FIELD_SEPARATOR, REACHABILITY_PROBE_TIMEOUT_SECONDS, SERIAL_PLACEHOLDER_VALUES,
     SSH_BATCH_MODE_OPTION, SSH_COMMAND, SSH_CONNECT_TIMEOUT_OPTION, SSH_OPTION_FLAG,
     SSH_OUTPUT_MAC_KEY, SSH_OUTPUT_MACHINE_ID_KEY, SSH_OUTPUT_OTTI_AGENT_KEY,
@@ -83,6 +85,14 @@ pub enum ProbeError {
         /// The instance that was not listed.
         instance: String,
     },
+    /// Connecting to the resolved ADB target failed.
+    #[error("failed to connect ADB target {target:?}: {detail}")]
+    AdbConnectFailed {
+        /// The resolved ADB target that could not be connected.
+        target: String,
+        /// The `adb connect` output describing the failure.
+        detail: String,
+    },
     /// A command run by the probe failed.
     #[error(transparent)]
     Command(#[from] CommandError),
@@ -136,6 +146,9 @@ impl<'a> AdbProbe<'a> {
             Some(instance) => resolve_mdns_instance(self.runner, instance)?,
             None => target.to_owned(),
         };
+        let connect_command = build_adb_connect_command(&resolved_target)?;
+        let connect_stdout = run_checked_command(self.runner, &connect_command)?;
+        parse_adb_connect_output(&connect_stdout, &resolved_target)?;
         let command = build_adb_probe_command(&resolved_target)?;
         let stdout = run_checked_command(self.runner, &command)?;
         Ok(parse_adb_probe_output(&stdout))
@@ -301,13 +314,7 @@ pub fn build_adb_mdns_services_command() -> ProbeCommand {
 
 /// Builds the fixed ADB property read command for a resolved `host:port`.
 pub fn build_adb_probe_command(resolved_target: &str) -> Result<ProbeCommand, ProbeError> {
-    if resolved_target.starts_with(ADB_MDNS_TARGET_PREFIX)
-        || !is_valid_explicit_adb_target(resolved_target)
-    {
-        return Err(ProbeError::InvalidAdbTarget {
-            value: resolved_target.to_owned(),
-        });
-    }
+    validate_resolved_adb_target(resolved_target)?;
     Ok(ProbeCommand::new(
         ADB_COMMAND,
         [
@@ -319,9 +326,49 @@ pub fn build_adb_probe_command(resolved_target: &str) -> Result<ProbeCommand, Pr
     ))
 }
 
+/// Builds the fixed `adb connect` command for a resolved `host:port`.
+pub fn build_adb_connect_command(resolved_target: &str) -> Result<ProbeCommand, ProbeError> {
+    validate_resolved_adb_target(resolved_target)?;
+    Ok(ProbeCommand::new(
+        ADB_COMMAND,
+        [ADB_CONNECT_COMMAND, resolved_target],
+    ))
+}
+
+/// Validates a resolved ADB target as an explicit `host:port`.
+fn validate_resolved_adb_target(resolved_target: &str) -> Result<(), ProbeError> {
+    if resolved_target.starts_with(ADB_MDNS_TARGET_PREFIX)
+        || !is_valid_explicit_adb_target(resolved_target)
+    {
+        return Err(ProbeError::InvalidAdbTarget {
+            value: resolved_target.to_owned(),
+        });
+    }
+    Ok(())
+}
+
 /// Resolves an ADB mDNS instance to its `host:port` from `adb mdns services`
-/// output.
+/// output, preferring the wireless-debugging service type and falling back
+/// to the classic-mode one.
 pub fn resolve_adb_mdns_target(mdns_services_output: &str, instance: &str) -> Option<String> {
+    resolve_adb_mdns_target_of_type(mdns_services_output, instance, ADB_MDNS_SERVICE_TYPE).or_else(
+        || {
+            resolve_adb_mdns_target_of_type(
+                mdns_services_output,
+                instance,
+                ADB_MDNS_CLASSIC_SERVICE_TYPE,
+            )
+        },
+    )
+}
+
+/// Resolves an ADB mDNS instance to its `host:port` among entries of one
+/// service type.
+fn resolve_adb_mdns_target_of_type(
+    mdns_services_output: &str,
+    instance: &str,
+    service_type_filter: &str,
+) -> Option<String> {
     for line in mdns_services_output.lines() {
         let fields: Vec<&str> = line.split(ADB_MDNS_SERVICES_FIELD_SEPARATOR).collect();
         if fields.len() != ADB_MDNS_SERVICES_FIELD_COUNT {
@@ -330,7 +377,7 @@ pub fn resolve_adb_mdns_target(mdns_services_output: &str, instance: &str) -> Op
         let service_instance = fields[0];
         let service_type = fields[1].trim_end_matches(ADB_MDNS_SERVICE_TRAILING_DOT);
         let target = fields[2];
-        if service_instance != instance || service_type != ADB_MDNS_SERVICE_TYPE {
+        if service_instance != instance || service_type != service_type_filter {
             continue;
         }
         if !is_valid_explicit_adb_target(target) {
@@ -339,6 +386,21 @@ pub fn resolve_adb_mdns_target(mdns_services_output: &str, instance: &str) -> Op
         return Some(target.to_owned());
     }
     None
+}
+
+/// Reads `adb connect` output, which reports connection failure in its text
+/// while still exiting successfully.
+pub fn parse_adb_connect_output(output: &str, target: &str) -> Result<(), ProbeError> {
+    let trimmed_output = output.trim();
+    if trimmed_output.starts_with(ADB_CONNECT_CONNECTED_PREFIX)
+        || trimmed_output.starts_with(ADB_CONNECT_ALREADY_CONNECTED_PREFIX)
+    {
+        return Ok(());
+    }
+    Err(ProbeError::AdbConnectFailed {
+        target: target.to_owned(),
+        detail: trimmed_output.to_owned(),
+    })
 }
 
 /// Parses a machine ID value, rejecting empty and uninitialized text.

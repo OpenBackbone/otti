@@ -12,11 +12,13 @@ use common::fake_probe::{
 use common::{bind_loopback_listener, get_closed_loopback_port};
 use otti_cli::command_runner::{CommandError, ProbeCommand};
 use otti_cli::constant::{
-    ADB_COMMAND, ADB_GETPROP_COMMAND, ADB_MDNS_SERVICES_ARGUMENTS, ADB_MDNS_TARGET_PREFIX,
-    ADB_PROPERTY_MODEL, ADB_PROPERTY_SERIAL, ADB_SELECT_DEVICE_FLAG, ADB_SHELL_COMMAND,
-    LINE_TERMINATOR, PING_COMMAND, PING_COUNT_ARGUMENT, PING_COUNT_OPTION, PING6_COMMAND,
-    SERIAL_PLACEHOLDER_VALUES, SSH_BATCH_MODE_OPTION, SSH_COMMAND, SSH_CONNECT_TIMEOUT_OPTION,
-    SSH_OPTION_FLAG, SSH_PROBE_SCRIPT, SSH_STRICT_HOST_KEY_CHECKING_OPTION,
+    ADB_COMMAND, ADB_CONNECT_ALREADY_CONNECTED_PREFIX, ADB_CONNECT_COMMAND,
+    ADB_CONNECT_CONNECTED_PREFIX, ADB_GETPROP_COMMAND, ADB_MDNS_SERVICES_ARGUMENTS,
+    ADB_MDNS_TARGET_PREFIX, ADB_PROPERTY_MODEL, ADB_PROPERTY_SERIAL, ADB_SELECT_DEVICE_FLAG,
+    ADB_SHELL_COMMAND, LINE_TERMINATOR, PING_COMMAND, PING_COUNT_ARGUMENT, PING_COUNT_OPTION,
+    PING6_COMMAND, SERIAL_PLACEHOLDER_VALUES, SSH_BATCH_MODE_OPTION, SSH_COMMAND,
+    SSH_CONNECT_TIMEOUT_OPTION, SSH_OPTION_FLAG, SSH_PROBE_SCRIPT,
+    SSH_STRICT_HOST_KEY_CHECKING_OPTION,
 };
 #[cfg(target_os = "macos")]
 use otti_cli::constant::{PING_WAIT_MILLISECONDS, PING_WAIT_OPTION};
@@ -24,11 +26,11 @@ use otti_cli::constant::{PING_WAIT_MILLISECONDS, PING_WAIT_OPTION};
 use otti_cli::constant::{PING_WAIT_OPTION, REACHABILITY_PROBE_TIMEOUT_SECONDS};
 use otti_cli::probe::{
     AdbProbe, PingProbe, ProbeError, ProbeObservation, SshProbe, TcpProbe,
-    build_adb_mdns_services_command, build_adb_probe_command, build_ping_probe_command,
-    build_ssh_probe_command, parse_adb_getprop_output, parse_adb_probe_output,
-    parse_mac_address_lines, parse_product_uuid, parse_serial, parse_ssh_probe_output,
-    resolve_adb_mdns_target, validate_adb_target, validate_ping_address, validate_ssh_destination,
-    validate_tcp_target,
+    build_adb_connect_command, build_adb_mdns_services_command, build_adb_probe_command,
+    build_ping_probe_command, build_ssh_probe_command, parse_adb_connect_output,
+    parse_adb_getprop_output, parse_adb_probe_output, parse_mac_address_lines, parse_product_uuid,
+    parse_serial, parse_ssh_probe_output, resolve_adb_mdns_target, validate_adb_target,
+    validate_ping_address, validate_ssh_destination, validate_tcp_target,
 };
 use otti_test_support::constant::TEST_MACHINE_ID;
 use uuid::Uuid;
@@ -188,6 +190,30 @@ fn resolve_adb_mdns_target_finds_instance() {
 }
 
 #[test]
+fn resolve_adb_mdns_target_finds_classic_instance() {
+    assert_eq!(
+        resolve_adb_mdns_target(
+            ADB_MDNS_SERVICES_CLASSIC_FIXTURE,
+            TEST_ADB_CLASSIC_MDNS_INSTANCE
+        )
+        .as_deref(),
+        Some(TEST_ADB_CLASSIC_TARGET)
+    );
+}
+
+#[test]
+fn resolve_adb_mdns_target_prefers_tls_connect_over_classic() {
+    assert_eq!(
+        resolve_adb_mdns_target(
+            ADB_MDNS_SERVICES_CLASSIC_FIXTURE,
+            TEST_ADB_BOTH_MDNS_INSTANCE
+        )
+        .as_deref(),
+        Some(TEST_ADB_BOTH_TLS_TARGET)
+    );
+}
+
+#[test]
 fn validate_ssh_destination_accepts_single_safe_argument() {
     validate_ssh_destination(TEST_SSH_DESTINATION).expect("host destination");
     validate_ssh_destination("user@host-a.example.test").expect("user destination");
@@ -266,6 +292,58 @@ fn build_adb_probe_command_selects_target_and_reads_getprop() {
 }
 
 #[test]
+fn build_adb_connect_command_connects_resolved_target() {
+    let command = build_adb_connect_command(TEST_ADB_RESOLVED_TARGET).expect("adb connect");
+    let expected = ProbeCommand::new(ADB_COMMAND, [ADB_CONNECT_COMMAND, TEST_ADB_RESOLVED_TARGET]);
+    assert_eq!(command, expected);
+}
+
+#[test]
+fn build_adb_commands_reject_unresolved_or_invalid_targets() {
+    let mdns_target = format!("{ADB_MDNS_TARGET_PREFIX}{TEST_ADB_MDNS_INSTANCE}");
+    for target in [
+        mdns_target.as_str(),
+        "",
+        "host-without-port",
+        "host:not-a-port",
+        ":5555",
+    ] {
+        let probe_error = build_adb_probe_command(target).expect_err(target);
+        assert!(matches!(probe_error, ProbeError::InvalidAdbTarget { .. }));
+        let connect_error = build_adb_connect_command(target).expect_err(target);
+        assert!(matches!(connect_error, ProbeError::InvalidAdbTarget { .. }));
+    }
+}
+
+#[test]
+fn parse_adb_connect_output_accepts_connected_and_already_connected() {
+    let connected_output = format!("{ADB_CONNECT_CONNECTED_PREFIX}{TEST_ADB_RESOLVED_TARGET}");
+    parse_adb_connect_output(&connected_output, TEST_ADB_RESOLVED_TARGET).expect("connected");
+    let already_connected_output =
+        format!("{ADB_CONNECT_ALREADY_CONNECTED_PREFIX}{TEST_ADB_EXPLICIT_TARGET}");
+    parse_adb_connect_output(&already_connected_output, TEST_ADB_EXPLICIT_TARGET)
+        .expect("already connected");
+}
+
+#[test]
+fn parse_adb_connect_output_rejects_failed_and_unexpected_output() {
+    let error = parse_adb_connect_output(ADB_CONNECT_FAILED_FIXTURE, TEST_ADB_EXPLICIT_TARGET)
+        .expect_err("failed connect");
+    match error {
+        ProbeError::AdbConnectFailed { target, detail } => {
+            assert_eq!(target, TEST_ADB_EXPLICIT_TARGET);
+            assert!(detail.contains(TEST_ADB_CONNECT_REFUSED_DETAIL));
+        }
+        other => panic!("expected AdbConnectFailed, got {other:?}"),
+    }
+    for output in ["", "unexpected adb output"] {
+        let error = parse_adb_connect_output(output, TEST_ADB_EXPLICIT_TARGET)
+            .expect_err("unexpected connect output");
+        assert!(matches!(error, ProbeError::AdbConnectFailed { .. }));
+    }
+}
+
+#[test]
 fn ssh_probe_runs_one_fixed_command_through_runner() {
     let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_success_output(
         SSH_PROBE_OUTPUT_FIXTURE,
@@ -283,8 +361,10 @@ fn ssh_probe_runs_one_fixed_command_through_runner() {
 
 #[test]
 fn adb_probe_resolves_mdns_then_reads_properties() {
+    let connect_output = format!("{ADB_CONNECT_CONNECTED_PREFIX}{TEST_ADB_RESOLVED_TARGET}");
     let runner = FakeCommandRunner::new(vec![
         FakeCommandResponse::Output(build_success_output(ADB_MDNS_SERVICES_FIXTURE)),
+        FakeCommandResponse::Output(build_success_output(&connect_output)),
         FakeCommandResponse::Output(build_success_output(ADB_GETPROP_FIXTURE)),
     ]);
     let probe = AdbProbe::new(&runner);
@@ -293,30 +373,60 @@ fn adb_probe_resolves_mdns_then_reads_properties() {
     assert_eq!(observation.serial.as_deref(), Some(TEST_ADB_SERIAL));
     assert_eq!(observation.model.as_deref(), Some(TEST_ADB_MODEL));
     let commands = runner.get_commands();
-    assert_eq!(commands.len(), 2);
+    assert_eq!(commands.len(), 3);
     assert_eq!(commands[0], build_adb_mdns_services_command());
     assert_eq!(
         commands[1],
+        build_adb_connect_command(TEST_ADB_RESOLVED_TARGET).expect("adb connect command")
+    );
+    assert_eq!(
+        commands[2],
         build_adb_probe_command(TEST_ADB_RESOLVED_TARGET).expect("adb command")
     );
 }
 
 #[test]
 fn adb_probe_uses_explicit_target_without_mdns_lookup() {
-    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_success_output(
-        ADB_GETPROP_FIXTURE,
-    ))]);
+    let connect_output =
+        format!("{ADB_CONNECT_ALREADY_CONNECTED_PREFIX}{TEST_ADB_EXPLICIT_TARGET}");
+    let runner = FakeCommandRunner::new(vec![
+        FakeCommandResponse::Output(build_success_output(&connect_output)),
+        FakeCommandResponse::Output(build_success_output(ADB_GETPROP_FIXTURE)),
+    ]);
     let probe = AdbProbe::new(&runner);
     let observation = probe
         .probe(TEST_ADB_EXPLICIT_TARGET)
         .expect("explicit adb probe");
     assert_eq!(observation.serial.as_deref(), Some(TEST_ADB_SERIAL));
     let commands = runner.get_commands();
-    assert_eq!(commands.len(), 1);
+    assert_eq!(commands.len(), 2);
     assert_eq!(
         commands[0],
+        build_adb_connect_command(TEST_ADB_EXPLICIT_TARGET).expect("adb connect command")
+    );
+    assert_eq!(
+        commands[1],
         build_adb_probe_command(TEST_ADB_EXPLICIT_TARGET).expect("adb command")
     );
+}
+
+#[test]
+fn adb_probe_rejects_failed_connect_without_reading_properties() {
+    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_success_output(
+        ADB_CONNECT_FAILED_FIXTURE,
+    ))]);
+    let probe = AdbProbe::new(&runner);
+    let error = probe
+        .probe(TEST_ADB_EXPLICIT_TARGET)
+        .expect_err("failed adb connect");
+    match error {
+        ProbeError::AdbConnectFailed { target, detail } => {
+            assert_eq!(target, TEST_ADB_EXPLICIT_TARGET);
+            assert!(detail.contains(TEST_ADB_CONNECT_REFUSED_DETAIL));
+        }
+        other => panic!("expected AdbConnectFailed, got {other:?}"),
+    }
+    assert_eq!(runner.get_commands().len(), 1);
 }
 
 #[test]
