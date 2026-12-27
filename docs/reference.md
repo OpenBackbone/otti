@@ -186,6 +186,13 @@ on the command bound). They read no identity fields from the device: a declared
 reported subject, and without a machine ID or serial the proxy keeps its stable
 persisted weak reporter identity.
 
+ADB probes run `adb connect` to the resolved endpoint before reading device
+properties, so an `mdns:` target keeps working when the device's port changes
+across restarts. Wireless-debugging (`_adb-tls-connect._tcp`) mDNS entries are
+preferred; classic (`_adb._tcp`) entries are accepted as a fallback. Pairing
+stays a one-time manual step: an unpaired device connects at the TCP level
+but refuses property reads.
+
 A failed probe sends no report. A failed enrollment probe calls no API and
 stores no collect token; a failed refresh keeps the stored token and sends
 nothing; `otti refresh --all` records the failed device and continues with the

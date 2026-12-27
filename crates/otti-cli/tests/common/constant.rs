@@ -350,6 +350,21 @@ pub const TEST_ADB_EXPLICIT_TARGET: &str = "192.0.2.12:5555";
 pub const TEST_ADB_RESOLVED_TARGET: &str = "192.0.2.10:5555";
 /// Fixed `adb mdns services` listing fixture.
 pub const ADB_MDNS_SERVICES_FIXTURE: &str = include_str!("../data/adb_mdns_services.txt");
+/// ADB mDNS instance advertised only in classic TCP mode in the classic fixture.
+pub const TEST_ADB_CLASSIC_MDNS_INSTANCE: &str = "adb-synthetic-0003";
+/// Explicit target of the classic-mode fixture instance.
+pub const TEST_ADB_CLASSIC_TARGET: &str = "192.0.2.14:5555";
+/// ADB mDNS instance advertised in both classic and wireless-debugging modes.
+pub const TEST_ADB_BOTH_MDNS_INSTANCE: &str = "adb-synthetic-0004";
+/// Wireless-debugging target of the dual-mode fixture instance.
+pub const TEST_ADB_BOTH_TLS_TARGET: &str = "192.0.2.16:5555";
+/// Fixed `adb mdns services` listing fixture with classic-mode entries.
+pub const ADB_MDNS_SERVICES_CLASSIC_FIXTURE: &str =
+    include_str!("../data/adb_mdns_services_classic.txt");
+/// Prefix of the synthetic `adb connect` failure output used by probe tests.
+pub const TEST_ADB_CONNECT_FAILED_PREFIX: &str = "failed to connect to ";
+/// Detail of the synthetic `adb connect` refusal used by probe tests.
+pub const TEST_ADB_CONNECT_REFUSED_DETAIL: &str = "Connection refused";
 /// Fixed `adb shell getprop` output fixture.
 pub const ADB_GETPROP_FIXTURE: &str = include_str!("../data/adb_getprop.txt");
 /// Fixed `adb shell getprop` output fixture with a placeholder serial.
