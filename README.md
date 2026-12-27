@@ -39,7 +39,7 @@ SSH or ADB. Agents then find the spare capacity and put it to work.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="assets/screenshots/topology-dark.png">
-  <img src="assets/screenshots/topology-light.png" alt="Otti Dashboard network view: a Mac mini hosting six VMs, next to a phone, a KVM, a projector and the router they depend on">
+  <img src="assets/screenshots/topology-light.png" alt="Otti Dashboard network view: a home server hosting six VMs, next to a phone, a KVM, a projector and the router they depend on">
 </picture>
 
 ## Why not a NAS, or doing it by hand?
