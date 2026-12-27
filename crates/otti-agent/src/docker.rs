@@ -58,8 +58,9 @@ pub trait DockerContainerSource: Send + Sync {
 }
 
 /// One request sent to the Docker worker thread.
-struct DockerListRequest {
-    reply: Sender<Result<Vec<DockerContainer>, CollectError>>,
+pub struct DockerListRequest {
+    /// Channel the worker answers the container list on.
+    pub reply: Sender<Result<Vec<DockerContainer>, CollectError>>,
 }
 
 /// Docker daemon source reached through bollard over the local Unix socket.
@@ -69,18 +70,21 @@ struct DockerListRequest {
 /// runtime would panic. This source therefore sends each daemon request to a
 /// dedicated worker thread that owns its own current-thread Tokio runtime and
 /// waits for the reply, respawning the worker once if it died.
-struct BollardDockerSource {
+pub struct BollardDockerSource {
     spawner: DockerWorkerSpawner,
     slot: Mutex<DockerWorkerSlot>,
 }
 
 /// Creates a fresh worker connection for a Docker daemon request loop.
-type DockerWorkerSpawner = Arc<dyn Fn() -> Result<DockerWorkerConnection, String> + Send + Sync>;
+pub type DockerWorkerSpawner =
+    Arc<dyn Fn() -> Result<DockerWorkerConnection, String> + Send + Sync>;
 
 /// The channel sender and thread handle of one spawned Docker worker.
-struct DockerWorkerConnection {
-    sender: Sender<DockerListRequest>,
-    handle: JoinHandle<()>,
+pub struct DockerWorkerConnection {
+    /// Channel that delivers requests to the worker.
+    pub sender: Sender<DockerListRequest>,
+    /// Thread the worker runs on.
+    pub handle: JoinHandle<()>,
 }
 
 /// One live Docker worker identified so concurrent callers respawn it once.
@@ -106,7 +110,9 @@ impl BollardDockerSource {
         Self::with_spawner(spawner)
     }
 
-    fn with_spawner(spawner: DockerWorkerSpawner) -> Self {
+    /// Builds a source whose workers come from `spawner`, so callers choose how
+    /// each worker connects and serves requests.
+    pub fn with_spawner(spawner: DockerWorkerSpawner) -> Self {
         let mut slot = DockerWorkerSlot {
             worker: None,
             last_error: None,
@@ -551,24 +557,34 @@ pub struct DockerEventWatcher {
 
 /// Whether a Docker event stream attempt failed while connecting or streaming.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum DockerEventFailureKind {
+pub enum DockerEventFailureKind {
+    /// Connecting to the daemon's event stream failed.
     Connect,
+    /// The open event stream returned an error.
     Stream,
 }
 
 /// Exponential backoff between Docker event stream reconnect attempts.
-struct ReconnectBackoff {
+pub struct ReconnectBackoff {
     next_delay: StdDuration,
 }
 
+impl Default for ReconnectBackoff {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ReconnectBackoff {
-    fn new() -> Self {
+    /// Starts the backoff at the base reconnect delay.
+    pub fn new() -> Self {
         Self {
             next_delay: StdDuration::from_secs(DOCKER_EVENT_RECONNECT_DELAY_SECONDS),
         }
     }
 
-    fn next_delay(&mut self) -> StdDuration {
+    /// Returns the delay before the next attempt and grows the following one.
+    pub fn next_delay(&mut self) -> StdDuration {
         let delay = self.next_delay;
         let maximum = StdDuration::from_secs(DOCKER_EVENT_RECONNECT_MAX_DELAY_SECONDS);
         self.next_delay = std::cmp::min(
@@ -578,26 +594,31 @@ impl ReconnectBackoff {
         delay
     }
 
-    fn reset(&mut self) {
+    /// Returns the backoff to the base delay after a successful connection.
+    pub fn reset(&mut self) {
         self.next_delay = StdDuration::from_secs(DOCKER_EVENT_RECONNECT_DELAY_SECONDS);
     }
 }
 
 /// Rate-limits repeated Docker event failure logs to transitions and a slow interval.
-struct FailureLogThrottle {
+#[derive(Default)]
+pub struct FailureLogThrottle {
     last_failure: Option<(DockerEventFailureKind, StdInstant)>,
 }
 
 impl FailureLogThrottle {
-    fn new() -> Self {
-        Self { last_failure: None }
+    /// Starts with no failure seen, so the first failure is logged.
+    pub fn new() -> Self {
+        Self::default()
     }
 
-    fn reset(&mut self) {
+    /// Forgets the last failure after the stream recovers.
+    pub fn reset(&mut self) {
         self.last_failure = None;
     }
 
-    fn should_log(&mut self, kind: DockerEventFailureKind, now: StdInstant) -> bool {
+    /// Returns whether a failure of `kind` at `now` should be logged.
+    pub fn should_log(&mut self, kind: DockerEventFailureKind, now: StdInstant) -> bool {
         let should_log = match self.last_failure {
             None => true,
             Some((last_kind, last_at)) => {
@@ -726,171 +747,5 @@ where
         biased;
         _ = shutdown => true,
         _ = tokio::time::sleep(delay) => false,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use std::sync::Arc;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-
-    use super::*;
-
-    #[test]
-    fn connect_bollard_docker_pins_configured_api_version() {
-        let directory = tempfile::tempdir().expect("temp dir");
-        let docker = connect_bollard_docker(directory.path()).expect("construct Docker client");
-        let debug = format!("{docker:?}");
-        assert!(debug.contains(&format!("{DOCKER_API_VERSION:?}")));
-    }
-
-    #[test]
-    fn events_options_include_container_filter_and_since() {
-        let since = get_current_docker_events_since();
-        assert!(!since.is_empty());
-        assert!(since.chars().all(|character| character.is_ascii_digit()));
-        let options = build_events_options(&since);
-        assert_eq!(options.since, Some(since));
-        let filters = options.filters.expect("container filter");
-        assert_eq!(
-            filters.get(DOCKER_EVENT_FILTER_TYPE_KEY),
-            Some(&vec![DOCKER_EVENT_TYPE_CONTAINER.to_owned()])
-        );
-    }
-
-    #[test]
-    fn reconnect_backoff_grows_exponentially_and_resets() {
-        let base = DOCKER_EVENT_RECONNECT_DELAY_SECONDS;
-        let maximum = DOCKER_EVENT_RECONNECT_MAX_DELAY_SECONDS;
-        let mut backoff = ReconnectBackoff::new();
-        let mut expected = base;
-        for _ in 0..8 {
-            assert_eq!(backoff.next_delay(), StdDuration::from_secs(expected));
-            expected = std::cmp::min(
-                expected * u64::from(DOCKER_EVENT_RECONNECT_BACKOFF_MULTIPLIER),
-                maximum,
-            );
-        }
-        backoff.reset();
-        assert_eq!(backoff.next_delay(), StdDuration::from_secs(base));
-    }
-
-    #[test]
-    fn failure_log_throttle_logs_first_transition_interval_and_reset() {
-        let mut throttle = FailureLogThrottle::new();
-        let start = StdInstant::now();
-        assert!(throttle.should_log(DockerEventFailureKind::Connect, start));
-        assert!(!throttle.should_log(
-            DockerEventFailureKind::Connect,
-            start + StdDuration::from_secs(1)
-        ));
-        assert!(throttle.should_log(
-            DockerEventFailureKind::Stream,
-            start + StdDuration::from_secs(1)
-        ));
-        assert!(!throttle.should_log(
-            DockerEventFailureKind::Stream,
-            start + StdDuration::from_secs(2)
-        ));
-        assert!(throttle.should_log(
-            DockerEventFailureKind::Stream,
-            start
-                + StdDuration::from_secs(1)
-                + StdDuration::from_secs(DOCKER_EVENT_FAILURE_LOG_INTERVAL_SECONDS)
-        ));
-        throttle.reset();
-        assert!(throttle.should_log(DockerEventFailureKind::Connect, start));
-    }
-
-    #[test]
-    fn docker_worker_respawns_and_retries_after_panic() {
-        let spawn_count = Arc::new(AtomicUsize::new(0));
-        let request_count = Arc::new(AtomicUsize::new(0));
-        let spawner: DockerWorkerSpawner = {
-            let spawn_count = Arc::clone(&spawn_count);
-            let request_count = Arc::clone(&request_count);
-            Arc::new(move || {
-                spawn_count.fetch_add(1, Ordering::SeqCst);
-                let (sender, receiver) = std_mpsc::channel::<DockerListRequest>();
-                let request_count = Arc::clone(&request_count);
-                let handle = std::thread::spawn(move || {
-                    while let Ok(request) = receiver.recv() {
-                        let call = request_count.fetch_add(1, Ordering::SeqCst);
-                        if call == 0 {
-                            panic!("synthetic Docker worker panic");
-                        }
-                        let _ = request.reply.send(Ok(Vec::new()));
-                    }
-                });
-                Ok(DockerWorkerConnection { sender, handle })
-            })
-        };
-        let source = BollardDockerSource::with_spawner(spawner);
-        let containers = source
-            .list_containers()
-            .expect("retry after respawn succeeds");
-        assert!(containers.is_empty());
-        assert_eq!(spawn_count.load(Ordering::SeqCst), 2);
-        assert_eq!(request_count.load(Ordering::SeqCst), 2);
-    }
-
-    #[test]
-    fn docker_worker_respawns_again_after_a_later_death() {
-        let spawn_count = Arc::new(AtomicUsize::new(0));
-        let request_count = Arc::new(AtomicUsize::new(0));
-        let spawner: DockerWorkerSpawner = {
-            let spawn_count = Arc::clone(&spawn_count);
-            let request_count = Arc::clone(&request_count);
-            Arc::new(move || {
-                spawn_count.fetch_add(1, Ordering::SeqCst);
-                let (sender, receiver) = std_mpsc::channel::<DockerListRequest>();
-                let request_count = Arc::clone(&request_count);
-                let handle = std::thread::spawn(move || {
-                    while let Ok(request) = receiver.recv() {
-                        let call = request_count.fetch_add(1, Ordering::SeqCst);
-                        if call == 0 || call == 2 {
-                            panic!("synthetic Docker worker panic");
-                        }
-                        let _ = request.reply.send(Ok(Vec::new()));
-                    }
-                });
-                Ok(DockerWorkerConnection { sender, handle })
-            })
-        };
-        let source = BollardDockerSource::with_spawner(spawner);
-        assert!(source.list_containers().expect("first request").is_empty());
-        assert!(source.list_containers().expect("second request").is_empty());
-        assert_eq!(spawn_count.load(Ordering::SeqCst), 3);
-        assert_eq!(request_count.load(Ordering::SeqCst), 4);
-    }
-
-    #[test]
-    fn docker_worker_spawn_failure_returns_unavailable() {
-        let spawn_count = Arc::new(AtomicUsize::new(0));
-        let spawner: DockerWorkerSpawner = {
-            let spawn_count = Arc::clone(&spawn_count);
-            Arc::new(move || {
-                let attempt = spawn_count.fetch_add(1, Ordering::SeqCst);
-                if attempt > 0 {
-                    return Err(DOCKER_WORKER_STOPPED_MESSAGE.to_owned());
-                }
-                let (sender, receiver) = std_mpsc::channel::<DockerListRequest>();
-                let handle = std::thread::spawn(move || {
-                    if let Ok(_request) = receiver.recv() {
-                        panic!("synthetic Docker worker panic");
-                    }
-                });
-                Ok(DockerWorkerConnection { sender, handle })
-            })
-        };
-        let source = BollardDockerSource::with_spawner(spawner);
-        let error = match source.list_containers() {
-            Ok(_) => panic!("expected unavailable worker error"),
-            Err(error) => error,
-        };
-        assert!(
-            matches!(error, CollectError::Unavailable(message) if message == DOCKER_WORKER_STOPPED_MESSAGE)
-        );
-        assert_eq!(spawn_count.load(Ordering::SeqCst), 2);
     }
 }

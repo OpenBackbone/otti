@@ -1,0 +1,104 @@
+//! The Docker source respawns a dead worker once per request and reports the
+//! worker unavailable when it can't respawn.
+
+mod common;
+
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::mpsc;
+
+use common::constant::{
+    TEST_DOCKER_WORKER_FIRST_FAILING_SPAWN, TEST_DOCKER_WORKER_PANIC_MESSAGE,
+    TEST_DOCKER_WORKER_PANIC_ON_FIRST_AND_THIRD_REQUESTS,
+    TEST_DOCKER_WORKER_PANIC_ON_FIRST_REQUEST,
+};
+use otti_agent::constant::DOCKER_WORKER_STOPPED_MESSAGE;
+use otti_agent::docker::{
+    BollardDockerSource, DockerContainerSource, DockerListRequest, DockerWorkerConnection,
+    DockerWorkerSpawner,
+};
+use otti_api::CollectError;
+
+/// How many workers a fake spawner started and how many requests they took.
+#[derive(Default)]
+struct WorkerCounts {
+    spawns: AtomicUsize,
+    requests: AtomicUsize,
+}
+
+impl WorkerCounts {
+    fn get_spawns(&self) -> usize {
+        self.spawns.load(Ordering::SeqCst)
+    }
+
+    fn get_requests(&self) -> usize {
+        self.requests.load(Ordering::SeqCst)
+    }
+}
+
+/// Builds a source over fake workers that panic on the request numbers in
+/// `panicking_requests` and fail to spawn from `first_failing_spawn` on, with
+/// the counts those workers record.
+fn build_fake_source(
+    panicking_requests: &'static [usize],
+    first_failing_spawn: Option<usize>,
+) -> (Arc<WorkerCounts>, BollardDockerSource) {
+    let counts = Arc::new(WorkerCounts::default());
+    let spawner_counts = Arc::clone(&counts);
+    let spawner: DockerWorkerSpawner = Arc::new(move || {
+        let spawn = spawner_counts.spawns.fetch_add(1, Ordering::SeqCst);
+        if first_failing_spawn.is_some_and(|first| spawn >= first) {
+            return Err(DOCKER_WORKER_STOPPED_MESSAGE.to_owned());
+        }
+        let (sender, receiver) = mpsc::channel::<DockerListRequest>();
+        let counts = Arc::clone(&spawner_counts);
+        let handle = std::thread::spawn(move || {
+            while let Ok(request) = receiver.recv() {
+                let call = counts.requests.fetch_add(1, Ordering::SeqCst);
+                if panicking_requests.contains(&call) {
+                    panic!("{TEST_DOCKER_WORKER_PANIC_MESSAGE}");
+                }
+                let _ = request.reply.send(Ok(Vec::new()));
+            }
+        });
+        Ok(DockerWorkerConnection { sender, handle })
+    });
+    (counts, BollardDockerSource::with_spawner(spawner))
+}
+
+#[test]
+fn docker_worker_respawns_and_retries_after_panic() {
+    let (counts, source) = build_fake_source(&TEST_DOCKER_WORKER_PANIC_ON_FIRST_REQUEST, None);
+    let containers = source
+        .list_containers()
+        .expect("retry after respawn succeeds");
+    assert!(containers.is_empty());
+    assert_eq!(counts.get_spawns(), 2);
+    assert_eq!(counts.get_requests(), 2);
+}
+
+#[test]
+fn docker_worker_respawns_again_after_a_later_death() {
+    let (counts, source) =
+        build_fake_source(&TEST_DOCKER_WORKER_PANIC_ON_FIRST_AND_THIRD_REQUESTS, None);
+    assert!(source.list_containers().expect("first request").is_empty());
+    assert!(source.list_containers().expect("second request").is_empty());
+    assert_eq!(counts.get_spawns(), 3);
+    assert_eq!(counts.get_requests(), 4);
+}
+
+#[test]
+fn docker_worker_spawn_failure_returns_unavailable() {
+    let (counts, source) = build_fake_source(
+        &TEST_DOCKER_WORKER_PANIC_ON_FIRST_REQUEST,
+        Some(TEST_DOCKER_WORKER_FIRST_FAILING_SPAWN),
+    );
+    let error = match source.list_containers() {
+        Ok(_) => panic!("expected unavailable worker error"),
+        Err(error) => error,
+    };
+    assert!(
+        matches!(error, CollectError::Unavailable(message) if message == DOCKER_WORKER_STOPPED_MESSAGE)
+    );
+    assert_eq!(counts.get_spawns(), 2);
+}

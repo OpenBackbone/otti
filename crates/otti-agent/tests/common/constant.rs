@@ -467,3 +467,12 @@ pub const TEST_MAC_ADDRESS_SIX: &str = "02:00:00:aa:bb:06";
 /// Config fixture with an unknown field inside a Fusion collector entry.
 pub const CONFIG_COLLECTOR_FUSION_UNKNOWN_FIELD_YAML: &str =
     include_str!("../data/config_collector_fusion_unknown_field.yaml");
+
+/// Panic message of a fake Docker worker that dies while serving a request.
+pub const TEST_DOCKER_WORKER_PANIC_MESSAGE: &str = "synthetic Docker worker panic";
+/// Request numbers on which a fake Docker worker dies: only the first.
+pub const TEST_DOCKER_WORKER_PANIC_ON_FIRST_REQUEST: [usize; 1] = [0];
+/// Request numbers on which a fake Docker worker dies: the first and the third.
+pub const TEST_DOCKER_WORKER_PANIC_ON_FIRST_AND_THIRD_REQUESTS: [usize; 2] = [0, 2];
+/// Spawn number from which a fake Docker worker spawner fails.
+pub const TEST_DOCKER_WORKER_FIRST_FAILING_SPAWN: usize = 1;
