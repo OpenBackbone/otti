@@ -100,6 +100,8 @@ pub const AFTER_JOIN_TOKEN_EXPIRY_SECONDS: i64 =
     FIXED_NOW_SECONDS + TEST_JOIN_TOKEN_TTL_SECONDS as i64 + 1;
 /// Content written to the symlink target file.
 pub const ADMIN_TOKEN_SYMLINK_TARGET_CONTENT: &str = "not a token";
+/// Malformed content written to the bootstrap admin token file.
+pub const MALFORMED_ADMIN_TOKEN_CONTENT: &str = "not-a-token";
 /// Fixed server boot time in test states, in Unix seconds.
 pub const FIXED_SERVER_BOOT_SECONDS: i64 = 900;
 

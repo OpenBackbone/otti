@@ -2,8 +2,14 @@
 
 use std::path::{Path, PathBuf};
 
-use otti_api::{Timestamp, TokenScope};
+use otti_api::Timestamp;
+#[cfg(unix)]
+use otti_api::TokenScope;
+#[cfg(unix)]
+use otti_core::store::TokenRejection;
 use otti_core::store::{BootstrapAdminTokenError, CreatedToken, Store, StoreError};
+#[cfg(unix)]
+use otti_core::token::parse_presented_token;
 
 use crate::config::ServerConfig;
 use crate::constant::ADMIN_TOKEN_FILE_NAME;
@@ -55,8 +61,7 @@ pub enum BootstrapError {
         /// Permission bits found on the file.
         mode: u32,
     },
-    /// The admin token file does not authenticate against the recorded
-    /// bootstrap admin token.
+    /// The admin token file does not hold the recorded bootstrap admin token.
     #[error("admin token file {path} does not match the recorded bootstrap admin token")]
     StaleAdminToken {
         /// Path of the admin token file.
@@ -86,9 +91,8 @@ pub fn get_admin_token_path(config: &ServerConfig) -> PathBuf {
 
 /// Ensures the bootstrap admin token file exists with mode `0600`, creating the
 /// token once and never regenerating it; an existing file must be private,
-/// owned by the current user and authenticate against the recorded bootstrap
-/// admin token. On non-Unix platforms this returns
-/// [`BootstrapError::UnsupportedPlatform`].
+/// owned by the current user and hold the recorded bootstrap admin token. On
+/// non-Unix platforms this returns [`BootstrapError::UnsupportedPlatform`].
 pub fn ensure_admin_token(
     store: &Store,
     config: &ServerConfig,
@@ -133,29 +137,32 @@ fn verify_admin_token_contents(
     let token = contents
         .strip_suffix(ADMIN_TOKEN_FILE_TRAILING_NEWLINE)
         .unwrap_or(&contents);
-    let authentication = match store.authenticate_token(token, now) {
-        Ok(authentication) => authentication,
-        Err(StoreError::TokenRejected(_)) => {
-            return Err(BootstrapError::StaleAdminToken {
-                path: path.to_path_buf(),
-            });
-        }
-        Err(error) => return Err(BootstrapError::Store(error)),
+    let stale = || BootstrapError::StaleAdminToken {
+        path: path.to_path_buf(),
     };
-    let valid_admin =
-        authentication.scope == TokenScope::Admin && authentication.reporter_id.is_none();
-    if !valid_admin {
-        return Err(BootstrapError::StaleAdminToken {
-            path: path.to_path_buf(),
-        });
-    }
+    let Ok(parsed) = parse_presented_token(token) else {
+        return Err(stale());
+    };
     let recorded = store.get_bootstrap_admin_token_id()?;
-    if recorded.as_deref() != Some(authentication.id.as_str()) {
-        return Err(BootstrapError::StaleAdminToken {
-            path: path.to_path_buf(),
-        });
+    if recorded.as_deref() != Some(parsed.id.as_str()) {
+        return Err(stale());
     }
-    Ok(())
+    match store.authenticate_token(token, now) {
+        Ok(_)
+        | Err(StoreError::TokenRejected(
+            TokenRejection::Revoked | TokenRejection::Expired | TokenRejection::Consumed,
+        )) => {}
+        Err(StoreError::TokenRejected(_)) => return Err(stale()),
+        Err(error) => return Err(BootstrapError::Store(error)),
+    }
+    let tokens = store.list_tokens()?;
+    let Some(summary) = tokens.iter().find(|summary| summary.id == parsed.id) else {
+        return Err(stale());
+    };
+    match (summary.scope, &summary.reporter_id) {
+        (TokenScope::Admin, None) => Ok(()),
+        _ => Err(stale()),
+    }
 }
 
 #[cfg(unix)]

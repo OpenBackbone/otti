@@ -20,28 +20,28 @@ use uuid::Uuid;
 use crate::change::{ChangeError, derive_change_state, resolve_touch_node};
 use crate::config::Config;
 use crate::constant::{
-    CHANGE_EXPIRY_MIGRATION_SQL, CHANGES_MIGRATION_SQL, COUNT_UNREVOKED_ADMIN_TOKENS_SQL,
-    DEFAULT_SERVER_EPOCH, DELETE_IDENTITY_LINK_SQL, FOREIGN_KEYS_ENABLED,
-    IDENTITY_LINK_NAMES_MIGRATION_SQL, INSERT_CHANGE_NODE_SQL, INSERT_CHANGE_OVERRIDE_SQL,
-    INSERT_CHANGE_SQL, INSERT_META_VALUE_SQL, INSERT_TOKEN_SQL, JOURNAL_MODE_WAL,
-    MARK_JOIN_TOKEN_CONSUMED_SQL, META_KEY_BOOTSTRAP_ADMIN_TOKEN_ID, MIGRATIONS_SQL,
-    PRAGMA_FOREIGN_KEYS, PRAGMA_JOURNAL_MODE, REPORT_COLUMN_BODY, REPORT_COLUMN_HASH,
-    REPORT_COLUMN_RECEIVED_AT, REPORT_COLUMN_REPORTER, REVOKE_COLLECT_TOKENS_FOR_REPORTER_SQL,
-    REVOKE_TOKEN_SQL, SELECT_CHANGE_NODES_SQL, SELECT_CHANGE_OVERRIDES_SQL, SELECT_CHANGE_SQL,
-    SELECT_IDENTITY_LINKS_SQL, SELECT_LEASE_SQL, SELECT_LEASES_SQL, SELECT_META_VALUE_SQL,
-    SELECT_OPEN_CHANGE_NODES_SQL, SELECT_OPEN_CHANGE_OVERRIDES_SQL, SELECT_OPEN_CHANGES_SQL,
-    SELECT_REPORT_HASH_COLUMN, SELECT_REPORT_HASH_SQL, SELECT_REPORTS_SQL, SELECT_TOKEN_SQL,
-    SELECT_TOKENS_SQL, SELECT_UNMIGRATED_CHANGE_EXPIRIES_SQL, TOKENS_MIGRATION_SQL,
-    UPDATE_CHANGE_ABANDONED_SQL, UPDATE_CHANGE_CLOSED_SQL, UPDATE_CHANGE_EXPIRY_NANOSECONDS_SQL,
-    UPDATE_CHANGE_LEASE_SQL, UPSERT_IDENTITY_LINK_SQL, UPSERT_LEASE_SQL, UPSERT_REPORT_SQL,
-    UPSERT_REPORTER_SQL, VACUUM_INTO_SQL,
+    CHANGE_EXPIRY_MIGRATION_SQL, CHANGES_MIGRATION_SQL, DEFAULT_SERVER_EPOCH,
+    DELETE_IDENTITY_LINK_SQL, FOREIGN_KEYS_ENABLED, IDENTITY_LINK_NAMES_MIGRATION_SQL,
+    INSERT_CHANGE_NODE_SQL, INSERT_CHANGE_OVERRIDE_SQL, INSERT_CHANGE_SQL, INSERT_META_VALUE_SQL,
+    INSERT_TOKEN_SQL, JOURNAL_MODE_WAL, MARK_JOIN_TOKEN_CONSUMED_SQL,
+    META_KEY_BOOTSTRAP_ADMIN_TOKEN_ID, MIGRATIONS_SQL, PRAGMA_FOREIGN_KEYS, PRAGMA_JOURNAL_MODE,
+    REPORT_COLUMN_BODY, REPORT_COLUMN_HASH, REPORT_COLUMN_RECEIVED_AT, REPORT_COLUMN_REPORTER,
+    REVOKE_COLLECT_TOKENS_FOR_REPORTER_SQL, REVOKE_TOKEN_SQL, SELECT_CHANGE_NODES_SQL,
+    SELECT_CHANGE_OVERRIDES_SQL, SELECT_CHANGE_SQL, SELECT_IDENTITY_LINKS_SQL, SELECT_LEASE_SQL,
+    SELECT_LEASES_SQL, SELECT_META_VALUE_SQL, SELECT_OPEN_CHANGE_NODES_SQL,
+    SELECT_OPEN_CHANGE_OVERRIDES_SQL, SELECT_OPEN_CHANGES_SQL, SELECT_REPORT_HASH_COLUMN,
+    SELECT_REPORT_HASH_SQL, SELECT_REPORTS_SQL, SELECT_TOKEN_SQL, SELECT_TOKENS_SQL,
+    SELECT_UNMIGRATED_CHANGE_EXPIRIES_SQL, SELECT_UNREVOKED_ADMIN_TOKEN_EXPIRIES_SQL,
+    TOKENS_MIGRATION_SQL, UPDATE_CHANGE_ABANDONED_SQL, UPDATE_CHANGE_CLOSED_SQL,
+    UPDATE_CHANGE_EXPIRY_NANOSECONDS_SQL, UPDATE_CHANGE_LEASE_SQL, UPSERT_IDENTITY_LINK_SQL,
+    UPSERT_LEASE_SQL, UPSERT_REPORT_SQL, UPSERT_REPORTER_SQL, VACUUM_INTO_SQL,
 };
 use crate::graph;
 use crate::model::Model;
 use crate::query;
 use crate::token::{
-    compare_secret_hashes, generate_token_id, generate_token_secret, hash_token_secret,
-    parse_presented_token,
+    ParsedToken, compare_secret_hashes, generate_token_id, generate_token_secret,
+    hash_token_secret, parse_presented_token,
 };
 
 /// The store's SQLite connection behind a mutex and its core configuration.
@@ -278,8 +278,8 @@ pub enum StoreError {
     /// A coordination change operation failed.
     #[error(transparent)]
     Change(#[from] ChangeError),
-    /// Revoking the only unrevoked admin token was refused.
-    #[error("cannot revoke the last unrevoked admin token")]
+    /// Revoking the only usable admin token was refused.
+    #[error("cannot revoke the last valid admin token")]
     LastAdminToken,
     /// No token has the requested ID.
     #[error("token {id} not found")]
@@ -447,6 +447,38 @@ fn select_token_row(connection: &Connection, id: &str) -> Result<Option<TokenRow
     };
     let token = from_row::<TokenRow>(row).map_err(serde_deserialization_error)?;
     Ok(Some(token))
+}
+
+fn verify_presented_secret(row: &TokenRow, parsed: &ParsedToken) -> Result<(), StoreError> {
+    let presented_hash = hash_token_secret(&parsed.secret);
+    let matches: bool = compare_secret_hashes(&row.secret_hash, &presented_hash).into();
+    if !matches {
+        return Err(TokenRejection::InvalidSecret.into());
+    }
+    Ok(())
+}
+
+fn load_meta_value(connection: &Connection, key: &str) -> Result<Option<String>, StoreError> {
+    let value = connection
+        .query_row(SELECT_META_VALUE_SQL, params![key], |row| row.get(0))
+        .optional()?;
+    Ok(value)
+}
+
+fn count_valid_admin_tokens(connection: &Connection, now: Timestamp) -> Result<i64, StoreError> {
+    let mut statement = connection.prepare(SELECT_UNREVOKED_ADMIN_TOKEN_EXPIRIES_SQL)?;
+    let rows = statement.query_map([], |row| row.get::<_, Option<String>>(0))?;
+    let mut count = 0;
+    for row in rows {
+        let expires_at = match row? {
+            Some(text) => Some(decode_timestamp(&text)?),
+            None => None,
+        };
+        if expires_at.is_none_or(|expires_at| now < expires_at) {
+            count += 1;
+        }
+    }
+    Ok(count)
 }
 
 fn validate_new_token(new_token: &NewToken) -> Result<(), StoreError> {
@@ -1126,19 +1158,19 @@ impl Store {
     }
 
     /// Revokes the token with `id`, keeping its first revocation time; refuses
-    /// to revoke the last unrevoked admin token.
+    /// to revoke the last usable admin token.
     pub fn revoke_token(&self, id: &str, now: Timestamp) -> Result<(), StoreError> {
         let mut connection = lock_connection(&self.connection)?;
         let transaction = connection.transaction()?;
         let Some(row) = select_token_row(&transaction, id)? else {
             return Err(StoreError::UnknownToken { id: id.to_owned() });
         };
-        if row.scope == TokenScope::Admin && row.revoked_at.is_none() {
-            let count: i64 =
-                transaction.query_row(COUNT_UNREVOKED_ADMIN_TOKENS_SQL, [], |row| row.get(0))?;
-            if count <= 1 {
-                return Err(StoreError::LastAdminToken);
-            }
+        let target_is_usable_admin = row.scope == TokenScope::Admin
+            && row.revoked_at.is_none()
+            && row.consumed_at.is_none()
+            && !row.expires_at.is_some_and(|expires_at| now >= expires_at);
+        if target_is_usable_admin && count_valid_admin_tokens(&transaction, now)? <= 1 {
+            return Err(StoreError::LastAdminToken);
         }
         let revoked_at = encode_timestamp(now)?;
         transaction.execute(REVOKE_TOKEN_SQL, params![id, revoked_at])?;
@@ -1159,11 +1191,7 @@ impl Store {
         let Some(row) = select_token_row(&connection, &parsed.id)? else {
             return Err(TokenRejection::Unknown.into());
         };
-        let presented_hash = hash_token_secret(&parsed.secret);
-        let matches: bool = compare_secret_hashes(&row.secret_hash, &presented_hash).into();
-        if !matches {
-            return Err(TokenRejection::InvalidSecret.into());
-        }
+        verify_presented_secret(&row, &parsed)?;
         if row.revoked_at.is_some() {
             return Err(TokenRejection::Revoked.into());
         }
@@ -1253,13 +1281,7 @@ impl Store {
     ) -> Result<Option<CreatedToken>, BootstrapAdminTokenError<PersistError>> {
         let mut connection = lock_connection(&self.connection)?;
         let transaction = connection.transaction()?;
-        let existing: Option<String> = transaction
-            .query_row(
-                SELECT_META_VALUE_SQL,
-                params![META_KEY_BOOTSTRAP_ADMIN_TOKEN_ID],
-                |row| row.get(0),
-            )
-            .optional()?;
+        let existing = load_meta_value(&transaction, META_KEY_BOOTSTRAP_ADMIN_TOKEN_ID)?;
         if existing.is_some() {
             return Ok(None);
         }
@@ -1281,14 +1303,7 @@ impl Store {
     /// Reads the ID of the recorded bootstrap admin token, if any.
     pub fn get_bootstrap_admin_token_id(&self) -> Result<Option<String>, StoreError> {
         let connection = lock_connection(&self.connection)?;
-        let id: Option<String> = connection
-            .query_row(
-                SELECT_META_VALUE_SQL,
-                params![META_KEY_BOOTSTRAP_ADMIN_TOKEN_ID],
-                |row| row.get(0),
-            )
-            .optional()?;
-        Ok(id)
+        load_meta_value(&connection, META_KEY_BOOTSTRAP_ADMIN_TOKEN_ID)
     }
 
     /// Opens a coordination change atomically with the store's core

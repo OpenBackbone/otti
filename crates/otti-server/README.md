@@ -53,8 +53,9 @@ restarts. The file rules are enforced on every start on Unix:
 - the path must be a regular file (a symlink is rejected);
 - it must be owned by the user running the server;
 - its mode must not be wider than `0600` (no group or other bits);
-- its token must authenticate as an admin token with no reporter bound to it
-  and match the recorded bootstrap admin token ID.
+- its token must be the recorded bootstrap admin token, an admin token with no
+  reporter bound to it; revoking or expiring that token does not invalidate the
+  file for later starts.
 
 If the file is missing after the database already recorded a bootstrap admin
 token, the server refuses to start and reports

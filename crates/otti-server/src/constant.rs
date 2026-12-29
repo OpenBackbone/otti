@@ -144,7 +144,7 @@ pub const PROBLEM_DETAIL_IDENTITY_HASH_INVALID: &str =
 /// Detail of `400 invalid_request` when a JSON body cannot be parsed.
 pub const PROBLEM_DETAIL_INVALID_BODY: &str = "request body is not valid JSON for this endpoint";
 /// Detail of `400 invalid_request` when revoking would leave no admin token.
-pub const PROBLEM_DETAIL_LAST_ADMIN_TOKEN: &str = "cannot revoke the last unrevoked admin token";
+pub const PROBLEM_DETAIL_LAST_ADMIN_TOKEN: &str = "cannot revoke the last valid admin token";
 /// Detail of `400 invalid_request` for a collect token reporter outside the
 /// node identity hash format.
 pub const PROBLEM_DETAIL_REPORTER_ID_INVALID: &str =

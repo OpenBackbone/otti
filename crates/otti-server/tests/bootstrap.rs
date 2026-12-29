@@ -9,8 +9,8 @@ use std::path::PathBuf;
 
 use common::constant::*;
 use common::{build_test_config, build_test_timestamp};
-use otti_api::TokenScope;
-use otti_core::store::{NewToken, Store};
+use otti_api::{Timestamp, TokenScope};
+use otti_core::store::{AuthenticatedToken, NewToken, Store, StoreError, TokenRejection};
 use otti_server::bootstrap::{BootstrapError, ensure_admin_token, get_admin_token_path};
 use otti_server::constant::{
     ADMIN_TOKEN_FILE_NAME, ADMIN_TOKEN_FILE_TRAILING_NEWLINE, DATABASE_FILE_NAME,
@@ -31,27 +31,59 @@ fn build_bootstrap_state() -> (tempfile::TempDir, PathBuf, Store, otti_server::S
     (directory, database_path, store, config)
 }
 
-#[test]
-fn bootstrap_writes_private_token_once_across_restarts() {
-    let (_directory, database_path, store, config) = build_bootstrap_state();
-    let now = build_test_timestamp(FIXED_NOW_SECONDS);
-    ensure_admin_token(&store, &config, now).expect("bootstrap admin token");
+fn bootstrap_state_with_token() -> (tempfile::TempDir, PathBuf, Store, otti_server::ServerConfig) {
+    let state = build_bootstrap_state();
+    ensure_admin_token(&state.2, &state.3, build_test_timestamp(FIXED_NOW_SECONDS))
+        .expect("bootstrap admin token");
+    state
+}
 
-    let token_path = get_admin_token_path(&config);
-    assert_eq!(token_path, config.state_dir.join(ADMIN_TOKEN_FILE_NAME));
-    assert_eq!(get_mode(&token_path), PRIVATE_FILE_MODE);
-    let token_file = std::fs::read_to_string(&token_path).expect("read admin token");
-    assert!(token_file.ends_with(ADMIN_TOKEN_FILE_TRAILING_NEWLINE));
+fn read_bootstrap_token(token_path: &std::path::Path) -> (String, String) {
+    let token_file = std::fs::read_to_string(token_path).expect("read admin token");
     let token = token_file
         .trim_end_matches(ADMIN_TOKEN_FILE_TRAILING_NEWLINE)
         .to_owned();
-    let authentication = store
-        .authenticate_token(&token, now)
-        .expect("admin token authenticates");
+    (token_file, token)
+}
+
+fn authenticate_admin(store: &Store, token: &str, now: Timestamp) -> AuthenticatedToken {
+    store
+        .authenticate_token(token, now)
+        .expect("admin token authenticates")
+}
+
+fn reopen_store(database_path: &std::path::Path) -> Store {
+    Store::open(database_path).expect("reopen store")
+}
+
+fn assert_stale_admin_token(
+    store: &Store,
+    config: &otti_server::ServerConfig,
+    now: Timestamp,
+    message: &str,
+) {
+    let token_path = get_admin_token_path(config);
+    let error = ensure_admin_token(store, config, now).expect_err(message);
+    assert!(matches!(
+        error,
+        BootstrapError::StaleAdminToken { path } if path == token_path
+    ));
+}
+
+#[test]
+fn bootstrap_writes_private_token_once_across_restarts() {
+    let (_directory, database_path, store, config) = bootstrap_state_with_token();
+    let now = build_test_timestamp(FIXED_NOW_SECONDS);
+    let token_path = get_admin_token_path(&config);
+    assert_eq!(token_path, config.state_dir.join(ADMIN_TOKEN_FILE_NAME));
+    assert_eq!(get_mode(&token_path), PRIVATE_FILE_MODE);
+    let (token_file, token) = read_bootstrap_token(&token_path);
+    assert!(token_file.ends_with(ADMIN_TOKEN_FILE_TRAILING_NEWLINE));
+    let authentication = authenticate_admin(&store, &token, now);
     assert_eq!(authentication.scope, TokenScope::Admin);
     drop(store);
 
-    let reopened = Store::open(&database_path).expect("reopen store");
+    let reopened = reopen_store(&database_path);
     ensure_admin_token(&reopened, &config, now).expect("second start keeps token");
     assert_eq!(
         std::fs::read_to_string(&token_path).expect("read token after restart"),
@@ -153,12 +185,78 @@ fn bootstrap_rejects_stale_admin_token_file() {
     let contents = format!("{}{}", admin.token, ADMIN_TOKEN_FILE_TRAILING_NEWLINE);
     write_file_with_mode(&token_path, &contents, PRIVATE_FILE_MODE);
 
-    let error = ensure_admin_token(&store, &config, now).expect_err("stale token refused");
-    assert!(matches!(
-        error,
-        BootstrapError::StaleAdminToken { path } if path == token_path
-    ));
+    assert_stale_admin_token(&store, &config, now, "stale token refused");
     assert_eq!(store.list_tokens().expect("list tokens").len(), 1);
+}
+
+#[test]
+fn bootstrap_rejects_wrong_secret_for_recorded_bootstrap_token() {
+    let (_directory, _database_path, store, config) = bootstrap_state_with_token();
+    let now = build_test_timestamp(FIXED_NOW_SECONDS);
+    let token_path = get_admin_token_path(&config);
+    let (_token_file, mut wrong_token) = read_bootstrap_token(&token_path);
+    let last = wrong_token.pop().expect("token secret");
+    wrong_token.push(if last == '0' { '1' } else { '0' });
+    let contents = format!("{wrong_token}{ADMIN_TOKEN_FILE_TRAILING_NEWLINE}");
+    write_file_with_mode(&token_path, &contents, PRIVATE_FILE_MODE);
+
+    assert_stale_admin_token(&store, &config, now, "wrong secret refused");
+    assert_eq!(
+        std::fs::read_to_string(&token_path).expect("read token after rejection"),
+        contents
+    );
+}
+
+#[test]
+fn bootstrap_rejects_malformed_admin_token_file() {
+    let (_directory, _database_path, store, config) = bootstrap_state_with_token();
+    let now = build_test_timestamp(FIXED_NOW_SECONDS);
+    let token_path = get_admin_token_path(&config);
+    write_file_with_mode(
+        &token_path,
+        MALFORMED_ADMIN_TOKEN_CONTENT,
+        PRIVATE_FILE_MODE,
+    );
+
+    assert_stale_admin_token(&store, &config, now, "malformed token refused");
+    assert_eq!(
+        std::fs::read_to_string(&token_path).expect("read malformed token"),
+        MALFORMED_ADMIN_TOKEN_CONTENT
+    );
+}
+
+#[test]
+fn bootstrap_accepts_revoked_recorded_admin_token_file() {
+    let (_directory, database_path, store, config) = bootstrap_state_with_token();
+    let now = build_test_timestamp(FIXED_NOW_SECONDS);
+    let token_path = get_admin_token_path(&config);
+    let (token_file, token) = read_bootstrap_token(&token_path);
+    let bootstrap = authenticate_admin(&store, &token, now);
+    let replacement = NewToken {
+        scope: TokenScope::Admin,
+        reporter_id: None,
+        expires_at: None,
+    };
+    store
+        .create_token(&replacement, now)
+        .expect("create replacement admin token");
+    store
+        .revoke_token(&bootstrap.id, now)
+        .expect("revoke bootstrap admin token");
+    assert!(matches!(
+        store.authenticate_token(&token, now),
+        Err(StoreError::TokenRejected(TokenRejection::Revoked))
+    ));
+    let reopened = {
+        drop(store);
+        reopen_store(&database_path)
+    };
+    ensure_admin_token(&reopened, &config, now)
+        .expect("revoked bootstrap token file still matches the recorded token");
+    assert_eq!(
+        std::fs::read_to_string(&token_path).expect("read token after restart"),
+        token_file
+    );
 }
 
 #[test]

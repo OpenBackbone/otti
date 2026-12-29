@@ -165,6 +165,9 @@ pub const T_HASH_OTHER_NOW_SECONDS: i64 = 1_040;
 pub const T_LATER_SECONDS: i64 = 1_100;
 /// Expiry time of join tokens in the token tests.
 pub const T_JOIN_TOKEN_EXPIRY_SECONDS: i64 = 1_060;
+/// Microseconds after `T0_SECONDS` at which a still-usable admin token expires
+/// in sub-millisecond precision tests.
+pub const ADMIN_TOKEN_EXPIRY_OFFSET_MICROSECONDS: i64 = 1;
 /// Server time in year 2300, whose unix nanoseconds clamp to `i64::MAX`.
 pub const T_CLAMPED_SECONDS: i64 = 10_413_792_000;
 /// Heartbeat from a superseded instance just after the TTL expires.
