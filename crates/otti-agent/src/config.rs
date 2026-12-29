@@ -203,9 +203,10 @@ pub enum ConfigError {
 
 /// Returns the system host name used as the default agent name.
 pub fn get_default_agent_name() -> Result<String, ConfigError> {
-    gethostname::gethostname()
-        .into_string()
-        .map_err(|_| ConfigError::Hostname)
+    let Ok(name) = gethostname::gethostname().into_string() else {
+        return Err(ConfigError::Hostname);
+    };
+    Ok(name)
 }
 
 /// Parses the agent configuration from `yaml`, resolving absent fields from

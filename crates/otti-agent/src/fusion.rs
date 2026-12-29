@@ -165,7 +165,7 @@ pub fn parse_vmrun_list_output(output: &str) -> Result<Vec<PathBuf>, CollectErro
         .trim();
     let count: usize = count_text
         .parse()
-        .map_err(|_| CollectError::Unreadable(VMRUN_LIST_COUNT_ERROR.to_owned()))?;
+        .map_err(|error| CollectError::Unreadable(format!("{VMRUN_LIST_COUNT_ERROR}: {error}")))?;
     let mut paths = Vec::new();
     for line in lines {
         let trimmed = line.trim();

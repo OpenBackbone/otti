@@ -1,4 +1,7 @@
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test binary uses a different subset of shared test helpers"
+)]
 
 //! Helpers and fixtures shared by the integration tests.
 

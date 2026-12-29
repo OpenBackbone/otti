@@ -39,9 +39,9 @@ where
     type Rejection = ServerError;
 
     async fn from_request(request: Request, state: &State) -> Result<Self, Self::Rejection> {
-        let bytes = Bytes::from_request(request, state)
-            .await
-            .map_err(|_| ServerError::InvalidRequest(PROBLEM_DETAIL_INVALID_BODY))?;
+        let Ok(bytes) = Bytes::from_request(request, state).await else {
+            return Err(ServerError::InvalidRequest(PROBLEM_DETAIL_INVALID_BODY));
+        };
         if bytes.is_empty() {
             return Ok(OptionalApiJson(None));
         }

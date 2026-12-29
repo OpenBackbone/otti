@@ -976,12 +976,14 @@ fn migrates_version_3_database_to_latest_schema_preserving_data() {
 
 fn count_open_query_rows(connection: &rusqlite::Connection, sql: &str, now: Timestamp) -> usize {
     let now_unix_nanoseconds = now.0.unix_timestamp_nanos() as i64;
-    let mut statement = connection.prepare(sql).unwrap();
+    let mut statement = connection
+        .prepare(sql)
+        .expect("prepare open query statement");
     let mut rows = statement
         .query(rusqlite::params![now_unix_nanoseconds])
-        .unwrap();
+        .expect("run open query");
     let mut count = 0;
-    while rows.next().unwrap().is_some() {
+    while rows.next().expect("read open query row").is_some() {
         count += 1;
     }
     count
