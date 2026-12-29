@@ -16,7 +16,7 @@ use otti_core::constant::{
     DEFAULT_CHANGE_LEASE_SECONDS, DEFAULT_MAX_CHANGE_LEASE_SECONDS,
     IDENTITY_LINK_NAMES_MIGRATION_SQL, IDENTITY_LINK_NAMES_SCHEMA_VERSION, INSERT_META_VALUE_SQL,
     MIGRATIONS_SQL, PRAGMA_USER_VERSION, SCHEMA_VERSION, SELECT_META_VALUE_SQL,
-    SELECT_OPEN_CHANGE_NODES_SQL, SELECT_OPEN_CHANGE_OVERRIDES_SQL, SELECT_OPEN_CHANGES_SQL,
+    SELECT_OPEN_CHANGES_SQL, SELECT_OPEN_CHANGE_NODES_SQL, SELECT_OPEN_CHANGE_OVERRIDES_SQL,
     TABLES, TOKENS_MIGRATION_SQL, UPDATE_CHANGE_EXPIRY_NANOSECONDS_SQL,
 };
 use otti_core::graph::build_model;
@@ -976,12 +976,14 @@ fn migrates_version_3_database_to_latest_schema_preserving_data() {
 
 fn count_open_query_rows(connection: &rusqlite::Connection, sql: &str, now: Timestamp) -> usize {
     let now_unix_nanoseconds = now.0.unix_timestamp_nanos() as i64;
-    let mut statement = connection.prepare(sql).unwrap();
+    let mut statement = connection
+        .prepare(sql)
+        .expect("prepare open query statement");
     let mut rows = statement
         .query(rusqlite::params![now_unix_nanoseconds])
-        .unwrap();
+        .expect("run open query");
     let mut count = 0;
-    while rows.next().unwrap().is_some() {
+    while rows.next().expect("read open query row").is_some() {
         count += 1;
     }
     count
@@ -1190,11 +1192,9 @@ fn change_revision_is_deterministic_order_independent_and_sensitive() {
     let reverse = compute_change_revision(&[second.clone(), first.clone()]);
     assert_eq!(forward, reverse);
     assert_eq!(forward.len(), otti_api::constant::SHA256_HEX_LENGTH);
-    assert!(
-        forward
-            .bytes()
-            .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
-    );
+    assert!(forward
+        .bytes()
+        .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase()));
 
     let changed = compute_change_revision(std::slice::from_ref(&first));
     assert_ne!(forward, changed);

@@ -1,7 +1,10 @@
 //! Shared constants and helpers for the integration tests.
 
 // Each test binary uses a different subset of the shared constants and helpers.
-#![allow(dead_code)]
+#![allow(
+    dead_code,
+    reason = "each test binary uses a different subset of shared test helpers"
+)]
 pub mod constant;
 
 use std::path::PathBuf;

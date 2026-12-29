@@ -374,7 +374,10 @@ fn serde_deserialization_error(error: serde_rusqlite::Error) -> StoreError {
 fn lock_connection(
     connection: &Mutex<Connection>,
 ) -> Result<MutexGuard<'_, Connection>, StoreError> {
-    connection.lock().map_err(|_| StoreError::Poisoned)
+    let Ok(guard) = connection.lock() else {
+        return Err(StoreError::Poisoned);
+    };
+    Ok(guard)
 }
 
 fn select_lease_row(

@@ -5,10 +5,10 @@ use std::path::{Path, PathBuf};
 
 use otti_api::constant::{NODE_KIND_MACHINE, NODE_KIND_VM};
 use otti_api::{
-    HomeDirError, ServerUrlError, YamlConfigError, get_app_directories, parse_server_url,
-    parse_versioned_yaml,
+    get_app_directories, parse_server_url, parse_versioned_yaml, HomeDirError, ServerUrlError,
+    YamlConfigError,
 };
-use otti_shared::metadata::{MetadataError, validate_label_keys, validate_metadata_keys};
+use otti_shared::metadata::{validate_label_keys, validate_metadata_keys, MetadataError};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use url::Url;
@@ -203,9 +203,10 @@ pub enum ConfigError {
 
 /// Returns the system host name used as the default agent name.
 pub fn get_default_agent_name() -> Result<String, ConfigError> {
-    gethostname::gethostname()
-        .into_string()
-        .map_err(|_| ConfigError::Hostname)
+    let Ok(name) = gethostname::gethostname().into_string() else {
+        return Err(ConfigError::Hostname);
+    };
+    Ok(name)
 }
 
 /// Parses the agent configuration from `yaml`, resolving absent fields from
