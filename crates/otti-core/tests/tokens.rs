@@ -2,6 +2,8 @@
 
 mod common;
 
+use std::path::PathBuf;
+
 use common::constant::*;
 use otti_api::constant::{
     SHA256_HEX_LENGTH, TOKEN_FIELD_SEPARATOR, TOKEN_ID_HEX_LENGTH, TOKEN_PREFIX,
@@ -13,7 +15,8 @@ use otti_core::constant::{
     MIGRATIONS_SQL, PRAGMA_USER_VERSION, SCHEMA_VERSION, SELECT_META_VALUE_SQL,
 };
 use otti_core::store::{
-    AuthenticatedToken, InvalidTokenRequest, NewToken, Store, StoreError, TokenRejection,
+    AuthenticatedToken, CreatedToken, InvalidTokenRequest, NewToken, Store, StoreError,
+    TokenRejection,
 };
 use otti_core::token::{hash_token_secret, parse_presented_token};
 use rusqlite::Connection;
@@ -37,6 +40,54 @@ fn build_token(
         reporter_id,
         expires_at,
     }
+}
+
+fn open_database_store() -> (tempfile::TempDir, PathBuf, Store) {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let database = directory.path().join(DB_FILE_NAME);
+    let store = Store::open(&database).expect("open store");
+    (directory, database, store)
+}
+
+fn create_token_at(store: &Store, scope: TokenScope, now: Timestamp) -> CreatedToken {
+    store
+        .create_token(&build_token(scope, None, None), now)
+        .expect("create token")
+}
+
+fn create_expiring_token(
+    store: &Store,
+    scope: TokenScope,
+    expires_at: Timestamp,
+    now: Timestamp,
+) -> CreatedToken {
+    store
+        .create_token(&build_token(scope, None, Some(expires_at)), now)
+        .expect("create expiring token")
+}
+
+fn create_bootstrap_admin(store: &Store, now: Timestamp) -> CreatedToken {
+    store
+        .ensure_bootstrap_admin_token(now)
+        .expect("create bootstrap admin")
+        .expect("bootstrap admin token")
+}
+
+fn replace_token_id(token: &str, id: &str) -> String {
+    let parsed = parse_presented_token(token).expect("parse token id");
+    format!("{TOKEN_PREFIX}{id}{TOKEN_FIELD_SEPARATOR}{}", parsed.secret)
+}
+
+fn replace_token_secret(token: &str, secret: &str) -> String {
+    let parsed = parse_presented_token(token).expect("parse token secret");
+    format!("{TOKEN_PREFIX}{}{TOKEN_FIELD_SEPARATOR}{secret}", parsed.id)
+}
+
+fn assert_token_rejected(store: &Store, token: &str, now: Timestamp, expected: TokenRejection) {
+    assert!(matches!(
+        store.authenticate_token(token, now),
+        Err(StoreError::TokenRejected(actual)) if actual == expected
+    ));
 }
 
 #[test]
@@ -94,9 +145,7 @@ fn token_format_and_hash_round_trip() {
 
 #[test]
 fn stores_only_the_secret_hash() {
-    let directory = tempfile::tempdir().unwrap();
-    let database = directory.path().join(DB_FILE_NAME);
-    let store = Store::open(&database).unwrap();
+    let (_directory, database, store) = open_database_store();
     let now = build_timestamp(T0_SECONDS);
     let created = store
         .create_token(&build_token(TokenScope::Admin, None, None), now)
@@ -121,28 +170,11 @@ fn authentication_rejects_unknown_wrong_secret_and_malformed_tokens() {
     let created = store
         .create_token(&build_token(TokenScope::Read, None, None), now)
         .unwrap();
-    let parsed = parse_presented_token(&created.token).unwrap();
-
-    let wrong_secret = format!(
-        "{TOKEN_PREFIX}{}{TOKEN_FIELD_SEPARATOR}{WRONG_TOKEN_SECRET}",
-        parsed.id
-    );
-    assert!(matches!(
-        store.authenticate_token(&wrong_secret, now),
-        Err(StoreError::TokenRejected(TokenRejection::InvalidSecret))
-    ));
-    let unknown = format!(
-        "{TOKEN_PREFIX}{UNKNOWN_TOKEN_ID}{TOKEN_FIELD_SEPARATOR}{}",
-        parsed.secret
-    );
-    assert!(matches!(
-        store.authenticate_token(&unknown, now),
-        Err(StoreError::TokenRejected(TokenRejection::Unknown))
-    ));
-    assert!(matches!(
-        store.authenticate_token(MALFORMED_TOKEN, now),
-        Err(StoreError::TokenRejected(TokenRejection::Malformed))
-    ));
+    let wrong_secret = replace_token_secret(&created.token, WRONG_TOKEN_SECRET);
+    assert_token_rejected(&store, &wrong_secret, now, TokenRejection::InvalidSecret);
+    let unknown = replace_token_id(&created.token, UNKNOWN_TOKEN_ID);
+    assert_token_rejected(&store, &unknown, now, TokenRejection::Unknown);
+    assert_token_rejected(&store, MALFORMED_TOKEN, now, TokenRejection::Malformed);
 }
 
 #[test]
@@ -159,10 +191,7 @@ fn revoke_token_keeps_first_time_and_unknown_token_fails() {
     let listed = store.list_tokens().unwrap();
     assert_eq!(listed[0].revoked_at, Some(now));
 
-    assert!(matches!(
-        store.authenticate_token(&created.token, later),
-        Err(StoreError::TokenRejected(TokenRejection::Revoked))
-    ));
+    assert_token_rejected(&store, &created.token, later, TokenRejection::Revoked);
     assert!(matches!(
         store.revoke_token(UNKNOWN_TOKEN_ID, now),
         Err(StoreError::UnknownToken { id }) if id == UNKNOWN_TOKEN_ID
@@ -253,25 +282,18 @@ fn join_exchange_is_single_use_and_binds_reporter() {
 fn expired_join_token_is_rejected() {
     let store = Store::open_in_memory().unwrap();
     let now = build_timestamp(T0_SECONDS);
-    let join = store
-        .create_token(
-            &build_token(
-                TokenScope::Join,
-                None,
-                Some(build_timestamp(T_JOIN_TOKEN_EXPIRY_SECONDS)),
-            ),
-            now,
-        )
-        .unwrap();
+    let join = create_expiring_token(
+        &store,
+        TokenScope::Join,
+        build_timestamp(T_JOIN_TOKEN_EXPIRY_SECONDS),
+        now,
+    );
     let after_expiry = build_timestamp(T_LATER_SECONDS);
     assert!(matches!(
         store.exchange_join_token(&join.summary.id, &build_reporter_id(HOST_A), after_expiry),
         Err(StoreError::TokenRejected(TokenRejection::Expired))
     ));
-    assert!(matches!(
-        store.authenticate_token(&join.token, after_expiry),
-        Err(StoreError::TokenRejected(TokenRejection::Expired))
-    ));
+    assert_token_rejected(&store, &join.token, after_expiry, TokenRejection::Expired);
 }
 
 #[test]
@@ -280,36 +302,10 @@ fn rejoin_revokes_previous_collect_token_for_same_reporter() {
     let now = build_timestamp(T0_SECONDS);
     let reporter = build_reporter_id(HOST_A);
     let other_reporter = build_reporter_id(VM_A1);
-    let first_join = store
-        .create_token(
-            &build_token(
-                TokenScope::Join,
-                None,
-                Some(build_timestamp(T_JOIN_TOKEN_EXPIRY_SECONDS)),
-            ),
-            now,
-        )
-        .unwrap();
-    let second_join = store
-        .create_token(
-            &build_token(
-                TokenScope::Join,
-                None,
-                Some(build_timestamp(T_JOIN_TOKEN_EXPIRY_SECONDS)),
-            ),
-            now,
-        )
-        .unwrap();
-    let other_join = store
-        .create_token(
-            &build_token(
-                TokenScope::Join,
-                None,
-                Some(build_timestamp(T_JOIN_TOKEN_EXPIRY_SECONDS)),
-            ),
-            now,
-        )
-        .unwrap();
+    let join_expiry = build_timestamp(T_JOIN_TOKEN_EXPIRY_SECONDS);
+    let first_join = create_expiring_token(&store, TokenScope::Join, join_expiry, now);
+    let second_join = create_expiring_token(&store, TokenScope::Join, join_expiry, now);
+    let other_join = create_expiring_token(&store, TokenScope::Join, join_expiry, now);
 
     let first = store
         .exchange_join_token(&first_join.summary.id, &reporter, now)
@@ -321,10 +317,7 @@ fn rejoin_revokes_previous_collect_token_for_same_reporter() {
         .exchange_join_token(&second_join.summary.id, &reporter, now)
         .unwrap();
 
-    assert!(matches!(
-        store.authenticate_token(&first.token, now),
-        Err(StoreError::TokenRejected(TokenRejection::Revoked))
-    ));
+    assert_token_rejected(&store, &first.token, now, TokenRejection::Revoked);
     assert_eq!(
         store
             .authenticate_token(&second.token, now)
@@ -343,16 +336,23 @@ fn rejoin_revokes_previous_collect_token_for_same_reporter() {
 
 #[test]
 fn bootstrap_admin_token_is_created_once_and_recorded_in_meta() {
-    let directory = tempfile::tempdir().unwrap();
-    let database = directory.path().join(DB_FILE_NAME);
-    let store = Store::open(&database).unwrap();
+    let (_directory, database, store) = open_database_store();
     let now = build_timestamp(T0_SECONDS);
 
-    let created = store
-        .ensure_bootstrap_admin_token(now)
-        .unwrap()
-        .expect("first bootstrap creates a token");
+    assert_eq!(
+        store
+            .get_bootstrap_admin_token_id()
+            .expect("read recorded id"),
+        None
+    );
+    let created = create_bootstrap_admin(&store, now);
     assert_eq!(created.summary.scope, TokenScope::Admin);
+    assert_eq!(
+        store
+            .get_bootstrap_admin_token_id()
+            .expect("read recorded id"),
+        Some(created.summary.id.clone())
+    );
     assert!(store.ensure_bootstrap_admin_token(now).unwrap().is_none());
     assert_eq!(store.list_tokens().unwrap().len(), 1);
     let authentication = store.authenticate_token(&created.token, now).unwrap();
@@ -420,4 +420,73 @@ fn refuses_revoking_last_admin_token() {
         store.revoke_token(&second.summary.id, now),
         Err(StoreError::LastAdminToken)
     ));
+}
+
+#[test]
+fn revoking_admin_token_ignores_expired_admin_tokens() {
+    let store = Store::open_in_memory().unwrap();
+    let now = build_timestamp(T0_SECONDS);
+    let first = create_token_at(&store, TokenScope::Admin, now);
+    let second = create_expiring_token(
+        &store,
+        TokenScope::Admin,
+        build_timestamp(T_JOIN_TOKEN_EXPIRY_SECONDS),
+        now,
+    );
+    let after_expiry = build_timestamp(T_LATER_SECONDS);
+    assert!(matches!(
+        store.revoke_token(&first.summary.id, after_expiry),
+        Err(StoreError::LastAdminToken)
+    ));
+    store
+        .revoke_token(&second.summary.id, after_expiry)
+        .expect("revoking an expired admin token leaves the usable one");
+    assert!(store.authenticate_token(&first.token, after_expiry).is_ok());
+
+    let third = create_token_at(&store, TokenScope::Admin, after_expiry);
+    store.revoke_token(&first.summary.id, after_expiry).unwrap();
+    assert_token_rejected(&store, &first.token, after_expiry, TokenRejection::Revoked);
+    assert!(store.authenticate_token(&third.token, after_expiry).is_ok());
+}
+
+#[test]
+fn admin_token_expiry_uses_full_timestamp_precision() {
+    let store = Store::open_in_memory().unwrap();
+    let now = build_timestamp(T0_SECONDS);
+    let expires_at =
+        Timestamp(now.0 + Duration::microseconds(ADMIN_TOKEN_EXPIRY_OFFSET_MICROSECONDS));
+    let first = create_token_at(&store, TokenScope::Admin, now);
+    let second = create_expiring_token(&store, TokenScope::Admin, expires_at, now);
+    store
+        .revoke_token(&first.summary.id, now)
+        .expect("sub-millisecond valid admin counts");
+    let third = create_token_at(&store, TokenScope::Admin, expires_at);
+    store
+        .revoke_token(&second.summary.id, expires_at)
+        .expect("admin expired at boundary is revocable");
+    assert!(store.authenticate_token(&third.token, expires_at).is_ok());
+    assert!(matches!(
+        store.revoke_token(&third.summary.id, expires_at),
+        Err(StoreError::LastAdminToken)
+    ));
+}
+
+#[test]
+fn admin_token_expiring_at_now_does_not_count_as_usable() {
+    let store = Store::open_in_memory().unwrap();
+    let now = build_timestamp(T0_SECONDS);
+    let expiring = create_expiring_token(
+        &store,
+        TokenScope::Admin,
+        now,
+        build_timestamp(T_SERVER_BOOT_SECONDS),
+    );
+    let survivor = create_token_at(&store, TokenScope::Admin, now);
+    assert!(matches!(
+        store.revoke_token(&survivor.summary.id, now),
+        Err(StoreError::LastAdminToken)
+    ));
+    store
+        .revoke_token(&expiring.summary.id, now)
+        .expect("expired admin token is revocable");
 }
