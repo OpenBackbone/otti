@@ -84,6 +84,8 @@ pub const PROXY_DIRECTORY_NAME: &str = "proxy";
 pub const PROXY_TOKEN_FILE_SUFFIX: &str = ".token";
 /// Suffix of a proxy device's persisted weak identity file.
 pub const PROXY_IDENTITY_FILE_SUFFIX: &str = ".identity";
+/// Suffix of a proxy device's enrolled reporter identity file.
+pub const PROXY_REPORTER_FILE_SUFFIX: &str = ".reporter";
 
 /// Metadata value of the SSH transport.
 pub const TRANSPORT_NAME_SSH: &str = "ssh";

@@ -38,6 +38,7 @@ struct FakeAgentState {
     leaving_results: Mutex<VecDeque<Result<(), ApiError>>>,
     shutdown_trigger: Mutex<Option<ShutdownTrigger>>,
     report_gate: Mutex<Option<Arc<CallGate>>>,
+    heartbeat_gate: Mutex<Option<Arc<CallGate>>>,
 }
 
 /// Fake API client that records calls and returns scripted replies.
@@ -57,6 +58,7 @@ impl FakeAgentApi {
                 leaving_results: Mutex::new(VecDeque::new()),
                 shutdown_trigger: Mutex::new(None),
                 report_gate: Mutex::new(None),
+                heartbeat_gate: Mutex::new(None),
             }),
         }
     }
@@ -64,6 +66,15 @@ impl FakeAgentApi {
     /// Makes every report upload wait at `gate` before it is recorded.
     pub fn set_report_gate(&self, gate: Arc<CallGate>) {
         *self.inner.report_gate.lock().expect("report gate lock") = Some(gate);
+    }
+
+    /// Makes every heartbeat wait at `gate` before it is recorded.
+    pub fn set_heartbeat_gate(&self, gate: Arc<CallGate>) {
+        *self
+            .inner
+            .heartbeat_gate
+            .lock()
+            .expect("heartbeat gate lock") = Some(gate);
     }
 
     /// Queues one heartbeat reply or error.
@@ -167,6 +178,15 @@ impl AgentApi for FakeAgentApi {
         _collect_token: &str,
         heartbeat: &Heartbeat,
     ) -> Result<HeartbeatReply, ApiError> {
+        let heartbeat_gate = self
+            .inner
+            .heartbeat_gate
+            .lock()
+            .expect("heartbeat gate lock")
+            .clone();
+        if let Some(gate) = heartbeat_gate {
+            gate.wait_until_released();
+        }
         self.record_call(RecordedCall::Heartbeat(heartbeat.clone()));
         self.inner
             .heartbeat_replies

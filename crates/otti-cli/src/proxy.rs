@@ -8,8 +8,10 @@ use otti_api::constant::REPORT_FORMAT;
 use otti_api::{
     IdentityKey, Report, ReportedNode, Timestamp, derive_node_identity, normalize_mac_address,
 };
+use otti_shared::constant::WEAK_IDENTITY_BYTES;
+use otti_shared::generate_lowercase_hex;
 use otti_shared::identity::{
-    IdentityError, load_or_create_weak_identity as load_shared_weak_identity,
+    IdentityError, is_valid_persisted_identity, load_or_create_weak_identity, load_weak_identity,
 };
 use otti_shared::private_file::{
     PrivateDirectoryPolicy, TokenFileError, ensure_private_directory, read_token_file,
@@ -19,8 +21,9 @@ use uuid::Uuid;
 
 use crate::constant::{
     PROXY_DIRECTORY_NAME, PROXY_IDENTITY_FILE_SUFFIX, PROXY_REPORT_SEQUENCE,
-    PROXY_TOKEN_FILE_SUFFIX, PROXY_TRANSPORT_METADATA_KEY, SINGLE_NODE_LIVENESS,
-    TRANSPORT_NAME_ADB, TRANSPORT_NAME_PING, TRANSPORT_NAME_SSH, TRANSPORT_NAME_TCP,
+    PROXY_REPORTER_FILE_SUFFIX, PROXY_TOKEN_FILE_SUFFIX, PROXY_TRANSPORT_METADATA_KEY,
+    SINGLE_NODE_LIVENESS, TRANSPORT_NAME_ADB, TRANSPORT_NAME_PING, TRANSPORT_NAME_SSH,
+    TRANSPORT_NAME_TCP,
 };
 use crate::inventory::{InventoryDevice, TransportConfig, is_valid_device_name};
 use crate::probe::{ProbeObservation, parse_machine_id, parse_serial};
@@ -66,6 +69,12 @@ pub enum ProxyStateError {
     #[error("persisted identity file {path} is invalid")]
     InvalidIdentity {
         /// Path of the invalid identity file.
+        path: PathBuf,
+    },
+    /// A stored reporter identity file is empty or invalid.
+    #[error("reporter identity file {path} is invalid")]
+    InvalidReporter {
+        /// Path of the invalid reporter identity file.
         path: PathBuf,
     },
     /// A device name cannot be used as a state file name.
@@ -125,25 +134,19 @@ impl ProxyState {
         ))
     }
 
+    /// Returns the enrolled reporter identity path of `device_name`.
+    pub fn get_reporter_path(&self, device_name: &str) -> PathBuf {
+        self.get_proxy_directory().join(build_device_file_name(
+            device_name,
+            PROXY_REPORTER_FILE_SUFFIX,
+        ))
+    }
+
     /// Reads the stored collect token of `device_name`, or `None` when missing.
     pub fn load_collect_token(&self, device_name: &str) -> Result<Option<String>, ProxyStateError> {
         validate_device_name(device_name)?;
         let path = self.get_token_path(device_name);
-        match read_token_file(&path) {
-            Ok(token) => Ok(Some(token)),
-            Err(TokenFileError::Io { source, .. }) if source.kind() == io::ErrorKind::NotFound => {
-                Ok(None)
-            }
-            Err(TokenFileError::Io { source, .. })
-                if source.kind() == io::ErrorKind::InvalidData =>
-            {
-                Err(ProxyStateError::InvalidCollectToken { path })
-            }
-            Err(TokenFileError::Io { source, .. }) => Err(ProxyStateError::Io { path, source }),
-            Err(TokenFileError::Empty { .. } | TokenFileError::ContainsWhitespace { .. }) => {
-                Err(ProxyStateError::InvalidCollectToken { path })
-            }
-        }
+        read_optional_proxy_file(&path, |path| ProxyStateError::InvalidCollectToken { path })
     }
 
     /// Atomically writes the collect token of `device_name` with mode `0600`.
@@ -163,6 +166,61 @@ impl ProxyState {
             .map_err(|source| ProxyStateError::Io { path, source })
     }
 
+    /// Reads the stored reporter identity of `device_name`, or `None` when missing.
+    pub fn load_reporter_id(&self, device_name: &str) -> Result<Option<String>, ProxyStateError> {
+        validate_device_name(device_name)?;
+        let path = self.get_reporter_path(device_name);
+        let Some(reporter_id) =
+            read_optional_proxy_file(&path, |path| ProxyStateError::InvalidReporter { path })?
+        else {
+            return Ok(None);
+        };
+        if !is_valid_persisted_identity(&reporter_id) {
+            return Err(ProxyStateError::InvalidReporter { path });
+        }
+        Ok(Some(reporter_id))
+    }
+
+    /// Atomically writes the enrolled reporter identity of `device_name` with
+    /// mode `0600`.
+    pub fn store_reporter_id(
+        &self,
+        device_name: &str,
+        reporter_id: &str,
+    ) -> Result<(), ProxyStateError> {
+        validate_device_name(device_name)?;
+        let path = self.get_reporter_path(device_name);
+        if !is_valid_persisted_identity(reporter_id) {
+            return Err(ProxyStateError::InvalidReporter { path });
+        }
+        self.ensure_proxy_directory()?;
+        write_private_file(&path, reporter_id)
+            .map_err(|source| ProxyStateError::Io { path, source })
+    }
+
+    /// Reads the existing persisted weak identity of `device_name`, if any,
+    /// without creating one.
+    pub fn load_existing_weak_identity(
+        &self,
+        device_name: &str,
+    ) -> Result<Option<String>, ProxyStateError> {
+        validate_device_name(device_name)?;
+        let path = self.get_identity_path(device_name);
+        load_weak_identity(&path).map_err(map_identity_error)
+    }
+
+    /// Loads the persisted weak identity or generates a new unsaved identity
+    /// for `device_name`.
+    pub(crate) fn load_or_generate_weak_identity(
+        &self,
+        device_name: &str,
+    ) -> Result<String, ProxyStateError> {
+        match self.load_existing_weak_identity(device_name)? {
+            Some(identity) => Ok(identity),
+            None => Ok(generate_lowercase_hex(WEAK_IDENTITY_BYTES)?),
+        }
+    }
+
     /// Loads or creates the persistent weak identity of `device_name` with
     /// mode `0600`.
     pub fn load_or_create_weak_identity(
@@ -171,14 +229,20 @@ impl ProxyState {
     ) -> Result<String, ProxyStateError> {
         validate_device_name(device_name)?;
         let path = self.get_identity_path(device_name);
-        match load_shared_weak_identity(&path, PrivateDirectoryPolicy::EnforceNoLink) {
-            Ok(identity) => Ok(identity),
-            Err(IdentityError::InvalidPersistedIdentity { path }) => {
-                Err(ProxyStateError::InvalidIdentity { path })
-            }
-            Err(IdentityError::Io { path, source }) => Err(ProxyStateError::Io { path, source }),
-            Err(IdentityError::Random(error)) => Err(ProxyStateError::Random(error)),
-        }
+        load_or_create_weak_identity(&path, PrivateDirectoryPolicy::EnforceNoLink)
+            .map_err(map_identity_error)
+    }
+
+    /// Writes a weak identity of `device_name` with mode `0600`.
+    pub(crate) fn store_weak_identity(
+        &self,
+        device_name: &str,
+        identity: &str,
+    ) -> Result<(), ProxyStateError> {
+        validate_device_name(device_name)?;
+        let path = self.get_identity_path(device_name);
+        self.ensure_proxy_directory()?;
+        write_private_file(&path, identity).map_err(|source| ProxyStateError::Io { path, source })
     }
 
     fn ensure_proxy_directory(&self) -> Result<(), ProxyStateError> {
@@ -192,6 +256,38 @@ impl ProxyState {
     }
 }
 
+fn read_optional_proxy_file(
+    path: &Path,
+    invalid_file: fn(PathBuf) -> ProxyStateError,
+) -> Result<Option<String>, ProxyStateError> {
+    let error = match read_token_file(path) {
+        Ok(contents) => return Ok(Some(contents)),
+        Err(TokenFileError::Io { source, .. }) if source.kind() == io::ErrorKind::NotFound => {
+            return Ok(None);
+        }
+        Err(error) => error,
+    };
+    match error {
+        TokenFileError::Io { source, .. } if source.kind() == io::ErrorKind::InvalidData => {
+            Err(invalid_file(path.to_path_buf()))
+        }
+        TokenFileError::Io { path, source } => Err(ProxyStateError::Io { path, source }),
+        TokenFileError::Empty { path } | TokenFileError::ContainsWhitespace { path } => {
+            Err(invalid_file(path))
+        }
+    }
+}
+
+fn map_identity_error(error: IdentityError) -> ProxyStateError {
+    match error {
+        IdentityError::InvalidPersistedIdentity { path } => {
+            ProxyStateError::InvalidIdentity { path }
+        }
+        IdentityError::Io { path, source } => ProxyStateError::Io { path, source },
+        IdentityError::Random(error) => ProxyStateError::Random(error),
+    }
+}
+
 /// Resolves the reporter ID, weakness flag and subject identity keys for one
 /// probed device.
 pub fn derive_proxy_reporter_identity(
@@ -199,10 +295,20 @@ pub fn derive_proxy_reporter_identity(
     state: &ProxyState,
     device_name: &str,
 ) -> Result<ProxyReporterIdentity, ProxyStateError> {
-    let strong_reporter_id = derive_strong_reporter_id(observation);
-    let (reporter_id, identity_weak) = match strong_reporter_id {
+    resolve_proxy_reporter_identity(observation, || {
+        state.load_or_create_weak_identity(device_name)
+    })
+}
+
+/// Resolves the reporter identity for a probe, using a weak identity only
+/// when no strong identity source is available.
+pub(crate) fn resolve_proxy_reporter_identity(
+    observation: &ProbeObservation,
+    weak_reporter_id: impl FnOnce() -> Result<String, ProxyStateError>,
+) -> Result<ProxyReporterIdentity, ProxyStateError> {
+    let (reporter_id, identity_weak) = match derive_strong_reporter_id(observation) {
         Some(reporter_id) => (reporter_id, false),
-        None => (state.load_or_create_weak_identity(device_name)?, true),
+        None => (weak_reporter_id()?, true),
     };
     Ok(ProxyReporterIdentity {
         reporter_id,

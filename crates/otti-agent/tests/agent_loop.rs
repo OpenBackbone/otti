@@ -3,6 +3,7 @@
 mod common;
 
 use std::collections::BTreeMap;
+use std::future::Future;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::Duration as StdDuration;
@@ -13,6 +14,7 @@ use common::{CallGate, build_test_agent_config, build_test_self_node};
 use otti_agent::AgentError;
 use otti_agent::agent::{AgentLoop, RescanTrigger};
 use otti_agent::api::ApiError;
+use otti_agent::config::AgentConfig;
 use otti_agent::constant::AGENT_CONFIG_FORMAT;
 use otti_agent::native_service::NativeServiceNode;
 use otti_agent::snapshot::SnapshotBuilder;
@@ -157,6 +159,132 @@ fn build_state(directory: &tempfile::TempDir) -> AgentState {
 
 fn build_snapshot_builder() -> SnapshotBuilder {
     SnapshotBuilder::new(Box::new(build_test_self_node()), false, Vec::new())
+}
+
+fn build_blocked_collector_config(state: &AgentState) -> AgentConfig {
+    AgentConfig {
+        heartbeat_interval_seconds: TEST_SHORT_HEARTBEAT_INTERVAL_SECONDS,
+        snapshot_interval_seconds: TEST_SNAPSHOT_INTERVAL_SECONDS,
+        ..build_test_agent_config(state.get_state_directory().to_path_buf())
+    }
+}
+
+fn build_agent_loop_for_test(
+    config: AgentConfig,
+    api: FakeAgentApi,
+    state: AgentState,
+    snapshot_builder: SnapshotBuilder,
+) -> AgentLoop<FakeAgentApi> {
+    AgentLoop::new(
+        config,
+        api,
+        state,
+        snapshot_builder,
+        TEST_COLLECT_TOKEN.to_owned(),
+    )
+}
+
+async fn join_until_shutdown(
+    agent_loop: &mut AgentLoop<FakeAgentApi>,
+    shutdown_receiver: oneshot::Receiver<()>,
+    controller: impl Future<Output = ()>,
+    timeout: StdDuration,
+) -> Result<(Result<(), AgentError>, ()), tokio::time::error::Elapsed> {
+    tokio::time::timeout(timeout, async {
+        tokio::join!(
+            agent_loop.run(async move {
+                let _ = shutdown_receiver.await;
+            }),
+            controller,
+        )
+    })
+    .await
+}
+
+struct GateReleaseGuard(Arc<CallGate>);
+
+impl Drop for GateReleaseGuard {
+    fn drop(&mut self) {
+        self.0.release();
+    }
+}
+
+async fn wait_for_gate(gate: Arc<CallGate>, message: &str) {
+    tokio::task::spawn_blocking(move || gate.wait_until_entered())
+        .await
+        .expect(message);
+}
+
+async fn wait_for_blocked_collector_trigger(
+    api: &FakeAgentApi,
+    gate: &Arc<CallGate>,
+    rescan_sender: mpsc::Sender<RescanTrigger>,
+) {
+    wait_for_recorded_call_count(api, 1).await;
+    rescan_sender
+        .send(RescanTrigger)
+        .await
+        .expect("send rescan trigger");
+    wait_for_gate(Arc::clone(gate), "wait for blocked collector").await;
+}
+
+async fn join_releasing_gate(
+    agent_loop: &mut AgentLoop<FakeAgentApi>,
+    shutdown_receiver: oneshot::Receiver<()>,
+    controller: impl Future<Output = ()>,
+    gate: &CallGate,
+) -> Result<Result<(), AgentError>, tokio::time::error::Elapsed> {
+    let joined = join_until_shutdown(
+        agent_loop,
+        shutdown_receiver,
+        controller,
+        StdDuration::from_millis(AGENT_LOOP_TIMEOUT_MILLISECONDS),
+    )
+    .await;
+    gate.release();
+    joined.map(|(run_result, ())| run_result)
+}
+
+async fn run_blocked_rescan_loop(
+    agent_loop: &mut AgentLoop<FakeAgentApi>,
+    shutdown_receiver: oneshot::Receiver<()>,
+    controller: impl Future<Output = ()>,
+    gate: &CallGate,
+) -> Result<(), AgentError> {
+    join_releasing_gate(agent_loop, shutdown_receiver, controller, gate)
+        .await
+        .unwrap_or_else(|_| panic!("agent loop timed out while the rescan collector was blocked"))
+}
+
+async fn drive_heartbeat_shutdown(
+    api: FakeAgentApi,
+    gate: Arc<CallGate>,
+    shutdown_sender: oneshot::Sender<()>,
+) {
+    wait_for_recorded_call_count(&api, 1).await;
+    wait_for_gate(Arc::clone(&gate), "wait for stalled heartbeat").await;
+    let _ = shutdown_sender.send(());
+    tokio::time::sleep(StdDuration::from_millis(
+        TEST_LATE_TASK_OBSERVATION_MILLISECONDS,
+    ))
+    .await;
+    let leaving_recorded = api
+        .get_calls()
+        .iter()
+        .any(|call| matches!(call, RecordedCall::Leaving(_)));
+    gate.release();
+    assert!(
+        !leaving_recorded,
+        "leaving must wait for the in-flight heartbeat"
+    );
+}
+
+fn get_call_index(
+    calls: &[RecordedCall],
+    matches_call: impl Fn(&RecordedCall) -> bool,
+    missing_message: &str,
+) -> usize {
+    calls.iter().position(matches_call).expect(missing_message)
 }
 
 fn build_unauthorized_problem() -> Problem {
@@ -423,12 +551,46 @@ async fn transient_error_is_retried_at_heartbeat_cadence() {
 }
 
 #[tokio::test]
+async fn shutdown_waits_for_in_flight_heartbeat_before_leaving() {
+    let directory = tempfile::tempdir().expect("temp dir");
+    let state = build_state(&directory);
+    let mut config = build_test_agent_config(state.get_state_directory().to_path_buf());
+    config.heartbeat_interval_seconds = TEST_SHORT_HEARTBEAT_INTERVAL_SECONDS;
+    config.snapshot_interval_seconds = TEST_SNAPSHOT_INTERVAL_SECONDS;
+    let api = FakeAgentApi::new();
+    let gate = Arc::new(CallGate::new());
+    let _gate_guard = GateReleaseGuard(Arc::clone(&gate));
+    api.set_heartbeat_gate(Arc::clone(&gate));
+    let (shutdown_sender, shutdown_receiver) = oneshot::channel();
+    let mut agent_loop =
+        build_agent_loop_for_test(config, api.clone(), state, build_snapshot_builder());
+    let controller = drive_heartbeat_shutdown(api.clone(), Arc::clone(&gate), shutdown_sender);
+    let joined = join_releasing_gate(&mut agent_loop, shutdown_receiver, controller, &gate).await;
+    let run_result = joined.expect("shutdown waited for heartbeat");
+    run_result.expect("agent loop");
+    let calls = api.get_calls();
+    let heartbeat_index = get_call_index(
+        &calls,
+        |call| matches!(call, RecordedCall::Heartbeat(_)),
+        "heartbeat recorded",
+    );
+    let leaving_index = get_call_index(
+        &calls,
+        |call| matches!(call, RecordedCall::Leaving(_)),
+        "leaving recorded",
+    );
+    assert!(heartbeat_index < leaving_index);
+    assert_eq!(leaving_index, calls.len() - 1);
+}
+
+#[tokio::test]
 async fn shutdown_during_stalled_report_returns_promptly_and_sends_leaving() {
     let directory = tempfile::tempdir().expect("temp dir");
     let state = build_state(&directory);
     let config = build_test_agent_config(state.get_state_directory().to_path_buf());
     let api = FakeAgentApi::new();
     let gate = Arc::new(CallGate::new());
+    let _gate_guard = GateReleaseGuard(Arc::clone(&gate));
     api.set_report_gate(Arc::clone(&gate));
     let (shutdown_sender, shutdown_receiver) = oneshot::channel();
     let mut agent_loop = AgentLoop::new(
@@ -440,21 +602,12 @@ async fn shutdown_during_stalled_report_returns_promptly_and_sends_leaving() {
     );
     let gate_wait = Arc::clone(&gate);
     let shutdown_driver = async move {
-        tokio::task::spawn_blocking(move || gate_wait.wait_until_entered())
-            .await
-            .expect("wait for stalled report");
+        wait_for_gate(gate_wait, "wait for stalled report").await;
         let _ = shutdown_sender.send(());
     };
     let timeout = StdDuration::from_millis(AGENT_LOOP_PROMPT_TIMEOUT_MILLISECONDS);
-    let joined = tokio::time::timeout(timeout, async {
-        tokio::join!(
-            agent_loop.run(async move {
-                let _ = shutdown_receiver.await;
-            }),
-            shutdown_driver,
-        )
-    })
-    .await;
+    let joined =
+        join_until_shutdown(&mut agent_loop, shutdown_receiver, shutdown_driver, timeout).await;
     let calls_while_report_blocked = api.get_calls();
     gate.release();
     let (run_result, ()) = joined.expect("shutdown returned promptly while report put was blocked");
@@ -470,11 +623,10 @@ async fn shutdown_during_stalled_report_returns_promptly_and_sends_leaving() {
 async fn heartbeat_is_sent_while_snapshot_collector_is_blocked() {
     let directory = tempfile::tempdir().expect("temp dir");
     let state = build_state(&directory);
-    let mut config = build_test_agent_config(state.get_state_directory().to_path_buf());
-    config.heartbeat_interval_seconds = TEST_SHORT_HEARTBEAT_INTERVAL_SECONDS;
-    config.snapshot_interval_seconds = TEST_SNAPSHOT_INTERVAL_SECONDS;
+    let config = build_blocked_collector_config(&state);
     let api = FakeAgentApi::new();
     let gate = Arc::new(CallGate::new());
+    let _gate_guard = GateReleaseGuard(Arc::clone(&gate));
     let snapshot_builder = SnapshotBuilder::new(
         Box::new(build_test_self_node()),
         false,
@@ -493,15 +645,7 @@ async fn heartbeat_is_sent_while_snapshot_collector_is_blocked() {
     let controller_api = api.clone();
     let controller_gate = Arc::clone(&gate);
     let controller = async move {
-        wait_for_recorded_call_count(&controller_api, 1).await;
-        rescan_sender
-            .send(RescanTrigger)
-            .await
-            .expect("send rescan trigger");
-        let wait_gate = Arc::clone(&controller_gate);
-        tokio::task::spawn_blocking(move || wait_gate.wait_until_entered())
-            .await
-            .expect("wait for blocked collector");
+        wait_for_blocked_collector_trigger(&controller_api, &controller_gate, rescan_sender).await;
         wait_for_recorded_heartbeat(&controller_api).await;
         let calls = controller_api.get_calls();
         let report_count = calls
@@ -512,19 +656,9 @@ async fn heartbeat_is_sent_while_snapshot_collector_is_blocked() {
         controller_gate.release();
         let _ = shutdown_sender.send(());
     };
-    let timeout = StdDuration::from_millis(AGENT_LOOP_TIMEOUT_MILLISECONDS);
-    let joined = tokio::time::timeout(timeout, async {
-        tokio::join!(
-            agent_loop.run(async move {
-                let _ = shutdown_receiver.await;
-            }),
-            controller,
-        )
-    })
-    .await;
-    gate.release();
-    let (run_result, ()) = joined.expect("loop stayed responsive while collector was blocked");
-    run_result.expect("agent loop");
+    run_blocked_rescan_loop(&mut agent_loop, shutdown_receiver, controller, &gate)
+        .await
+        .expect("agent loop");
     let calls = api.get_calls();
     assert!(
         calls
@@ -538,12 +672,11 @@ async fn heartbeat_is_sent_while_snapshot_collector_is_blocked() {
 async fn shutdown_cancels_blocked_snapshot_before_late_send() {
     let directory = tempfile::tempdir().expect("temp dir");
     let state = build_state(&directory);
-    let mut config = build_test_agent_config(state.get_state_directory().to_path_buf());
-    config.heartbeat_interval_seconds = TEST_SHORT_HEARTBEAT_INTERVAL_SECONDS;
-    config.snapshot_interval_seconds = TEST_SNAPSHOT_INTERVAL_SECONDS;
     let api = FakeAgentApi::new();
     let gate = Arc::new(CallGate::new());
+    let _gate_guard = GateReleaseGuard(Arc::clone(&gate));
     let completion = Arc::new(CollectorCompletion::new());
+    let config = build_blocked_collector_config(&state);
     let snapshot_builder = SnapshotBuilder::new(
         Box::new(build_test_self_node()),
         false,
@@ -566,15 +699,7 @@ async fn shutdown_cancels_blocked_snapshot_before_late_send() {
     let controller_gate = Arc::clone(&gate);
     let controller_completion = Arc::clone(&completion);
     let controller = async move {
-        wait_for_recorded_call_count(&controller_api, 1).await;
-        rescan_sender
-            .send(RescanTrigger)
-            .await
-            .expect("send rescan trigger");
-        let wait_gate = Arc::clone(&controller_gate);
-        tokio::task::spawn_blocking(move || wait_gate.wait_until_entered())
-            .await
-            .expect("wait for blocked collector");
+        wait_for_blocked_collector_trigger(&controller_api, &controller_gate, rescan_sender).await;
         let _ = shutdown_sender.send(());
         wait_for_recorded_leaving(&controller_api).await;
         controller_gate.release();
@@ -584,19 +709,9 @@ async fn shutdown_cancels_blocked_snapshot_before_late_send() {
         .await
         .expect("wait for collector call to finish");
     };
-    let timeout = StdDuration::from_millis(AGENT_LOOP_TIMEOUT_MILLISECONDS);
-    let joined = tokio::time::timeout(timeout, async {
-        tokio::join!(
-            agent_loop.run(async move {
-                let _ = shutdown_receiver.await;
-            }),
-            controller,
-        )
-    })
-    .await;
-    gate.release();
-    let (run_result, ()) = joined.expect("loop completed after blocked collector finished");
-    run_result.expect("agent loop");
+    run_blocked_rescan_loop(&mut agent_loop, shutdown_receiver, controller, &gate)
+        .await
+        .expect("agent loop");
     tokio::time::sleep(StdDuration::from_millis(
         TEST_LATE_TASK_OBSERVATION_MILLISECONDS,
     ))

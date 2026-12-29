@@ -19,6 +19,7 @@ use otti_cli::agentless::{
     AgentlessError, EnrollSummary, RefreshFailure, RefreshReport, RefreshSummary, enroll_device,
     format_enroll_summary, format_refresh_report, refresh_all_devices, refresh_device,
 };
+use otti_cli::api::ApiError;
 use otti_cli::command_runner::CommandError;
 use otti_cli::constant::{
     ADB_COMMAND, ADB_CONNECT_COMMAND, ADB_CONNECT_CONNECTED_PREFIX, ADB_GETPROP_COMMAND,
@@ -58,6 +59,51 @@ fn create_weak_identity(state_dir: &Path, device_name: &str) -> String {
     state
         .load_or_create_weak_identity(device_name)
         .expect("weak identity")
+}
+
+fn get_reporter_file_path(state_dir: &Path, device_name: &str) -> PathBuf {
+    state_dir
+        .join(PROXY_DIRECTORY_NAME)
+        .join(format!("{device_name}{PROXY_REPORTER_FILE_SUFFIX}"))
+}
+
+fn assert_reporter_identity_changed(error: AgentlessError, expected: &str, got: &str) {
+    let expected_message = format!(
+        "device {TEST_NODE_PUBLIC_ID:?} reporter identity changed from {expected} to {got}; re-enroll the device"
+    );
+    assert_eq!(error.to_string(), expected_message);
+}
+
+fn build_output_runner(fixtures: &[&str]) -> FakeCommandRunner {
+    let responses = fixtures
+        .iter()
+        .map(|fixture| FakeCommandResponse::Output(build_success_output(fixture)))
+        .collect();
+    FakeCommandRunner::new(responses)
+}
+
+fn write_refresh_fixture(directory: &Path) -> (PathBuf, PathBuf) {
+    let inventory_path = write_inventory(directory, INVENTORY_MINIMAL_YAML);
+    let state_dir = directory.join(STATE_DIRECTORY_NAME);
+    write_stored_collect_token(&state_dir, TEST_NODE_PUBLIC_ID, TEST_COLLECT_TOKEN);
+    (inventory_path, state_dir)
+}
+
+fn assert_stored_reporter(state_dir: &Path, reporter_id: &str) {
+    assert_eq!(
+        std::fs::read_to_string(get_reporter_file_path(state_dir, TEST_NODE_PUBLIC_ID))
+            .expect("read reporter id"),
+        reporter_id
+    );
+}
+
+fn refresh_test_device(
+    inventory_path: &Path,
+    state_dir: &Path,
+    api: &FakeProxyApi,
+    runner: &FakeCommandRunner,
+) -> Result<RefreshSummary, AgentlessError> {
+    refresh_device(inventory_path, TEST_NODE_PUBLIC_ID, state_dir, api, runner)
 }
 
 fn build_join_token_response() -> TokenCreateResponse {
@@ -255,9 +301,7 @@ fn enroll_device_rejects_mismatched_reporter_id() {
         derive_node_identity(TEST_MACHINE_ID.as_bytes()).expect("derived reporter ID");
     let other_reporter = derive_node_identity(b"synthetic-other-machine").expect("identity");
     let api = build_fake_api(build_join_response(&other_reporter));
-    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_success_output(
-        SSH_PROBE_OUTPUT_FIXTURE,
-    ))]);
+    let runner = build_output_runner(&[SSH_PROBE_OUTPUT_FIXTURE]);
     let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
     let error = enroll_device(
         &inventory_path,
@@ -288,6 +332,56 @@ fn enroll_device_rejects_mismatched_reporter_id() {
     );
     assert_eq!(get_mode(&expected_token_path), PRIVATE_FILE_MODE);
     assert!(api.get_report_calls().is_empty());
+}
+
+#[test]
+fn enroll_device_rejects_invalid_server_reporter_id() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let inventory_path = write_inventory(temp_dir.path(), INVENTORY_VALID_YAML);
+    let api = build_fake_api(build_join_response(INVALID_REPORTER_ID));
+    let runner = FakeCommandRunner::new(vec![FakeCommandResponse::Output(build_success_output(
+        SSH_PROBE_OUTPUT_FIXTURE,
+    ))]);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
+    let error = enroll_device(
+        &inventory_path,
+        TEST_NODE_PUBLIC_ID,
+        TEST_ADMIN_TOKEN,
+        &state_dir,
+        &api,
+        &runner,
+    )
+    .expect_err("invalid server reporter id");
+    assert!(matches!(error, AgentlessError::State(_)));
+    assert!(
+        error.to_string().contains("reporter identity file"),
+        "unexpected error: {error}"
+    );
+    assert!(!get_reporter_file_path(&state_dir, TEST_NODE_PUBLIC_ID).exists());
+}
+
+#[test]
+fn refresh_device_rejects_invalid_recorded_reporter_file() {
+    for contents in [INVALID_REPORTER_ID.as_bytes(), INVALID_UTF8_REPORTER_ID] {
+        let temp_dir = tempfile::tempdir().expect("temp dir");
+        let (inventory_path, state_dir) = write_refresh_fixture(temp_dir.path());
+        write_file_with_mode(
+            &get_reporter_file_path(&state_dir, TEST_NODE_PUBLIC_ID),
+            contents,
+            PRIVATE_FILE_MODE,
+        );
+        let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
+        let runner = FakeCommandRunner::new(vec![]);
+        let error = refresh_test_device(&inventory_path, &state_dir, &api, &runner)
+            .expect_err("invalid reporter file");
+        assert!(matches!(error, AgentlessError::State(_)));
+        assert!(
+            error.to_string().contains("reporter identity file"),
+            "unexpected error: {error}"
+        );
+        assert!(api.get_calls().is_empty());
+        assert!(runner.get_commands().is_empty());
+    }
 }
 
 #[test]
@@ -342,6 +436,54 @@ fn enroll_unknown_device_name_is_rejected() {
 }
 
 #[test]
+fn failed_weak_refresh_does_not_persist_identity_before_strong_retry() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let (inventory_path, state_dir) = write_refresh_fixture(temp_dir.path());
+    let expected_reporter =
+        derive_node_identity(TEST_MACHINE_ID.as_bytes()).expect("derived reporter ID");
+    let failing_api = build_fake_api(build_join_response(&expected_reporter))
+        .with_put_report_error(ApiError::Connection(TEST_REPORT_FAILURE_MESSAGE.to_owned()));
+    let runner = build_output_runner(&[SSH_PROBE_OUTPUT_PLACEHOLDERS_FIXTURE]);
+    let error = refresh_test_device(&inventory_path, &state_dir, &failing_api, &runner)
+        .expect_err("report upload failure");
+    assert!(matches!(error, AgentlessError::Api(_)));
+    let reporter_path = get_reporter_file_path(&state_dir, TEST_NODE_PUBLIC_ID);
+    let identity_path = state_dir.join(PROXY_DIRECTORY_NAME).join(format!(
+        "{}{PROXY_IDENTITY_FILE_SUFFIX}",
+        TEST_NODE_PUBLIC_ID
+    ));
+    assert!(!reporter_path.exists());
+    assert!(!identity_path.exists());
+    let succeeding_api = build_fake_api(build_join_response(&expected_reporter));
+    let runner = build_output_runner(&[SSH_PROBE_OUTPUT_FIXTURE]);
+    let summary = refresh_test_device(&inventory_path, &state_dir, &succeeding_api, &runner)
+        .expect("subsequent refresh");
+    assert_eq!(summary.reporter_id, expected_reporter);
+    assert_stored_reporter(&state_dir, &expected_reporter);
+    assert!(!identity_path.exists());
+}
+
+#[test]
+fn refresh_device_persists_new_weak_identity_after_report_succeeds() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let (inventory_path, state_dir) = write_refresh_fixture(temp_dir.path());
+    let api = build_fake_api(build_join_response(TEST_MACHINE_ID));
+    let runner = build_output_runner(&[SSH_PROBE_OUTPUT_PLACEHOLDERS_FIXTURE]);
+    let summary = refresh_test_device(&inventory_path, &state_dir, &api, &runner)
+        .expect("refresh weak device");
+    assert!(summary.identity_weak);
+    let identity_path = state_dir.join(PROXY_DIRECTORY_NAME).join(format!(
+        "{}{PROXY_IDENTITY_FILE_SUFFIX}",
+        TEST_NODE_PUBLIC_ID
+    ));
+    assert_eq!(
+        std::fs::read_to_string(identity_path).expect("read weak identity"),
+        summary.reporter_id
+    );
+    assert_stored_reporter(&state_dir, &summary.reporter_id);
+}
+
+#[test]
 fn refresh_device_uses_stored_collect_token_without_admin_token() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let inventory_path = write_inventory(temp_dir.path(), INVENTORY_MINIMAL_YAML);
@@ -373,6 +515,94 @@ fn refresh_device_uses_stored_collect_token_without_admin_token() {
         report_calls[0].1.ttl_seconds,
         Some(DEFAULT_INVENTORY_TTL_SECONDS)
     );
+}
+
+#[test]
+fn refresh_device_rejects_reporter_identity_drift() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let inventory_path = write_inventory(temp_dir.path(), INVENTORY_VALID_YAML);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
+    let weak_reporter = create_weak_identity(&state_dir, TEST_NODE_PUBLIC_ID);
+    let strong_reporter =
+        derive_node_identity(TEST_MACHINE_ID.as_bytes()).expect("derived reporter ID");
+    let api = build_fake_api(build_join_response(&weak_reporter));
+    let runner = build_output_runner(&[
+        SSH_PROBE_OUTPUT_PLACEHOLDERS_FIXTURE,
+        SSH_PROBE_OUTPUT_FIXTURE,
+    ]);
+    let summary = enroll_device(
+        &inventory_path,
+        TEST_NODE_PUBLIC_ID,
+        TEST_ADMIN_TOKEN,
+        &state_dir,
+        &api,
+        &runner,
+    )
+    .expect("enroll weak device");
+    assert_eq!(summary.reporter_id, weak_reporter);
+    assert_stored_reporter(&state_dir, &weak_reporter);
+
+    let error = refresh_test_device(&inventory_path, &state_dir, &api, &runner)
+        .expect_err("identity drift");
+    assert_reporter_identity_changed(error, &weak_reporter, &strong_reporter);
+    assert_eq!(api.get_report_calls().len(), 1);
+    assert_stored_reporter(&state_dir, &weak_reporter);
+}
+
+#[test]
+fn refresh_device_rejects_identity_drift_without_recorded_reporter() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let (inventory_path, state_dir) = write_refresh_fixture(temp_dir.path());
+    let weak_reporter = create_weak_identity(&state_dir, TEST_NODE_PUBLIC_ID);
+    let strong_reporter =
+        derive_node_identity(TEST_MACHINE_ID.as_bytes()).expect("derived reporter ID");
+    let api = build_fake_api(build_join_response(&weak_reporter));
+    let runner = build_output_runner(&[SSH_PROBE_OUTPUT_FIXTURE]);
+    let error = refresh_test_device(&inventory_path, &state_dir, &api, &runner)
+        .expect_err("legacy weak identity drift");
+    assert_reporter_identity_changed(error, &weak_reporter, &strong_reporter);
+    assert!(api.get_calls().is_empty());
+}
+
+#[test]
+fn refresh_device_rejects_strong_reporter_identity_drift() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let inventory_path = write_inventory(temp_dir.path(), INVENTORY_VALID_YAML);
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
+    let enrolled_reporter =
+        derive_node_identity(TEST_MACHINE_ID.as_bytes()).expect("derived reporter ID");
+    let drifted_reporter =
+        derive_node_identity(DRIFTED_MACHINE_ID.as_bytes()).expect("drifted reporter ID");
+    let api = build_fake_api(build_join_response(&enrolled_reporter));
+    let runner = build_output_runner(&[SSH_PROBE_OUTPUT_FIXTURE, SSH_PROBE_OUTPUT_DRIFTED_FIXTURE]);
+    let summary = enroll_device(
+        &inventory_path,
+        TEST_NODE_PUBLIC_ID,
+        TEST_ADMIN_TOKEN,
+        &state_dir,
+        &api,
+        &runner,
+    )
+    .expect("enroll strong device");
+    assert_eq!(summary.reporter_id, enrolled_reporter);
+    let error = refresh_test_device(&inventory_path, &state_dir, &api, &runner)
+        .expect_err("strong identity drift");
+    assert_reporter_identity_changed(error, &enrolled_reporter, &drifted_reporter);
+    assert_eq!(api.get_report_calls().len(), 1);
+}
+
+#[test]
+fn refresh_device_accepts_legacy_weak_enrollment_and_records_reporter() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let (inventory_path, state_dir) = write_refresh_fixture(temp_dir.path());
+    let weak_reporter = create_weak_identity(&state_dir, TEST_NODE_PUBLIC_ID);
+    let api = build_fake_api(build_join_response(&weak_reporter));
+    let runner = build_output_runner(&[SSH_PROBE_OUTPUT_PLACEHOLDERS_FIXTURE]);
+    let summary = refresh_test_device(&inventory_path, &state_dir, &api, &runner)
+        .expect("refresh legacy weak device");
+    assert_eq!(summary.reporter_id, weak_reporter);
+    assert!(summary.identity_weak);
+    assert_stored_reporter(&state_dir, &weak_reporter);
 }
 
 #[test]

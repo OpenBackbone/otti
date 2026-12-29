@@ -202,7 +202,12 @@ fabric that can disappear between checks, use a short TTL such as `900` (five
 minutes of refresh interval gives about three refresh intervals before expiry).
 
 Enroll each device once with an admin token, then refresh on a schedule shorter
-than its TTL. Refresh uses only the per-device token that enrollment stored.
+than its TTL. Refresh uses only the per-device token that enrollment stored and
+requires the probed reporter identity to match the identity recorded at
+enrollment (or the persisted weak identity for older enrollments). If a device
+starts exposing a different machine ID or serial, refresh fails with a reporter
+identity change and sends no report; re-enroll the device to bind the new
+identity.
 
 ```sh
 otti enroll nas-a --inventory inventory.yaml

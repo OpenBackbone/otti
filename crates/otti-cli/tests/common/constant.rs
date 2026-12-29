@@ -333,10 +333,21 @@ pub const SSH_PROBE_OUTPUT_PLACEHOLDERS_FIXTURE: &str =
 /// Fixed SSH probe output fixture reporting an installed otti-agent.
 pub const SSH_PROBE_OUTPUT_OTTI_AGENT_FIXTURE: &str =
     include_str!("../data/ssh_probe_output_otti_agent.txt");
+/// Fixed SSH probe output fixture reporting a drifted machine ID.
+pub const SSH_PROBE_OUTPUT_DRIFTED_FIXTURE: &str =
+    include_str!("../data/ssh_probe_output_drifted.txt");
 /// Synthetic SMBIOS product UUID in the SSH probe fixture.
 pub const TEST_PRODUCT_UUID: &str = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
 /// Synthetic product serial in the SSH probe fixture.
 pub const TEST_PRODUCT_SERIAL: &str = "SYNTHETIC-SERIAL-0001";
+/// Different valid machine ID used to simulate reporter identity drift.
+pub const DRIFTED_MACHINE_ID: &str = "fedcba9876543210fedcba9876543210";
+/// Suffix of a device's enrolled reporter identity file.
+pub const PROXY_REPORTER_FILE_SUFFIX: &str = ".reporter";
+/// Invalid reporter identity rejected by state validation.
+pub const INVALID_REPORTER_ID: &str = "not-a-reporter";
+/// Reporter identity file containing invalid UTF-8 bytes.
+pub const INVALID_UTF8_REPORTER_ID: &[u8] = include_bytes!("../data/invalid_utf8_reporter_id");
 /// Synthetic MAC address in SSH probe fixtures.
 pub const TEST_MAC_ADDRESS_ONE: &str = "02:00:00:aa:bb:01";
 /// Second synthetic MAC address in the SSH probe fixture.
@@ -422,6 +433,8 @@ pub const MAC_LINES_FIXTURE: &str = include_str!("../data/mac_lines.txt");
 pub const TEST_INVALID_LABEL_KEY: &str = "synthetic.label";
 /// Synthetic probe failure message used by flow tests.
 pub const TEST_PROBE_FAILURE_MESSAGE: &str = "synthetic failure";
+/// Synthetic report upload failure message used by flow tests.
+pub const TEST_REPORT_FAILURE_MESSAGE: &str = "synthetic report failure";
 
 /// Inventory fixture with an unsafe device name.
 pub const INVENTORY_INVALID_DEVICE_NAME_YAML: &str =

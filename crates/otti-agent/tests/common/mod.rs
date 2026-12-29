@@ -59,10 +59,10 @@ impl CallGate {
         }
     }
 
-    /// Blocks the caller until a worker has reached the gate.
+    /// Blocks the caller until a worker has reached the gate or the gate is released.
     pub fn wait_until_entered(&self) {
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
-        while !state.entered {
+        while !state.entered && !state.released {
             state = self
                 .condvar
                 .wait(state)
