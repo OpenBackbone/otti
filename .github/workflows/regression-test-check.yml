@@ -1,0 +1,16 @@
+name: regression-test-check
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+# Reusable workflow is pinned to a commit SHA in OpenBackbone/.github.
+jobs:
+  regression-test-check:
+    uses: OpenBackbone/.github/.github/workflows/regression-test-check.yml@9fd88a443b3abb62c6fda62dc4174d0f4d4cb98e
+    with:
+      test-command: cargo test --workspace --locked
+      compile-command: cargo test --no-run --workspace --locked
+      test-paths: "crates/*/tests/**"

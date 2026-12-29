@@ -1,0 +1,17 @@
+name: mutation-check
+
+on:
+  pull_request:
+    paths:
+      - '**/*.rs'
+
+permissions:
+  contents: read
+
+# Reusable workflow is pinned to a commit SHA in OpenBackbone/.github.
+jobs:
+  mutation-check:
+    uses: OpenBackbone/.github/.github/workflows/mutation-check.yml@9fd88a443b3abb62c6fda62dc4174d0f4d4cb98e
+    with:
+      language: rust
+      workspace: true
