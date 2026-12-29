@@ -5,10 +5,10 @@ use std::path::{Path, PathBuf};
 
 use otti_api::constant::{NODE_KIND_MACHINE, NODE_KIND_VM};
 use otti_api::{
-    get_app_directories, parse_server_url, parse_versioned_yaml, HomeDirError, ServerUrlError,
-    YamlConfigError,
+    HomeDirError, ServerUrlError, YamlConfigError, get_app_directories, parse_server_url,
+    parse_versioned_yaml,
 };
-use otti_shared::metadata::{validate_label_keys, validate_metadata_keys, MetadataError};
+use otti_shared::metadata::{MetadataError, validate_label_keys, validate_metadata_keys};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use url::Url;
