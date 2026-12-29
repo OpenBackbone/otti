@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   ecosystem:
-    uses: OpenBackbone/.github/.github/workflows/ecosystem-regression.yml@57c738ff8222ea6b86d773082ba68dc94a6a05a3
+    uses: OpenBackbone/.github/.github/workflows/ecosystem-regression.yml@9fd88a443b3abb62c6fda62dc4174d0f4d4cb98e
     with:
-      harness_ref: 57c738ff8222ea6b86d773082ba68dc94a6a05a3
+      harness_ref: 9fd88a443b3abb62c6fda62dc4174d0f4d4cb98e
       otti_ref: ${{ github.event_name == 'pull_request' && format('refs/pull/{0}/merge', github.event.pull_request.number) || github.sha }}

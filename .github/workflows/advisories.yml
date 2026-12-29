@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   advisories:
-    uses: OpenBackbone/.github/.github/workflows/advisories.yml@57c738ff8222ea6b86d773082ba68dc94a6a05a3
+    uses: OpenBackbone/.github/.github/workflows/advisories.yml@9fd88a443b3abb62c6fda62dc4174d0f4d4cb98e
     permissions:
       contents: read
       issues: write
