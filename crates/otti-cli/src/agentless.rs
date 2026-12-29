@@ -26,7 +26,7 @@ use crate::output::{format_pretty_json, join_output_lines, write_output};
 use crate::probe::{AdbProbe, PingProbe, ProbeError, ProbeObservation, SshProbe, TcpProbe};
 use crate::proxy::{
     ProxyReporterIdentity, ProxyState, ProxyStateError, build_proxy_report,
-    derive_proxy_reporter_identity,
+    derive_proxy_reporter_identity, resolve_proxy_reporter_identity,
 };
 
 /// API operations the agentless flows perform against the Otti server.
@@ -156,6 +156,18 @@ pub enum AgentlessError {
         /// Path where the server-issued collect token is stored.
         token_path: PathBuf,
     },
+    /// Probing now yields a reporter identity different from the enrolled one.
+    #[error(
+        "device {name:?} reporter identity changed from {expected} to {got}; re-enroll the device"
+    )]
+    ReporterIdentityChanged {
+        /// Inventory device name.
+        name: String,
+        /// Reporter ID recorded for the enrolled collect token.
+        expected: String,
+        /// Reporter ID derived from the current probe.
+        got: String,
+    },
     /// `otti-agent` is installed on the device being enrolled or refreshed.
     #[error("otti-agent is installed on device {name:?}")]
     AgentInstalled {
@@ -193,6 +205,7 @@ pub fn enroll_device(
         &state,
         device_name,
     )?;
+    state.store_reporter_id(device_name, &join_response.reporter_id.0)?;
     state.store_collect_token(device_name, &join_response.token)?;
     let report = build_current_report(device, &identity);
     api.put_report(&join_response.token, &report)?;
@@ -353,15 +366,36 @@ fn refresh_inventory_device(
             path: state.get_token_path(&device.name),
         });
     };
+    let recorded_reporter = state.load_reporter_id(&device.name)?;
+    let legacy_weak_reporter = match recorded_reporter {
+        Some(_) => None,
+        None => state.load_existing_weak_identity(&device.name)?,
+    };
     let observation = probe_device(device, runner)?;
     if observation.otti_agent_installed {
         return Err(AgentlessError::AgentInstalled {
             name: device.name.clone(),
         });
     }
-    let identity = derive_proxy_reporter_identity(&observation, &state, &device.name)?;
+    let identity = resolve_proxy_reporter_identity(&observation, || {
+        state.load_or_generate_weak_identity(&device.name)
+    })?;
+    let expected_reporter = recorded_reporter.or(legacy_weak_reporter);
+    if let Some(expected) = expected_reporter
+        && expected != identity.reporter_id
+    {
+        return Err(AgentlessError::ReporterIdentityChanged {
+            name: device.name.clone(),
+            expected,
+            got: identity.reporter_id,
+        });
+    }
     let report = build_current_report(device, &identity);
     api.put_report(&collect_token, &report)?;
+    if identity.identity_weak {
+        state.store_weak_identity(&device.name, &identity.reporter_id)?;
+    }
+    state.store_reporter_id(&device.name, &identity.reporter_id)?;
     Ok(RefreshSummary {
         name: device.name.clone(),
         reporter_id: identity.reporter_id,
@@ -417,6 +451,7 @@ fn exchange_join_token(
     };
     let response = api.exchange_join_token(join_token, &request)?;
     if response.reporter_id.0 != expected_reporter_id {
+        state.store_reporter_id(device_name, &response.reporter_id.0)?;
         state.store_collect_token(device_name, &response.token)?;
         return Err(AgentlessError::ReporterIdMismatch {
             expected: expected_reporter_id.to_owned(),

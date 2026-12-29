@@ -460,6 +460,20 @@ fn load_collect_token_rejects_symlink() {
 }
 
 #[test]
+fn load_collect_token_reports_io_error_when_proxy_directory_is_a_file() {
+    let temp_dir = tempfile::tempdir().expect("temp dir");
+    let state_dir = temp_dir.path().join(STATE_DIRECTORY_NAME);
+    let state = ProxyState::open(&state_dir).expect("open proxy state");
+    let proxy_directory = state.get_proxy_directory();
+    std::fs::remove_dir(&proxy_directory).expect("remove proxy directory");
+    std::fs::write(&proxy_directory, TEST_MACHINE_ID).expect("write file at proxy path");
+    let error = state
+        .load_collect_token(TEST_NODE_PUBLIC_ID)
+        .expect_err("proxy path is a file");
+    assert!(matches!(error, ProxyStateError::Io { .. }));
+}
+
+#[test]
 fn load_or_create_weak_identity_rejects_symlink() {
     let temp_dir = tempfile::tempdir().expect("temp dir");
     let state = ProxyState::open(temp_dir.path()).expect("open proxy state");

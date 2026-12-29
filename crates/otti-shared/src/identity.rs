@@ -62,25 +62,21 @@ pub fn is_valid_persisted_identity(value: &str) -> bool {
     is_lowercase_hex(value, NODE_IDENTITY_HEX_LENGTH)
 }
 
-/// Loads the valid persisted weak identity at `identity_path`, or creates a
-/// random one with mode `0600` under `directory_policy`.
-pub fn load_or_create_weak_identity(
-    identity_path: &Path,
-    directory_policy: PrivateDirectoryPolicy,
-) -> Result<String, IdentityError> {
+/// Loads the valid persisted weak identity at `identity_path`, or `None` when
+/// the file is missing.
+pub fn load_weak_identity(identity_path: &Path) -> Result<Option<String>, IdentityError> {
     match read_private_file(identity_path) {
         Ok(contents) => {
             let value = contents.trim();
             if is_valid_persisted_identity(value) {
-                return Ok(value.to_owned());
+                Ok(Some(value.to_owned()))
+            } else {
+                Err(IdentityError::InvalidPersistedIdentity {
+                    path: identity_path.to_path_buf(),
+                })
             }
-            Err(IdentityError::InvalidPersistedIdentity {
-                path: identity_path.to_path_buf(),
-            })
         }
-        Err(source) if source.kind() == io::ErrorKind::NotFound => {
-            create_weak_identity(identity_path, directory_policy)
-        }
+        Err(source) if source.kind() == io::ErrorKind::NotFound => Ok(None),
         Err(source) if source.kind() == io::ErrorKind::InvalidData => {
             Err(IdentityError::InvalidPersistedIdentity {
                 path: identity_path.to_path_buf(),
@@ -91,6 +87,18 @@ pub fn load_or_create_weak_identity(
             source,
         }),
     }
+}
+
+/// Loads the valid persisted weak identity at `identity_path`, or creates a
+/// random one with mode `0600` under `directory_policy`.
+pub fn load_or_create_weak_identity(
+    identity_path: &Path,
+    directory_policy: PrivateDirectoryPolicy,
+) -> Result<String, IdentityError> {
+    if let Some(identity) = load_weak_identity(identity_path)? {
+        return Ok(identity);
+    }
+    create_weak_identity(identity_path, directory_policy)
 }
 
 fn create_weak_identity(

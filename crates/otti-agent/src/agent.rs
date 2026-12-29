@@ -228,6 +228,14 @@ impl AgentLoopState {
         }
         None
     }
+
+    /// Waits for an in-flight heartbeat so leaving cannot overtake it.
+    async fn await_heartbeat_in_flight(&mut self) {
+        let Some(receiver) = self.heartbeat_in_flight.take() else {
+            return;
+        };
+        let _ = receiver.await;
+    }
 }
 
 /// Decides how a snapshot request proceeds while another snapshot may be active.
@@ -331,6 +339,7 @@ impl<A: AgentApi + 'static> AgentLoop<A> {
             match event {
                 AgentEvent::Shutdown => {
                     self.cancel_blocking_tasks();
+                    state.await_heartbeat_in_flight().await;
                     self.send_leaving_best_effort(instance_id).await;
                     return Ok(());
                 }
