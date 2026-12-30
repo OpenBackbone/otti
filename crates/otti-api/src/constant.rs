@@ -2,6 +2,8 @@
 
 use uuid::Uuid;
 
+use crate::node::Liveness;
+
 /// The only report format this version accepts.
 pub const REPORT_FORMAT: u32 = 1;
 
@@ -37,6 +39,13 @@ pub const NODE_KIND_ROUTE: &str = "route";
 
 /// Group of a hosted node that has no group of its own.
 pub const DEFAULT_GROUP: &str = "default";
+
+/// Liveness of a node that runs as a single instance.
+pub const SINGLE_NODE_LIVENESS: Liveness = Liveness {
+    running: true,
+    replicas: 1,
+    running_replicas: 1,
+};
 
 /// Prefix some hypervisors prepend to a VM's SMBIOS system UUID.
 pub const SMBIOS_UUID_VMWARE_PREFIX: &str = "VMware-";

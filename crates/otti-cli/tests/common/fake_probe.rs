@@ -6,9 +6,13 @@
 //! Scripted fake command runner for probe and flow tests.
 
 use std::collections::VecDeque;
+use std::os::unix::process::ExitStatusExt;
+use std::process::ExitStatus;
 use std::sync::Mutex;
 
 use otti_cli::command_runner::{CommandError, CommandOutput, CommandRunner, ProbeCommand};
+
+use super::constant::{COMMAND_TEST_FAILURE_WAIT_STATUS, COMMAND_TEST_SUCCESS_WAIT_STATUS};
 
 /// One scripted response of the fake command runner.
 pub enum FakeCommandResponse {
@@ -57,18 +61,18 @@ impl CommandRunner for FakeCommandRunner {
 
 /// Builds a successful command output with `stdout`.
 pub fn build_success_output(stdout: &str) -> CommandOutput {
-    CommandOutput {
-        success: true,
-        stdout: stdout.to_owned(),
-        stderr: String::new(),
-    }
+    build_command_output(COMMAND_TEST_SUCCESS_WAIT_STATUS, stdout, "")
 }
 
 /// Builds an unsuccessful command output with `stderr`.
 pub fn build_failure_output(stderr: &str) -> CommandOutput {
+    build_command_output(COMMAND_TEST_FAILURE_WAIT_STATUS, "", stderr)
+}
+
+fn build_command_output(wait_status: i32, stdout: &str, stderr: &str) -> CommandOutput {
     CommandOutput {
-        success: false,
-        stdout: String::new(),
-        stderr: stderr.to_owned(),
+        status: ExitStatus::from_raw(wait_status),
+        stdout: stdout.as_bytes().to_vec(),
+        stderr: stderr.as_bytes().to_vec(),
     }
 }

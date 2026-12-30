@@ -1,10 +1,10 @@
 //! Constants of the crate.
 
 use bollard::ClientVersion;
-use otti_api::Liveness;
 
 pub use otti_api::constant::{
     AGENT_PLATFORM_METADATA_KEY, AUTHORIZATION_HEADER_NAME, DOCKER_IMAGE_METADATA_KEY,
+    SINGLE_NODE_LIVENESS,
 };
 
 /// Format version of the agent YAML configuration file.
@@ -84,13 +84,6 @@ pub const COLLECTOR_ERROR_LOG_PREFIX: &str = "otti-agent collector error: ";
 pub const API_ERROR_LOG_PREFIX: &str = "otti-agent API error: ";
 /// Prefix of an API request rejection logged to stderr.
 pub const API_REJECTED_LOG_PREFIX: &str = "otti-agent API rejected: ";
-
-/// Liveness of a node that runs as a single instance.
-pub const SINGLE_NODE_LIVENESS: Liveness = Liveness {
-    running: true,
-    replicas: 1,
-    running_replicas: 1,
-};
 
 /// Field name of the heartbeat interval in config validation errors.
 pub const HEARTBEAT_INTERVAL_FIELD_NAME: &str = "heartbeat_interval_seconds";

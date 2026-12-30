@@ -755,3 +755,10 @@ pub const DISCOVER_TEST_FAILED_SOURCE_LABELS: [&str; 5] = [
 pub const DISCOVER_TEST_UNEXPECTED_WARNING_TEXT: &str = "probe command";
 /// Subnet broadcast address of discovery neighbour fixtures.
 pub const DISCOVER_TEST_SUBNET_BROADCAST_ADDRESS: &str = "192.0.2.255";
+
+/// Wait-status shift of a process exit code.
+pub const COMMAND_TEST_WAIT_STATUS_SHIFT: i32 = 8;
+/// Successful process wait status (`exit 0`).
+pub const COMMAND_TEST_SUCCESS_WAIT_STATUS: i32 = 0;
+/// Unsuccessful process wait status (`exit 1`).
+pub const COMMAND_TEST_FAILURE_WAIT_STATUS: i32 = 1 << COMMAND_TEST_WAIT_STATUS_SHIFT;

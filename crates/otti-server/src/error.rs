@@ -1,5 +1,7 @@
 //! HTTP errors rendered as RFC 9457 problem details.
 
+use std::borrow::Cow;
+
 use axum::Json;
 use axum::http::{StatusCode, header};
 use axum::response::{IntoResponse, Response};
@@ -62,43 +64,54 @@ fn build_change_touch_detail(touch: &str, suffix: &str) -> String {
     )
 }
 
-/// Builds a problem body from its wire fields.
-fn build_problem(status: StatusCode, title: &str, detail: &str, code: &str) -> Problem {
-    Problem {
-        problem_type: PROBLEM_TYPE_DEFAULT.to_owned(),
-        title: title.to_owned(),
-        status: status.as_u16(),
-        detail: detail.to_owned(),
-        code: code.to_owned(),
-        candidates: Vec::new(),
-        conflicts: Vec::new(),
-    }
-}
-
-/// Builds a problem body carrying candidate identifiers.
-fn build_problem_with_candidates(
+/// Problem fields classified for one [`ServerError`] variant.
+struct ProblemClassification {
     status: StatusCode,
-    title: &str,
-    detail: &str,
-    code: &str,
+    title: &'static str,
+    detail: Cow<'static, str>,
+    code: &'static str,
     candidates: Vec<String>,
-) -> Problem {
-    let mut problem = build_problem(status, title, detail, code);
-    problem.candidates = candidates;
-    problem
+    conflicts: Vec<String>,
 }
 
-/// Builds a problem body carrying conflicting change IDs.
-fn build_problem_with_conflicts(
-    status: StatusCode,
-    title: &str,
-    detail: &str,
-    code: &str,
-    conflicts: Vec<String>,
-) -> Problem {
-    let mut problem = build_problem(status, title, detail, code);
-    problem.conflicts = conflicts;
-    problem
+impl ProblemClassification {
+    fn new(
+        status: StatusCode,
+        title: &'static str,
+        detail: impl Into<Cow<'static, str>>,
+        code: &'static str,
+    ) -> Self {
+        Self {
+            status,
+            title,
+            detail: detail.into(),
+            code,
+            candidates: Vec::new(),
+            conflicts: Vec::new(),
+        }
+    }
+
+    fn with_candidates(mut self, candidates: Vec<String>) -> Self {
+        self.candidates = candidates;
+        self
+    }
+
+    fn with_conflicts(mut self, conflicts: Vec<String>) -> Self {
+        self.conflicts = conflicts;
+        self
+    }
+
+    fn into_problem(self) -> Problem {
+        Problem {
+            problem_type: PROBLEM_TYPE_DEFAULT.to_owned(),
+            title: self.title.to_owned(),
+            status: self.status.as_u16(),
+            detail: self.detail.into_owned(),
+            code: self.code.to_owned(),
+            candidates: self.candidates,
+            conflicts: self.conflicts,
+        }
+    }
 }
 
 /// Errors of HTTP request handling, each rendered as `application/problem+json`.
@@ -225,130 +238,148 @@ impl From<ChangeError> for ServerError {
     }
 }
 
+fn classify_metadata_too_large(key: &str, max_bytes: u32) -> ProblemClassification {
+    ProblemClassification::new(
+        StatusCode::PAYLOAD_TOO_LARGE,
+        PROBLEM_TITLE_METADATA_TOO_LARGE,
+        build_metadata_too_large_detail(key, max_bytes),
+        PROBLEM_CODE_METADATA_TOO_LARGE,
+    )
+}
+
+fn classify_impact_root_ambiguous(candidates: &[String]) -> ProblemClassification {
+    ProblemClassification::new(
+        StatusCode::CONFLICT,
+        PROBLEM_TITLE_IMPACT_ROOT_AMBIGUOUS,
+        PROBLEM_DETAIL_IMPACT_ROOT_AMBIGUOUS,
+        PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS,
+    )
+    .with_candidates(candidates.to_vec())
+}
+
+fn classify_change_touch_ambiguous(touch: &str, candidates: &[String]) -> ProblemClassification {
+    ProblemClassification::new(
+        StatusCode::CONFLICT,
+        PROBLEM_TITLE_CHANGE_TOUCH_AMBIGUOUS,
+        build_change_touch_detail(touch, PROBLEM_DETAIL_CHANGE_TOUCH_AMBIGUOUS_SUFFIX),
+        PROBLEM_CODE_CHANGE_TOUCH_AMBIGUOUS,
+    )
+    .with_candidates(candidates.to_vec())
+}
+
+fn classify_change_conflict(conflicts: &[String]) -> ProblemClassification {
+    ProblemClassification::new(
+        StatusCode::CONFLICT,
+        PROBLEM_TITLE_CHANGE_CONFLICT,
+        PROBLEM_DETAIL_CHANGE_CONFLICT,
+        PROBLEM_CODE_CHANGE_CONFLICT,
+    )
+    .with_conflicts(conflicts.to_vec())
+}
+
 impl ServerError {
-    /// Builds the RFC 9457 problem body for this error.
-    pub fn build_problem(&self) -> Problem {
+    /// Classifies this error into its HTTP problem fields.
+    fn classify_problem(&self) -> ProblemClassification {
         match self {
-            ServerError::RouteNotFound => build_problem(
+            Self::RouteNotFound => ProblemClassification::new(
                 StatusCode::NOT_FOUND,
                 PROBLEM_TITLE_NOT_FOUND,
                 PROBLEM_DETAIL_NOT_FOUND,
                 PROBLEM_CODE_NOT_FOUND,
             ),
-            ServerError::MethodNotAllowed => build_problem(
+            Self::MethodNotAllowed => ProblemClassification::new(
                 StatusCode::METHOD_NOT_ALLOWED,
                 PROBLEM_TITLE_METHOD_NOT_ALLOWED,
                 PROBLEM_DETAIL_METHOD_NOT_ALLOWED,
                 PROBLEM_CODE_METHOD_NOT_ALLOWED,
             ),
-            ServerError::PayloadTooLarge => build_problem(
+            Self::PayloadTooLarge => ProblemClassification::new(
                 StatusCode::PAYLOAD_TOO_LARGE,
                 PROBLEM_TITLE_PAYLOAD_TOO_LARGE,
                 PROBLEM_DETAIL_PAYLOAD_TOO_LARGE,
                 PROBLEM_CODE_PAYLOAD_TOO_LARGE,
             ),
-            ServerError::Unauthorized => build_problem(
+            Self::Unauthorized => ProblemClassification::new(
                 StatusCode::UNAUTHORIZED,
                 PROBLEM_TITLE_UNAUTHORIZED,
                 PROBLEM_DETAIL_UNAUTHORIZED,
                 PROBLEM_CODE_UNAUTHORIZED,
             ),
-            ServerError::Forbidden => build_problem(
+            Self::Forbidden => ProblemClassification::new(
                 StatusCode::FORBIDDEN,
                 PROBLEM_TITLE_FORBIDDEN,
                 PROBLEM_DETAIL_FORBIDDEN,
                 PROBLEM_CODE_FORBIDDEN,
             ),
-            ServerError::InvalidJoinToken => build_problem(
+            Self::InvalidJoinToken => ProblemClassification::new(
                 StatusCode::UNAUTHORIZED,
                 PROBLEM_TITLE_INVALID_JOIN_TOKEN,
                 PROBLEM_DETAIL_INVALID_JOIN_TOKEN,
                 PROBLEM_CODE_JOIN_TOKEN_INVALID,
             ),
-            ServerError::InvalidRequest(detail) => build_problem(
+            Self::InvalidRequest(detail) => ProblemClassification::new(
                 StatusCode::BAD_REQUEST,
                 PROBLEM_TITLE_INVALID_REQUEST,
-                detail,
+                *detail,
                 PROBLEM_CODE_INVALID_REQUEST,
             ),
-            ServerError::TokenNotFound => build_problem(
+            Self::TokenNotFound => ProblemClassification::new(
                 StatusCode::NOT_FOUND,
                 PROBLEM_TITLE_NOT_FOUND,
                 PROBLEM_DETAIL_TOKEN_NOT_FOUND,
                 PROBLEM_CODE_NOT_FOUND,
             ),
-            ServerError::UnsupportedReportFormat => build_problem(
+            Self::UnsupportedReportFormat => ProblemClassification::new(
                 StatusCode::BAD_REQUEST,
                 PROBLEM_TITLE_UNSUPPORTED_REPORT_FORMAT,
                 PROBLEM_DETAIL_UNSUPPORTED_REPORT_FORMAT,
                 PROBLEM_CODE_UNSUPPORTED_REPORT_FORMAT,
             ),
-            ServerError::MetadataTooLarge { key, max_bytes } => build_problem(
-                StatusCode::PAYLOAD_TOO_LARGE,
-                PROBLEM_TITLE_METADATA_TOO_LARGE,
-                &build_metadata_too_large_detail(key, *max_bytes),
-                PROBLEM_CODE_METADATA_TOO_LARGE,
-            ),
-            ServerError::ImpactRootNotFound => build_problem(
+            Self::MetadataTooLarge { key, max_bytes } => {
+                classify_metadata_too_large(key, *max_bytes)
+            }
+            Self::ImpactRootNotFound => ProblemClassification::new(
                 StatusCode::NOT_FOUND,
                 PROBLEM_TITLE_IMPACT_ROOT_NOT_FOUND,
                 PROBLEM_DETAIL_IMPACT_ROOT_NOT_FOUND,
                 PROBLEM_CODE_IMPACT_ROOT_NOT_FOUND,
             ),
-            ServerError::ImpactRootAmbiguous { candidates } => build_problem_with_candidates(
-                StatusCode::CONFLICT,
-                PROBLEM_TITLE_IMPACT_ROOT_AMBIGUOUS,
-                PROBLEM_DETAIL_IMPACT_ROOT_AMBIGUOUS,
-                PROBLEM_CODE_IMPACT_ROOT_AMBIGUOUS,
-                candidates.clone(),
-            ),
-            ServerError::ConflictUnknownInstance => build_problem(
+            Self::ImpactRootAmbiguous { candidates } => classify_impact_root_ambiguous(candidates),
+            Self::ConflictUnknownInstance => ProblemClassification::new(
                 StatusCode::CONFLICT,
                 PROBLEM_TITLE_UNKNOWN_INSTANCE,
                 PROBLEM_DETAIL_UNKNOWN_INSTANCE,
                 PROBLEM_CODE_UNKNOWN_INSTANCE,
             ),
-            ServerError::ChangeNotFound => build_problem(
+            Self::ChangeNotFound => ProblemClassification::new(
                 StatusCode::NOT_FOUND,
                 PROBLEM_TITLE_CHANGE_NOT_FOUND,
                 PROBLEM_DETAIL_CHANGE_NOT_FOUND,
                 PROBLEM_CODE_CHANGE_NOT_FOUND,
             ),
-            ServerError::ChangeTouchNotFound { touch } => build_problem(
+            Self::ChangeTouchNotFound { touch } => ProblemClassification::new(
                 StatusCode::NOT_FOUND,
                 PROBLEM_TITLE_CHANGE_TOUCH_NOT_FOUND,
-                &build_change_touch_detail(touch, PROBLEM_DETAIL_CHANGE_TOUCH_NOT_FOUND_SUFFIX),
+                build_change_touch_detail(touch, PROBLEM_DETAIL_CHANGE_TOUCH_NOT_FOUND_SUFFIX),
                 PROBLEM_CODE_CHANGE_TOUCH_NOT_FOUND,
             ),
-            ServerError::ChangeTouchAmbiguous { touch, candidates } => {
-                build_problem_with_candidates(
-                    StatusCode::CONFLICT,
-                    PROBLEM_TITLE_CHANGE_TOUCH_AMBIGUOUS,
-                    &build_change_touch_detail(touch, PROBLEM_DETAIL_CHANGE_TOUCH_AMBIGUOUS_SUFFIX),
-                    PROBLEM_CODE_CHANGE_TOUCH_AMBIGUOUS,
-                    candidates.clone(),
-                )
+            Self::ChangeTouchAmbiguous { touch, candidates } => {
+                classify_change_touch_ambiguous(touch, candidates)
             }
-            ServerError::ChangeConflict { conflicts } => build_problem_with_conflicts(
-                StatusCode::CONFLICT,
-                PROBLEM_TITLE_CHANGE_CONFLICT,
-                PROBLEM_DETAIL_CHANGE_CONFLICT,
-                PROBLEM_CODE_CHANGE_CONFLICT,
-                conflicts.clone(),
-            ),
-            ServerError::ChangeNotOpen => build_problem(
+            Self::ChangeConflict { conflicts } => classify_change_conflict(conflicts),
+            Self::ChangeNotOpen => ProblemClassification::new(
                 StatusCode::CONFLICT,
                 PROBLEM_TITLE_CHANGE_NOT_OPEN,
                 PROBLEM_DETAIL_CHANGE_NOT_OPEN,
                 PROBLEM_CODE_CHANGE_NOT_OPEN,
             ),
-            ServerError::ChangeInvalidLease => build_problem(
+            Self::ChangeInvalidLease => ProblemClassification::new(
                 StatusCode::BAD_REQUEST,
                 PROBLEM_TITLE_CHANGE_INVALID_LEASE,
                 PROBLEM_DETAIL_CHANGE_INVALID_LEASE,
                 PROBLEM_CODE_CHANGE_INVALID_LEASE,
             ),
-            ServerError::Store(_) | ServerError::BlockingTask(_) => build_problem(
+            Self::Store(_) | Self::BlockingTask(_) => ProblemClassification::new(
                 StatusCode::INTERNAL_SERVER_ERROR,
                 PROBLEM_TITLE_INTERNAL,
                 PROBLEM_DETAIL_INTERNAL,
@@ -357,32 +388,14 @@ impl ServerError {
         }
     }
 
+    /// Builds the RFC 9457 problem body for this error.
+    pub fn build_problem(&self) -> Problem {
+        self.classify_problem().into_problem()
+    }
+
     /// Returns the HTTP status code of this error.
     pub fn get_status(&self) -> StatusCode {
-        match self {
-            ServerError::RouteNotFound
-            | ServerError::TokenNotFound
-            | ServerError::ImpactRootNotFound
-            | ServerError::ChangeNotFound
-            | ServerError::ChangeTouchNotFound { .. } => StatusCode::NOT_FOUND,
-            ServerError::MethodNotAllowed => StatusCode::METHOD_NOT_ALLOWED,
-            ServerError::PayloadTooLarge | ServerError::MetadataTooLarge { .. } => {
-                StatusCode::PAYLOAD_TOO_LARGE
-            }
-            ServerError::Unauthorized | ServerError::InvalidJoinToken => StatusCode::UNAUTHORIZED,
-            ServerError::Forbidden => StatusCode::FORBIDDEN,
-            ServerError::InvalidRequest(_)
-            | ServerError::UnsupportedReportFormat
-            | ServerError::ChangeInvalidLease => StatusCode::BAD_REQUEST,
-            ServerError::ConflictUnknownInstance
-            | ServerError::ImpactRootAmbiguous { .. }
-            | ServerError::ChangeTouchAmbiguous { .. }
-            | ServerError::ChangeConflict { .. }
-            | ServerError::ChangeNotOpen => StatusCode::CONFLICT,
-            ServerError::Store(_) | ServerError::BlockingTask(_) => {
-                StatusCode::INTERNAL_SERVER_ERROR
-            }
-        }
+        self.classify_problem().status
     }
 
     /// Writes the underlying cause of an internal error to stderr.
@@ -390,25 +403,7 @@ impl ServerError {
         match self {
             ServerError::Store(error) => eprintln!("{SERVER_ERROR_LOG_PREFIX}{error}"),
             ServerError::BlockingTask(message) => eprintln!("{SERVER_ERROR_LOG_PREFIX}{message}"),
-            ServerError::RouteNotFound
-            | ServerError::MethodNotAllowed
-            | ServerError::PayloadTooLarge
-            | ServerError::MetadataTooLarge { .. }
-            | ServerError::Unauthorized
-            | ServerError::Forbidden
-            | ServerError::InvalidJoinToken
-            | ServerError::InvalidRequest(_)
-            | ServerError::TokenNotFound
-            | ServerError::UnsupportedReportFormat
-            | ServerError::ImpactRootNotFound
-            | ServerError::ImpactRootAmbiguous { .. }
-            | ServerError::ConflictUnknownInstance
-            | ServerError::ChangeNotFound
-            | ServerError::ChangeTouchNotFound { .. }
-            | ServerError::ChangeTouchAmbiguous { .. }
-            | ServerError::ChangeConflict { .. }
-            | ServerError::ChangeNotOpen
-            | ServerError::ChangeInvalidLease => {}
+            _ => {}
         }
     }
 }
@@ -416,8 +411,9 @@ impl ServerError {
 impl IntoResponse for ServerError {
     fn into_response(self) -> Response {
         self.log_internal_error();
-        let status = self.get_status();
-        let problem = self.build_problem();
+        let classification = self.classify_problem();
+        let status = classification.status;
+        let problem = classification.into_problem();
         let mut response = (status, Json(problem)).into_response();
         response.headers_mut().insert(
             header::CONTENT_TYPE,
