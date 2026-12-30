@@ -232,7 +232,7 @@ docker volume create otti-server-state
 docker run -d --name otti-server \
   -p 127.0.0.1:8787:8787 \
   -v otti-server-state:/var/lib/otti \
-  ghcr.io/openbackbone/otti-server:0.4.2
+  ghcr.io/openbackbone/otti-server:0.4.3
 ```
 
 The container has no shell; `admin.token` is written at `/var/lib/otti/admin.token`
@@ -240,5 +240,5 @@ mode `0600` owned by `65532`. Mount a host directory at `/var/lib/otti` (owned
 by `65532` and writable) if you need direct access to the token file. To use a
 different config, bind-mount it read-only over `/etc/otti/server.yaml`; the
 entrypoint runs `/usr/local/bin/otti-server serve --config /etc/otti/server.yaml`.
-Images are tagged with the release version (for example `:0.4.2`) and, for
+Images are tagged with the release version (for example `:0.4.3`) and, for
 non-prerelease versions, `latest`.
