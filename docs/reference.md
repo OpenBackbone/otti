@@ -20,7 +20,8 @@ configuration, service units and upgrades see the
 
 Public IDs are human names: `host-a`, `host-a/app/web` (host, group, node) or
 `app.example.test` (route). A VM that runs its own agent merges with its host's
-VM child; the host-side name stays as an alias.
+VM child; the host-side name stays as an alias and the child's metadata,
+`startup` edges and labels move to the merged node.
 
 ## Labels
 

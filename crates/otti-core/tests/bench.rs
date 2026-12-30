@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use common::{build_timestamp, constant::*};
 use otti_api::constant::{NODE_KIND_MACHINE, NODE_KIND_SERVICE};
-use otti_api::{Liveness, REPORT_FORMAT, Report, ReportedNode, ReporterId, Timestamp};
+use otti_api::{REPORT_FORMAT, Report, ReportedNode, ReporterId, Timestamp};
 use otti_core::config::Config;
 use otti_core::constant::BUILD_GRAPH_BUDGET_MILLISECONDS;
 use otti_core::graph::build_graph;
@@ -17,15 +17,6 @@ use uuid::Uuid;
 /// Returns the name of benchmark child `index`.
 fn format_child_name(index: usize) -> String {
     format!("{SYNTHETIC_SERVICE_NAME_PREFIX}{index}")
-}
-
-/// Returns the running-single-instance liveness of a benchmark node.
-fn build_liveness() -> Liveness {
-    Liveness {
-        running: true,
-        replicas: SINGLE_REPLICA_COUNT,
-        running_replicas: SINGLE_REPLICA_COUNT,
-    }
 }
 
 /// Builds the subject node of the benchmark host report.

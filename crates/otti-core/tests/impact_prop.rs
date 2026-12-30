@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use common::{build_timestamp, constant::*};
 use otti_api::constant::{NODE_KIND_MACHINE, NODE_KIND_SERVICE};
-use otti_api::{Liveness, REPORT_FORMAT, Report, ReportedNode, ReporterId};
+use otti_api::{REPORT_FORMAT, Report, ReportedNode, ReporterId};
 use otti_core::config::Config;
 use otti_core::graph::build_model;
 use otti_core::query::compute_impact;
@@ -22,15 +22,6 @@ type RandomGraph = (usize, Vec<(usize, usize)>);
 /// Returns the name of service `index` in a generated graph.
 fn format_service_name(index: usize) -> String {
     format!("{SYNTHETIC_SERVICE_NAME_PREFIX}{index}")
-}
-
-/// Returns the running-single-instance liveness of a generated node.
-fn build_liveness() -> Liveness {
-    Liveness {
-        running: true,
-        replicas: SINGLE_REPLICA_COUNT,
-        running_replicas: SINGLE_REPLICA_COUNT,
-    }
 }
 
 /// Generates a random dependency graph within the property-test bounds.

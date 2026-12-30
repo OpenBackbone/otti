@@ -10,7 +10,7 @@ use petgraph::Direction;
 use petgraph::stable_graph::NodeIndex;
 use petgraph::visit::EdgeRef;
 
-use crate::graph::Build;
+use crate::graph::{Build, add_edge_once};
 use crate::identifiers;
 use crate::store::{IdentityLink, Inputs, StoredReport};
 
@@ -122,9 +122,10 @@ pub fn match_identities(inputs: &Inputs) -> Matches {
 /// ([`IdentityOutcome::Merge`]) to `build`.
 ///
 /// The merged node keeps the self-reporter's public ID and reporter, adds the
-/// host child's public ID as an alias, takes the host's `Hosts` edge and keeps
-/// the state derived from the subject's own lease. The separate host-side child
-/// node is removed so the model has one node for the node.
+/// host child's public ID as an alias, merges the child's metadata, takes the
+/// host's `Hosts` edge and the child's `Startup` edges, and keeps the state
+/// derived from the subject's own lease. The separate host-side child node is
+/// removed so the model has one node for the node.
 ///
 /// Returns the merged node's index, or `None` when the subject node, host node
 /// or host child node is missing from `build`.
@@ -143,12 +144,54 @@ pub(crate) fn apply_merge(
     let child_index = *build.by_id.get(&child_id)?;
 
     let child_public_id = build.graph[child_index].public_id.clone();
+    let startup_edges = collect_child_startup_edges(build, child_index);
+    merge_child_metadata(build, subject_index, child_index);
     let subject_node = &mut build.graph[subject_index];
     let alias_exists = subject_node.aliases.contains(&child_public_id);
     if !alias_exists {
         subject_node.aliases.push(child_public_id);
     }
 
+    move_hosts_edge(build, host_index, child_index, subject_index);
+    build.graph.remove_node(child_index);
+    build.by_id.remove(&child_id);
+    build.merged_children.insert(child_id, subject_id);
+    redirect_startup_edges(build, child_index, subject_index, &startup_edges);
+    Some(subject_index)
+}
+
+/// Captures the `Startup` edges incident to the child before its node is removed.
+fn collect_child_startup_edges(
+    build: &Build,
+    child_index: NodeIndex,
+) -> Vec<(NodeIndex, NodeIndex)> {
+    let mut edges = Vec::new();
+    for direction in [Direction::Incoming, Direction::Outgoing] {
+        for edge in build.graph.edges_directed(child_index, direction) {
+            if edge.weight().kind == EdgeKind::Startup {
+                edges.push((edge.source(), edge.target()));
+            }
+        }
+    }
+    edges
+}
+
+/// Copies child metadata keys that the subject does not already define.
+fn merge_child_metadata(build: &mut Build, subject_index: NodeIndex, child_index: NodeIndex) {
+    let child_metadata = build.graph[child_index].metadata.clone();
+    let subject_node = &mut build.graph[subject_index];
+    for (key, value) in child_metadata {
+        subject_node.metadata.entry(key).or_insert(value);
+    }
+}
+
+/// Moves the host's `Hosts` edge from the child node to the merged subject node.
+fn move_hosts_edge(
+    build: &mut Build,
+    host_index: NodeIndex,
+    child_index: NodeIndex,
+    subject_index: NodeIndex,
+) {
     let hosts_edge = build
         .graph
         .edges_directed(host_index, Direction::Outgoing)
@@ -167,10 +210,32 @@ pub(crate) fn apply_merge(
             build.graph.add_edge(host_index, subject_index, weight);
         }
     }
+}
 
-    build.graph.remove_node(child_index);
-    build.by_id.remove(&child_id);
-    Some(subject_index)
+/// Reattaches captured child `Startup` edges to the merged subject node.
+fn redirect_startup_edges(
+    build: &mut Build,
+    child_index: NodeIndex,
+    subject_index: NodeIndex,
+    edges: &[(NodeIndex, NodeIndex)],
+) {
+    for (source, target) in edges {
+        let source = resolve_merged_endpoint(*source, child_index, subject_index);
+        let target = resolve_merged_endpoint(*target, child_index, subject_index);
+        add_edge_once(&mut build.graph, source, target, EdgeKind::Startup);
+    }
+}
+
+/// Replaces the removed child endpoint with the subject that absorbed it.
+fn resolve_merged_endpoint(
+    index: NodeIndex,
+    child_index: NodeIndex,
+    subject_index: NodeIndex,
+) -> NodeIndex {
+    match index == child_index {
+        true => subject_index,
+        false => index,
+    }
 }
 
 /// Strength of a candidate identity match.
