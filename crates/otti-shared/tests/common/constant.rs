@@ -25,7 +25,7 @@ pub const TEST_RESPONSE_READ_MESSAGE: &str = "synthetic read failure";
 /// Synthetic invalid JSON error text used by display tests.
 pub const TEST_INVALID_JSON_MESSAGE: &str = "synthetic JSON failure";
 /// Server version expected from the metadata fixture.
-pub const TEST_META_SERVER_VERSION: &str = "0.4.2";
+pub const TEST_META_SERVER_VERSION: &str = "0.4.3";
 
 /// File contents written by the private file tests.
 pub const PRIVATE_FILE_TEST_CONTENTS: &str = "private test contents";
