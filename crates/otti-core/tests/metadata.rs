@@ -4,12 +4,12 @@ mod common;
 
 use std::collections::BTreeMap;
 
-use common::constant::*;
+use common::{build_timestamp, constant::*};
 use otti_api::constant::{
     AGENT_PLATFORM_METADATA_KEY, DOCKER_IMAGE_METADATA_KEY, METADATA_LABEL_PREFIX,
     PROXY_TRANSPORT_METADATA_KEY,
 };
-use otti_api::{Report, ReporterId, Timestamp, build_node_metadata};
+use otti_api::{Report, ReporterId, build_node_metadata};
 use otti_core::config::Config;
 use otti_core::graph::build_graph;
 use otti_core::labels::parse_labels;
@@ -18,10 +18,6 @@ use otti_core::store::Store;
 
 fn load_metadata_report() -> Report {
     serde_json::from_str(METADATA_GRAPH_REPORT_JSON).expect("valid metadata graph fixture")
-}
-
-fn build_timestamp(seconds: i64) -> Timestamp {
-    Timestamp(time::OffsetDateTime::UNIX_EPOCH + time::Duration::seconds(seconds))
 }
 
 #[test]

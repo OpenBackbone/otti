@@ -2,17 +2,13 @@
 
 mod common;
 
-use common::constant::*;
+use common::{build_timestamp, constant::*};
 use otti_api::constant::SHA256_HEX_LENGTH;
 use otti_api::{NodeId, NodeState, Report, ReporterId, Timestamp};
 use otti_core::config::Config;
 use otti_core::revision::compute_revision;
 use otti_core::state::derive_reporter_state;
 use otti_core::store::{Inputs, Lease, LeaseFlag, StoredReport};
-
-fn build_timestamp(seconds: i64) -> Timestamp {
-    Timestamp(time::OffsetDateTime::UNIX_EPOCH + time::Duration::seconds(seconds))
-}
 
 fn build_inputs(last_seen_at: Timestamp) -> Inputs {
     let reporter = ReporterId(HOST_A.to_owned());

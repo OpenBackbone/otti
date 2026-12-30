@@ -4,7 +4,7 @@ mod common;
 
 use std::path::PathBuf;
 
-use common::constant::*;
+use common::{build_timestamp, constant::*};
 use otti_api::constant::{
     SHA256_HEX_LENGTH, TOKEN_FIELD_SEPARATOR, TOKEN_ID_HEX_LENGTH, TOKEN_PREFIX,
     TOKEN_SECRET_HEX_LENGTH,
@@ -21,10 +21,6 @@ use otti_core::store::{
 use otti_core::token::{hash_token_secret, parse_presented_token};
 use rusqlite::Connection;
 use time::Duration;
-
-fn build_timestamp(seconds: i64) -> Timestamp {
-    Timestamp(time::OffsetDateTime::UNIX_EPOCH + Duration::seconds(seconds))
-}
 
 fn build_reporter_id(name: &str) -> ReporterId {
     ReporterId(name.to_owned())

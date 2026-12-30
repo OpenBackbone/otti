@@ -1,0 +1,421 @@
+//! Reporter-scoped records: latest reports, leases and identity links.
+
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::{Deserialize, Serialize};
+use serde_rusqlite::{from_rows, to_params_named};
+use uuid::Uuid;
+
+use otti_api::{
+    Heartbeat, HeartbeatReply, REPORT_FORMAT, Report, ReportedNode, ReporterId, Timestamp,
+    compute_snapshot_hash,
+};
+
+use crate::constant::{
+    DEFAULT_SERVER_EPOCH, DELETE_IDENTITY_LINK_SQL, REPORT_COLUMN_BODY, REPORT_COLUMN_HASH,
+    REPORT_COLUMN_RECEIVED_AT, REPORT_COLUMN_REPORTER, SELECT_IDENTITY_LINKS_SQL, SELECT_LEASE_SQL,
+    SELECT_LEASES_SQL, SELECT_REPORT_HASH_COLUMN, SELECT_REPORT_HASH_SQL, SELECT_REPORTS_SQL,
+    UPSERT_IDENTITY_LINK_SQL, UPSERT_LEASE_SQL, UPSERT_REPORT_SQL, UPSERT_REPORTER_SQL,
+};
+
+use super::{
+    Store, StoreError, decode_timestamp, encode_timestamp, load_rows, lock_connection,
+    select_optional_row, serde_serialization_error,
+};
+
+/// Everything `build_graph` needs, read atomically from the store.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Inputs {
+    /// Latest stored report per reporter.
+    pub reports: Vec<StoredReport>,
+    /// Stored leases, or `None` when reading leases failed.
+    pub leases: Option<Vec<Lease>>,
+    /// Confirmed subject ↔ host-child identity decisions.
+    pub links: Vec<IdentityLink>,
+}
+
+/// A report as persisted in `reports`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StoredReport {
+    /// The reporter that sent the report.
+    pub reporter: ReporterId,
+    /// The full snapshot.
+    pub report: Report,
+    /// Snapshot hash of `report`.
+    pub hash: String,
+    /// Server time when the report was accepted.
+    pub received_at: Timestamp,
+}
+
+/// A reporter's lease as consumed by `build_graph`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Lease {
+    /// The reporter that owns the lease.
+    pub reporter: ReporterId,
+    /// Agent process instance that currently owns the lease.
+    pub instance_id: Uuid,
+    /// Server time of the latest accepted heartbeat.
+    pub last_seen_at: Timestamp,
+    /// Reporter clock of the latest accepted heartbeat, for the `clock.skew`
+    /// rule.
+    pub last_sent_at: Timestamp,
+    /// Lifecycle flag set by a goodbye or a superseded-instance conflict.
+    #[serde(rename = "state_flag")]
+    pub flag: LeaseFlag,
+}
+
+/// Persisted lifecycle flag of a lease (`leases.state_flag`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LeaseFlag {
+    /// Normal operation.
+    None,
+    /// The current instance sent a goodbye; the reporter is `stopped`.
+    Leaving,
+    /// A superseded instance heartbeated within the TTL.
+    Conflict,
+}
+
+/// A confirmed self-reporting subject ↔ host child match stored in
+/// `identity_links`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct IdentityLink {
+    /// Reporter of the self-reporting subject.
+    pub subject_reporter: ReporterId,
+    /// Reporter whose report contains the host-side child.
+    pub host_reporter: ReporterId,
+    /// Key of the matched child in that host's report.
+    pub child_key: String,
+    /// Server time of the identity decision.
+    pub decided_at: Timestamp,
+}
+
+/// A full `leases` row including the fields not exposed by [`Lease`].
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct LeaseRow {
+    reporter: ReporterId,
+    instance_id: Uuid,
+    superseded_instance_id: Option<Uuid>,
+    superseded_last_seen_at: Option<Timestamp>,
+    last_seen_at: Timestamp,
+    last_sent_at: Timestamp,
+    state_flag: LeaseFlag,
+    server_epoch: i64,
+}
+
+fn check_metadata_size(node: &ReportedNode, max_metadata_bytes: u32) -> Result<(), StoreError> {
+    let metadata = otti_api::build_node_metadata(&node.metadata, &node.labels);
+    let metadata_json = serde_json::to_string(&metadata)?;
+    if metadata_json.len() <= max_metadata_bytes as usize {
+        return Ok(());
+    }
+    Err(StoreError::MetadataTooLarge {
+        key: node.key.clone(),
+        max_bytes: max_metadata_bytes,
+    })
+}
+
+fn upsert_lease_row(connection: &Connection, row: &LeaseRow) -> Result<(), StoreError> {
+    let named = to_params_named(row).map_err(serde_serialization_error)?;
+    connection.execute(UPSERT_LEASE_SQL, named.to_slice().as_slice())?;
+    Ok(())
+}
+
+/// Which instance a heartbeat or a conflict decision names, relative to a lease.
+enum InstanceRole {
+    /// The lease's current instance.
+    Current,
+    /// The instance the current one superseded.
+    Superseded,
+    /// Neither: a new instance.
+    Other,
+}
+
+fn classify_instance_role(row: &LeaseRow, instance_id: Uuid) -> InstanceRole {
+    match instance_id {
+        id if id == row.instance_id => InstanceRole::Current,
+        id if Some(id) == row.superseded_instance_id => InstanceRole::Superseded,
+        _ => InstanceRole::Other,
+    }
+}
+
+fn apply_heartbeat(
+    row: LeaseRow,
+    heartbeat: &Heartbeat,
+    now: Timestamp,
+    heartbeat_ttl: time::Duration,
+) -> LeaseRow {
+    match classify_instance_role(&row, heartbeat.instance_id) {
+        InstanceRole::Current => renew_lease(row, heartbeat, now),
+        InstanceRole::Superseded => flag_superseded_heartbeat(row, heartbeat, now, heartbeat_ttl),
+        InstanceRole::Other => supersede_instance(row, heartbeat, now),
+    }
+}
+
+/// The current instance heartbeats: renew, and resume after a goodbye.
+fn renew_lease(mut row: LeaseRow, heartbeat: &Heartbeat, now: Timestamp) -> LeaseRow {
+    row.last_seen_at = now;
+    row.last_sent_at = heartbeat.sent_at;
+    if row.state_flag == LeaseFlag::Leaving {
+        row.state_flag = LeaseFlag::None;
+    }
+    row
+}
+
+/// A superseded instance heartbeats: a conflict if it was seen within the TTL.
+fn flag_superseded_heartbeat(
+    mut row: LeaseRow,
+    heartbeat: &Heartbeat,
+    now: Timestamp,
+    heartbeat_ttl: time::Duration,
+) -> LeaseRow {
+    let within_ttl = row
+        .superseded_last_seen_at
+        .is_some_and(|last| now.0 - last.0 <= heartbeat_ttl);
+    if !within_ttl {
+        return row;
+    }
+    row.state_flag = LeaseFlag::Conflict;
+    row.last_seen_at = now;
+    row.last_sent_at = heartbeat.sent_at;
+    row
+}
+
+/// A new instance heartbeats: it becomes current, the old one superseded.
+fn supersede_instance(mut row: LeaseRow, heartbeat: &Heartbeat, now: Timestamp) -> LeaseRow {
+    row.superseded_instance_id = Some(row.instance_id);
+    row.superseded_last_seen_at = Some(row.last_seen_at);
+    row.instance_id = heartbeat.instance_id;
+    row.last_seen_at = now;
+    row.last_sent_at = heartbeat.sent_at;
+    row.state_flag = LeaseFlag::None;
+    row
+}
+
+/// Clears the conflict and keeps the current instance.
+fn keep_current(mut row: LeaseRow) -> LeaseRow {
+    row.state_flag = LeaseFlag::None;
+    row.superseded_instance_id = None;
+    row.superseded_last_seen_at = None;
+    row
+}
+
+/// Clears the conflict and makes the superseded instance current again.
+fn keep_superseded(mut row: LeaseRow, keep: Uuid) -> LeaseRow {
+    row.last_seen_at = row.superseded_last_seen_at.unwrap_or(row.last_seen_at);
+    row.instance_id = keep;
+    keep_current(row)
+}
+
+fn load_reports(connection: &Connection) -> Result<Vec<StoredReport>, StoreError> {
+    let mut statement = connection.prepare(SELECT_REPORTS_SQL)?;
+    let mut rows = statement.query([])?;
+    let mut reports = Vec::new();
+    while let Some(row) = rows.next()? {
+        let reporter = ReporterId(row.get(REPORT_COLUMN_REPORTER)?);
+        let body: String = row.get(REPORT_COLUMN_BODY)?;
+        let hash: String = row.get(REPORT_COLUMN_HASH)?;
+        let received_at: String = row.get(REPORT_COLUMN_RECEIVED_AT)?;
+        let report = serde_json::from_str(&body)?;
+        reports.push(StoredReport {
+            reporter,
+            report,
+            hash,
+            received_at: decode_timestamp(&received_at)?,
+        });
+    }
+    Ok(reports)
+}
+
+fn load_leases(connection: &Connection) -> Option<Vec<Lease>> {
+    let mut statement = connection.prepare(SELECT_LEASES_SQL).ok()?;
+    let rows = statement.query([]).ok()?;
+    let mut leases = Vec::new();
+    for row in from_rows::<Lease>(rows) {
+        leases.push(row.ok()?);
+    }
+    Some(leases)
+}
+
+fn load_links(connection: &Connection) -> Result<Vec<IdentityLink>, StoreError> {
+    load_rows(connection, SELECT_IDENTITY_LINKS_SQL, [])
+}
+
+pub(super) fn load_inputs(connection: &Connection) -> Result<Inputs, StoreError> {
+    Ok(Inputs {
+        reports: load_reports(connection)?,
+        leases: load_leases(connection),
+        links: load_links(connection)?,
+    })
+}
+
+impl Store {
+    /// Stores a full snapshot for `reporter`, replacing its previous report;
+    /// does not touch the lease. Rejects metadata above
+    /// `Config::max_metadata_bytes` with [`StoreError::MetadataTooLarge`].
+    pub fn put_report(
+        &self,
+        reporter: &ReporterId,
+        report: &Report,
+        now: Timestamp,
+    ) -> Result<(), StoreError> {
+        if report.format != REPORT_FORMAT {
+            return Err(StoreError::UnsupportedFormat {
+                got: report.format,
+                expected: REPORT_FORMAT,
+            });
+        }
+        let max_metadata_bytes = self.config.max_metadata_bytes;
+        for node in std::iter::once(&report.subject).chain(&report.children) {
+            check_metadata_size(node, max_metadata_bytes)?;
+        }
+        let hash = compute_snapshot_hash(report);
+        let body = serde_json::to_string(report)?;
+        let received_at = encode_timestamp(now)?;
+        let mut connection = lock_connection(&self.connection)?;
+        let transaction = connection.transaction()?;
+        transaction.execute(
+            UPSERT_REPORTER_SQL,
+            params![
+                reporter.0.as_str(),
+                reporter.0.as_str(),
+                report.subject.name.as_str()
+            ],
+        )?;
+        transaction.execute(
+            UPSERT_REPORT_SQL,
+            params![
+                reporter.0.as_str(),
+                body.as_str(),
+                hash.as_str(),
+                received_at.as_str()
+            ],
+        )?;
+        transaction.commit()?;
+        Ok(())
+    }
+
+    /// Renews or creates the lease for `reporter` and returns whether the agent
+    /// must send a fresh snapshot.
+    pub fn record_heartbeat(
+        &self,
+        reporter: &ReporterId,
+        heartbeat: &Heartbeat,
+        now: Timestamp,
+    ) -> Result<HeartbeatReply, StoreError> {
+        let heartbeat_ttl = time::Duration::seconds(i64::from(self.config.heartbeat_ttl_seconds));
+        let mut connection = lock_connection(&self.connection)?;
+        let transaction = connection.transaction()?;
+        let stored_hash: Option<String> = transaction
+            .query_row(
+                SELECT_REPORT_HASH_SQL,
+                params![reporter.0.as_str()],
+                |row| row.get(SELECT_REPORT_HASH_COLUMN),
+            )
+            .optional()?;
+        let want_snapshot = stored_hash.as_deref() != Some(heartbeat.snapshot_hash.as_str());
+        let row = match select_optional_row::<LeaseRow>(
+            &transaction,
+            SELECT_LEASE_SQL,
+            reporter.0.as_str(),
+        )? {
+            Some(row) => apply_heartbeat(row, heartbeat, now, heartbeat_ttl),
+            None => LeaseRow {
+                reporter: reporter.clone(),
+                instance_id: heartbeat.instance_id,
+                superseded_instance_id: None,
+                superseded_last_seen_at: None,
+                last_seen_at: now,
+                last_sent_at: heartbeat.sent_at,
+                state_flag: LeaseFlag::None,
+                server_epoch: DEFAULT_SERVER_EPOCH,
+            },
+        };
+        upsert_lease_row(&transaction, &row)?;
+        transaction.commit()?;
+        Ok(HeartbeatReply { want_snapshot })
+    }
+
+    /// Marks the lease as leaving when `instance_id` is the current instance
+    /// and no conflict is unresolved.
+    pub fn record_leaving(
+        &self,
+        reporter: &ReporterId,
+        instance_id: Uuid,
+        now: Timestamp,
+    ) -> Result<(), StoreError> {
+        // `now` is reserved for recording when the goodbye was received.
+        let _ = now;
+        let mut connection = lock_connection(&self.connection)?;
+        let transaction = connection.transaction()?;
+        if let Some(mut row) =
+            select_optional_row::<LeaseRow>(&transaction, SELECT_LEASE_SQL, reporter.0.as_str())?
+            && row.instance_id == instance_id
+            && row.state_flag != LeaseFlag::Conflict
+        {
+            row.state_flag = LeaseFlag::Leaving;
+            upsert_lease_row(&transaction, &row)?;
+        }
+        transaction.commit()?;
+        Ok(())
+    }
+
+    /// Resolves a conflicted lease by accepting `keep` as the current instance.
+    pub fn resolve_conflict(&self, reporter: &ReporterId, keep: Uuid) -> Result<(), StoreError> {
+        let mut connection = lock_connection(&self.connection)?;
+        let transaction = connection.transaction()?;
+        let Some(row) =
+            select_optional_row::<LeaseRow>(&transaction, SELECT_LEASE_SQL, reporter.0.as_str())?
+        else {
+            return Err(StoreError::UnknownInstance {
+                reporter: reporter.clone(),
+                instance_id: keep,
+            });
+        };
+        let row = match classify_instance_role(&row, keep) {
+            InstanceRole::Current => keep_current(row),
+            InstanceRole::Superseded => keep_superseded(row, keep),
+            InstanceRole::Other => {
+                return Err(StoreError::UnknownInstance {
+                    reporter: reporter.clone(),
+                    instance_id: keep,
+                });
+            }
+        };
+        upsert_lease_row(&transaction, &row)?;
+        transaction.commit()?;
+        Ok(())
+    }
+
+    /// Stores a confirmed identity decision linking `subject_reporter` to
+    /// `host_reporter`'s child `child_key`.
+    pub fn link(
+        &self,
+        subject_reporter: &ReporterId,
+        host_reporter: &ReporterId,
+        child_key: &str,
+        now: Timestamp,
+    ) -> Result<(), StoreError> {
+        let link = IdentityLink {
+            subject_reporter: subject_reporter.clone(),
+            host_reporter: host_reporter.clone(),
+            child_key: child_key.to_owned(),
+            decided_at: now,
+        };
+        let named = to_params_named(&link).map_err(serde_serialization_error)?;
+        let connection = lock_connection(&self.connection)?;
+        connection.execute(UPSERT_IDENTITY_LINK_SQL, named.to_slice().as_slice())?;
+        Ok(())
+    }
+
+    /// Removes the identity decision for `subject_reporter`.
+    pub fn unlink(&self, subject_reporter: &ReporterId) -> Result<(), StoreError> {
+        let connection = lock_connection(&self.connection)?;
+        connection.execute(
+            DELETE_IDENTITY_LINK_SQL,
+            params![subject_reporter.0.as_str()],
+        )?;
+        Ok(())
+    }
+}

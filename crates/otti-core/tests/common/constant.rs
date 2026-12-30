@@ -262,3 +262,28 @@ pub const REFERENCE_MALFORMED_THREE_SEGMENTS: &str = "a/b/c";
 pub const REFERENCE_MALFORMED_SERVICE: &str = "svc:host-b/app";
 /// Reference with an unknown kind prefix.
 pub const REFERENCE_UNKNOWN_KIND: &str = "url:host-a";
+
+/// Alias used by route label tests.
+pub const ROUTE_ALIAS: &str = "edge";
+/// Route hostname used by route label tests.
+pub const ROUTE_HOST: &str = "edge.example.test";
+/// Local reference used as a route `.via` target in label tests.
+pub const ROUTE_VIA_REFERENCE: &str = "db";
+/// Longest valid label alias: one letter plus thirty valid characters.
+pub const LABEL_ALIAS_MAXIMUM_LENGTH: &str = "abbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+/// Label alias one character longer than the maximum.
+pub const LABEL_ALIAS_OVER_MAXIMUM_LENGTH: &str = "abbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+/// Valid label alias with a digit and a hyphen.
+pub const LABEL_ALIAS_WITH_DIGIT_AND_HYPHEN: &str = "a1-b";
+/// Invalid label alias containing an underscore.
+pub const LABEL_ALIAS_WITH_UNDERSCORE: &str = "a_b";
+/// Orphan `.note` label used in parse tests.
+pub const ORPHAN_NOTE_LABEL_KEY: &str = "io.otti.depends_on.orphan.note";
+/// Orphan `.via` label used in parse tests.
+pub const ORPHAN_VIA_LABEL_KEY: &str = "io.otti.route.orphan.via";
+/// Note value used in label tests.
+pub const LABEL_NOTE_VALUE: &str = "via gateway";
+/// Key of the cache sibling child added in label tests.
+pub const HOST_A_CACHE_KEY: &str = "container:app/cache";
+/// Name of the cache sibling child added in label tests.
+pub const HOST_A_CACHE_NAME: &str = "cache";

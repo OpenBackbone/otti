@@ -4,7 +4,7 @@ mod common;
 
 use std::path::PathBuf;
 
-use common::constant::*;
+use common::{build_timestamp, constant::*};
 use otti_api::{
     BlastRadiusSource, Change, ChangeOpenRequest, ChangeOpenResponse, ChangeState, ChangeTouch,
     EdgeKind, ImpactEntry, NodeId, PathStep, Report, ReporterId, Timestamp,
@@ -26,10 +26,6 @@ use otti_core::query::compute_blast_radius_sources;
 use otti_core::revision::compute_change_revision;
 use otti_core::store::{Inputs, Lease, LeaseFlag, Store, StoreError, StoredReport};
 use tempfile::TempDir;
-
-fn build_timestamp(seconds: i64) -> Timestamp {
-    Timestamp(time::OffsetDateTime::UNIX_EPOCH + time::Duration::seconds(seconds))
-}
 
 fn build_request(
     intent: &str,

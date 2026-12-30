@@ -4,7 +4,7 @@ mod common;
 
 use std::path::PathBuf;
 
-use common::constant::*;
+use common::{build_timestamp, constant::*};
 use otti_api::{Heartbeat, REPORT_FORMAT, Report, ReporterId, Timestamp, compute_snapshot_hash};
 use otti_core::config::Config;
 use otti_core::constant::{
@@ -14,17 +14,12 @@ use otti_core::constant::{
 };
 use otti_core::store::{IdentityLink, Lease, LeaseFlag, Store, StoreError, StoredReport};
 use tempfile::TempDir;
-use time::Duration;
 use uuid::Uuid;
 
 fn create_temp_database() -> (TempDir, PathBuf) {
     let directory = tempfile::tempdir().expect("create temp dir");
     let path = directory.path().join(DB_FILE_NAME);
     (directory, path)
-}
-
-fn build_timestamp(seconds: i64) -> Timestamp {
-    Timestamp(time::OffsetDateTime::UNIX_EPOCH + Duration::seconds(seconds))
 }
 
 fn build_reporter_id(name: &str) -> ReporterId {

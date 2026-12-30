@@ -5,7 +5,7 @@ mod common;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
-use common::constant::*;
+use common::{build_timestamp, constant::*};
 use otti_api::constant::{NODE_KIND_MACHINE, NODE_KIND_SERVICE};
 use otti_api::{Liveness, REPORT_FORMAT, Report, ReportedNode, ReporterId, Timestamp};
 use otti_core::config::Config;
@@ -94,11 +94,6 @@ fn build_synthetic_inputs() -> Inputs {
         }]),
         links: Vec::new(),
     }
-}
-
-/// Returns the timestamp at `seconds` since the Unix epoch.
-fn build_timestamp(seconds: i64) -> Timestamp {
-    Timestamp(time::OffsetDateTime::UNIX_EPOCH + time::Duration::seconds(seconds))
 }
 
 /// Measures the fastest `build_graph` run over the benchmark inputs.
