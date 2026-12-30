@@ -61,7 +61,12 @@ pub fn check_labels(
 /// `route:<hostname>`, public ID `<hostname>`, kind `route`, state `Unknown`
 /// and no reporter.
 pub(crate) fn add_label_edges(inputs: &Inputs, build: &mut Build, config: &Config) {
-    let entries = collect_label_entries(inputs, config, &mut build.violations);
+    let entries = collect_label_entries(
+        inputs,
+        config,
+        &build.merged_children,
+        &mut build.violations,
+    );
     emit_route_duplicate_violations(&entries, config, &mut build.violations);
     let resolved_entries =
         { resolve_label_entries(&entries, &build.graph, config, &mut build.violations) };

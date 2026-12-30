@@ -1,7 +1,16 @@
-//! Constants used only by the integration tests.
+//! Shared constants and helpers used only by the integration tests.
 
-use otti_api::REPORT_FORMAT;
+use otti_api::{Liveness, REPORT_FORMAT};
 use otti_core::constant::{DEFAULT_HEARTBEAT_TTL_SECONDS, SCHEMA_VERSION};
+
+/// Returns the running-single-instance liveness shared by generated nodes.
+pub fn build_liveness() -> Liveness {
+    Liveness {
+        running: true,
+        replicas: SINGLE_REPLICA_COUNT,
+        running_replicas: SINGLE_REPLICA_COUNT,
+    }
+}
 
 /// File name of the SQLite database inside each test's temporary directory.
 pub const DB_FILE_NAME: &str = "otti-store.sqlite";
@@ -287,3 +296,30 @@ pub const LABEL_NOTE_VALUE: &str = "via gateway";
 pub const HOST_A_CACHE_KEY: &str = "container:app/cache";
 /// Name of the cache sibling child added in label tests.
 pub const HOST_A_CACHE_NAME: &str = "cache";
+
+/// Serial number shared by a merged host child and its subject.
+pub const MERGED_VM_SERIAL: &str = "SN-MERGED-VM";
+/// Child-reported metadata key preserved when a host child merges.
+pub const MERGED_CHILD_METADATA_KEY: &str = "hardware";
+/// Child-reported metadata value preserved when a host child merges.
+pub const MERGED_CHILD_METADATA_VALUE: &str = "vmware";
+/// Metadata key reported by both a subject and its merged host child.
+pub const MERGED_SHARED_METADATA_KEY: &str = "shared";
+/// Metadata value the host child reports for the shared key.
+pub const MERGED_CHILD_SHARED_VALUE: &str = "child";
+/// Metadata value the subject reports for the shared key.
+pub const MERGED_SUBJECT_SHARED_VALUE: &str = "subject";
+/// Metadata key reported only by the subject of a merge.
+pub const MERGED_SUBJECT_METADATA_KEY: &str = "self";
+/// Metadata value the subject reports for its own key.
+pub const MERGED_SUBJECT_METADATA_VALUE: &str = "true";
+/// Role declared by a metadata label on a merged host child.
+pub const MERGED_CHILD_ROLE: &str = "host-child";
+/// Alias of the dependency label on a merged host child.
+pub const MERGED_DEPENDS_ON_ALIAS: &str = "database";
+/// Route hostname declared by a merged host child.
+pub const MERGED_ROUTE_HOST: &str = "vm-a1.example.test";
+/// Unknown label key on a merged host child.
+pub const MERGED_UNKNOWN_LABEL_KEY: &str = "io.otti.mystery";
+/// Value of the unknown label on a merged host child.
+pub const MERGED_UNKNOWN_LABEL_VALUE: &str = "value";

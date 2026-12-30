@@ -27,6 +27,8 @@ pub(crate) struct Build {
     pub(crate) violations: Vec<Violation>,
     pub(crate) own_state: BTreeSet<NodeId>,
     pub(crate) subject_ids: BTreeSet<NodeId>,
+    /// Maps each removed host-child node ID to the subject node ID that absorbed it.
+    pub(crate) merged_children: BTreeMap<NodeId, NodeId>,
     pub(crate) leases_loaded: bool,
 }
 
@@ -39,6 +41,7 @@ impl Build {
             violations: Vec::new(),
             own_state: BTreeSet::new(),
             subject_ids: BTreeSet::new(),
+            merged_children: BTreeMap::new(),
             leases_loaded: inputs.leases.is_some(),
         }
     }

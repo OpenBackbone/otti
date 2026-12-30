@@ -39,6 +39,7 @@ struct TargetNoteState {
 pub(super) fn collect_label_entries(
     inputs: &Inputs,
     config: &Config,
+    merged_children: &BTreeMap<NodeId, NodeId>,
     violations: &mut Vec<Violation>,
 ) -> Vec<LabelEntry> {
     let mut reports: Vec<&StoredReport> = inputs.reports.iter().collect();
@@ -46,8 +47,9 @@ pub(super) fn collect_label_entries(
     let mut entries = Vec::new();
     for stored in reports {
         let host_public_id = identifiers::build_subject_public_id(&stored.report.subject.name);
+        let subject_id = identifiers::build_node_id(&stored.reporter, None);
         let subject_context = HostContext {
-            node: Some(identifiers::build_node_id(&stored.reporter, None)),
+            node: Some(resolve_label_owner_id(&subject_id, merged_children)),
             host: host_public_id.clone(),
             group: stored.report.subject.group.clone(),
         };
@@ -59,11 +61,9 @@ pub(super) fn collect_label_entries(
             &mut entries,
         );
         for child in &stored.report.children {
+            let child_id = identifiers::build_node_id(&stored.reporter, Some(&child.key));
             let child_context = HostContext {
-                node: Some(identifiers::build_node_id(
-                    &stored.reporter,
-                    Some(&child.key),
-                )),
+                node: Some(resolve_label_owner_id(&child_id, merged_children)),
                 host: host_public_id.clone(),
                 group: child.group.clone(),
             };
@@ -77,6 +77,14 @@ pub(super) fn collect_label_entries(
         }
     }
     entries
+}
+
+/// Maps a removed host-child node ID to the subject node ID that absorbed it.
+fn resolve_label_owner_id(node_id: &NodeId, merged_children: &BTreeMap<NodeId, NodeId>) -> NodeId {
+    merged_children
+        .get(node_id)
+        .cloned()
+        .unwrap_or_else(|| node_id.clone())
 }
 
 /// Parses one node's labels, recording its parse-time violations.
