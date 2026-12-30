@@ -1,8 +1,8 @@
 //! Constants of the crate.
 
-use otti_api::Liveness;
-
-pub use otti_api::constant::{AUTHORIZATION_HEADER_NAME, PROXY_TRANSPORT_METADATA_KEY};
+pub use otti_api::constant::{
+    AUTHORIZATION_HEADER_NAME, PROXY_TRANSPORT_METADATA_KEY, SINGLE_NODE_LIVENESS,
+};
 
 /// Program name of the CLI binary.
 pub const CLI_PROGRAM_NAME: &str = "otti";
@@ -184,13 +184,6 @@ pub const SERIAL_PLACEHOLDER_VALUES: [&str; 16] = [
     "Chassis Serial Number",
     "Asset Tag",
 ];
-
-/// Liveness of a node that runs as a single instance.
-pub const SINGLE_NODE_LIVENESS: Liveness = Liveness {
-    running: true,
-    replicas: 1,
-    running_replicas: 1,
-};
 
 /// SSH destination or ADB target prefix that starts an unsafe option
 /// argument.

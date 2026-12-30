@@ -1,35 +1,33 @@
 //! Fixed SSH, ADB, ping and TCP probes, their output parsers and the shared
 //! bounded command runner.
+//!
+//! Command builders live in `command` and output parsers in `parse`; the
+//! public API stays re-exported here.
 
-use std::collections::{BTreeMap, BTreeSet};
-use std::net::{IpAddr, SocketAddr, TcpStream};
+mod command;
+mod parse;
+
+use std::collections::BTreeMap;
+use std::net::TcpStream;
 use std::time::Duration;
 
-use otti_api::{normalize_mac_address, normalize_smbios_uuid};
-use otti_shared::identity::parse_machine_id as parse_shared_machine_id;
 use uuid::Uuid;
 
-use crate::command_runner::{CommandError, CommandRunner, ProbeCommand, run_checked_command};
-use crate::constant::{
-    ADB_COMMAND, ADB_CONNECT_ALREADY_CONNECTED_PREFIX, ADB_CONNECT_COMMAND,
-    ADB_CONNECT_CONNECTED_PREFIX, ADB_GETPROP_COMMAND, ADB_HOST_PORT_SEPARATOR,
-    ADB_MDNS_CLASSIC_SERVICE_TYPE, ADB_MDNS_SERVICE_TRAILING_DOT, ADB_MDNS_SERVICE_TYPE,
-    ADB_MDNS_SERVICES_ARGUMENTS, ADB_MDNS_SERVICES_FIELD_COUNT, ADB_MDNS_SERVICES_FIELD_SEPARATOR,
-    ADB_MDNS_TARGET_PREFIX, ADB_PORT_MAX, ADB_PORT_MIN, ADB_PROPERTY_BRACKET_CLOSE,
-    ADB_PROPERTY_BRACKET_OPEN, ADB_PROPERTY_KEY_VALUE_SEPARATOR, ADB_PROPERTY_MODEL,
-    ADB_PROPERTY_SERIAL, ADB_SELECT_DEVICE_FLAG, ADB_SHELL_COMMAND, PING_COMMAND,
-    PING_COUNT_ARGUMENT, PING_COUNT_OPTION, PING_WAIT_OPTION, PING6_COMMAND,
-    PROBE_OUTPUT_FIELD_SEPARATOR, REACHABILITY_PROBE_TIMEOUT_SECONDS, SERIAL_PLACEHOLDER_VALUES,
-    SSH_BATCH_MODE_OPTION, SSH_COMMAND, SSH_CONNECT_TIMEOUT_OPTION, SSH_OPTION_FLAG,
-    SSH_OUTPUT_MAC_KEY, SSH_OUTPUT_MACHINE_ID_KEY, SSH_OUTPUT_OTTI_AGENT_KEY,
-    SSH_OUTPUT_OTTI_AGENT_PRESENT_VALUE, SSH_OUTPUT_PRODUCT_SERIAL_KEY,
-    SSH_OUTPUT_PRODUCT_UUID_KEY, SSH_PROBE_SCRIPT, SSH_STRICT_HOST_KEY_CHECKING_OPTION,
-    TARGET_OPTION_PREFIX,
-};
-use crate::ip::parse_ip_literal;
+use crate::command_runner::{CommandError, CommandRunner, run_checked_command};
+use crate::constant::{ADB_MDNS_TARGET_PREFIX, REACHABILITY_PROBE_TIMEOUT_SECONDS};
 
-#[cfg(target_os = "macos")]
-use crate::constant::PING_WAIT_MILLISECONDS;
+use command::build_tcp_target;
+
+pub use command::{
+    build_adb_connect_command, build_adb_mdns_services_command, build_adb_probe_command,
+    build_ping_probe_command, build_ssh_probe_command, validate_adb_target, validate_ping_address,
+    validate_ssh_destination, validate_tcp_target,
+};
+pub use parse::{
+    parse_adb_connect_output, parse_adb_getprop_output, parse_adb_probe_output,
+    parse_mac_address_lines, parse_machine_id, parse_product_uuid, parse_serial,
+    parse_ssh_probe_output, resolve_adb_mdns_target,
+};
 
 /// Evidence read from one device by a probe.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -194,361 +192,10 @@ impl TcpProbe {
     }
 }
 
-/// Validates a single SSH destination argument.
-pub fn validate_ssh_destination(destination: &str) -> Result<(), ProbeError> {
-    if destination.is_empty()
-        || destination.trim() != destination
-        || destination.starts_with(TARGET_OPTION_PREFIX)
-        || destination
-            .chars()
-            .any(|character| character.is_whitespace() || character.is_control())
-    {
-        return Err(ProbeError::InvalidSshDestination {
-            value: destination.to_owned(),
-        });
-    }
-    Ok(())
-}
-
-/// Validates an ADB target as `mdns:<instance>` or `host:port`.
-pub fn validate_adb_target(target: &str) -> Result<(), ProbeError> {
-    if let Some(instance) = target.strip_prefix(ADB_MDNS_TARGET_PREFIX) {
-        if is_safe_adb_target_text(instance) {
-            return Ok(());
-        }
-        return Err(ProbeError::InvalidAdbTarget {
-            value: target.to_owned(),
-        });
-    }
-    if is_valid_explicit_adb_target(target) {
-        return Ok(());
-    }
-    Err(ProbeError::InvalidAdbTarget {
-        value: target.to_owned(),
-    })
-}
-
-/// Validates a ping target as an IPv4 or IPv6 literal.
-pub fn validate_ping_address(address: &str) -> Result<(), ProbeError> {
-    parse_ping_ip_address(address).map(|_| ())
-}
-
-/// Validates a TCP target as an IP literal with a nonzero port.
-pub fn validate_tcp_target(address: &str, port: u16) -> Result<(), ProbeError> {
-    build_tcp_target(address, port).map(|_| ())
-}
-
-/// Parses a ping address as an IP literal.
-fn parse_ping_ip_address(address: &str) -> Result<IpAddr, ProbeError> {
-    parse_ip_literal(address).ok_or_else(|| ProbeError::InvalidPingAddress {
-        value: address.to_owned(),
-    })
-}
-
-/// Builds a socket address from an IP literal and a nonzero port.
-fn build_tcp_target(address: &str, port: u16) -> Result<SocketAddr, ProbeError> {
-    match (parse_ip_literal(address), port != 0) {
-        (Some(ip_address), true) => Ok(SocketAddr::new(ip_address, port)),
-        _ => Err(ProbeError::InvalidTcpTarget {
-            address: address.to_owned(),
-            port,
-        }),
-    }
-}
-
-/// Builds the fixed ping reachability probe command for an IP literal.
-pub fn build_ping_probe_command(address: &str) -> Result<ProbeCommand, ProbeError> {
-    let ip_address = parse_ping_ip_address(address)?;
-    let program = match ip_address {
-        IpAddr::V4(_) => PING_COMMAND,
-        IpAddr::V6(_) => PING6_COMMAND,
-    };
-    let mut arguments = vec![PING_COUNT_OPTION.to_owned(), PING_COUNT_ARGUMENT.to_owned()];
-    append_ping_wait_arguments(&mut arguments, &ip_address);
-    arguments.push(address.to_owned());
-    Ok(ProbeCommand::new(program, arguments))
-}
-
-/// Appends the ping wait option for the platform's ping implementation.
-fn append_ping_wait_arguments(arguments: &mut Vec<String>, ip_address: &IpAddr) {
-    if let Some(wait_value) = select_ping_wait_value(ip_address) {
-        arguments.push(PING_WAIT_OPTION.to_owned());
-        arguments.push(wait_value.to_string());
-    }
-}
-
-/// Selects the ping wait value accepted by the platform's ping implementation.
-#[cfg(target_os = "macos")]
-fn select_ping_wait_value(ip_address: &IpAddr) -> Option<u64> {
-    ip_address.is_ipv4().then_some(PING_WAIT_MILLISECONDS)
-}
-
-/// Selects the ping wait value accepted by the platform's ping implementation.
-#[cfg(not(target_os = "macos"))]
-fn select_ping_wait_value(_ip_address: &IpAddr) -> Option<u64> {
-    Some(REACHABILITY_PROBE_TIMEOUT_SECONDS)
-}
-
-/// Builds the fixed SSH probe command for a validated destination.
-pub fn build_ssh_probe_command(destination: &str) -> Result<ProbeCommand, ProbeError> {
-    validate_ssh_destination(destination)?;
-    Ok(ProbeCommand::new(
-        SSH_COMMAND,
-        [
-            SSH_OPTION_FLAG,
-            SSH_BATCH_MODE_OPTION,
-            SSH_OPTION_FLAG,
-            SSH_STRICT_HOST_KEY_CHECKING_OPTION,
-            SSH_OPTION_FLAG,
-            SSH_CONNECT_TIMEOUT_OPTION,
-            destination,
-            SSH_PROBE_SCRIPT,
-        ],
-    ))
-}
-
-/// Builds the fixed `adb mdns services` listing command.
-pub fn build_adb_mdns_services_command() -> ProbeCommand {
-    ProbeCommand::new(ADB_COMMAND, ADB_MDNS_SERVICES_ARGUMENTS)
-}
-
-/// Builds the fixed ADB property read command for a resolved `host:port`.
-pub fn build_adb_probe_command(resolved_target: &str) -> Result<ProbeCommand, ProbeError> {
-    validate_resolved_adb_target(resolved_target)?;
-    Ok(ProbeCommand::new(
-        ADB_COMMAND,
-        [
-            ADB_SELECT_DEVICE_FLAG,
-            resolved_target,
-            ADB_SHELL_COMMAND,
-            ADB_GETPROP_COMMAND,
-        ],
-    ))
-}
-
-/// Builds the fixed `adb connect` command for a resolved `host:port`.
-pub fn build_adb_connect_command(resolved_target: &str) -> Result<ProbeCommand, ProbeError> {
-    validate_resolved_adb_target(resolved_target)?;
-    Ok(ProbeCommand::new(
-        ADB_COMMAND,
-        [ADB_CONNECT_COMMAND, resolved_target],
-    ))
-}
-
-/// Validates a resolved ADB target as an explicit `host:port`.
-fn validate_resolved_adb_target(resolved_target: &str) -> Result<(), ProbeError> {
-    if resolved_target.starts_with(ADB_MDNS_TARGET_PREFIX)
-        || !is_valid_explicit_adb_target(resolved_target)
-    {
-        return Err(ProbeError::InvalidAdbTarget {
-            value: resolved_target.to_owned(),
-        });
-    }
-    Ok(())
-}
-
-/// Resolves an ADB mDNS instance to its `host:port` from `adb mdns services`
-/// output, preferring the wireless-debugging service type and falling back
-/// to the classic-mode one.
-pub fn resolve_adb_mdns_target(mdns_services_output: &str, instance: &str) -> Option<String> {
-    resolve_adb_mdns_target_of_type(mdns_services_output, instance, ADB_MDNS_SERVICE_TYPE).or_else(
-        || {
-            resolve_adb_mdns_target_of_type(
-                mdns_services_output,
-                instance,
-                ADB_MDNS_CLASSIC_SERVICE_TYPE,
-            )
-        },
-    )
-}
-
-/// Resolves an ADB mDNS instance to its `host:port` among entries of one
-/// service type.
-fn resolve_adb_mdns_target_of_type(
-    mdns_services_output: &str,
-    instance: &str,
-    service_type_filter: &str,
-) -> Option<String> {
-    for line in mdns_services_output.lines() {
-        let fields: Vec<&str> = line.split(ADB_MDNS_SERVICES_FIELD_SEPARATOR).collect();
-        if fields.len() != ADB_MDNS_SERVICES_FIELD_COUNT {
-            continue;
-        }
-        let service_instance = fields[0];
-        let service_type = fields[1].trim_end_matches(ADB_MDNS_SERVICE_TRAILING_DOT);
-        let target = fields[2];
-        if service_instance != instance || service_type != service_type_filter {
-            continue;
-        }
-        if !is_valid_explicit_adb_target(target) {
-            continue;
-        }
-        return Some(target.to_owned());
-    }
-    None
-}
-
-/// Reads `adb connect` output, which reports connection failure in its text
-/// while still exiting successfully.
-pub fn parse_adb_connect_output(output: &str, target: &str) -> Result<(), ProbeError> {
-    let trimmed_output = output.trim();
-    if trimmed_output.starts_with(ADB_CONNECT_CONNECTED_PREFIX)
-        || trimmed_output.starts_with(ADB_CONNECT_ALREADY_CONNECTED_PREFIX)
-    {
-        return Ok(());
-    }
-    Err(ProbeError::AdbConnectFailed {
-        target: target.to_owned(),
-        detail: trimmed_output.to_owned(),
-    })
-}
-
-/// Parses a machine ID value, rejecting empty and uninitialized text.
-pub fn parse_machine_id(raw: &str) -> Option<String> {
-    parse_shared_machine_id(raw).map(str::to_owned)
-}
-
-/// Parses a best-effort SMBIOS product UUID.
-pub fn parse_product_uuid(raw: &str) -> Option<Uuid> {
-    normalize_smbios_uuid(raw)
-}
-
-/// Parses a best-effort device serial, rejecting empty and placeholder text.
-pub fn parse_serial(raw: &str) -> Option<String> {
-    let trimmed = raw.trim();
-    if trimmed.is_empty() {
-        return None;
-    }
-    let is_placeholder = SERIAL_PLACEHOLDER_VALUES
-        .iter()
-        .any(|placeholder| trimmed.eq_ignore_ascii_case(placeholder));
-    if is_placeholder {
-        return None;
-    }
-    Some(trimmed.to_owned())
-}
-
-/// Normalizes, sorts and deduplicates non-loopback MAC address lines.
-pub fn parse_mac_address_lines(lines: &str) -> Vec<String> {
-    let addresses: BTreeSet<String> = lines
-        .lines()
-        .filter_map(|line| normalize_mac_address(line.trim()))
-        .collect();
-    addresses.into_iter().collect()
-}
-
-/// Parses the key-value output of the fixed SSH probe script.
-pub fn parse_ssh_probe_output(output: &str) -> ProbeObservation {
-    let mut machine_id = None;
-    let mut product_uuid = None;
-    let mut serial = None;
-    let mut mac_addresses = BTreeSet::new();
-    let mut otti_agent_installed = false;
-    for line in output.lines() {
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        let Some((key, value)) = trimmed.split_once(PROBE_OUTPUT_FIELD_SEPARATOR) else {
-            continue;
-        };
-        match key.trim() {
-            SSH_OUTPUT_MACHINE_ID_KEY => machine_id = parse_machine_id(value),
-            SSH_OUTPUT_PRODUCT_UUID_KEY => product_uuid = parse_product_uuid(value),
-            SSH_OUTPUT_PRODUCT_SERIAL_KEY => serial = parse_serial(value),
-            SSH_OUTPUT_MAC_KEY => {
-                if let Some(address) = normalize_mac_address(value.trim()) {
-                    mac_addresses.insert(address);
-                }
-            }
-            SSH_OUTPUT_OTTI_AGENT_KEY => {
-                otti_agent_installed = value.trim() == SSH_OUTPUT_OTTI_AGENT_PRESENT_VALUE;
-            }
-            _ => {}
-        }
-    }
-    ProbeObservation {
-        machine_id,
-        product_uuid,
-        serial,
-        model: None,
-        mac_addresses: mac_addresses.into_iter().collect(),
-        properties: BTreeMap::new(),
-        otti_agent_installed,
-    }
-}
-
-/// Parses `adb shell getprop` output into a property map.
-pub fn parse_adb_getprop_output(output: &str) -> BTreeMap<String, String> {
-    output.lines().filter_map(parse_adb_property_line).collect()
-}
-
-/// Builds an ADB observation from `adb shell getprop` output.
-pub fn parse_adb_probe_output(output: &str) -> ProbeObservation {
-    let properties = parse_adb_getprop_output(output);
-    let serial = properties
-        .get(ADB_PROPERTY_SERIAL)
-        .and_then(|value| parse_serial(value));
-    let model = properties
-        .get(ADB_PROPERTY_MODEL)
-        .map(|value| value.trim().to_owned())
-        .filter(|value| !value.is_empty());
-    ProbeObservation {
-        machine_id: None,
-        product_uuid: None,
-        serial,
-        model,
-        mac_addresses: Vec::new(),
-        properties,
-        otti_agent_installed: false,
-    }
-}
-
-fn is_safe_adb_target_text(value: &str) -> bool {
-    !value.is_empty()
-        && !value.starts_with(TARGET_OPTION_PREFIX)
-        && !value
-            .chars()
-            .any(|character| character.is_whitespace() || character.is_control())
-}
-
-fn is_valid_explicit_adb_target(target: &str) -> bool {
-    let Some((host, port_text)) = target.rsplit_once(ADB_HOST_PORT_SEPARATOR) else {
-        return false;
-    };
-    if !is_safe_adb_target_text(host) {
-        return false;
-    }
-    if port_text.is_empty() || !port_text.bytes().all(|byte| byte.is_ascii_digit()) {
-        return false;
-    }
-    let Ok(port) = port_text.parse::<u16>() else {
-        return false;
-    };
-    (ADB_PORT_MIN..=ADB_PORT_MAX).contains(&port)
-}
-
 fn resolve_mdns_instance(runner: &dyn CommandRunner, instance: &str) -> Result<String, ProbeError> {
     let command = build_adb_mdns_services_command();
     let stdout = run_checked_command(runner, &command)?;
     resolve_adb_mdns_target(&stdout, instance).ok_or_else(|| ProbeError::MdnsInstanceNotFound {
         instance: instance.to_owned(),
     })
-}
-
-fn parse_adb_property_line(line: &str) -> Option<(String, String)> {
-    let trimmed = line.trim();
-    if trimmed.is_empty() {
-        return None;
-    }
-    let after_open = trimmed.strip_prefix(ADB_PROPERTY_BRACKET_OPEN)?;
-    let (key, after_key) = after_open.split_once(ADB_PROPERTY_BRACKET_CLOSE)?;
-    let after_separator = after_key
-        .trim()
-        .strip_prefix(ADB_PROPERTY_KEY_VALUE_SEPARATOR)?;
-    let after_value_open = after_separator
-        .trim()
-        .strip_prefix(ADB_PROPERTY_BRACKET_OPEN)?;
-    let value = after_value_open.strip_suffix(ADB_PROPERTY_BRACKET_CLOSE)?;
-    Some((key.trim().to_owned(), value.trim().to_owned()))
 }

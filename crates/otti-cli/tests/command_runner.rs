@@ -43,18 +43,27 @@ fn build_test_command() -> ProbeCommand {
 fn assert_timeout_failure(error: &CommandError) {
     assert!(matches!(
         error,
-        CommandError::Failed { program, message }
-            if program == COMMAND_TEST_SHELL_PROGRAM
-                && message.starts_with(COMMAND_TIMEOUT_MESSAGE_PREFIX)
+        CommandError::Timeout { program, .. } if program == COMMAND_TEST_SHELL_PROGRAM
     ));
+    let expected_prefix = [
+        COMMAND_FAILED_MESSAGE_PREFIX,
+        COMMAND_TEST_SHELL_PROGRAM,
+        COMMAND_FAILED_MESSAGE_SEPARATOR,
+        COMMAND_TIMEOUT_MESSAGE_PREFIX,
+    ]
+    .concat();
+    assert!(error.to_string().starts_with(&expected_prefix));
 }
 
 #[test]
 fn bounded_command_returns_stdout_on_success() {
     let timeout = Duration::from_millis(COMMAND_TEST_COMPLETION_TIMEOUT_MILLISECONDS);
     let output = run_test_script(COMMAND_TEST_SUCCESS_SCRIPT, timeout).expect("bounded output");
-    assert!(output.success);
-    assert_eq!(output.stdout, COMMAND_TEST_SUCCESS_OUTPUT);
+    assert!(output.status.success());
+    assert_eq!(
+        String::from_utf8_lossy(&output.stdout),
+        COMMAND_TEST_SUCCESS_OUTPUT
+    );
     assert!(output.stderr.is_empty());
 }
 
@@ -67,12 +76,15 @@ fn bounded_command_times_out_hung_command() {
 
 #[test]
 fn bounded_command_returns_unsuccessful_output_on_nonzero_exit() {
-    let timeout = Duration::from_millis(COMMAND_TEST_COMPLETION_TIMEOUT_MILLISECONDS);
-    let output =
-        run_test_script(COMMAND_TEST_FAILURE_SCRIPT, timeout).expect("unsuccessful output");
-    assert!(!output.success);
+    let output = run_test_script(
+        COMMAND_TEST_FAILURE_SCRIPT,
+        Duration::from_millis(COMMAND_TEST_COMPLETION_TIMEOUT_MILLISECONDS),
+    )
+    .expect("unsuccessful output");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success());
     assert!(output.stdout.is_empty());
-    assert_eq!(output.stderr, COMMAND_TEST_FAILURE_STDERR);
+    assert_eq!(stderr, COMMAND_TEST_FAILURE_STDERR);
 }
 
 #[test]
@@ -115,7 +127,7 @@ fn bounded_command_reports_spawn_io_error() {
     let error = SystemCommandRunner::default()
         .run(COMMAND_TEST_MISSING_PROGRAM_PATH, &[])
         .expect_err("missing program");
-    assert!(matches!(error, CommandError::Io(_)));
+    assert!(matches!(error, CommandError::Spawn { .. }));
     assert!(error.to_string().starts_with(COMMAND_IO_ERROR_PREFIX));
 }
 
