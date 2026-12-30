@@ -2,7 +2,7 @@
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
-use serde_rusqlite::{from_row, from_rows, to_params_named};
+use serde_rusqlite::{from_rows, to_params_named};
 use uuid::Uuid;
 
 use otti_api::{
@@ -18,8 +18,8 @@ use crate::constant::{
 };
 
 use super::{
-    Store, StoreError, decode_timestamp, encode_timestamp, lock_connection,
-    serde_deserialization_error, serde_serialization_error,
+    Store, StoreError, decode_timestamp, encode_timestamp, load_rows, lock_connection,
+    select_optional_row, serde_serialization_error,
 };
 
 /// Everything `build_graph` needs, read atomically from the store.
@@ -114,19 +114,6 @@ fn check_metadata_size(node: &ReportedNode, max_metadata_bytes: u32) -> Result<(
         key: node.key.clone(),
         max_bytes: max_metadata_bytes,
     })
-}
-
-fn select_lease_row(
-    connection: &Connection,
-    reporter: &ReporterId,
-) -> Result<Option<LeaseRow>, StoreError> {
-    let mut statement = connection.prepare(SELECT_LEASE_SQL)?;
-    let mut rows = statement.query(params![reporter.0.as_str()])?;
-    let Some(row) = rows.next()? else {
-        return Ok(None);
-    };
-    let lease = from_row::<LeaseRow>(row).map_err(serde_deserialization_error)?;
-    Ok(Some(lease))
 }
 
 fn upsert_lease_row(connection: &Connection, row: &LeaseRow) -> Result<(), StoreError> {
@@ -252,13 +239,7 @@ fn load_leases(connection: &Connection) -> Option<Vec<Lease>> {
 }
 
 fn load_links(connection: &Connection) -> Result<Vec<IdentityLink>, StoreError> {
-    let mut statement = connection.prepare(SELECT_IDENTITY_LINKS_SQL)?;
-    let rows = statement.query([])?;
-    let mut links = Vec::new();
-    for row in from_rows::<IdentityLink>(rows) {
-        links.push(row.map_err(serde_deserialization_error)?);
-    }
-    Ok(links)
+    load_rows(connection, SELECT_IDENTITY_LINKS_SQL, [])
 }
 
 pub(super) fn load_inputs(connection: &Connection) -> Result<Inputs, StoreError> {
@@ -334,7 +315,11 @@ impl Store {
             )
             .optional()?;
         let want_snapshot = stored_hash.as_deref() != Some(heartbeat.snapshot_hash.as_str());
-        let row = match select_lease_row(&transaction, reporter)? {
+        let row = match select_optional_row::<LeaseRow>(
+            &transaction,
+            SELECT_LEASE_SQL,
+            reporter.0.as_str(),
+        )? {
             Some(row) => apply_heartbeat(row, heartbeat, now, heartbeat_ttl),
             None => LeaseRow {
                 reporter: reporter.clone(),
@@ -364,7 +349,8 @@ impl Store {
         let _ = now;
         let mut connection = lock_connection(&self.connection)?;
         let transaction = connection.transaction()?;
-        if let Some(mut row) = select_lease_row(&transaction, reporter)?
+        if let Some(mut row) =
+            select_optional_row::<LeaseRow>(&transaction, SELECT_LEASE_SQL, reporter.0.as_str())?
             && row.instance_id == instance_id
             && row.state_flag != LeaseFlag::Conflict
         {
@@ -379,7 +365,9 @@ impl Store {
     pub fn resolve_conflict(&self, reporter: &ReporterId, keep: Uuid) -> Result<(), StoreError> {
         let mut connection = lock_connection(&self.connection)?;
         let transaction = connection.transaction()?;
-        let Some(row) = select_lease_row(&transaction, reporter)? else {
+        let Some(row) =
+            select_optional_row::<LeaseRow>(&transaction, SELECT_LEASE_SQL, reporter.0.as_str())?
+        else {
             return Err(StoreError::UnknownInstance {
                 reporter: reporter.clone(),
                 instance_id: keep,

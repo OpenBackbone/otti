@@ -4,7 +4,7 @@ use otti_api::constant::{TOKEN_FIELD_SEPARATOR, TOKEN_PREFIX};
 use otti_api::{ReporterId, Timestamp, TokenScope, TokenSummary};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
-use serde_rusqlite::{from_rows, to_params_named};
+use serde_rusqlite::to_params_named;
 
 use crate::constant::{
     INSERT_META_VALUE_SQL, INSERT_TOKEN_SQL, MARK_JOIN_TOKEN_CONSUMED_SQL,
@@ -18,8 +18,8 @@ use crate::token::{
 };
 
 use super::{
-    Store, StoreError, decode_timestamp, encode_timestamp, lock_connection, select_optional_row,
-    serde_deserialization_error, serde_serialization_error,
+    Store, StoreError, decode_timestamp, encode_timestamp, load_rows, lock_connection,
+    select_optional_row, serde_serialization_error,
 };
 
 /// Parameters for creating a token.
@@ -250,13 +250,7 @@ impl Store {
     /// and ID.
     pub fn list_tokens(&self) -> Result<Vec<TokenSummary>, StoreError> {
         let connection = lock_connection(&self.connection)?;
-        let mut statement = connection.prepare(SELECT_TOKENS_SQL)?;
-        let rows = statement.query([])?;
-        let mut tokens = Vec::new();
-        for row in from_rows::<TokenSummary>(rows) {
-            tokens.push(row.map_err(serde_deserialization_error)?);
-        }
-        Ok(tokens)
+        load_rows(&connection, SELECT_TOKENS_SQL, [])
     }
 
     /// Revokes the token with `id`, keeping its first revocation time; refuses
