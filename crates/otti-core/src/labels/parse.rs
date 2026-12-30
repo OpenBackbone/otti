@@ -41,7 +41,7 @@ pub enum Declaration {
 }
 
 /// A label violation found without the node context or config needed to turn
-/// it into a [`Violation`]. Severity is applied when it is recorded.
+/// it into a [`otti_api::Violation`]. Severity is applied when it is recorded.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RawViolation {
     /// Stable rule ID.
