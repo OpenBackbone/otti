@@ -4,8 +4,8 @@ mod common;
 
 use std::collections::BTreeMap;
 
-use common::constant::*;
-use otti_api::{EdgeKind, Graph, NodeId, Report, ReportedNode, ReporterId, Severity, Timestamp};
+use common::{build_timestamp, constant::*};
+use otti_api::{EdgeKind, Graph, NodeId, Report, ReportedNode, ReporterId, Severity};
 use otti_core::config::Config;
 use otti_core::constant::{
     DEPENDS_ON_LONG_LABEL_PREFIX, HOST_KEY_SUFFIX, LABEL_PREFIX, ROUTE_LABEL_PREFIX,
@@ -19,10 +19,6 @@ use otti_core::references::HostContext;
 use otti_core::rules::RuleId;
 use otti_core::store::{Inputs, StoredReport};
 
-fn build_label_timestamp(seconds: i64) -> Timestamp {
-    Timestamp(time::OffsetDateTime::UNIX_EPOCH + time::Duration::seconds(seconds))
-}
-
 fn load_host_report() -> Report {
     serde_json::from_str(REPORT_HOST_JSON).expect("valid host report fixture")
 }
@@ -33,7 +29,7 @@ fn build_inputs(report: Report) -> Inputs {
             reporter: ReporterId(HOST_A.to_owned()),
             report,
             hash: HASH_STORED.to_owned(),
-            received_at: build_label_timestamp(T0_SECONDS),
+            received_at: build_timestamp(T0_SECONDS),
         }],
         leases: Some(Vec::new()),
         links: Vec::new(),
@@ -43,8 +39,8 @@ fn build_inputs(report: Report) -> Inputs {
 fn build_model_from_report(report: Report) -> Model {
     build_model(
         &build_inputs(report),
-        build_label_timestamp(T0_SECONDS),
-        build_label_timestamp(T_SERVER_BOOT_SECONDS),
+        build_timestamp(T0_SECONDS),
+        build_timestamp(T_SERVER_BOOT_SECONDS),
         &Config::default(),
     )
 }

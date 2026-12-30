@@ -4,9 +4,9 @@ mod common;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use common::constant::*;
+use common::{build_timestamp, constant::*};
 use otti_api::constant::{NODE_KIND_MACHINE, NODE_KIND_SERVICE};
-use otti_api::{Liveness, REPORT_FORMAT, Report, ReportedNode, ReporterId, Timestamp};
+use otti_api::{Liveness, REPORT_FORMAT, Report, ReportedNode, ReporterId};
 use otti_core::config::Config;
 use otti_core::graph::build_model;
 use otti_core::query::compute_impact;
@@ -18,11 +18,6 @@ use uuid::Uuid;
 /// A random dependency graph: number of services and `(from, to)` edges,
 /// where `from` depends on `to`.
 type RandomGraph = (usize, Vec<(usize, usize)>);
-
-/// Returns the timestamp at `seconds` since the Unix epoch.
-fn build_timestamp(seconds: i64) -> Timestamp {
-    Timestamp(time::OffsetDateTime::UNIX_EPOCH + time::Duration::seconds(seconds))
-}
 
 /// Returns the name of service `index` in a generated graph.
 fn format_service_name(index: usize) -> String {
